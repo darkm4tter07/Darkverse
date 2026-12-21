@@ -1,0 +1,14 @@
+{
+  "$schema": "./schemas/map-area.schema.json",
+  "note": "The real place the game is set in: Molarband Extension, South East Delhi, between Faridabad Road and the Agra Canal. Changing the box needs fresh downloads and a map rebuild.",
+  "centre": { "lat": 28.4872621, "lon": 77.3139597 },
+  "box": { "south": 28.482, "west": 77.309, "north": 28.491, "east": 77.319 },
+  "chunkSizeMetres": 128,
+  "focusArea": {
+    "note": "The area being made accurate first: the wedge between the highway and the canal, from Street Number 73 down to the MCD toll. Estimated from the 20 Dec 2026 reference screenshot, so the edges are approximate.",
+    "south": 28.4832,
+    "west": 77.3102,
+    "north": 28.4871,
+    "east": 77.3179
+  }
+}

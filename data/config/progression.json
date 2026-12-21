@@ -1,0 +1,23 @@
+{
+  "$schema": "./schemas/progression.schema.json",
+  "note": "Money, XP and levels, saving, talking reach, and the notices and talking text (English; goodbye is what the player says to end small talk). {placeholders} are filled in by the game.",
+  "startingMoney": 50,
+  "xpPerLevel": 100,
+  "autosaveSeconds": 60,
+  "talkReachMetres": 3.2,
+  "questMarker": { "colour": "signboard-yellow", "widthMetres": 0.35, "heightMetres": 0.55, "aboveHeadMetres": 0.45, "bobMetres": 0.08, "bobsPerSecond": 0.4, "turnsPerSecond": 0.25, "note": "Also shown as a dot on the mini-map" },
+  "text": {
+    "talkPrompt": "[E] Talk to {name}",
+    "talkButton": "Talk",
+    "questStarted": "New quest: {title}",
+    "levelUp": "Level up! You are now level {level}",
+    "moneyGained": "+₹{amount}",
+    "moneySpent": "−₹{amount}",
+    "itemGained": "Received: {item}",
+    "itemGiven": "Gave: {item}",
+    "importFailed": "That save file could not be read.",
+    "saveLoaded": "Save loaded",
+    "dialogueHint": "Press a number or tap",
+    "goodbye": "See you around"
+  }
+}

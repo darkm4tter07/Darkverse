@@ -1,0 +1,1218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "roadTypes": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "main",
+              "local",
+              "gali",
+              "footpath"
+            ]
+          },
+          "widthMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "housesAlongside": {
+            "type": "boolean"
+          },
+          "note": {
+            "description": "Why this value is what it is. Not used by the game.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "widthMetres",
+          "housesAlongside"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Keyed by the OSM \"highway\" tag. Roads with other tags are left out."
+    },
+    "shopChanceByRoadKind": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "main",
+          "local",
+          "gali",
+          "footpath"
+        ]
+      },
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "description": "A share from 0 (never) to 1 (always)."
+      },
+      "required": [
+        "main",
+        "local",
+        "gali",
+        "footpath"
+      ]
+    },
+    "clearedRoads": {
+      "type": "object",
+      "properties": {
+        "dropWhenShareOnRoadAtLeast": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A real building is dropped from a cleared road when at least this share of its footprint stands on the road."
+        },
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dropWhenShareOnRoadAtLeast"
+      ],
+      "additionalProperties": false
+    },
+    "gapBetweenRoadAndHouseMetres": {
+      "type": "number",
+      "minimum": 0
+    },
+    "canalBankClearanceMetres": {
+      "type": "number",
+      "minimum": 0
+    },
+    "waterwayWidthsMetres": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "description": "Width for canals and drains that OSM gives no width for. Keyed by the OSM \"waterway\" tag."
+    },
+    "areaTags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "park",
+              "water",
+              "wetland"
+            ]
+          }
+        },
+        "required": [
+          "tag",
+          "value",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Which OSM tags make a park, water or wetland."
+    },
+    "plots": {
+      "type": "object",
+      "properties": {
+        "frontageMetres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "shortestFrontageMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "minDepthMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maxDepthMetres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "Each plot picks its own depth limit between these."
+        },
+        "maxOverlapSquareMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How much a generated house may overlap buildings already placed. Keep it tiny: this only absorbs rounding."
+        },
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "frontageMetres",
+        "shortestFrontageMetres",
+        "minDepthMetres",
+        "maxDepthMetres",
+        "maxOverlapSquareMetres"
+      ],
+      "additionalProperties": false
+    },
+    "buildings": {
+      "type": "object",
+      "properties": {
+        "floors": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "weight"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "wallColours": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              },
+              "finish": {
+                "type": "string",
+                "enum": [
+                  "plaster",
+                  "brick",
+                  "tiles"
+                ]
+              }
+            },
+            "required": [
+              "value",
+              "weight",
+              "finish"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Each option is a colour plus the wall finish it goes with (bare brick looks different from painted plaster)."
+        },
+        "roofColours": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "weight"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "waterTanks": {
+          "type": "object",
+          "properties": {
+            "shareOfRoofs": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "colours": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A colour name from data/config/palettes.json."
+                  },
+                  "weight": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "note": {
+                    "description": "Why this value is what it is. Not used by the game.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value",
+                  "weight"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "shareOfRoofs",
+            "colours"
+          ],
+          "additionalProperties": false
+        },
+        "frontWallReachMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A wall of a real outline counts as its front (balconies, wires) when it is this close to a road edge."
+        },
+        "stairRoom": {
+          "type": "object",
+          "properties": {
+            "share": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "minRoofAreaSquareMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "share",
+            "minRoofAreaSquareMetres"
+          ],
+          "additionalProperties": false,
+          "description": "The small room over the staircase on most roofs (mumty)."
+        },
+        "balconies": {
+          "type": "object",
+          "properties": {
+            "share": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "laundryShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "minFrontageMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "share",
+            "laundryShare",
+            "minFrontageMetres"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "floors",
+        "wallColours",
+        "roofColours",
+        "waterTanks",
+        "frontWallReachMetres",
+        "stairRoom",
+        "balconies"
+      ],
+      "additionalProperties": false
+    },
+    "poles": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "onRoadKinds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "main",
+              "local",
+              "gali",
+              "footpath"
+            ]
+          }
+        },
+        "minRoadWidthMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "insetFromRoadEdgeMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "spacingMetres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "heightMetres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "cablesBetweenPoles": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "How many cables run from one pole to the next; picked per span."
+        },
+        "houseConnectionsPerPole": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "houseConnectionReachMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "onRoadKinds",
+        "minRoadWidthMetres",
+        "insetFromRoadEdgeMetres",
+        "spacingMetres",
+        "heightMetres",
+        "cablesBetweenPoles",
+        "houseConnectionsPerPole",
+        "houseConnectionReachMetres"
+      ],
+      "additionalProperties": false
+    },
+    "pedestrianRoadKinds": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "main",
+          "local",
+          "gali",
+          "footpath"
+        ]
+      },
+      "description": "Roads people walk along. Only these stretches of the road network are used by the crowd."
+    },
+    "drivableRoadKinds": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "main",
+          "local",
+          "gali",
+          "footpath"
+        ]
+      },
+      "description": "Roads traffic drives along (which vehicles use which is in traffic.json → fleet). The road network is every stretch that is walked or driven."
+    },
+    "roadClearance": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "checkEveryMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "checkEveryMetres"
+      ],
+      "additionalProperties": false
+    },
+    "parkedVehicles": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "byRoadKind": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "enum": [
+              "main",
+              "local",
+              "gali",
+              "footpath"
+            ]
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "gapMetres": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number"
+                      },
+                      "max": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "types": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "string"
+                        },
+                        "weight": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "note": {
+                          "description": "Why this value is what it is. Not used by the game.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "weight"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "gapMetres",
+                  "types"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null = no parking on this kind of road."
+          },
+          "required": [
+            "main",
+            "local",
+            "gali",
+            "footpath"
+          ]
+        },
+        "twoWheelersOnlyBelowRoadWidthMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "keepClearOfRoadEndsMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "insetFromRoadEdgeMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "keepClearOfPolesMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "headingWobbleDegrees": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Parked vehicles are never perfectly straight; each turns up to this much either way."
+        },
+        "colours": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "weight"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "byRoadKind",
+        "twoWheelersOnlyBelowRoadWidthMetres",
+        "keepClearOfRoadEndsMetres",
+        "insetFromRoadEdgeMetres",
+        "keepClearOfPolesMetres",
+        "headingWobbleDegrees",
+        "colours"
+      ],
+      "additionalProperties": false
+    },
+    "roadDetails": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "keepClearOfOtherRoadsMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Nothing is put this close to where a different road joins or crosses."
+        },
+        "speedBreakers": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "byRoadKind": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "main",
+                  "local",
+                  "gali",
+                  "footpath"
+                ]
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "gapMetres": {
+                        "type": "object",
+                        "properties": {
+                          "min": {
+                            "type": "number"
+                          },
+                          "max": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "min",
+                          "max"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "paintedShare": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "A share from 0 (never) to 1 (always)."
+                      }
+                    },
+                    "required": [
+                      "gapMetres",
+                      "paintedShare"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "required": [
+                "main",
+                "local",
+                "gali",
+                "footpath"
+              ]
+            },
+            "minRoadWidthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "keepClearOfRoadEndsMetres": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "byRoadKind",
+            "minRoadWidthMetres",
+            "keepClearOfRoadEndsMetres"
+          ],
+          "additionalProperties": false
+        },
+        "manholes": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "byRoadKind": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "main",
+                  "local",
+                  "gali",
+                  "footpath"
+                ]
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "gapMetres": {
+                        "type": "object",
+                        "properties": {
+                          "min": {
+                            "type": "number"
+                          },
+                          "max": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "min",
+                          "max"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "gapMetres"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "required": [
+                "main",
+                "local",
+                "gali",
+                "footpath"
+              ]
+            },
+            "sidewaysShareOfHalfWidth": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "How far from the middle of the road a cover may sit: 0 = always the middle, 1 = up to the road edge."
+            },
+            "keepClearOfRoadEndsMetres": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "byRoadKind",
+            "sidewaysShareOfHalfWidth",
+            "keepClearOfRoadEndsMetres"
+          ],
+          "additionalProperties": false
+        },
+        "potholes": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "byRoadKind": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "main",
+                  "local",
+                  "gali",
+                  "footpath"
+                ]
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "gapMetres": {
+                        "type": "object",
+                        "properties": {
+                          "min": {
+                            "type": "number"
+                          },
+                          "max": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "min",
+                          "max"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "gapMetres"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "required": [
+                "main",
+                "local",
+                "gali",
+                "footpath"
+              ]
+            },
+            "lengthMetres": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "widthMetres": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "sidewaysShareOfHalfWidth": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "keepClearOfRoadEndsMetres": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "byRoadKind",
+            "lengthMetres",
+            "widthMetres",
+            "sidewaysShareOfHalfWidth",
+            "keepClearOfRoadEndsMetres"
+          ],
+          "additionalProperties": false
+        },
+        "drains": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "onRoadKinds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "main",
+                  "local",
+                  "gali",
+                  "footpath"
+                ]
+              }
+            },
+            "minRoadWidthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "bothSidesFromRoadWidthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "centreInsetFromRoadEdgeMetres": {
+              "type": "number",
+              "minimum": 0,
+              "description": "From the road edge to the middle of the drain."
+            },
+            "pieceLengthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A drain is saved as short straight pieces of this length, each one open or covered."
+            },
+            "coveredShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "piecesPerStretch": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false,
+              "description": "How many pieces in a row stay open or stay covered before it is picked again."
+            }
+          },
+          "required": [
+            "onRoadKinds",
+            "minRoadWidthMetres",
+            "bothSidesFromRoadWidthMetres",
+            "centreInsetFromRoadEdgeMetres",
+            "pieceLengthMetres",
+            "coveredShare",
+            "piecesPerStretch"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "keepClearOfOtherRoadsMetres",
+        "speedBreakers",
+        "manholes",
+        "potholes",
+        "drains"
+      ],
+      "additionalProperties": false
+    },
+    "landCover": {
+      "type": "object",
+      "properties": {
+        "builtUpClass": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "treesClass": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "builtUpClass",
+        "treesClass"
+      ],
+      "additionalProperties": false
+    },
+    "trees": {
+      "type": "object",
+      "properties": {
+        "perTreeCell": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "heightMetres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "clearanceMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "perTreeCell",
+        "heightMetres",
+        "clearanceMetres"
+      ],
+      "additionalProperties": false
+    },
+    "takenGridCellMetres": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Size of the squares used to track which land is already used."
+    },
+    "roadWidthMeasurement": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "sampleEveryMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "lookSidewaysUpToMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "minimumSamples": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "percentile": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Which of the measured gaps to trust. Low, because gaps from missing houses only make roads look wider."
+        },
+        "widthMetres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "sampleEveryMetres",
+        "lookSidewaysUpToMetres",
+        "minimumSamples",
+        "percentile",
+        "widthMetres"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "roadTypes",
+    "shopChanceByRoadKind",
+    "clearedRoads",
+    "gapBetweenRoadAndHouseMetres",
+    "canalBankClearanceMetres",
+    "waterwayWidthsMetres",
+    "areaTags",
+    "plots",
+    "buildings",
+    "poles",
+    "pedestrianRoadKinds",
+    "drivableRoadKinds",
+    "roadClearance",
+    "parkedVehicles",
+    "roadDetails",
+    "landCover",
+    "trees",
+    "takenGridCellMetres",
+    "roadWidthMeasurement"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "types": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "names": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each person of this type gets one of these, picked by the seed."
+          },
+          "looks": {
+            "type": "object",
+            "properties": {
+              "bodyTypes": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "skinColours": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A colour name from data/config/palettes.json."
+                }
+              },
+              "hairStyles": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "hairColours": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A colour name from data/config/palettes.json."
+                }
+              },
+              "shirtColours": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A colour name from data/config/palettes.json."
+                }
+              },
+              "trouserColours": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A colour name from data/config/palettes.json."
+                }
+              }
+            },
+            "required": [
+              "bodyTypes",
+              "skinColours",
+              "hairStyles",
+              "hairColours",
+              "shirtColours",
+              "trouserColours"
+            ],
+            "additionalProperties": false,
+            "description": "Each person gets one of each, picked by the seed."
+          },
+          "walkMetresPerSecond": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "additionalProperties": false
+          },
+          "pauseSeconds": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "additionalProperties": false,
+            "description": "How long they stop when they stop."
+          },
+          "pauseChance": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Chance of stopping at each point they reach."
+          },
+          "smallTalk": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What they say when the player talks to them. People in the colony speak Hindi (written in Roman letters)."
+          },
+          "note": {
+            "description": "Why this value is what it is. Not used by the game.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "names",
+          "looks",
+          "walkMetresPerSecond",
+          "pauseSeconds",
+          "pauseChance",
+          "smallTalk"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "types"
+  ],
+  "additionalProperties": false
+}

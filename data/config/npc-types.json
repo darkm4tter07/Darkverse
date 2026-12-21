@@ -1,0 +1,152 @@
+{
+  "$schema": "./schemas/npc-types.schema.json",
+  "note": "The kinds of people walking the galis (PRD 4.7). Each person gets a name and looks picked from these lists by the seed in npc-spawns.json. All fictional. Refresh the game to see changes.",
+  "types": {
+    "aunty": {
+      "label": "Aunty",
+      "names": ["Gupta aunty", "Verma aunty", "Malhotra aunty", "Bansal aunty", "Chauhan aunty", "Saxena aunty", "Tiwari aunty", "Arora aunty"],
+      "looks": {
+        "bodyTypes": ["medium", "broad", "short"],
+        "skinColours": ["skin-light", "skin-wheat", "skin-medium", "skin-brown"],
+        "hairStyles": ["long"],
+        "hairColours": ["hair-black", "hair-dark-brown", "hair-henna"],
+        "shirtColours": ["kurta-pink", "kurta-orange", "kurta-purple", "shirt-yellow", "shirt-green", "shirt-maroon"],
+        "trouserColours": ["salwar-cream", "trouser-black", "kurta-pink"]
+      },
+      "walkMetresPerSecond": { "min": 0.9, "max": 1.2 },
+      "pauseSeconds": { "min": 3, "max": 12 },
+      "pauseChance": 0.35,
+      "smallTalk": [
+        "Arre beta, khana kha liya?",
+        "Aaj paani kab aayega, pata hai?",
+        "Tumhari mummy kaisi hain?",
+        "Sabzi kitni mehngi ho gayi hai aajkal!",
+        "Shaam ko kitty party hai, aana zaroor."
+      ]
+    },
+    "uncle": {
+      "label": "Uncle",
+      "names": ["Agarwal ji", "Khanna ji", "Yadav ji", "Mishra ji", "Rawat ji", "Kapoor ji", "Singh sahab", "Pandey ji"],
+      "looks": {
+        "bodyTypes": ["medium", "broad"],
+        "skinColours": ["skin-wheat", "skin-medium", "skin-brown", "skin-dark"],
+        "hairStyles": ["short", "none", "cap"],
+        "hairColours": ["hair-black", "hair-grey", "hair-henna"],
+        "shirtColours": ["shirt-white", "shirt-sky-blue", "shirt-black", "shirt-green"],
+        "trouserColours": ["trouser-khaki", "trouser-grey", "trouser-black"]
+      },
+      "walkMetresPerSecond": { "min": 1.0, "max": 1.3 },
+      "pauseSeconds": { "min": 4, "max": 15 },
+      "pauseChance": 0.4,
+      "smallTalk": [
+        "Beta, padhai kaisi chal rahi hai?",
+        "Humare zamaane mein yahan sab khet the.",
+        "Ye bijli waale kab theek karenge transformer?",
+        "Cricket score kya hua?",
+        "Gaadi dhang se chalaya karo, gali hai ye!"
+      ]
+    },
+    "kid": {
+      "label": "Bachcha",
+      "names": ["Chintu", "Bunty", "Pinky", "Golu", "Monu", "Tinku", "Guddu", "Sweety"],
+      "looks": {
+        "bodyTypes": ["child"],
+        "skinColours": ["skin-light", "skin-wheat", "skin-medium", "skin-brown", "skin-dark"],
+        "hairStyles": ["short", "long"],
+        "hairColours": ["hair-black", "hair-dark-brown"],
+        "shirtColours": ["shirt-red", "shirt-yellow", "shirt-sky-blue", "shirt-green", "shirt-white"],
+        "trouserColours": ["trouser-jeans", "trouser-black", "trouser-khaki"]
+      },
+      "walkMetresPerSecond": { "min": 1.3, "max": 2.2 },
+      "pauseSeconds": { "min": 1, "max": 5 },
+      "pauseChance": 0.25,
+      "smallTalk": [
+        "Bhaiya, cricket khelogey? Ek player kam hai!",
+        "Ball us chhat pe chali gayi, nikaal do na!",
+        "Mummy ne bulaya hai, main jaa raha hoon!",
+        "Aapke paas toffee hai?"
+      ]
+    },
+    "college-student": {
+      "label": "Student",
+      "names": ["Rohit", "Neha", "Aman", "Priya", "Karan", "Simran"],
+      "looks": {
+        "bodyTypes": ["slim", "medium"],
+        "skinColours": ["skin-light", "skin-wheat", "skin-medium", "skin-brown"],
+        "hairStyles": ["short", "long", "cap"],
+        "hairColours": ["hair-black", "hair-dark-brown"],
+        "shirtColours": ["shirt-black", "shirt-maroon", "shirt-sky-blue", "shirt-white"],
+        "trouserColours": ["trouser-jeans", "trouser-black"]
+      },
+      "walkMetresPerSecond": { "min": 1.2, "max": 1.6 },
+      "pauseSeconds": { "min": 2, "max": 8 },
+      "pauseChance": 0.25,
+      "smallTalk": [
+        "Bhai, metro station kitni door hai yahan se?",
+        "Kal exam hai, kuch nahi padha.",
+        "Yahan pe acchi chai kahan milti hai?",
+        "Net bahut slow chal raha hai aaj."
+      ]
+    },
+    "delivery-rider": {
+      "label": "Delivery wala",
+      "names": ["Deepak", "Sonu", "Ravi", "Imran"],
+      "looks": {
+        "bodyTypes": ["slim", "medium"],
+        "skinColours": ["skin-wheat", "skin-medium", "skin-brown", "skin-dark"],
+        "hairStyles": ["cap", "short"],
+        "hairColours": ["hair-black"],
+        "shirtColours": ["shirt-red", "shirt-yellow", "shirt-black"],
+        "trouserColours": ["trouser-jeans", "trouser-black"]
+      },
+      "walkMetresPerSecond": { "min": 1.5, "max": 2.0 },
+      "pauseSeconds": { "min": 2, "max": 6 },
+      "pauseChance": 0.3,
+      "smallTalk": [
+        "Bhaiya, Gali number 17 kidhar hai?",
+        "Customer phone nahi utha raha, kya karun!",
+        "Order late ho gaya toh rating gayi."
+      ]
+    },
+    "dadi": {
+      "label": "Dadi",
+      "names": ["Kamla dadi", "Shanti dadi", "Savitri dadi", "Laxmi dadi"],
+      "looks": {
+        "bodyTypes": ["short", "medium"],
+        "skinColours": ["skin-wheat", "skin-medium", "skin-brown"],
+        "hairStyles": ["long"],
+        "hairColours": ["hair-grey"],
+        "shirtColours": ["shirt-white", "kurta-purple", "salwar-cream"],
+        "trouserColours": ["salwar-cream", "shirt-white"]
+      },
+      "walkMetresPerSecond": { "min": 0.6, "max": 0.85 },
+      "pauseSeconds": { "min": 6, "max": 20 },
+      "pauseChance": 0.5,
+      "smallTalk": [
+        "Jeete raho beta.",
+        "Mandir jaa rahi hoon, aaj Mangalwar hai.",
+        "Tum kiske ghar se ho? Pehchana nahi."
+      ]
+    },
+    "dada": {
+      "label": "Dada",
+      "names": ["Ramprasad dada", "Hari dada", "Mohan dada", "Kishan dada"],
+      "looks": {
+        "bodyTypes": ["slim", "short"],
+        "skinColours": ["skin-wheat", "skin-medium", "skin-brown", "skin-dark"],
+        "hairStyles": ["none", "short", "cap"],
+        "hairColours": ["hair-grey"],
+        "shirtColours": ["shirt-white", "salwar-cream"],
+        "trouserColours": ["salwar-cream", "trouser-khaki", "trouser-grey"]
+      },
+      "walkMetresPerSecond": { "min": 0.6, "max": 0.9 },
+      "pauseSeconds": { "min": 6, "max": 20 },
+      "pauseChance": 0.5,
+      "smallTalk": [
+        "Akhbaar aaya kya aaj?",
+        "Park mein chalo, thodi dhoop sek lein.",
+        "Aajkal ke bachche mobile se nazar hi nahi hataate."
+      ]
+    }
+  }
+}

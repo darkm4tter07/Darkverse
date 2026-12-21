@@ -1,0 +1,215 @@
+{
+  "$schema": "./schemas/generation-rules.schema.json",
+  "note": "How the map builder turns OSM, satellite and land cover data into the world. Change these, then run npm run map:build.",
+
+  "roadTypes": {
+    "motorway": { "kind": "main", "widthMetres": 12, "housesAlongside": false },
+    "motorway_link": { "kind": "main", "widthMetres": 7, "housesAlongside": false },
+    "trunk": { "kind": "main", "widthMetres": 12, "housesAlongside": false },
+    "trunk_link": { "kind": "main", "widthMetres": 7, "housesAlongside": false },
+    "primary": { "kind": "main", "widthMetres": 10, "housesAlongside": false },
+    "primary_link": { "kind": "main", "widthMetres": 7, "housesAlongside": false },
+    "secondary": { "kind": "main", "widthMetres": 9, "housesAlongside": false, "note": "Main roads here have canal banks, flyovers or walls beside them, not house fronts" },
+    "secondary_link": { "kind": "main", "widthMetres": 6, "housesAlongside": false },
+    "tertiary": { "kind": "local", "widthMetres": 7, "housesAlongside": true },
+    "tertiary_link": { "kind": "local", "widthMetres": 6, "housesAlongside": false },
+    "unclassified": { "kind": "local", "widthMetres": 5, "housesAlongside": true },
+    "residential": { "kind": "gali", "widthMetres": 4.5, "housesAlongside": true, "note": "Guess. Measured widths (data/reality/measured-road-widths.json) replace it where the satellite outlines allow" },
+    "living_street": { "kind": "gali", "widthMetres": 3.5, "housesAlongside": true },
+    "service": { "kind": "gali", "widthMetres": 3.5, "housesAlongside": true },
+    "track": { "kind": "gali", "widthMetres": 3, "housesAlongside": false },
+    "pedestrian": { "kind": "footpath", "widthMetres": 3, "housesAlongside": false },
+    "footway": { "kind": "footpath", "widthMetres": 2, "housesAlongside": false },
+    "path": { "kind": "footpath", "widthMetres": 1.5, "housesAlongside": false },
+    "steps": { "kind": "footpath", "widthMetres": 2, "housesAlongside": false }
+  },
+
+  "shopChanceByRoadKind": { "main": 0.4, "local": 0.4, "gali": 0.08, "footpath": 0.4 },
+
+  "clearedRoads": {
+    "note": "For roads marked clearBuildingsStandingOnRoad in data/reality/roads.json. Was 0.1, which left 3 slivers (4-8% of a footprint) on the 3rd 60 Feet Road; Vikas asked to drop those too (20 Dec 2026), so 0.03",
+    "dropWhenShareOnRoadAtLeast": 0.03
+  },
+  "gapBetweenRoadAndHouseMetres": 0.3,
+  "canalBankClearanceMetres": 12,
+  "waterwayWidthsMetres": { "canal": 10, "river": 10, "drain": 3 },
+
+  "areaTags": [
+    { "tag": "leisure", "value": "park", "kind": "park" },
+    { "tag": "leisure", "value": "garden", "kind": "park" },
+    { "tag": "leisure", "value": "playground", "kind": "park" },
+    { "tag": "natural", "value": "water", "kind": "water" },
+    { "tag": "natural", "value": "wetland", "kind": "wetland" }
+  ],
+
+  "plots": {
+    "note": "From npm run map:survey on the focus area, 20 Dec 2026 (data/reality/area-survey.json): frontage and depth ranges are the middle half (25th–75th percentile) of 730 satellite-traced houses; the shortest values are their 10th percentiles",
+    "frontageMetres": { "min": 4.3, "max": 8.4 },
+    "shortestFrontageMetres": 3.4,
+    "minDepthMetres": 5.4,
+    "maxDepthMetres": { "min": 7.2, "max": 12.4 },
+    "maxOverlapSquareMetres": 0.05
+  },
+
+  "buildings": {
+    "floors": [
+      { "value": 1, "weight": 0.5 },
+      { "value": 2, "weight": 1.5 },
+      { "value": 3, "weight": 3.5 },
+      { "value": 4, "weight": 3.5 },
+      { "value": 5, "weight": 1 }
+    ],
+    "wallColours": [
+      { "value": "bare-concrete", "weight": 4, "finish": "plaster" },
+      { "value": "exposed-brick", "weight": 2, "finish": "brick", "note": "Drawn with real brick and mortar; the colour is used for the parapet and stair room" },
+      { "value": "cream-plaster", "weight": 3, "finish": "plaster" },
+      { "value": "off-white-plaster", "weight": 2, "finish": "plaster" },
+      { "value": "pink-plaster", "weight": 1.5, "finish": "plaster" },
+      { "value": "yellow-plaster", "weight": 1.5, "finish": "plaster" },
+      { "value": "light-blue-plaster", "weight": 1, "finish": "plaster" },
+      { "value": "mint-plaster", "weight": 1, "finish": "plaster" },
+      { "value": "terracotta-plaster", "weight": 1, "finish": "plaster" },
+      { "value": "pink-tile", "weight": 1, "finish": "tiles", "note": "Tile-clad fronts, seen on the market road" },
+      { "value": "white-tile", "weight": 0.7, "finish": "tiles" }
+    ],
+    "roofColours": [
+      { "value": "roof-concrete", "weight": 1 },
+      { "value": "roof-concrete-dark", "weight": 1 },
+      { "value": "roof-concrete-light", "weight": 1 },
+      { "value": "roof-concrete-weathered", "weight": 1 },
+      { "value": "roof-concrete-pale", "weight": 1 }
+    ],
+    "waterTanks": {
+      "shareOfRoofs": 0.6,
+      "colours": [
+        { "value": "black-plastic-tank", "weight": 3 },
+        { "value": "white-plastic-tank", "weight": 1 },
+        { "value": "blue-plastic-tank", "weight": 0.5 }
+      ]
+    },
+    "frontWallReachMetres": 6,
+    "stairRoom": { "share": 0.6, "minRoofAreaSquareMetres": 30, "note": "The small room over the staircase (mumty) on most roofs; small roofs have no space for one" },
+    "balconies": { "share": 0.55, "laundryShare": 0.4, "minFrontageMetres": 2.5, "note": "Balconies on every upper floor of the road-facing wall; laundry on some of them" }
+  },
+
+  "poles": {
+    "note": "Concrete electric poles along one side of each gali, with cables from pole to pole and down to the houses. The DSSDI colony maps show 11 kV lines along nearly every gali here",
+    "onRoadKinds": ["local", "gali"],
+    "minRoadWidthMetres": 3,
+    "insetFromRoadEdgeMetres": 0.4,
+    "spacingMetres": { "min": 25, "max": 35 },
+    "heightMetres": { "min": 7, "max": 9 },
+    "cablesBetweenPoles": { "min": 2, "max": 5 },
+    "houseConnectionsPerPole": { "min": 1, "max": 4 },
+    "houseConnectionReachMetres": 14
+  },
+
+  "pedestrianRoadKinds": ["gali", "local", "footpath"],
+  "drivableRoadKinds": ["main", "local", "gali"],
+  "roadClearance": {
+    "note": "The map builder measures, every checkEveryMetres along each stretch of road, how far the nearest building wall really is from the middle. Traffic only drives where that gap is wide enough (traffic.json → fleet → minRoadHalfWidthMetres)",
+    "checkEveryMetres": 1
+  },
+
+  "parkedVehicles": {
+    "note": "Bikes, scooters and cars parked along the edges, as seen on the market road (Street View, Apr 2022). Narrow galis only fit two-wheelers",
+    "byRoadKind": {
+      "main": null,
+      "local": {
+        "gapMetres": { "min": 4, "max": 12 },
+        "types": [
+          { "value": "car", "weight": 3 },
+          { "value": "scooter", "weight": 3 },
+          { "value": "motorbike", "weight": 2 },
+          { "value": "e-rickshaw", "weight": 1.5 },
+          { "value": "auto-rickshaw", "weight": 1 },
+          { "value": "handcart", "weight": 0.7 }
+        ]
+      },
+      "gali": {
+        "gapMetres": { "min": 8, "max": 20 },
+        "types": [
+          { "value": "scooter", "weight": 3 },
+          { "value": "motorbike", "weight": 2 },
+          { "value": "car", "weight": 0.7 },
+          { "value": "handcart", "weight": 0.5 }
+        ]
+      },
+      "footpath": null
+    },
+    "twoWheelersOnlyBelowRoadWidthMetres": 4.5,
+    "keepClearOfRoadEndsMetres": 6,
+    "insetFromRoadEdgeMetres": 0.15,
+    "keepClearOfPolesMetres": 1.5,
+    "headingWobbleDegrees": 6,
+    "colours": [
+      { "value": "car-white", "weight": 4 },
+      { "value": "car-silver", "weight": 3 },
+      { "value": "car-red", "weight": 1.5 },
+      { "value": "car-blue", "weight": 1 },
+      { "value": "car-black", "weight": 1.5 }
+    ]
+  },
+
+  "roadDetails": {
+    "note": "Where the map builder puts speed breakers, sewer covers, potholes and side drains. How they look is in street-styles.json → roadDetails. null = none on that kind of road. After changing anything here run npm run map:build",
+    "keepClearOfOtherRoadsMetres": 1.5,
+    "speedBreakers": {
+      "note": "gapMetres is the distance between two breakers on the same road; short galis often end before the first one. paintedShare is still written into the map files but no longer drawn: every breaker is bare now (street-styles.json → roadDetails.speedBreakers)",
+      "byRoadKind": {
+        "main": { "gapMetres": { "min": 110, "max": 220 }, "paintedShare": 0.8 },
+        "local": { "gapMetres": { "min": 60, "max": 130 }, "paintedShare": 0.45 },
+        "gali": { "gapMetres": { "min": 45, "max": 120 }, "paintedShare": 0.12 },
+        "footpath": null
+      },
+      "minRoadWidthMetres": 2.5,
+      "keepClearOfRoadEndsMetres": 8
+    },
+    "manholes": {
+      "note": "Sewer lines run under the road, with a cover every few dozen metres, never neatly in the middle",
+      "byRoadKind": {
+        "main": { "gapMetres": { "min": 30, "max": 55 } },
+        "local": { "gapMetres": { "min": 25, "max": 45 } },
+        "gali": { "gapMetres": { "min": 22, "max": 45 } },
+        "footpath": null
+      },
+      "sidewaysShareOfHalfWidth": 0.45,
+      "keepClearOfRoadEndsMetres": 3
+    },
+    "potholes": {
+      "byRoadKind": {
+        "main": { "gapMetres": { "min": 35, "max": 90 } },
+        "local": { "gapMetres": { "min": 18, "max": 50 } },
+        "gali": { "gapMetres": { "min": 25, "max": 70 } },
+        "footpath": null
+      },
+      "lengthMetres": { "min": 0.6, "max": 1.8 },
+      "widthMetres": { "min": 0.4, "max": 1.1 },
+      "sidewaysShareOfHalfWidth": 0.7,
+      "keepClearOfRoadEndsMetres": 3
+    },
+    "drains": {
+      "note": "Side drains run along the edge of galis and the market road, on one side of a narrow road and both sides of a wide one. They are cut where another road joins. Stretches in front of doors and shops are covered with slabs; coveredShare is how much of the length that is",
+      "onRoadKinds": ["gali", "local"],
+      "minRoadWidthMetres": 3,
+      "bothSidesFromRoadWidthMetres": 6,
+      "centreInsetFromRoadEdgeMetres": 0.32,
+      "pieceLengthMetres": 3,
+      "coveredShare": 0.5,
+      "piecesPerStretch": { "min": 1, "max": 4 }
+    }
+  },
+
+  "landCover": { "builtUpClass": 50, "treesClass": 10, "note": "ESA WorldCover class codes" },
+  "trees": { "perTreeCell": 2, "heightMetres": { "min": 5, "max": 11 }, "clearanceMetres": 2, "note": "One land cover cell is about 9 m × 10 m here" },
+  "takenGridCellMetres": 0.5,
+
+  "roadWidthMeasurement": {
+    "note": "Used by npm run map:survey: the width of a road is the gap between building fronts on its two sides, as traced from satellite images. Tested 20 Dec 2026: a 9 m reach measures the market road at 10.3 and 12.0 m (Street View says about 11 m); 15 m made galis too wide by reaching past houses the tracing missed, 7 m couldn't see across the market road. The satellite outlines are only accurate to 1-2 m, so widths under 3 m are treated as measuring errors",
+    "sampleEveryMetres": 8,
+    "lookSidewaysUpToMetres": 9,
+    "minimumSamples": 3,
+    "percentile": 0.3,
+    "widthMetres": { "min": 3, "max": 14 }
+  }
+}

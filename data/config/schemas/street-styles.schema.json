@@ -1,0 +1,1541 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "roadColours": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "main",
+          "local",
+          "gali",
+          "footpath"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "description": "A colour name from data/config/palettes.json."
+      },
+      "required": [
+        "main",
+        "local",
+        "gali",
+        "footpath"
+      ]
+    },
+    "areaColours": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "park",
+          "water",
+          "wetland"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "description": "A colour name from data/config/palettes.json."
+      },
+      "required": [
+        "park",
+        "water",
+        "wetland"
+      ]
+    },
+    "groundColour": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A colour name from data/config/palettes.json."
+    },
+    "groundSizeTimesMap": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "surfaceHeightsMetres": {
+      "type": "object",
+      "properties": {
+        "park": {
+          "type": "number",
+          "minimum": 0
+        },
+        "water": {
+          "type": "number",
+          "minimum": 0
+        },
+        "road": {
+          "type": "number",
+          "minimum": 0
+        },
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "park",
+        "water",
+        "road"
+      ],
+      "additionalProperties": false
+    },
+    "roundJointSides": {
+      "type": "integer",
+      "minimum": 3,
+      "maximum": 9007199254740991
+    },
+    "roadSurface": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "tileMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The wear picture covers a square of road this big, then repeats."
+        },
+        "texturePixels": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 2048
+        },
+        "drawOrder": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "main",
+              "local",
+              "gali",
+              "footpath"
+            ]
+          }
+        },
+        "drawOrderNote": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "shoulder": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "colour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "heightMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "extraWidthMetres": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "main",
+                  "local",
+                  "gali",
+                  "footpath"
+                ]
+              },
+              "additionalProperties": {
+                "type": "number",
+                "minimum": 0
+              },
+              "required": [
+                "main",
+                "local",
+                "gali",
+                "footpath"
+              ]
+            }
+          },
+          "required": [
+            "colour",
+            "heightMetres",
+            "extraWidthMetres"
+          ],
+          "additionalProperties": false
+        },
+        "wear": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "enum": [
+              "main",
+              "local",
+              "gali",
+              "footpath",
+              "ground"
+            ]
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              },
+              "baseBrightness": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "1 = the clean parts show the road colour exactly; lower darkens the whole surface so light specks can stand out."
+              },
+              "grain": {
+                "type": "object",
+                "properties": {
+                  "perSquareMetre": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "sizeMetres": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number"
+                      },
+                      "max": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "strength": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "A share from 0 (never) to 1 (always)."
+                  }
+                },
+                "required": [
+                  "perSquareMetre",
+                  "sizeMetres",
+                  "strength"
+                ],
+                "additionalProperties": false,
+                "description": "Small light and dark specks: the stones in tar, the roughness of cement."
+              },
+              "stains": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "radiusMetres": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number"
+                      },
+                      "max": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "strength": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "A share from 0 (never) to 1 (always)."
+                  },
+                  "colour": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A colour name from data/config/palettes.json."
+                  }
+                },
+                "required": [
+                  "count",
+                  "radiusMetres",
+                  "strength",
+                  "colour"
+                ],
+                "additionalProperties": false
+              },
+              "dustDrifts": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "radiusMetres": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number"
+                      },
+                      "max": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "strength": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "A share from 0 (never) to 1 (always)."
+                  },
+                  "colour": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A colour name from data/config/palettes.json."
+                  }
+                },
+                "required": [
+                  "count",
+                  "radiusMetres",
+                  "strength",
+                  "colour"
+                ],
+                "additionalProperties": false
+              },
+              "repairPatches": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "sizeMetres": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number"
+                      },
+                      "max": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "darkness": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "A share from 0 (never) to 1 (always)."
+                  }
+                },
+                "required": [
+                  "count",
+                  "sizeMetres",
+                  "darkness"
+                ],
+                "additionalProperties": false,
+                "description": "Darker rectangles where the road was dug up and filled again."
+              },
+              "cracks": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "lengthMetres": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number"
+                      },
+                      "max": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "widthMetres": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "darkness": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "A share from 0 (never) to 1 (always)."
+                  }
+                },
+                "required": [
+                  "count",
+                  "lengthMetres",
+                  "widthMetres",
+                  "darkness"
+                ],
+                "additionalProperties": false
+              },
+              "slabJoints": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "everyMetres": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "widthMetres": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "darkness": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "A share from 0 (never) to 1 (always)."
+                      }
+                    },
+                    "required": [
+                      "everyMetres",
+                      "widthMetres",
+                      "darkness"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Lines across the road where one poured slab ends and the next starts. null = none."
+              },
+              "centreLine": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "dashMetres": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "gapMetres": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "widthMetres": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "colour": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "A colour name from data/config/palettes.json."
+                      },
+                      "opacity": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "A share from 0 (never) to 1 (always)."
+                      }
+                    },
+                    "required": [
+                      "dashMetres",
+                      "gapMetres",
+                      "widthMetres",
+                      "colour",
+                      "opacity"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "bumpScale": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "baseBrightness",
+              "grain",
+              "stains",
+              "dustDrifts",
+              "repairPatches",
+              "cracks",
+              "slabJoints",
+              "centreLine",
+              "bumpScale"
+            ],
+            "additionalProperties": false
+          },
+          "required": [
+            "main",
+            "local",
+            "gali",
+            "footpath",
+            "ground"
+          ]
+        }
+      },
+      "required": [
+        "tileMetres",
+        "texturePixels",
+        "drawOrder",
+        "shoulder",
+        "wear"
+      ],
+      "additionalProperties": false
+    },
+    "roadDetails": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "speedBreakers": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "depthAlongRoadMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "roundSides": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 9007199254740991
+            },
+            "pieceMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "About how long, across the road, each piece of the hump is."
+            },
+            "keepClearOfRoadEdgeMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "colours": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "description": "Each piece takes one of these."
+            },
+            "wear": {
+              "type": "object",
+              "properties": {
+                "heightShare": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number"
+                    },
+                    "max": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "max"
+                  ],
+                  "additionalProperties": false,
+                  "description": "A piece is this share of heightMetres tall: 1 = as built, lower = worn down."
+                },
+                "missingMiddlePieceShare": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "How many pieces away from the ends have broken off."
+                },
+                "missingEndPieceShare": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "How many of the pieces at the two ends have broken off."
+                }
+              },
+              "required": [
+                "heightShare",
+                "missingMiddlePieceShare",
+                "missingEndPieceShare"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "depthAlongRoadMetres",
+            "heightMetres",
+            "roundSides",
+            "pieceMetres",
+            "keepClearOfRoadEdgeMetres",
+            "colours",
+            "wear"
+          ],
+          "additionalProperties": false
+        },
+        "manholes": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "coverRadiusMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "coverHeightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "coverColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "coverSides": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 9007199254740991
+            },
+            "frameSizeMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "frameHeightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "frameColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            }
+          },
+          "required": [
+            "coverRadiusMetres",
+            "coverHeightMetres",
+            "coverColour",
+            "coverSides",
+            "frameSizeMetres",
+            "frameHeightMetres",
+            "frameColour"
+          ],
+          "additionalProperties": false
+        },
+        "potholes": {
+          "type": "object",
+          "properties": {
+            "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "colour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "sides": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "heightMetres",
+            "colour",
+            "sides"
+          ],
+          "additionalProperties": false
+        },
+        "drains": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "channelWidthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "channelHeightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "channelColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "edgeWidthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "edgeHeightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "edgeColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "slabLengthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "slabGapMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "slabHeightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "slabColours": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              }
+            }
+          },
+          "required": [
+            "channelWidthMetres",
+            "channelHeightMetres",
+            "channelColour",
+            "edgeWidthMetres",
+            "edgeHeightMetres",
+            "edgeColour",
+            "slabLengthMetres",
+            "slabGapMetres",
+            "slabHeightMetres",
+            "slabColours"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "speedBreakers",
+        "manholes",
+        "potholes",
+        "drains"
+      ],
+      "additionalProperties": false
+    },
+    "trees": {
+      "type": "object",
+      "properties": {
+        "trunkColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "canopyColours": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A colour name from data/config/palettes.json."
+          }
+        },
+        "trunkShareOfHeight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "trunkRadiusMetres": {
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "bottom": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "top",
+            "bottom"
+          ],
+          "additionalProperties": false
+        },
+        "canopyRadiusShareOfHeight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "canopyFlattening": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "canopyDetail": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "trunkSides": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "trunkColour",
+        "canopyColours",
+        "trunkShareOfHeight",
+        "trunkRadiusMetres",
+        "canopyRadiusShareOfHeight",
+        "canopyFlattening",
+        "canopyDetail",
+        "trunkSides"
+      ],
+      "additionalProperties": false
+    },
+    "poles": {
+      "type": "object",
+      "properties": {
+        "radiusMetres": {
+          "type": "object",
+          "properties": {
+            "top": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "bottom": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "top",
+            "bottom"
+          ],
+          "additionalProperties": false
+        },
+        "sides": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 9007199254740991
+        },
+        "colour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        }
+      },
+      "required": [
+        "radiusMetres",
+        "sides",
+        "colour"
+      ],
+      "additionalProperties": false
+    },
+    "streetLamps": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "onEveryNthPole": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "heightShareOfPole": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "head": {
+          "type": "object",
+          "properties": {
+            "widthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "sides": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "widthMetres",
+            "heightMetres",
+            "sides"
+          ],
+          "additionalProperties": false
+        },
+        "headColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "lightColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "pool": {
+          "type": "object",
+          "properties": {
+            "radiusMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "brightestShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "How strong the light on the ground is right under the lamp; it fades to nothing at radiusMetres."
+            },
+            "heightMetres": {
+              "type": "number",
+              "minimum": 0,
+              "description": "How far above the ground the patch of light is drawn: just over the road, so the road does not hide it."
+            },
+            "fadeNote": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "fade": {
+              "minItems": 2,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "at": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "A share from 0 (never) to 1 (always)."
+                  },
+                  "strength": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "A share from 0 (never) to 1 (always)."
+                  }
+                },
+                "required": [
+                  "at",
+                  "strength"
+                ],
+                "additionalProperties": false
+              },
+              "description": "How the light dies away from under the lamp (at 0) to the edge of the patch (at 1)."
+            }
+          },
+          "required": [
+            "radiusMetres",
+            "brightestShare",
+            "heightMetres",
+            "fade"
+          ],
+          "additionalProperties": false
+        },
+        "comeOnBelowSunDegrees": {
+          "type": "number"
+        },
+        "fullyOnBelowSunDegrees": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "onEveryNthPole",
+        "heightShareOfPole",
+        "head",
+        "headColour",
+        "lightColour",
+        "pool",
+        "comeOnBelowSunDegrees",
+        "fullyOnBelowSunDegrees"
+      ],
+      "additionalProperties": false
+    },
+    "headlights": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "onKinds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Kinds of vehicle (street-styles.json → vehicles → kind) that have lights."
+        },
+        "oneLampKinds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Kinds with one lamp in the middle; the others have a pair."
+        },
+        "lampHeightMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pairApartShareOfWidth": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How far apart a pair of lamps is, as a share of the vehicle’s width."
+        },
+        "headColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "headGlowMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "tailColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "tailGlowMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "beam": {
+          "type": "object",
+          "properties": {
+            "lengthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "widthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "brightestShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "heightMetres": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "lengthMetres",
+            "widthMetres",
+            "brightestShare",
+            "heightMetres"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "onKinds",
+        "oneLampKinds",
+        "lampHeightMetres",
+        "pairApartShareOfWidth",
+        "headColour",
+        "headGlowMetres",
+        "tailColour",
+        "tailGlowMetres",
+        "beam"
+      ],
+      "additionalProperties": false
+    },
+    "wires": {
+      "type": "object",
+      "properties": {
+        "colour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "sagShareOfSpan": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How far a cable droops in the middle, as a share of the distance it spans."
+        },
+        "pointsPerSpan": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 9007199254740991
+        },
+        "cableSpacingMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "colour",
+        "sagShareOfSpan",
+        "pointsPerSpan",
+        "cableSpacingMetres"
+      ],
+      "additionalProperties": false
+    },
+    "vehicleDrawing": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "roundSides": {
+          "type": "integer",
+          "minimum": 6,
+          "maximum": 9007199254740991
+        },
+        "roundSidesNote": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "wheelSpokes": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "bars": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "colour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "lengthShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "thicknessMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "standsProudMetres": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "bars",
+            "colour",
+            "lengthShare",
+            "thicknessMetres",
+            "standsProudMetres"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "roundSides",
+        "wheelSpokes"
+      ],
+      "additionalProperties": false
+    },
+    "vehicleBodies": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "description": "Why this value is what it is. Not used by the game.",
+            "type": "string"
+          },
+          "drawnAt": {
+            "type": "object",
+            "properties": {
+              "lengthMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "widthMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "heightMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "lengthMetres",
+              "widthMetres",
+              "heightMetres"
+            ],
+            "additionalProperties": false,
+            "description": "The size the parts below were drawn at. A model that uses this body is stretched from here to its own size."
+          },
+          "parts": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "size": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "offset": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "colour": {
+                  "type": "string",
+                  "description": "A palette colour name, or \"body\" for the vehicle’s own randomly picked colour."
+                },
+                "shape": {
+                  "description": "box (default); wheel = a disc with its axle across the vehicle; tube = a cylinder lying along it.",
+                  "type": "string",
+                  "enum": [
+                    "box",
+                    "wheel",
+                    "tube"
+                  ]
+                },
+                "topInset": {
+                  "description": "Boxes only: how far the top face is pulled in at the [front, rear, each side]. Makes slopes such as a windscreen or a bonnet.",
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "tiltDegrees": {
+                  "description": "Leans the part: positive = its top goes towards the rear.",
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                }
+              },
+              "required": [
+                "size",
+                "offset",
+                "colour"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "drawnAt",
+          "parts"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "vehicles": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "description": "Why this value is what it is. Not used by the game.",
+            "type": "string"
+          },
+          "name": {
+            "description": "What this model is called on screen. Left out = the name of its kind in driving.json.",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The group it belongs to: a key of driving.json → vehicles, and what generation-rules.json → parkedVehicles asks for."
+          },
+          "commonness": {
+            "description": "How often this model is picked among its kind when parking. Left out = 1.",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "lengthMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "widthMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "heightMetres": {
+            "description": "Needed with body: how tall to stretch it.",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "twoWheeler": {
+            "type": "boolean"
+          },
+          "body": {
+            "description": "A key of vehicleBodies to borrow the shape from.",
+            "type": "string"
+          },
+          "parts": {
+            "description": "The vehicle’s own shape, when it doesn’t borrow a body.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "size": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "offset": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "colour": {
+                  "type": "string",
+                  "description": "A palette colour name, or \"body\" for the vehicle’s own randomly picked colour."
+                },
+                "shape": {
+                  "description": "box (default); wheel = a disc with its axle across the vehicle; tube = a cylinder lying along it.",
+                  "type": "string",
+                  "enum": [
+                    "box",
+                    "wheel",
+                    "tube"
+                  ]
+                },
+                "topInset": {
+                  "description": "Boxes only: how far the top face is pulled in at the [front, rear, each side]. Makes slopes such as a windscreen or a bonnet.",
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "tiltDegrees": {
+                  "description": "Leans the part: positive = its top goes towards the rear.",
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                }
+              },
+              "required": [
+                "size",
+                "offset",
+                "colour"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "colours": {
+            "description": "Paint colours this model comes in. Left out = the colours in generation-rules.json → parkedVehicles.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A colour name from data/config/palettes.json."
+                },
+                "weight": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "note": {
+                  "description": "Why this value is what it is. Not used by the game.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "weight"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "lengthMetres",
+          "widthMetres",
+          "twoWheeler"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "roadColours",
+    "areaColours",
+    "groundColour",
+    "groundSizeTimesMap",
+    "surfaceHeightsMetres",
+    "roundJointSides",
+    "roadSurface",
+    "roadDetails",
+    "trees",
+    "poles",
+    "streetLamps",
+    "headlights",
+    "wires",
+    "vehicleDrawing",
+    "vehicleBodies",
+    "vehicles"
+  ],
+  "additionalProperties": false
+}

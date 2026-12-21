@@ -1,0 +1,522 @@
+{
+ "$schema": "./schemas/measured-road-widths.schema.json",
+ "note": "Written by npm run map:survey; do not edit by hand. To correct a road, add it to roads.json instead, which wins over this file.",
+ "measuredAt": "2026-12-20T08:02:14.678Z",
+ "roads": [
+  {
+   "osmWayId": 188600085,
+   "widthMetres": 12.1,
+   "samples": 3
+  },
+  {
+   "osmWayId": 188600210,
+   "widthMetres": 7.7,
+   "samples": 5
+  },
+  {
+   "osmWayId": 188600252,
+   "widthMetres": 8.5,
+   "samples": 8
+  },
+  {
+   "osmWayId": 188600268,
+   "widthMetres": 8.9,
+   "samples": 4
+  },
+  {
+   "osmWayId": 188607949,
+   "widthMetres": 12,
+   "samples": 3
+  },
+  {
+   "osmWayId": 188607953,
+   "widthMetres": 3,
+   "samples": 6
+  },
+  {
+   "osmWayId": 188607955,
+   "widthMetres": 9.1,
+   "samples": 4
+  },
+  {
+   "osmWayId": 188607956,
+   "widthMetres": 3.5,
+   "samples": 16
+  },
+  {
+   "osmWayId": 188607957,
+   "widthMetres": 5,
+   "samples": 3
+  },
+  {
+   "osmWayId": 188607958,
+   "widthMetres": 3,
+   "samples": 3
+  },
+  {
+   "osmWayId": 188607959,
+   "widthMetres": 3,
+   "samples": 11
+  },
+  {
+   "osmWayId": 188607960,
+   "widthMetres": 3,
+   "samples": 4
+  },
+  {
+   "osmWayId": 188607962,
+   "widthMetres": 3.2,
+   "samples": 8
+  },
+  {
+   "osmWayId": 188607963,
+   "widthMetres": 9.6,
+   "samples": 6
+  },
+  {
+   "osmWayId": 188607964,
+   "widthMetres": 3,
+   "samples": 5
+  },
+  {
+   "osmWayId": 188607965,
+   "widthMetres": 3.6,
+   "samples": 5
+  },
+  {
+   "osmWayId": 188607966,
+   "widthMetres": 3,
+   "samples": 3
+  },
+  {
+   "osmWayId": 188607968,
+   "widthMetres": 5.5,
+   "samples": 5
+  },
+  {
+   "osmWayId": 188607969,
+   "widthMetres": 3.4,
+   "samples": 8
+  },
+  {
+   "osmWayId": 188607970,
+   "widthMetres": 3.2,
+   "samples": 4
+  },
+  {
+   "osmWayId": 188607971,
+   "widthMetres": 4.2,
+   "samples": 4
+  },
+  {
+   "osmWayId": 188607973,
+   "widthMetres": 5.2,
+   "samples": 3
+  },
+  {
+   "osmWayId": 188607974,
+   "widthMetres": 3.4,
+   "samples": 6
+  },
+  {
+   "osmWayId": 188607975,
+   "widthMetres": 4.2,
+   "samples": 4
+  },
+  {
+   "osmWayId": 188607976,
+   "widthMetres": 3,
+   "samples": 15
+  },
+  {
+   "osmWayId": 188607977,
+   "widthMetres": 7.2,
+   "samples": 5
+  },
+  {
+   "osmWayId": 188607978,
+   "widthMetres": 7.2,
+   "samples": 3
+  },
+  {
+   "osmWayId": 188607979,
+   "widthMetres": 3.8,
+   "samples": 6
+  },
+  {
+   "osmWayId": 188607982,
+   "widthMetres": 11.2,
+   "samples": 5
+  },
+  {
+   "osmWayId": 188607983,
+   "widthMetres": 3,
+   "samples": 8
+  },
+  {
+   "osmWayId": 188607984,
+   "widthMetres": 3,
+   "samples": 3
+  },
+  {
+   "osmWayId": 188607987,
+   "widthMetres": 3,
+   "samples": 13
+  },
+  {
+   "osmWayId": 188607988,
+   "widthMetres": 3,
+   "samples": 12
+  },
+  {
+   "osmWayId": 188607989,
+   "widthMetres": 10.3,
+   "samples": 3
+  },
+  {
+   "osmWayId": 188607991,
+   "widthMetres": 11.7,
+   "samples": 7
+  },
+  {
+   "osmWayId": 188607993,
+   "widthMetres": 9.5,
+   "samples": 3
+  },
+  {
+   "osmWayId": 188607994,
+   "widthMetres": 3,
+   "samples": 10
+  },
+  {
+   "osmWayId": 188607996,
+   "widthMetres": 3,
+   "samples": 5
+  },
+  {
+   "osmWayId": 188607997,
+   "widthMetres": 3,
+   "samples": 26
+  },
+  {
+   "osmWayId": 188607998,
+   "widthMetres": 3.2,
+   "samples": 6
+  },
+  {
+   "osmWayId": 188608000,
+   "widthMetres": 8.1,
+   "samples": 5
+  },
+  {
+   "osmWayId": 188610225,
+   "widthMetres": 9,
+   "samples": 4
+  },
+  {
+   "osmWayId": 188610230,
+   "widthMetres": 3,
+   "samples": 3
+  },
+  {
+   "osmWayId": 188610242,
+   "widthMetres": 8.1,
+   "samples": 6
+  },
+  {
+   "osmWayId": 188610244,
+   "widthMetres": 3,
+   "samples": 4
+  },
+  {
+   "osmWayId": 188610245,
+   "widthMetres": 5.7,
+   "samples": 3
+  },
+  {
+   "osmWayId": 188610254,
+   "widthMetres": 3,
+   "samples": 3
+  },
+  {
+   "osmWayId": 188610267,
+   "widthMetres": 5.9,
+   "samples": 8
+  },
+  {
+   "osmWayId": 188610278,
+   "widthMetres": 4.8,
+   "samples": 3
+  },
+  {
+   "osmWayId": 188610281,
+   "widthMetres": 5.9,
+   "samples": 3
+  },
+  {
+   "osmWayId": 191221685,
+   "widthMetres": 5.8,
+   "samples": 4
+  },
+  {
+   "osmWayId": 191221694,
+   "widthMetres": 3,
+   "samples": 3
+  },
+  {
+   "osmWayId": 191221695,
+   "widthMetres": 3,
+   "samples": 6
+  },
+  {
+   "osmWayId": 191221702,
+   "widthMetres": 4.4,
+   "samples": 3
+  },
+  {
+   "osmWayId": 191221738,
+   "widthMetres": 3,
+   "samples": 4
+  },
+  {
+   "osmWayId": 191221750,
+   "widthMetres": 10.8,
+   "samples": 3
+  },
+  {
+   "osmWayId": 191221756,
+   "widthMetres": 5.2,
+   "samples": 3
+  },
+  {
+   "osmWayId": 191221758,
+   "widthMetres": 4.6,
+   "samples": 4
+  },
+  {
+   "osmWayId": 191221768,
+   "widthMetres": 3,
+   "samples": 5
+  },
+  {
+   "osmWayId": 191221791,
+   "widthMetres": 3,
+   "samples": 4
+  },
+  {
+   "osmWayId": 191221801,
+   "widthMetres": 7.1,
+   "samples": 5
+  },
+  {
+   "osmWayId": 191221826,
+   "widthMetres": 4.9,
+   "samples": 3
+  },
+  {
+   "osmWayId": 191221846,
+   "widthMetres": 10.7,
+   "samples": 4
+  },
+  {
+   "osmWayId": 191221849,
+   "widthMetres": 3.5,
+   "samples": 10
+  },
+  {
+   "osmWayId": 191221851,
+   "widthMetres": 7.8,
+   "samples": 6
+  },
+  {
+   "osmWayId": 191221853,
+   "widthMetres": 3,
+   "samples": 13
+  },
+  {
+   "osmWayId": 191221875,
+   "widthMetres": 3,
+   "samples": 16
+  },
+  {
+   "osmWayId": 191221877,
+   "widthMetres": 4.5,
+   "samples": 3
+  },
+  {
+   "osmWayId": 191221883,
+   "widthMetres": 3,
+   "samples": 15
+  },
+  {
+   "osmWayId": 191222003,
+   "widthMetres": 9.8,
+   "samples": 11
+  },
+  {
+   "osmWayId": 403599387,
+   "widthMetres": 5.4,
+   "samples": 12
+  },
+  {
+   "osmWayId": 405314935,
+   "widthMetres": 3.9,
+   "samples": 3
+  },
+  {
+   "osmWayId": 421774663,
+   "widthMetres": 3,
+   "samples": 3
+  },
+  {
+   "osmWayId": 421791337,
+   "widthMetres": 6.7,
+   "samples": 3
+  },
+  {
+   "osmWayId": 421791349,
+   "widthMetres": 6.7,
+   "samples": 3
+  },
+  {
+   "osmWayId": 421791355,
+   "widthMetres": 8.8,
+   "samples": 5
+  },
+  {
+   "osmWayId": 421791393,
+   "widthMetres": 7.1,
+   "samples": 4
+  },
+  {
+   "osmWayId": 421791399,
+   "widthMetres": 4.4,
+   "samples": 4
+  },
+  {
+   "osmWayId": 421791405,
+   "widthMetres": 6,
+   "samples": 3
+  },
+  {
+   "osmWayId": 421791416,
+   "widthMetres": 5.3,
+   "samples": 3
+  },
+  {
+   "osmWayId": 421943297,
+   "widthMetres": 3,
+   "samples": 7
+  },
+  {
+   "osmWayId": 421943334,
+   "widthMetres": 3,
+   "samples": 7
+  },
+  {
+   "osmWayId": 421943358,
+   "widthMetres": 4.7,
+   "samples": 5
+  },
+  {
+   "osmWayId": 421943361,
+   "widthMetres": 4.4,
+   "samples": 5
+  },
+  {
+   "osmWayId": 421943366,
+   "widthMetres": 5.4,
+   "samples": 5
+  },
+  {
+   "osmWayId": 421943392,
+   "widthMetres": 3.1,
+   "samples": 4
+  },
+  {
+   "osmWayId": 421949656,
+   "widthMetres": 3,
+   "samples": 4
+  },
+  {
+   "osmWayId": 421967723,
+   "widthMetres": 3,
+   "samples": 3
+  },
+  {
+   "osmWayId": 421967746,
+   "widthMetres": 6,
+   "samples": 4
+  },
+  {
+   "osmWayId": 421967750,
+   "widthMetres": 3.2,
+   "samples": 3
+  },
+  {
+   "osmWayId": 421967757,
+   "widthMetres": 6.4,
+   "samples": 7
+  },
+  {
+   "osmWayId": 421967761,
+   "widthMetres": 3,
+   "samples": 5
+  },
+  {
+   "osmWayId": 661418777,
+   "widthMetres": 5.4,
+   "samples": 3
+  },
+  {
+   "osmWayId": 1072186018,
+   "widthMetres": 8.6,
+   "samples": 4
+  },
+  {
+   "osmWayId": 1072186030,
+   "widthMetres": 8.2,
+   "samples": 6
+  },
+  {
+   "osmWayId": 1072188501,
+   "widthMetres": 4.9,
+   "samples": 4
+  },
+  {
+   "osmWayId": 1072188511,
+   "widthMetres": 3,
+   "samples": 5
+  },
+  {
+   "osmWayId": 1076002381,
+   "widthMetres": 4.2,
+   "samples": 4
+  },
+  {
+   "osmWayId": 1076004376,
+   "widthMetres": 5.7,
+   "samples": 3
+  },
+  {
+   "osmWayId": 1076004377,
+   "widthMetres": 3,
+   "samples": 4
+  },
+  {
+   "osmWayId": 1076009683,
+   "widthMetres": 3,
+   "samples": 4
+  },
+  {
+   "osmWayId": 1248002623,
+   "widthMetres": 10.9,
+   "samples": 6
+  },
+  {
+   "osmWayId": 1582298625,
+   "widthMetres": 3,
+   "samples": 7
+  }
+ ]
+}

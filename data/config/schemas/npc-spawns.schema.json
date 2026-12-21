@@ -1,0 +1,401 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "seed": {
+      "type": "string",
+      "description": "Change it for a different crowd: other names, looks and places."
+    },
+    "activeWithinMetres": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "People further than this from the player are paused and hidden, to keep the game fast."
+    },
+    "drawing": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "recheckEverySeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How often \"who is nearest\" is worked out again."
+        },
+        "newPeoplePerFrame": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "At most this many new figures are built in one frame."
+        }
+      },
+      "required": [
+        "recheckEverySeconds",
+        "newPeoplePerFrame"
+      ],
+      "additionalProperties": false
+    },
+    "residents": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "peoplePerBuilding": {
+          "type": "number",
+          "minimum": 0,
+          "description": "People per building on the map; 1 = as many people as houses."
+        },
+        "mix": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "weight"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Which kinds of people, and how common each is."
+        }
+      },
+      "required": [
+        "peoplePerBuilding",
+        "mix"
+      ],
+      "additionalProperties": false
+    },
+    "crowd": {
+      "type": "object",
+      "properties": {
+        "stopForPlayerMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "People stop when the player is this close in front of them, to let them pass or talk."
+        },
+        "bodyWidthMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How wide a person is, for bumping into."
+        },
+        "strideMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "walkingBandShareOfHalfWidth": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "max": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "People walk between these two distances from the middle of the road, as shares of half its width (0 = the middle, 1 = the edge)."
+        },
+        "turnDegreesPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How fast a person turns to face the way they are moving."
+        },
+        "turnOnlyAboveShareOfPace": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A move smaller than this share of a normal step does not turn them."
+        },
+        "spotWaitsBeyondMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The spot a person walks towards stops moving on while they are further than this behind it, so someone held up never chases it through a parked vehicle."
+        },
+        "goRound": {
+          "type": "object",
+          "properties": {
+            "lookAheadMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A parked vehicle or pole this close ahead on their line makes them step round it, on the road side."
+            },
+            "clearanceMetres": {
+              "type": "number",
+              "minimum": 0,
+              "description": "The gap they leave between themselves and the thing they walk round."
+            }
+          },
+          "required": [
+            "lookAheadMetres",
+            "clearanceMetres"
+          ],
+          "additionalProperties": false
+        },
+        "blocked": {
+          "type": "object",
+          "properties": {
+            "belowShareOfPace": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Walking but covering less than this share of a normal step counts as being blocked."
+            },
+            "turnBackAfterSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Blocked for this long, they turn and walk back the way they came."
+            }
+          },
+          "required": [
+            "belowShareOfPace",
+            "turnBackAfterSeconds"
+          ],
+          "additionalProperties": false
+        },
+        "catchUpSpeedShare": {
+          "type": "number",
+          "minimum": 1,
+          "description": "After a corner, people walk this many times their pace (at most) to get back to their side of the road, instead of jumping there."
+        },
+        "noticeSolidThingsWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A person only checks parked vehicles and poles this close to them for walking into."
+        },
+        "stepAsideForVehiclesMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "With a moving vehicle this close, people walk at the very edge of the road."
+        },
+        "crossing": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "atCornerBeyondMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "After a corner, a next spot further away than this means walking over open road: they look before they go."
+            },
+            "sameSideTurnShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A corner turned this sharply towards their own side of the road (1 = a square turn) keeps them on the same edge: no crossing."
+            },
+            "halfAtATimeBeyondMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A crossing longer than this is done one half at a time, with a stop in the middle to check the far half."
+            },
+            "midRoad": {
+              "type": "object",
+              "properties": {
+                "timesPerMinute": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How often a walker decides to cross to the other side of the road they are on; 0 = never."
+                },
+                "onRoadsWiderThanMetres": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Narrower than this (edge to edge), there is no other side worth crossing to."
+                }
+              },
+              "required": [
+                "timesPerMinute",
+                "onRoadsWiderThanMetres"
+              ],
+              "additionalProperties": false
+            },
+            "lookSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "How long the look left and right takes."
+            },
+            "lookDegrees": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 120,
+              "description": "How far they turn each way while looking."
+            },
+            "noticeVehiclesWithinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "ignoreVehiclesSlowerThanMetresPerSecond": {
+              "type": "number",
+              "minimum": 0,
+              "description": "A vehicle slower than this counts as stopped: safe to cross in front of."
+            },
+            "besideLineMetres": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Extra room either side of the line they will walk; a vehicle passing inside it counts as crossing their path."
+            },
+            "safetyMarginSeconds": {
+              "type": "number",
+              "minimum": 0,
+              "description": "They only go if no vehicle would arrive until this long after they are across."
+            },
+            "showHandAfterWaitingSeconds": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Waiting this long for a gap, they hold a hand out to the traffic."
+            },
+            "showHandOnlyToVehiclesBeyondMetres": {
+              "type": "number",
+              "minimum": 0,
+              "description": "A vehicle nearer than this is too close to stop for them, so no hand goes out to it (and one already out comes down)."
+            },
+            "doneWithinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "This close to their spot on the far side, the crossing is over and the hand comes down."
+            },
+            "walkAcrossAtMostSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A crossing that takes longer than this (held up half-way) is called off."
+            }
+          },
+          "required": [
+            "atCornerBeyondMetres",
+            "sameSideTurnShare",
+            "halfAtATimeBeyondMetres",
+            "midRoad",
+            "lookSeconds",
+            "lookDegrees",
+            "noticeVehiclesWithinMetres",
+            "ignoreVehiclesSlowerThanMetresPerSecond",
+            "besideLineMetres",
+            "safetyMarginSeconds",
+            "showHandAfterWaitingSeconds",
+            "showHandOnlyToVehiclesBeyondMetres",
+            "doneWithinMetres",
+            "walkAcrossAtMostSeconds"
+          ],
+          "additionalProperties": false,
+          "description": "How people cross a road: look, wait for a gap, show a hand."
+        },
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stopForPlayerMetres",
+        "bodyWidthMetres",
+        "strideMetres",
+        "walkingBandShareOfHalfWidth",
+        "turnDegreesPerSecond",
+        "turnOnlyAboveShareOfPace",
+        "spotWaitsBeyondMetres",
+        "goRound",
+        "blocked",
+        "catchUpSpeedShare",
+        "noticeSolidThingsWithinMetres",
+        "stepAsideForVehiclesMetres",
+        "crossing"
+      ],
+      "additionalProperties": false
+    },
+    "spawns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "count": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "near": {
+            "type": "object",
+            "properties": {
+              "lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lon": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "additionalProperties": false
+          },
+          "radiusMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "note": {
+            "description": "Why this value is what it is. Not used by the game.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "count",
+          "near",
+          "radiusMetres"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "seed",
+    "activeWithinMetres",
+    "drawing",
+    "residents",
+    "crowd",
+    "spawns"
+  ],
+  "additionalProperties": false
+}

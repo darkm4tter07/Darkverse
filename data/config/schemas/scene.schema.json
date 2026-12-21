@@ -1,0 +1,325 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "camera": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "object",
+          "properties": {
+            "lat": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "lon": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "lat",
+            "lon"
+          ],
+          "additionalProperties": false
+        },
+        "startDistanceMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "startHeadingDegrees": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 360
+        },
+        "startTiltDegrees": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 90
+        },
+        "fieldOfViewDegrees": {
+          "type": "number",
+          "minimum": 10,
+          "maximum": 120
+        },
+        "nearMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "farMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "minDistanceMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maxDistanceMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maxTiltDegrees": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 90
+        }
+      },
+      "required": [
+        "start",
+        "startDistanceMetres",
+        "startHeadingDegrees",
+        "startTiltDegrees",
+        "fieldOfViewDegrees",
+        "nearMetres",
+        "farMetres",
+        "minDistanceMetres",
+        "maxDistanceMetres",
+        "maxTiltDegrees"
+      ],
+      "additionalProperties": false
+    },
+    "skyColour": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A colour name from data/config/palettes.json."
+    },
+    "fog": {
+      "type": "object",
+      "properties": {
+        "colour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "startMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "endMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "colour",
+        "startMetres",
+        "endMetres"
+      ],
+      "additionalProperties": false
+    },
+    "ambientLight": {
+      "type": "object",
+      "properties": {
+        "skyColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "groundColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "intensity": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "skyColour",
+        "groundColour",
+        "intensity"
+      ],
+      "additionalProperties": false
+    },
+    "sun": {
+      "type": "object",
+      "properties": {
+        "colour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "intensity": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shadowMapSize": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "shadowNormalBias": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shadowReachMetres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "colour",
+        "intensity",
+        "shadowMapSize",
+        "shadowNormalBias",
+        "shadowReachMetres"
+      ],
+      "additionalProperties": false
+    },
+    "chunkLoading": {
+      "type": "object",
+      "properties": {
+        "radiusPerViewDistance": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "radiusChunks": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "radiusPerViewDistance",
+        "radiusChunks"
+      ],
+      "additionalProperties": false
+    },
+    "graphics": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "startLevel": {
+          "type": "object",
+          "properties": {
+            "computers": {
+              "type": "string"
+            },
+            "touchDevices": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "computers",
+            "touchDevices"
+          ],
+          "additionalProperties": false,
+          "description": "The level id used until the player picks one."
+        },
+        "levels": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "description": "Shown in Settings."
+              },
+              "maxPixelRatio": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Sharpness cap: screen pixels drawn per point, at most."
+              },
+              "shadows": {
+                "type": "boolean",
+                "description": "Where the Shadows switch starts when this level is picked."
+              },
+              "smoothEdges": {
+                "type": "boolean",
+                "description": "Antialiasing: softens the stair-step look of slanted edges. Starts after a reload."
+              },
+              "drawnAtMostPeople": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Only this many people, the nearest ones, are drawn and walk at a time."
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "maxPixelRatio",
+              "shadows",
+              "smoothEdges",
+              "drawnAtMostPeople"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Cheapest first; Settings steps through them in this order."
+        }
+      },
+      "required": [
+        "startLevel",
+        "levels"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "camera",
+    "skyColour",
+    "fog",
+    "ambientLight",
+    "sun",
+    "chunkLoading",
+    "graphics"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,190 @@
+// The drawing of one vehicle that moves: the player's, or one in traffic. Parked vehicles
+// are drawn in bulk (streetFurniture.ts); a moving one is drawn on its own, so that its
+// wheels can spin, each wheel can sit on the road under it (up a breaker, down a pothole),
+// and its body can bounce on springs above the wheels. Riders sit in the body and bounce with it.
+// The springs' numbers come from data/config/driving.json → bumps → suspension.
+
+import * as THREE from 'three';
+import { colourHex, driving, streetStyles } from '../config/worldConfig';
+import type { CharacterFigure } from '../player/characterModel';
+import { lightPoolPicture } from './streetFurniture';
+import { vehiclePartsMaterial, vehicleShape, type WheelSet } from './vehicleModels';
+
+const springs = driving.bumps.suspension;
+// Roads are drawn a few centimetres above the ground, so a vehicle stands that much higher too, or its tyres would sink in.
+const roadSurfaceMetres = streetStyles.surfaceHeightsMetres.road;
+
+// One paint material per colour, shared by every moving vehicle of that colour.
+const paintMaterials = new Map<string, THREE.MeshLambertMaterial>();
+function paintMaterialOf(colourName: string): THREE.MeshLambertMaterial {
+  let material = paintMaterials.get(colourName);
+  if (!material) {
+    material = new THREE.MeshLambertMaterial({ vertexColors: true, color: new THREE.Color(colourHex(colourName)) });
+    paintMaterials.set(colourName, material);
+  }
+  return material;
+}
+
+// ---- Headlights and tail lights: a glow at each lamp, and the headlights' light on the road ahead ----
+
+const lights = streetStyles.headlights;
+
+/** A soft dot of light that always faces the camera, the way a lamp looks from any side. */
+function glowMaterial(colourName: string): THREE.SpriteMaterial {
+  return new THREE.SpriteMaterial({ map: lightPoolPicture, color: new THREE.Color(colourHex(colourName)), blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0 });
+}
+const headGlowMaterial = glowMaterial(lights.headColour);
+const tailGlowMaterial = glowMaterial(lights.tailColour);
+
+const beamColour = new THREE.Color(colourHex(lights.headColour)).multiplyScalar(lights.beam.brightestShare);
+// Painted on the road like a street lamp's light, but stretched forwards from the vehicle's nose.
+const beamGeometry = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2).scale(lights.beam.lengthMetres / 2, 1, lights.beam.widthMetres / 2);
+const beamMaterial = new THREE.MeshBasicMaterial({ map: lightPoolPicture, color: new THREE.Color(0x000000), blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+
+/** Turns every vehicle's lights up or down; `litShare` is 0 by day and 1 at night. */
+export function lightHeadlights(litShare: number): void {
+  beamMaterial.color.copy(beamColour).multiplyScalar(litShare);
+  headGlowMaterial.opacity = tailGlowMaterial.opacity = litShare;
+  // By day there is nothing to draw, so the graphics card isn't even asked.
+  beamMaterial.visible = headGlowMaterial.visible = tailGlowMaterial.visible = litShare > 0;
+}
+
+/** The lamps and beam for one vehicle, or nothing for a kind that has no lights (a handcart). */
+function buildVehicleLights(type: string): THREE.Group | null {
+  const model = streetStyles.vehicles[type];
+  if (!lights.onKinds.includes(model.kind)) return null;
+  const group = new THREE.Group();
+  const noseMetres = model.lengthMetres / 2;
+  const lampsAcross = lights.oneLampKinds.includes(model.kind) ? [0] : [-0.5, 0.5].map((side) => side * model.widthMetres * lights.pairApartShareOfWidth);
+  for (const across of lampsAcross) {
+    const headGlow = new THREE.Sprite(headGlowMaterial);
+    headGlow.scale.setScalar(lights.headGlowMetres);
+    headGlow.position.set(noseMetres, lights.lampHeightMetres, across);
+    const tailGlow = new THREE.Sprite(tailGlowMaterial);
+    tailGlow.scale.setScalar(lights.tailGlowMetres);
+    tailGlow.position.set(-noseMetres, lights.lampHeightMetres, across);
+    group.add(headGlow, tailGlow);
+  }
+  const beam = new THREE.Mesh(beamGeometry, beamMaterial);
+  beam.position.set(noseMetres + lights.beam.lengthMetres / 2, roadSurfaceMetres + lights.beam.heightMetres, 0);
+  group.add(beam);
+  return group;
+}
+
+/** Something that chases a target on a spring: the body's height, and how far it nods. */
+class Sprung {
+  value = 0;
+  speed = 0;
+
+  chase(target: number, secondsPassed: number): void {
+    // Small fixed steps: one big step on a slow frame would make the spring overshoot wildly.
+    let secondsLeft = secondsPassed;
+    while (secondsLeft > 0) {
+      const step = Math.min(secondsLeft, springs.stepSeconds);
+      this.speed += (springs.stiffness * (target - this.value) - springs.damping * this.speed) * step;
+      this.value += this.speed * step;
+      secondsLeft -= step;
+    }
+  }
+}
+
+export class MovingVehicleBody {
+  /** The whole vehicle. Whoever owns it puts it in place and turns it; the model's front is +x. */
+  readonly group = new THREE.Group();
+  // Everything that rides on the springs: bodywork and riders, but not the wheels.
+  private readonly sprungParts = new THREE.Group();
+  private readonly wheels: Array<{ mesh: THREE.Mesh; wheelSet: WheelSet }> = [];
+  private readonly riders: CharacterFigure[] = [];
+  private readonly lift = new Sprung();
+  private readonly nod = new Sprung();
+
+  constructor(type: string, colourName: string) {
+    const shape = vehicleShape(type);
+    if (shape.paintedParts) this.sprungParts.add(new THREE.Mesh(shape.paintedParts, paintMaterialOf(colourName)));
+    if (shape.bodyParts) this.sprungParts.add(new THREE.Mesh(shape.bodyParts, vehiclePartsMaterial));
+    this.sprungParts.position.y = roadSurfaceMetres;
+    this.group.add(this.sprungParts);
+    for (const wheelSet of shape.wheelSets) {
+      const mesh = new THREE.Mesh(wheelSet.geometry, vehiclePartsMaterial);
+      mesh.position.set(wheelSet.alongMetres, roadSurfaceMetres + wheelSet.upMetres, 0);
+      this.wheels.push({ mesh, wheelSet });
+      this.group.add(mesh);
+    }
+    this.group.traverse((part) => (part.castShadow = true));
+    // Added after the line above: light casts no shadow.
+    const vehicleLights = buildVehicleLights(type);
+    if (vehicleLights) this.group.add(vehicleLights);
+  }
+
+  /** How high the body rides above the ground: the road's surface, plus its bounce at this moment. */
+  get rideHeightMetres(): number {
+    return roadSurfaceMetres + this.lift.value;
+  }
+
+  /** Turns the wheels for `metres` of road covered; negative when reversing. */
+  roll(metres: number): void {
+    // Rolling forward (+x), the top of a wheel moves forward: a negative turn about the across axis.
+    for (const { mesh, wheelSet } of this.wheels) mesh.rotation.z -= metres / wheelSet.radiusMetres;
+  }
+
+  /**
+   * One frame of riding the road. `roadHeightUnder(alongMetres)` is the road's height under a
+   * spot that far along the vehicle. Each wheel sits exactly on its bit of road; the body
+   * follows on springs, so it lags, overshoots and settles, which is the bounce.
+   */
+  rideOver(secondsPassed: number, roadHeightUnder: (alongMetres: number) => number): void {
+    if (this.wheels.length === 0) return;
+    let frontMost = this.wheels[0].wheelSet;
+    let rearMost = frontMost;
+    const heightUnder = new Map<WheelSet, number>();
+    for (const { mesh, wheelSet } of this.wheels) {
+      const height = roadHeightUnder(wheelSet.alongMetres);
+      heightUnder.set(wheelSet, height);
+      mesh.position.y = roadSurfaceMetres + wheelSet.upMetres + height;
+      if (wheelSet.alongMetres > frontMost.alongMetres) frontMost = wheelSet;
+      if (wheelSet.alongMetres < rearMost.alongMetres) rearMost = wheelSet;
+    }
+    const frontHeight = heightUnder.get(frontMost)!;
+    const rearHeight = heightUnder.get(rearMost)!;
+    const restingLift = (frontHeight + rearHeight) / 2;
+    const axleGap = frontMost.alongMetres - rearMost.alongMetres;
+    // Front wheels higher than the rear ones tips the nose up.
+    const restingNod = axleGap > 0 ? Math.atan2(frontHeight - rearHeight, axleGap) : 0;
+
+    this.lift.chase(restingLift, secondsPassed);
+    this.nod.chase(restingNod, secondsPassed);
+    // Springs only stretch so far, however hard the hit.
+    this.lift.value = THREE.MathUtils.clamp(this.lift.value, restingLift - springs.maxBodyTravelMetres, restingLift + springs.maxBodyTravelMetres);
+    this.sprungParts.position.y = this.rideHeightMetres;
+    this.sprungParts.rotation.z = this.nod.value;
+  }
+
+  /** Throws the body up (or drops it, if negative) at this speed: hitting a bump too fast. */
+  kick(metresPerSecond: number): void {
+    this.lift.speed += metresPerSecond;
+  }
+
+  /** Seats a figure at `seat` = [along, up, across]. `facing` is which way they look. The body owns the figure from here on. */
+  addRider(figure: CharacterFigure, [along, up, across]: [number, number, number], facing: 'forward' | 'backward' = 'forward'): void {
+    // On a seat the hips rest on it; a seat at ground level means standing behind it (pushing a cart).
+    figure.group.position.set(along, up > 0 ? up - figure.hipHeightMetres : 0, across);
+    // Figures are built facing north (-z); the vehicle's front is +x.
+    figure.group.rotation.y = facing === 'forward' ? -Math.PI / 2 : Math.PI / 2;
+    figure.group.traverse((part) => (part.castShadow = true));
+    this.sprungParts.add(figure.group);
+    this.riders.push(figure);
+  }
+
+  removeRiders(): void {
+    for (const figure of this.riders) {
+      this.sprungParts.remove(figure.group);
+      figure.dispose();
+    }
+    this.riders.length = 0;
+  }
+
+  /** The shapes and materials are shared with other vehicles, so only the riders need clearing up. */
+  dispose(): void {
+    this.removeRiders();
+  }
+}

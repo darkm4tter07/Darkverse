@@ -1,0 +1,65 @@
+// Writes a JSON Schema file for every data file, from the zod schemas in src/schema/.
+// Each data file points at its schema with "$schema", so editors such as VS Code
+// autocomplete field names and underline mistakes while you type.
+//
+//   npm run schemas        (re-run after changing anything in src/schema/)
+
+import { mkdir, writeFile } from 'node:fs/promises';
+import * as z from 'zod';
+import {
+  buildingStylesSchema,
+  characterSchema,
+  drivingSchema,
+  trafficSchema,
+  generationRulesSchema,
+  mapAreaSchema,
+  palettesSchema,
+  sceneSchema,
+  streetStylesSchema,
+  validationRulesSchema,
+} from '../src/schema/configSchemas';
+import { areaSurveySchema, measuredRoadWidthsSchema, realityBuildingsSchema, realityRoadsSchema, realityZonesSchema } from '../src/schema/realitySchemas';
+import { screensSchema } from '../src/schema/screenSchemas';
+import { skySchema } from '../src/schema/skySchemas';
+import { itemsSchema, npcSpawnsSchema, npcTypesSchema, progressionSchema, questSchema } from '../src/schema/storySchemas';
+
+const SCHEMAS_FOR_FOLDER: Record<string, Record<string, z.ZodType>> = {
+  'data/config/schemas': {
+    'map-area': mapAreaSchema,
+    palettes: palettesSchema,
+    'generation-rules': generationRulesSchema,
+    'building-styles': buildingStylesSchema,
+    'street-styles': streetStylesSchema,
+    scene: sceneSchema,
+    sky: skySchema,
+    'validation-rules': validationRulesSchema,
+    character: characterSchema,
+    driving: drivingSchema,
+    traffic: trafficSchema,
+    'npc-types': npcTypesSchema,
+    'npc-spawns': npcSpawnsSchema,
+    items: itemsSchema,
+    progression: progressionSchema,
+    screens: screensSchema,
+  },
+  'data/reality/schemas': {
+    roads: realityRoadsSchema,
+    buildings: realityBuildingsSchema,
+    zones: realityZonesSchema,
+    'measured-road-widths': measuredRoadWidthsSchema,
+    'area-survey': areaSurveySchema,
+  },
+  'data/story/schemas': {
+    quest: questSchema,
+  },
+};
+
+for (const [folder, schemas] of Object.entries(SCHEMAS_FOR_FOLDER)) {
+  await mkdir(folder, { recursive: true });
+  for (const [name, schema] of Object.entries(schemas)) {
+    // "input" describes what may be written in the file (optional fields stay optional).
+    const jsonSchema = z.toJSONSchema(schema, { io: 'input' });
+    await writeFile(`${folder}/${name}.schema.json`, `${JSON.stringify(jsonSchema, null, 2)}\n`);
+  }
+  console.log(`Wrote ${Object.keys(schemas).length} schemas to ${folder}/`);
+}

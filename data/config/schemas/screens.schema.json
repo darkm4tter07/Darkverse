@@ -1,0 +1,747 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "gameName": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Shown on the title screen, the main menu and the browser tab."
+    },
+    "saveFileName": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The file name an exported save gets."
+    },
+    "title": {
+      "type": "object",
+      "properties": {
+        "placeLine": {
+          "type": "string"
+        },
+        "startPrompt": {
+          "type": "string"
+        },
+        "versionLine": {
+          "type": "string"
+        },
+        "cameraTurnDegreesPerSecond": {
+          "type": "number"
+        },
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "placeLine",
+        "startPrompt",
+        "versionLine",
+        "cameraTurnDegreesPerSecond"
+      ],
+      "additionalProperties": false
+    },
+    "menu": {
+      "type": "object",
+      "properties": {
+        "hints": {
+          "type": "string"
+        },
+        "confirmKey": {
+          "type": "string",
+          "description": "The key drawn on the selected row of a menu."
+        },
+        "pages": {
+          "type": "object",
+          "properties": {
+            "main": {
+              "type": "object",
+              "properties": {
+                "heading": {
+                  "type": "string"
+                },
+                "lines": {
+                  "default": [],
+                  "description": "Paragraphs shown above the rows.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "rows": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "enum": [
+                          "continue",
+                          "newGame",
+                          "eraseAndStart",
+                          "settings",
+                          "credits",
+                          "back",
+                          "changeLooks",
+                          "exportSave",
+                          "importSave",
+                          "quitToMenu",
+                          "toggleShadows",
+                          "nextGraphicsLevel",
+                          "dayLength"
+                        ]
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "rows"
+              ],
+              "additionalProperties": false
+            },
+            "confirmNewGame": {
+              "type": "object",
+              "properties": {
+                "heading": {
+                  "type": "string"
+                },
+                "lines": {
+                  "default": [],
+                  "description": "Paragraphs shown above the rows.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "rows": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "enum": [
+                          "continue",
+                          "newGame",
+                          "eraseAndStart",
+                          "settings",
+                          "credits",
+                          "back",
+                          "changeLooks",
+                          "exportSave",
+                          "importSave",
+                          "quitToMenu",
+                          "toggleShadows",
+                          "nextGraphicsLevel",
+                          "dayLength"
+                        ]
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "rows"
+              ],
+              "additionalProperties": false
+            },
+            "settings": {
+              "type": "object",
+              "properties": {
+                "heading": {
+                  "type": "string"
+                },
+                "lines": {
+                  "default": [],
+                  "description": "Paragraphs shown above the rows.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "rows": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "enum": [
+                          "continue",
+                          "newGame",
+                          "eraseAndStart",
+                          "settings",
+                          "credits",
+                          "back",
+                          "changeLooks",
+                          "exportSave",
+                          "importSave",
+                          "quitToMenu",
+                          "toggleShadows",
+                          "nextGraphicsLevel",
+                          "dayLength"
+                        ]
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "rows"
+              ],
+              "additionalProperties": false
+            },
+            "credits": {
+              "type": "object",
+              "properties": {
+                "heading": {
+                  "type": "string"
+                },
+                "lines": {
+                  "default": [],
+                  "description": "Paragraphs shown above the rows.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "rows": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "enum": [
+                          "continue",
+                          "newGame",
+                          "eraseAndStart",
+                          "settings",
+                          "credits",
+                          "back",
+                          "changeLooks",
+                          "exportSave",
+                          "importSave",
+                          "quitToMenu",
+                          "toggleShadows",
+                          "nextGraphicsLevel",
+                          "dayLength"
+                        ]
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "rows"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "main",
+            "confirmNewGame",
+            "settings",
+            "credits"
+          ],
+          "additionalProperties": false
+        },
+        "settingWords": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "on": {
+              "type": "string"
+            },
+            "off": {
+              "type": "string"
+            },
+            "levelAfterReload": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "on",
+            "off",
+            "levelAfterReload"
+          ],
+          "additionalProperties": false,
+          "description": "Words a settings row shows for the current choice."
+        },
+        "lastSave": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string"
+            },
+            "stats": {
+              "type": "string"
+            },
+            "xp": {
+              "type": "string"
+            },
+            "activeQuest": {
+              "type": "string"
+            },
+            "noActiveQuest": {
+              "type": "string"
+            },
+            "savedAt": {
+              "type": "string"
+            },
+            "notSavedYet": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "label",
+            "stats",
+            "xp",
+            "activeQuest",
+            "noActiveQuest",
+            "savedAt",
+            "notSavedYet"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "hints",
+        "confirmKey",
+        "pages",
+        "settingWords",
+        "lastSave"
+      ],
+      "additionalProperties": false
+    },
+    "loading": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "placeName": {
+          "type": "string"
+        },
+        "regionLine": {
+          "type": "string"
+        },
+        "tipLabel": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "statusReady": {
+          "type": "string"
+        },
+        "percent": {
+          "type": "string"
+        },
+        "minimumSeconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "tips": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "One is picked at random each time."
+        }
+      },
+      "required": [
+        "label",
+        "placeName",
+        "regionLine",
+        "tipLabel",
+        "status",
+        "statusReady",
+        "percent",
+        "minimumSeconds",
+        "tips"
+      ],
+      "additionalProperties": false
+    },
+    "hud": {
+      "type": "object",
+      "properties": {
+        "money": {
+          "type": "string"
+        },
+        "level": {
+          "type": "string"
+        },
+        "distance": {
+          "type": "string"
+        },
+        "inventoryButton": {
+          "type": "string",
+          "description": "Read out by screen readers; the button itself is an icon."
+        },
+        "pauseButton": {
+          "type": "string"
+        },
+        "miniMapButton": {
+          "type": "string",
+          "description": "The tooltip of the mini-map, which opens the full map when clicked."
+        },
+        "welcome": {
+          "type": "string"
+        },
+        "clock": {
+          "type": "string",
+          "description": "The game time and the weather, under the level. {time} is a 24-hour clock."
+        },
+        "rotatePhone": {
+          "type": "string"
+        },
+        "frameRate": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "type": "boolean",
+              "description": "A small frames-per-second readout under the level, for checking how smoothly the game runs on a device."
+            },
+            "text": {
+              "type": "string"
+            },
+            "refreshEverySeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "The readout is an average over this long, so the number is steady enough to read."
+            }
+          },
+          "required": [
+            "show",
+            "text",
+            "refreshEverySeconds"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "money",
+        "level",
+        "distance",
+        "inventoryButton",
+        "pauseButton",
+        "miniMapButton",
+        "welcome",
+        "clock",
+        "rotatePhone",
+        "frameRate"
+      ],
+      "additionalProperties": false
+    },
+    "pause": {
+      "type": "object",
+      "properties": {
+        "tabs": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "enum": [
+                  "map",
+                  "quests",
+                  "inventory",
+                  "settings"
+                ]
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "label"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "resume": {
+          "type": "string"
+        },
+        "switchTabHint": {
+          "type": "string"
+        },
+        "mapViews": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "enum": [
+                  "2d",
+                  "3d"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "hint": {
+                "type": "string",
+                "description": "The line of key hints at the bottom while this map is up."
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "hint"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The switch at the top of the Map tab, in this order."
+        },
+        "mapOpensAs": {
+          "type": "object",
+          "properties": {
+            "fromGame": {
+              "type": "string",
+              "enum": [
+                "2d",
+                "3d"
+              ]
+            },
+            "fromPauseMenu": {
+              "type": "string",
+              "enum": [
+                "2d",
+                "3d"
+              ]
+            },
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "fromGame",
+            "fromPauseMenu"
+          ],
+          "additionalProperties": false,
+          "description": "Which map the Map tab starts on."
+        },
+        "quests": {
+          "type": "object",
+          "properties": {
+            "activeHeading": {
+              "type": "string"
+            },
+            "completedHeading": {
+              "type": "string"
+            },
+            "nothingActive": {
+              "type": "string"
+            },
+            "nothingCompleted": {
+              "type": "string"
+            },
+            "activeLabel": {
+              "type": "string"
+            },
+            "completedLabel": {
+              "type": "string"
+            },
+            "givenBy": {
+              "type": "string"
+            },
+            "firstStep": {
+              "type": "string",
+              "description": "Every quest starts by talking to whoever gives it."
+            },
+            "reward": {
+              "type": "string"
+            },
+            "rewardXp": {
+              "type": "string"
+            },
+            "rewardMoney": {
+              "type": "string"
+            },
+            "showOnMap": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "activeHeading",
+            "completedHeading",
+            "nothingActive",
+            "nothingCompleted",
+            "activeLabel",
+            "completedLabel",
+            "givenBy",
+            "firstStep",
+            "reward",
+            "rewardXp",
+            "rewardMoney",
+            "showOnMap"
+          ],
+          "additionalProperties": false
+        },
+        "inventory": {
+          "type": "object",
+          "properties": {
+            "heading": {
+              "type": "string"
+            },
+            "empty": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "heading",
+            "empty"
+          ],
+          "additionalProperties": false
+        },
+        "settingsRows": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "enum": [
+                  "continue",
+                  "newGame",
+                  "eraseAndStart",
+                  "settings",
+                  "credits",
+                  "back",
+                  "changeLooks",
+                  "exportSave",
+                  "importSave",
+                  "quitToMenu",
+                  "toggleShadows",
+                  "nextGraphicsLevel",
+                  "dayLength"
+                ]
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "label"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "tabs",
+        "resume",
+        "switchTabHint",
+        "mapViews",
+        "mapOpensAs",
+        "quests",
+        "inventory",
+        "settingsRows"
+      ],
+      "additionalProperties": false
+    },
+    "questComplete": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "xp": {
+          "type": "string"
+        },
+        "money": {
+          "type": "string"
+        },
+        "level": {
+          "type": "string"
+        },
+        "xpProgress": {
+          "type": "string"
+        },
+        "continue": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "xp",
+        "money",
+        "level",
+        "xpProgress",
+        "continue"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "gameName",
+    "saveFileName",
+    "title",
+    "menu",
+    "loading",
+    "hud",
+    "pause",
+    "questComplete"
+  ],
+  "additionalProperties": false
+}

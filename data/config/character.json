@@ -1,0 +1,112 @@
+{
+  "$schema": "./schemas/character.schema.json",
+  "note": "What the player can look like, how they move, the camera that follows them, and the character creator's text (English). Refresh the game to see changes.",
+
+  "options": {
+    "bodyTypes": [
+      { "id": "slim", "label": "Slim", "heightMetres": 1.7, "widthScale": 0.88 },
+      { "id": "medium", "label": "Average", "heightMetres": 1.72, "widthScale": 1 },
+      { "id": "broad", "label": "Heavy", "heightMetres": 1.75, "widthScale": 1.15 },
+      { "id": "short", "label": "Short", "heightMetres": 1.58, "widthScale": 0.95 },
+      { "id": "child", "label": "Kid", "heightMetres": 1.3, "widthScale": 0.78 }
+    ],
+    "skinColours": ["skin-light", "skin-wheat", "skin-medium", "skin-brown", "skin-dark"],
+    "hairStyles": [
+      { "id": "short", "label": "Short", "shape": "short" },
+      { "id": "long", "label": "Long", "shape": "long" },
+      { "id": "cap", "label": "Cap", "shape": "cap" },
+      { "id": "none", "label": "Bald", "shape": "none" }
+    ],
+    "hairColours": ["hair-black", "hair-dark-brown", "hair-grey", "hair-henna"],
+    "shirtColours": ["shirt-white", "shirt-sky-blue", "shirt-red", "shirt-yellow", "shirt-green", "shirt-maroon", "shirt-black"],
+    "trouserColours": ["trouser-jeans", "trouser-black", "trouser-khaki", "trouser-grey"]
+  },
+
+  "defaults": {
+    "bodyType": "medium",
+    "skinColour": "skin-wheat",
+    "hairStyle": "short",
+    "hairColour": "hair-black",
+    "shirtColour": "shirt-sky-blue",
+    "trouserColour": "trouser-jeans"
+  },
+  "nameLengthMax": 20,
+  "creatorViewShiftShare": 0.24,
+
+  "figure": {
+    "note": "The figure's shape, as shares of its height (roughly an adult's proportions)",
+    "legShareOfHeight": 0.47,
+    "torsoShareOfHeight": 0.3,
+    "armShareOfHeight": 0.36,
+    "headRadiusShareOfHeight": 0.065,
+    "hipWidthShareOfHeight": 0.09,
+    "shoulderWidthShareOfHeight": 0.2,
+    "shoeColour": "shoe-dark",
+    "eyeColour": "hair-black",
+    "swingRadians": 0.45,
+    "raisedHandRadians": 1.9,
+    "poses": {
+      "sitting": { "legRadians": 1.45, "armRadians": 1.1 },
+      "astride": { "legRadians": 0.75, "armRadians": 1.0 },
+      "pushing": { "legRadians": null, "armRadians": 1.25 }
+    }
+  },
+
+  "movement": {
+    "note": "Walking pace is about 1.4 m/s for most people; running in a crowded gali is slower than on a track",
+    "walkMetresPerSecond": 1.5,
+    "runMetresPerSecond": 3.5,
+    "sprintMetresPerSecond": 6.5,
+    "sprintStrideMetres": 1.3,
+    "stamina": { "sprintSeconds": 6, "refillSeconds": 8, "sprintAgainAtShare": 0.3 },
+    "turnDegreesPerSecond": 720,
+    "collisionRadiusMetres": 0.3,
+    "strideMetres": 0.7
+  },
+
+  "camera": {
+    "note": "Third-person chase camera close behind the player, as Vikas asked (20 Dec 2026: 'make it like GTA'). In narrow galis it moves in rather than through walls (closestToWallMetres)",
+    "distanceMetres": 4.5,
+    "minDistanceMetres": 1.5,
+    "maxDistanceMetres": 25,
+    "tiltDegrees": 72,
+    "tiltRangeDegrees": { "min": 20, "max": 85 },
+    "swingBehindDegreesPerSecond": 120,
+    "swingBehindAfterSeconds": 1.5,
+    "portrait": { "distanceMetres": 3, "tiltDegrees": 84 },
+    "lookAtHeightMetres": 1.6,
+    "followSharpness": 8,
+    "dragDegreesPerPixel": { "turn": 0.15, "tilt": 0.1 },
+    "closestToWallMetres": 0.6,
+    "chunkRadius": 2
+  },
+
+  "spawn": { "lat": 28.4852316, "lon": 77.3144741, "headingDegrees": 169, "note": "The Street View spot on the market road, facing south like the photo" },
+  "miniMap": { "rangeMetres": 110, "redrawEveryFrames": 3, "note": "The round map in the corner shows this far around the player, and turns with the camera" },
+  "fullMap": {
+    "startRangeMetres": 220,
+    "closestRangeMetres": 40,
+    "zoomPerScrollNotch": 1.15,
+    "questDotEdgeMarginPixels": 28,
+    "note": "The full-screen 2D map (pause menu → Map → 2D), north up. A range is how many metres show from the middle of the screen to its nearer edge: startRange when the map opens, closestRange when zoomed all the way in. Zoomed all the way out, the whole colony fits. A quest that is off the screen keeps its dot this many pixels inside the edge"
+  },
+
+  "text": {
+    "creatorTitle": "Create your character",
+    "editTitle": "Change your looks",
+    "nameLabel": "Name",
+    "namePlaceholder": "Type your name",
+    "nameMissing": "Type a name first",
+    "bodyTypeLabel": "Build",
+    "skinColourLabel": "Skin",
+    "hairStyleLabel": "Hair",
+    "hairColourLabel": "Hair colour",
+    "shirtColourLabel": "Shirt",
+    "trouserColourLabel": "Trousers",
+    "startButton": "Start game",
+    "saveButton": "Save",
+    "backButton": "Back",
+    "randomiseButton": "Randomise",
+    "runButton": "Run"
+  }
+}

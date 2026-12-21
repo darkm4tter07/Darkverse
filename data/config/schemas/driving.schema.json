@@ -1,0 +1,636 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "startingVehicle": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "colour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "parkedAt": {
+          "type": "object",
+          "properties": {
+            "lat": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "lon": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "headingDegrees": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 360
+            },
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "lat",
+            "lon",
+            "headingDegrees"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "colour",
+        "parkedAt"
+      ],
+      "additionalProperties": false,
+      "description": "One vehicle that always waits near the start point, so there’s something to drive straight away."
+    },
+    "enterReachMetres": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "How close to a vehicle’s edge the player must stand to get in."
+    },
+    "exitGapMetres": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "How far from the vehicle’s side the player steps out."
+    },
+    "camera": {
+      "type": "object",
+      "properties": {
+        "distanceMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "tiltDegrees": {
+          "type": "number",
+          "minimum": 5,
+          "maximum": 85
+        },
+        "lookAtHeightMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "swingBehindDegreesPerSecond": {
+          "type": "number",
+          "minimum": 0
+        },
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "distanceMetres",
+        "tiltDegrees",
+        "lookAtHeightMetres",
+        "swingBehindDegreesPerSecond"
+      ],
+      "additionalProperties": false
+    },
+    "bumps": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "potholeDepthMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sampleEveryMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sampleNote": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "suspension": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "stiffness": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "damping": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "stepSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 0.02
+            },
+            "maxBodyTravelMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "The body never sits further than this from where the wheels put it, however hard the hit."
+            }
+          },
+          "required": [
+            "stiffness",
+            "damping",
+            "stepSeconds",
+            "maxBodyTravelMetres"
+          ],
+          "additionalProperties": false
+        },
+        "jolt": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "comfortableSpeedMetresPerSecond": {
+              "type": "number",
+              "minimum": 0
+            },
+            "kickMetresPerSecondPerSpeed": {
+              "type": "number",
+              "minimum": 0
+            },
+            "maxKickMetresPerSecond": {
+              "type": "number",
+              "minimum": 0
+            },
+            "speedLostSharePerSpeed": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "maxSpeedLostShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            }
+          },
+          "required": [
+            "comfortableSpeedMetresPerSecond",
+            "kickMetresPerSecondPerSpeed",
+            "maxKickMetresPerSecond",
+            "speedLostSharePerSpeed",
+            "maxSpeedLostShare"
+          ],
+          "additionalProperties": false
+        },
+        "cameraShakeShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "cameraShakeNote": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "thud": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "frequencyHz": {
+              "type": "object",
+              "properties": {
+                "start": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "end": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "start",
+                "end"
+              ],
+              "additionalProperties": false
+            },
+            "seconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "volume": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "fullVolumeAtSpeedMetresPerSecond": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "frequencyHz",
+            "seconds",
+            "volume",
+            "fullVolumeAtSpeedMetresPerSecond"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "potholeDepthMetres",
+        "sampleEveryMetres",
+        "suspension",
+        "jolt",
+        "cameraShakeShare",
+        "thud"
+      ],
+      "additionalProperties": false
+    },
+    "vehicles": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "description": "Why this value is what it is. Not used by the game.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the vehicle is called on screen."
+          },
+          "enterPrompt": {
+            "type": "string",
+            "description": "Shown when the player is next to one. {name} = the model’s name."
+          },
+          "seat": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "Where the driver’s hips go; up = 0 means standing on the ground (e.g. pushing a thela)."
+          },
+          "passengerSeats": {
+            "description": "Where passengers sit, for vehicles that carry them in traffic (traffic.json → taxi). Left out = no passengers.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seat": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "description": "[along, up, across] in metres from the vehicle’s centre on the ground; along is forward, across is to the right."
+                },
+                "facing": {
+                  "type": "string",
+                  "enum": [
+                    "forward",
+                    "backward"
+                  ]
+                },
+                "note": {
+                  "description": "Why this value is what it is. Not used by the game.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "seat",
+                "facing"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "pose": {
+            "type": "string",
+            "enum": [
+              "sitting",
+              "astride",
+              "pushing"
+            ],
+            "description": "How the figure holds itself while driving; poses are in character.json → figure.poses."
+          },
+          "handling": {
+            "type": "object",
+            "properties": {
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              },
+              "topSpeedMetresPerSecond": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "topReverseSpeedMetresPerSecond": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "accelerationMetresPerSecondSquared": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "brakingMetresPerSecondSquared": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "coastingSlowdownMetresPerSecondSquared": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "maxSteerDegrees": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 60
+              },
+              "steerDegreesPerSecond": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "How quickly the wheels turn when A/D is pressed; lower = gentler."
+              },
+              "maxTurnDegreesPerSecond": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "The fastest the vehicle may swing round, whatever its speed. Without it, steering gets twitchy at high speed."
+              },
+              "wheelbaseMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "bounceOnCrash": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Share of speed kept, backwards, after hitting something head on."
+              }
+            },
+            "required": [
+              "topSpeedMetresPerSecond",
+              "topReverseSpeedMetresPerSecond",
+              "accelerationMetresPerSecondSquared",
+              "brakingMetresPerSecondSquared",
+              "coastingSlowdownMetresPerSecondSquared",
+              "maxSteerDegrees",
+              "steerDegreesPerSecond",
+              "maxTurnDegreesPerSecond",
+              "wheelbaseMetres",
+              "bounceOnCrash"
+            ],
+            "additionalProperties": false
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "description": "Why this value is what it is. Not used by the game.",
+                    "type": "string"
+                  },
+                  "firesPerSecond": {
+                    "type": "object",
+                    "properties": {
+                      "idle": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "topSpeed": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      }
+                    },
+                    "required": [
+                      "idle",
+                      "topSpeed"
+                    ],
+                    "additionalProperties": false,
+                    "description": "How many beats a second, standing still and at top speed."
+                  },
+                  "throttleBoostFiresPerSecond": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Extra beats a second while the throttle is pressed (revving)."
+                  },
+                  "rumbleCutoffHz": {
+                    "type": "object",
+                    "properties": {
+                      "idle": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "topSpeed": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      }
+                    },
+                    "required": [
+                      "idle",
+                      "topSpeed"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Higher = brighter, rougher sound."
+                  },
+                  "rattleHz": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Pitch of the metallic rattle layered over the beats."
+                  },
+                  "rattleShare": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "A share from 0 (never) to 1 (always)."
+                  },
+                  "volume": {
+                    "type": "object",
+                    "properties": {
+                      "idle": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "A share from 0 (never) to 1 (always)."
+                      },
+                      "topSpeed": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "A share from 0 (never) to 1 (always)."
+                      }
+                    },
+                    "required": [
+                      "idle",
+                      "topSpeed"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "startSeconds": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "How long the engine takes to come up to idle after getting in."
+                  },
+                  "stopSeconds": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "How long it takes to fade out after getting out."
+                  },
+                  "smoothingSeconds": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "How quickly the sound follows speed changes; small = jumpy."
+                  }
+                },
+                "required": [
+                  "firesPerSecond",
+                  "throttleBoostFiresPerSecond",
+                  "rumbleCutoffHz",
+                  "rattleHz",
+                  "rattleShare",
+                  "volume",
+                  "startSeconds",
+                  "stopSeconds",
+                  "smoothingSeconds"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null = no engine (e.g. a handcart)."
+          },
+          "horn": {
+            "type": "object",
+            "properties": {
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              },
+              "frequenciesHz": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "description": "Notes played together for each beep."
+              },
+              "waveform": {
+                "type": "string",
+                "enum": [
+                  "square",
+                  "sine",
+                  "triangle",
+                  "sawtooth"
+                ],
+                "description": "square = harsh horn, sine = clean bell."
+              },
+              "beepSeconds": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "gapSeconds": {
+                "type": "number",
+                "minimum": 0
+              },
+              "beeps": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "volume": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "A share from 0 (never) to 1 (always)."
+              }
+            },
+            "required": [
+              "frequenciesHz",
+              "waveform",
+              "beepSeconds",
+              "gapSeconds",
+              "beeps",
+              "volume"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "name",
+          "enterPrompt",
+          "seat",
+          "pose",
+          "handling",
+          "engine",
+          "horn"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Keyed by kind of vehicle, matching the kind of the models in street-styles.json → vehicles. Every kind there needs one."
+    },
+    "text": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "startingVehicle",
+    "enterReachMetres",
+    "exitGapMetres",
+    "camera",
+    "bumps",
+    "vehicles",
+    "text"
+  ],
+  "additionalProperties": false
+}

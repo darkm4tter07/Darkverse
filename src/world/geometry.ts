@@ -1,0 +1,130 @@
+// Small 2D geometry helpers shared by the map tools and the layout view. Points are world metres (x east, z south).
+
+import type { WorldPoint } from './projection';
+
+export function isInsidePolygon(x: number, z: number, polygon: WorldPoint[]): boolean {
+  // Ray casting: count how many edges a ray going east from the point crosses.
+  let inside = false;
+  for (let current = 0, previous = polygon.length - 1; current < polygon.length; previous = current++) {
+    const a = polygon[current];
+    const b = polygon[previous];
+    const crossesRow = a.z > z !== b.z > z;
+    if (crossesRow && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+export function distanceToSegment(x: number, z: number, start: WorldPoint, end: WorldPoint): number {
+  const segmentX = end.x - start.x;
+  const segmentZ = end.z - start.z;
+  const lengthSquared = segmentX * segmentX + segmentZ * segmentZ;
+  const along = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((x - start.x) * segmentX + (z - start.z) * segmentZ) / lengthSquared));
+  return Math.hypot(x - (start.x + along * segmentX), z - (start.z + along * segmentZ));
+}
+
+export function centreOf(points: WorldPoint[]): WorldPoint {
+  const sum = points.reduce((total, point) => ({ x: total.x + point.x, z: total.z + point.z }), { x: 0, z: 0 });
+  return { x: sum.x / points.length, z: sum.z / points.length };
+}
+
+/** Area in square metres; the sign is dropped. */
+export function polygonArea(points: WorldPoint[]): number {
+  let doubledArea = 0;
+  for (let index = 0; index < points.length; index++) {
+    const current = points[index];
+    const next = points[(index + 1) % points.length];
+    doubledArea += current.x * next.z - next.x * current.z;
+  }
+  return Math.abs(doubledArea / 2);
+}
+
+/** True when segments a–b and c–d cross each other (touching at an end doesn't count). */
+export function segmentsCross(a: WorldPoint, b: WorldPoint, c: WorldPoint, d: WorldPoint): boolean {
+  const side = (p: WorldPoint, q: WorldPoint, r: WorldPoint) => (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x);
+  const abC = side(a, b, c);
+  const abD = side(a, b, d);
+  const cdA = side(c, d, a);
+  const cdB = side(c, d, b);
+  return abC * abD < 0 && cdA * cdB < 0;
+}
+
+/**
+ * The part of `subject` (any polygon) that lies inside `window` (a convex polygon, such
+ * as a plot rectangle). Sutherland–Hodgman clipping: cut the subject by each window edge in turn.
+ */
+export function clipToConvexWindow(subject: WorldPoint[], window: WorldPoint[]): WorldPoint[] {
+  // Which side counts as "inside" an edge depends on which way round the window's corners go.
+  let windowTurn = 0;
+  for (let index = 0; index < window.length; index++) {
+    const current = window[index];
+    const next = window[(index + 1) % window.length];
+    windowTurn += current.x * next.z - next.x * current.z;
+  }
+  const insideSign = Math.sign(windowTurn);
+  const isInside = (point: WorldPoint, edgeStart: WorldPoint, edgeEnd: WorldPoint) =>
+    insideSign * ((edgeEnd.x - edgeStart.x) * (point.z - edgeStart.z) - (edgeEnd.z - edgeStart.z) * (point.x - edgeStart.x)) >= 0;
+  const crossing = (from: WorldPoint, to: WorldPoint, edgeStart: WorldPoint, edgeEnd: WorldPoint): WorldPoint => {
+    const lineX = to.x - from.x;
+    const lineZ = to.z - from.z;
+    const edgeX = edgeEnd.x - edgeStart.x;
+    const edgeZ = edgeEnd.z - edgeStart.z;
+    const along = ((edgeStart.x - from.x) * edgeZ - (edgeStart.z - from.z) * edgeX) / (lineX * edgeZ - lineZ * edgeX);
+    return { x: from.x + along * lineX, z: from.z + along * lineZ };
+  };
+
+  let clipped = subject;
+  for (let index = 0; index < window.length && clipped.length > 0; index++) {
+    const edgeStart = window[index];
+    const edgeEnd = window[(index + 1) % window.length];
+    const input = clipped;
+    clipped = [];
+    for (let corner = 0; corner < input.length; corner++) {
+      const current = input[corner];
+      const previous = input[(corner + input.length - 1) % input.length];
+      if (isInside(current, edgeStart, edgeEnd)) {
+        if (!isInside(previous, edgeStart, edgeEnd)) clipped.push(crossing(previous, current, edgeStart, edgeEnd));
+        clipped.push(current);
+      } else if (isInside(previous, edgeStart, edgeEnd)) {
+        clipped.push(crossing(previous, current, edgeStart, edgeEnd));
+      }
+    }
+  }
+  return clipped;
+}
+
+/** True when every corner turns the same way, i.e. the shape has no dents. */
+export function isConvex(points: WorldPoint[]): boolean {
+  let turnSign = 0;
+  for (let index = 0; index < points.length; index++) {
+    const a = points[index];
+    const b = points[(index + 1) % points.length];
+    const c = points[(index + 2) % points.length];
+    const turn = (b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x);
+    if (Math.abs(turn) < 1e-9) continue;
+    if (turnSign === 0) turnSign = Math.sign(turn);
+    else if (Math.sign(turn) !== turnSign) return false;
+  }
+  return true;
+}
+
+/** How many square metres two polygons share. `window` must be convex. */
+export function overlapArea(polygon: WorldPoint[], window: WorldPoint[]): number {
+  const shared = clipToConvexWindow(polygon, window);
+  return shared.length < 3 ? 0 : polygonArea(shared);
+}
+
+/** [x, z, x, z, ...] → points, the shape used in the map files. */
+export function pointsFromFlat(flat: number[]): WorldPoint[] {
+  const points: WorldPoint[] = [];
+  for (let index = 0; index < flat.length; index += 2) points.push({ x: flat[index], z: flat[index + 1] });
+  return points;
+}
+
+export function roundToDecimetre(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+/** Points → [x, z, x, z, ...], rounded to 10 cm to keep the map files small. */
+export function flatten(points: WorldPoint[]): number[] {
+  return points.flatMap((point) => [roundToDecimetre(point.x), roundToDecimetre(point.z)]);
+}

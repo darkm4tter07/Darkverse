@@ -1,0 +1,37 @@
+{
+  "$schema": "./schemas/npc-spawns.schema.json",
+  "note": "How many of each kind of person, and around where (PRD 4.7). Each person starts at a random point of the walking network within the radius, picked by the seed. Refresh the game to see changes.",
+  "seed": "molarband-1",
+  "activeWithinMetres": 90,
+  "drawing": {
+    "note": "The colony has thousands of people (see residents), far too many to draw at once. Only the nearest few (drawnAtMostPeople of the player's Graphics level, in scene.json → graphics) within activeWithinMetres are drawn and walk; everyone else waits, unseen, where they are. Who is nearest is checked again every recheckEverySeconds, and at most newPeoplePerFrame new figures are built in one frame so the game doesn't stutter.",
+    "recheckEverySeconds": 0.5,
+    "newPeoplePerFrame": 4
+  },
+  "residents": {
+    "note": "People living in the colony, on top of the spawns below: peoplePerBuilding for every building on the map (the map builder counts them into manifest.json), spread over all the roads. mix says what share are of which kind (ids from npc-types.json)",
+    "peoplePerBuilding": 1,
+    "mix": [
+      { "value": "aunty", "weight": 22 },
+      { "value": "uncle", "weight": 22 },
+      { "value": "kid", "weight": 20 },
+      { "value": "college-student", "weight": 14 },
+      { "value": "delivery-rider", "weight": 6 },
+      { "value": "dadi", "weight": 8 },
+      { "value": "dada", "weight": 8 }
+    ]
+  },
+  "crowd": { "stopForPlayerMetres": 1.2, "bodyWidthMetres": 0.5, "strideMetres": 0.6, "walkingBandShareOfHalfWidth": { "min": 0.65, "max": 0.95 }, "turnDegreesPerSecond": 300, "turnOnlyAboveShareOfPace": 0.3, "catchUpSpeedShare": 1.5, "spotWaitsBeyondMetres": 2, "goRound": { "lookAheadMetres": 3, "clearanceMetres": 0.2 }, "blocked": { "belowShareOfPace": 0.3, "turnBackAfterSeconds": 1 }, "stepAsideForVehiclesMetres": 9, "crossing": { "note": "Crossing the road the way people here do. Someone about to walk across (at a corner where their next spot is more than atCornerBeyondMetres away over open road, or mid-road: on roads at least midRoad.onRoadsWiderThanMetres wide each walker decides to cross about midRoad.timesPerMinute times a minute) first stops at the edge and looks left and right (lookSeconds, turning lookDegrees each way). A vehicle counts as coming if it is faster than ignoreVehiclesSlowerThanMetresPerSecond, within noticeVehiclesWithinMetres, and would reach their line before they are across plus safetyMarginSeconds. While one is coming they wait; after showHandAfterWaitingSeconds they hold a hand out towards it and keep it out while a vehicle still has their line in front of it; a vehicle nearer than showHandOnlyToVehiclesBeyondMetres is too close to stop, so the hand stays down (or comes down) and they just let it pass. A crossing longer than halfAtATimeBeyondMetres is done one half at a time: from the edge only vehicles on the near half count, then they stop in the middle and check the far half the same way. A corner turned towards their own side of the road (the turn is more than sameSideTurnShare of a square turn that way) is no crossing: they stay on the same edge. Whether the driver stops is the driver's choice: traffic.json → givingWay", "atCornerBeyondMetres": 2.5, "sameSideTurnShare": 0.3, "halfAtATimeBeyondMetres": 5, "midRoad": { "timesPerMinute": 0.8, "onRoadsWiderThanMetres": 5 }, "lookSeconds": 1.4, "lookDegrees": 60, "noticeVehiclesWithinMetres": 35, "ignoreVehiclesSlowerThanMetresPerSecond": 0.6, "besideLineMetres": 1, "safetyMarginSeconds": 1.5, "showHandAfterWaitingSeconds": 1.2, "showHandOnlyToVehiclesBeyondMetres": 7, "doneWithinMetres": 0.6, "walkAcrossAtMostSeconds": 15 }, "noticeSolidThingsWithinMetres": 6, "note": "People walk in a band along each edge of the road (walkingBandShareOfHalfWidth: 0 = the middle, 1 = the very edge) and leave the middle to vehicles, and stop for the player. They face the way they are really moving, turning at most turnDegreesPerSecond so a corner is a turn and not a snap; a move smaller than turnOnlyAboveShareOfPace of a normal step doesn't turn them. With a moving vehicle within stepAsideForVehiclesMetres they walk right at the edge of the road until it has passed. Each person only checks the parked vehicles and poles within noticeSolidThingsWithinMetres of them (looked up again every drawing.recheckEverySeconds), because checking every one on the map each frame was slow" },
+  "spawns": [
+    { "type": "aunty", "count": 6, "near": { "lat": 28.48523, "lon": 77.31447 }, "radiusMetres": 220, "note": "Around the start point on the market road" },
+    { "type": "uncle", "count": 6, "near": { "lat": 28.48523, "lon": 77.31447 }, "radiusMetres": 220 },
+    { "type": "kid", "count": 7, "near": { "lat": 28.48523, "lon": 77.31447 }, "radiusMetres": 200 },
+    { "type": "college-student", "count": 4, "near": { "lat": 28.48523, "lon": 77.31447 }, "radiusMetres": 250 },
+    { "type": "delivery-rider", "count": 3, "near": { "lat": 28.48523, "lon": 77.31447 }, "radiusMetres": 250 },
+    { "type": "dadi", "count": 3, "near": { "lat": 28.48523, "lon": 77.31447 }, "radiusMetres": 180 },
+    { "type": "dada", "count": 3, "near": { "lat": 28.48523, "lon": 77.31447 }, "radiusMetres": 180 },
+    { "type": "aunty", "count": 4, "near": { "lat": 28.4875, "lon": 77.3125 }, "radiusMetres": 200, "note": "Around the 3rd 60 Feet Road" },
+    { "type": "uncle", "count": 4, "near": { "lat": 28.4875, "lon": 77.3125 }, "radiusMetres": 200 },
+    { "type": "kid", "count": 5, "near": { "lat": 28.4875, "lon": 77.3125 }, "radiusMetres": 200 }
+  ]
+}

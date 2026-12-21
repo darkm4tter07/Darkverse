@@ -1,0 +1,715 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string",
+      "description": "A sentence or two about the quest, shown in the pause menu."
+    },
+    "completedLine": {
+      "type": "string",
+      "description": "What got done, shown on the quest-complete banner."
+    },
+    "hook": {
+      "type": "object",
+      "properties": {
+        "objective": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$"
+        }
+      },
+      "required": [
+        "objective",
+        "target"
+      ],
+      "additionalProperties": false,
+      "description": "Shown before the quest starts, so the player knows whom to talk to."
+    },
+    "steps": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "objective": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "note": {
+            "description": "Why this value is what it is. Not used by the game.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "objective",
+          "target"
+        ],
+        "additionalProperties": false
+      },
+      "description": "In order. Starting the quest goes to the first step; each step marks whom to go to."
+    },
+    "rewards": {
+      "type": "object",
+      "properties": {
+        "xp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "money": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "xp",
+        "money"
+      ],
+      "additionalProperties": false
+    },
+    "characters": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "looks": {
+            "type": "object",
+            "properties": {
+              "bodyType": {
+                "type": "string"
+              },
+              "skinColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "hairStyle": {
+                "type": "string"
+              },
+              "hairColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "shirtColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "trouserColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              }
+            },
+            "required": [
+              "bodyType",
+              "skinColour",
+              "hairStyle",
+              "hairColour",
+              "shirtColour",
+              "trouserColour"
+            ],
+            "additionalProperties": false
+          },
+          "standAt": {
+            "type": "object",
+            "properties": {
+              "lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lon": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "headingDegrees": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 360
+              },
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "lat",
+              "lon",
+              "headingDegrees"
+            ],
+            "additionalProperties": false
+          },
+          "props": {
+            "default": [],
+            "description": "Things standing with them (e.g. a sabzi thela). Not drivable.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "vehicle": {
+                  "type": "string"
+                },
+                "colour": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A colour name from data/config/palettes.json."
+                },
+                "at": {
+                  "type": "object",
+                  "properties": {
+                    "lat": {
+                      "type": "number",
+                      "minimum": -90,
+                      "maximum": 90
+                    },
+                    "lon": {
+                      "type": "number",
+                      "minimum": -180,
+                      "maximum": 180
+                    },
+                    "headingDegrees": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 360
+                    },
+                    "note": {
+                      "description": "Why this value is what it is. Not used by the game.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "lat",
+                    "lon",
+                    "headingDegrees"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "vehicle",
+                "colour",
+                "at"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "conversations": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "when": {
+                  "default": [],
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "questNotStarted": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9-]+$"
+                          }
+                        },
+                        "required": [
+                          "questNotStarted"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "questAtStep": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "string",
+                                "pattern": "^[a-z0-9-]+$"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[a-z0-9-]+$"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        },
+                        "required": [
+                          "questAtStep"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "questDone": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9-]+$"
+                          }
+                        },
+                        "required": [
+                          "questDone"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "hasItem": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9-]+$"
+                          }
+                        },
+                        "required": [
+                          "hasItem"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "moneyAtLeast": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "moneyAtLeast"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "flag": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9-]+$"
+                          }
+                        },
+                        "required": [
+                          "flag"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "notFlag": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9-]+$"
+                          }
+                        },
+                        "required": [
+                          "notFlag"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "dialogue": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]+$"
+                }
+              },
+              "required": [
+                "dialogue"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Tried in order; the first whose conditions all hold is the one used. Put a fallback with no conditions last."
+          }
+        },
+        "required": [
+          "name",
+          "looks",
+          "standAt",
+          "conversations"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "dialogues": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "lines": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "speaker": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]+$",
+                  "description": "A character id from this file."
+                },
+                "text": {
+                  "type": "string",
+                  "description": "What they say, in Hindi (Roman letters). {playerName} is filled in."
+                },
+                "choices": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "say": {
+                        "type": "string",
+                        "description": "What the player answers, in English."
+                      },
+                      "when": {
+                        "default": [],
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "questNotStarted": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9-]+$"
+                                }
+                              },
+                              "required": [
+                                "questNotStarted"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "questAtStep": {
+                                  "type": "array",
+                                  "prefixItems": [
+                                    {
+                                      "type": "string",
+                                      "pattern": "^[a-z0-9-]+$"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "pattern": "^[a-z0-9-]+$"
+                                    }
+                                  ],
+                                  "items": false,
+                                  "minItems": 2,
+                                  "maxItems": 2
+                                }
+                              },
+                              "required": [
+                                "questAtStep"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "questDone": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9-]+$"
+                                }
+                              },
+                              "required": [
+                                "questDone"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "hasItem": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9-]+$"
+                                }
+                              },
+                              "required": [
+                                "hasItem"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "moneyAtLeast": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "moneyAtLeast"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "flag": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9-]+$"
+                                }
+                              },
+                              "required": [
+                                "flag"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "notFlag": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9-]+$"
+                                }
+                              },
+                              "required": [
+                                "notFlag"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      },
+                      "do": {
+                        "default": [],
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "startQuest": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9-]+$"
+                                }
+                              },
+                              "required": [
+                                "startQuest"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "goToStep": {
+                                  "type": "array",
+                                  "prefixItems": [
+                                    {
+                                      "type": "string",
+                                      "pattern": "^[a-z0-9-]+$"
+                                    },
+                                    {
+                                      "type": "string",
+                                      "pattern": "^[a-z0-9-]+$"
+                                    }
+                                  ],
+                                  "items": false,
+                                  "minItems": 2,
+                                  "maxItems": 2
+                                }
+                              },
+                              "required": [
+                                "goToStep"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "completeQuest": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9-]+$"
+                                }
+                              },
+                              "required": [
+                                "completeQuest"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "giveItem": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9-]+$"
+                                }
+                              },
+                              "required": [
+                                "giveItem"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "takeItem": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9-]+$"
+                                }
+                              },
+                              "required": [
+                                "takeItem"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "giveMoney": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "giveMoney"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "takeMoney": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "takeMoney"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "giveXp": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "giveXp"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "setFlag": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9-]+$"
+                                }
+                              },
+                              "required": [
+                                "setFlag"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      },
+                      "next": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^[a-z0-9-]+$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The next line’s id, or null to end the conversation."
+                      }
+                    },
+                    "required": [
+                      "say",
+                      "next"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "speaker",
+                "text",
+                "choices"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "start",
+          "lines"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "description",
+    "completedLine",
+    "hook",
+    "steps",
+    "rewards",
+    "characters",
+    "dialogues"
+  ],
+  "additionalProperties": false
+}

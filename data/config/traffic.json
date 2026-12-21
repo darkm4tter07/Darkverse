@@ -1,0 +1,88 @@
+{
+  "$schema": "./schemas/traffic.schema.json",
+  "note": "NPC vehicles driving around the colony: how many of each kind, how they keep to their lane, how they avoid hitting anything, when they honk, and the e-rickshaw taxis. India drives on the left, so lanes are measured from the middle of the road towards the left edge. How each kind looks comes from street-styles.json → vehicles, its horn and seats from driving.json → vehicles. Refresh the game to see changes.",
+  "seed": "molarband-traffic-1",
+  "drawing": {
+    "note": "Like the people (npc-spawns.json → drawing): every vehicle exists, but only the nearest drawnAtMostVehicles within activeWithinMetres of the player are drawn and drive; the rest wait, unseen, where they are. Raise drawnAtMostVehicles on a fast computer",
+    "activeWithinMetres": 130,
+    "drawnAtMostVehicles": 16,
+    "recheckEverySeconds": 0.5,
+    "newVehiclesPerFrame": 2
+  },
+  "fleet": [
+    { "kind": "scooter", "count": 60, "minRoadHalfWidthMetres": 1.2, "roadKinds": ["main", "local", "gali"], "cruiseMetresPerSecond": { "min": 4, "max": 6.5 }, "driverTypes": ["uncle", "aunty", "college-student", "delivery-rider"], "note": "Scooters go everywhere, galis included" },
+    { "kind": "motorbike", "count": 60, "minRoadHalfWidthMetres": 1.2, "roadKinds": ["main", "local", "gali"], "cruiseMetresPerSecond": { "min": 4.5, "max": 7 }, "driverTypes": ["uncle", "college-student", "delivery-rider"] },
+    { "kind": "car", "count": 25, "minRoadHalfWidthMetres": 3, "roadKinds": ["main", "local"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.8, "stayShare": 0.9 }, "cruiseMetresPerSecond": { "min": 4, "max": 6.5 }, "driverTypes": ["uncle", "aunty", "college-student"], "note": "Cars keep to the main roads and the wider colony roads (local) and never turn into a gali, however wide" },
+    { "kind": "auto-rickshaw", "count": 30, "minRoadHalfWidthMetres": 2, "roadKinds": ["main", "local", "gali"], "cruiseMetresPerSecond": { "min": 4, "max": 6 }, "driverTypes": ["uncle"] },
+    { "kind": "e-rickshaw", "count": 24, "minRoadHalfWidthMetres": 2, "roadKinds": ["local", "gali"], "cruiseMetresPerSecond": { "min": 3, "max": 4.5 }, "driverTypes": ["uncle"], "note": "The taxis: see taxi below. Too slow for the main road" }
+  ],
+  "lanes": {
+    "note": "A lane is a share of the way from the middle of the road (0) to as far left as the vehicle fits (1); negative is the wrong side of the road, used only to get round something. Vehicles take the first lane in tryInOrder that is clear for lookAheadMetres, and keep it for holdSeconds; with something standing in the way they think again after rethinkWhenBlockedSeconds",
+    "tryInOrder": [0.75, 0.3, -0.2, -0.75],
+    "edgeGapMetres": 0.25,
+    "lookAheadMetres": 14,
+    "sideGapMetres": 0.2,
+    "holdSeconds": 2.5,
+    "rethinkWhenBlockedSeconds": 0.4,
+    "changeSharePerSecond": 0.7
+  },
+  "steering": {
+    "note": "Vehicles aim at a spot aimAheadMetres further along their lane and turn towards it. A link of road counts as finished arriveWithinMetres before its end. They slow for corners: down to crawlShare of their speed when the turn is slowestAtDegrees or more",
+    "aimAheadMetres": 4,
+    "arriveWithinMetres": 2.5,
+    "turnDegreesPerSecond": 110,
+    "turnShareWhenStopped": 0.3,
+    "fullTurnAtMetresPerSecond": 2,
+    "slowestAtDegrees": 60,
+    "crawlShare": 0.3
+  },
+  "speed": {
+    "note": "How briskly traffic speeds up and brakes, and how slowly it takes breakers and potholes (it starts slowing slowForBumpWithinMetres before one)",
+    "accelerationMetresPerSecondSquared": 2,
+    "brakingMetresPerSecondSquared": 5,
+    "overBumpMetresPerSecond": 1.8,
+    "slowForBumpWithinMetres": 4
+  },
+  "noAccidents": {
+    "note": "The rule that stops traffic hitting anything: a vehicle looks down the strip of road it is about to cover (its own width plus sideGapMetres each side). It never goes faster than it can brake to a stop stopGapMetres short of the nearest thing in that strip, and stands still once it is that close. Stuck for giveUpAfterSeconds, it turns round and goes back the way it came",
+    "sideGapMetres": 0.25,
+    "stopGapMetres": 1.2,
+    "lookAheadMetres": 18,
+    "standingStillBelowMetresPerSecond": 0.3,
+    "giveUpAfterSeconds": { "min": 6, "max": 12 }
+  },
+  "reversing": {
+    "note": "A vehicle that has to go back (dead end, stuck for giveUpAfterSeconds, or a wall in front of its nose) turns round only where the road has room: at least turnsRoundIfRoadIsLengthTimes its own length wide. Anywhere narrower it reverses, at metresPerSecond, back to a junction, and drives off forwards down the first road that needs a turn of driveOffIfTurnUnderDegrees or less",
+    "metresPerSecond": 2,
+    "turnsRoundIfRoadIsLengthTimes": 1.6,
+    "driveOffIfTurnUnderDegrees": 120,
+    "wallWithinMetres": 0.4
+  },
+  "givingWay": {
+    "note": "What a driver does when someone at the roadside holds a hand out to cross (npc-spawns.json → crowd → crossing). A driver notices a hand up to seeHandWithinMetres ahead and seeHandBesideMetres to either side, and decides once per person: chanceByKind says how often that kind of vehicle gives way (chanceForOtherKinds for kinds not listed). Someone who has had a hand out for everyoneGivesWayAfterSeconds is given way to by the next driver, so nobody waits for ever. A driver who gives way brakes to a stop stopShortMetres before the person and waits until they are across, but no longer than waitAtMostSeconds. One who doesn't (or is already too close to stop gently) drives past with a honk",
+    "seeHandWithinMetres": 24,
+    "seeHandBesideMetres": 7,
+    "stopShortMetres": 2.5,
+    "chanceByKind": { "car": 0.7, "auto-rickshaw": 0.55, "e-rickshaw": 0.65, "motorbike": 0.4, "scooter": 0.5, "handcart": 0.9 },
+    "chanceForOtherKinds": 0.6,
+    "everyoneGivesWayAfterSeconds": 6,
+    "waitAtMostSeconds": 12
+  },
+  "honking": {
+    "note": "A vehicle honks (its own horn from driving.json) when the player or a person is in its way closer than honkWithinMetres, then waits a random againAfterSeconds. Horns are quieter the further they are from the player, and silent beyond heardWithinMetres",
+    "honkWithinMetres": 6,
+    "againAfterSeconds": { "min": 4, "max": 8 },
+    "heardWithinMetres": 45
+  },
+  "taxi": {
+    "note": "E-rickshaws work as shared taxis. Each one runs for runSeconds with a random number of passengers (min to max, driver not counted; max can't be more than the seats in driving.json → vehicles → e-rickshaw → passengerSeats), then pulls over to waitAtLaneShare (1 = the left edge), drops everyone and waits for waitSeconds with only the driver, then sets off with new passengers. startWaitingShare of them start out waiting",
+    "kind": "e-rickshaw",
+    "passengers": { "min": 1, "max": 4 },
+    "passengerTypes": ["aunty", "uncle", "kid", "college-student", "dadi", "dada"],
+    "startWaitingShare": 0.35,
+    "runSeconds": { "min": 40, "max": 110 },
+    "waitSeconds": { "min": 15, "max": 45 },
+    "waitAtLaneShare": 1,
+    "pullOverMetresPerSecond": 1.5
+  }
+}

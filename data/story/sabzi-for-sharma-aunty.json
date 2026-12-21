@@ -1,0 +1,178 @@
+{
+  "$schema": "./schemas/quest.schema.json",
+  "note": "The first quest (M3): a fetch errand that teaches talking, carrying an item, paying, and coming back. Haggling with Ramesh is optional and changes how aunty reacts.",
+  "id": "sabzi-for-sharma-aunty",
+  "title": "Sharma Aunty's Vegetables",
+  "description": "Aunty needs coriander and green chillies for tonight's dal. Ramesh sells them from his cart at the end of the gali to the east.",
+  "completedLine": "Coriander and chillies delivered",
+  "hook": { "objective": "Sharma Aunty is calling you", "target": "sharma-aunty" },
+  "steps": [
+    { "id": "buy-sabzi", "objective": "Get coriander and chillies from Ramesh's cart", "target": "ramesh-sabziwala", "note": "His thela is in the gali about 95 m east of the market road" },
+    { "id": "bring-back", "objective": "Bring the coriander and chillies back to Sharma Aunty", "target": "sharma-aunty" }
+  ],
+  "rewards": { "xp": 60, "money": 0 },
+
+  "characters": {
+    "sharma-aunty": {
+      "name": "Sharma Aunty",
+      "looks": { "bodyType": "broad", "skinColour": "skin-wheat", "hairStyle": "long", "hairColour": "hair-henna", "shirtColour": "kurta-pink", "trouserColour": "salwar-cream" },
+      "standAt": { "lat": 28.485313, "lon": 77.314489, "headingDegrees": 270, "note": "In front of her house on the market road, 9 m north of the start, facing the road" },
+      "conversations": [
+        { "when": [{ "questDone": "sabzi-for-sharma-aunty" }], "dialogue": "aunty-after" },
+        { "when": [{ "questAtStep": ["sabzi-for-sharma-aunty", "bring-back"] }, { "hasItem": "dhaniya-mirchi" }], "dialogue": "aunty-receive" },
+        { "when": [{ "questAtStep": ["sabzi-for-sharma-aunty", "buy-sabzi"] }], "dialogue": "aunty-waiting" },
+        { "when": [], "dialogue": "aunty-intro" }
+      ]
+    },
+    "ramesh-sabziwala": {
+      "name": "Ramesh Bhaiya",
+      "looks": { "bodyType": "slim", "skinColour": "skin-brown", "hairStyle": "cap", "hairColour": "hair-black", "shirtColour": "shirt-white", "trouserColour": "trouser-grey" },
+      "standAt": { "lat": 28.485299, "lon": 77.315439, "headingDegrees": 271, "note": "At the dead end of a 3 m gali, behind his thela" },
+      "props": [
+        { "vehicle": "handcart", "colour": "cart-wood", "at": { "lat": 28.485299, "lon": 77.315418, "headingDegrees": 271 } }
+      ],
+      "conversations": [
+        { "when": [{ "questAtStep": ["sabzi-for-sharma-aunty", "buy-sabzi"] }], "dialogue": "ramesh-sell" },
+        { "when": [], "dialogue": "ramesh-chat" }
+      ]
+    }
+  },
+
+  "dialogues": {
+    "aunty-intro": {
+      "start": "call",
+      "lines": {
+        "call": {
+          "speaker": "sharma-aunty",
+          "text": "Arre {playerName} beta! Zara idhar aana, ek kaam hai.",
+          "choices": [
+            { "say": "Yes aunty, tell me", "next": "ask" },
+            { "say": "I'm in a hurry right now, aunty", "next": "later" }
+          ]
+        },
+        "ask": {
+          "speaker": "sharma-aunty",
+          "text": "Dal mein tadka lagana hai aur dhaniya-mirchi khatam ho gayi. Ramesh bhaiya ka thela purab wali gali mein hai. Le aaoge? Ye lo ₹20.",
+          "choices": [
+            { "say": "Sure aunty, I'll get it right now", "do": [{ "startQuest": "sabzi-for-sharma-aunty" }, { "giveMoney": 20 }], "next": "bless" },
+            { "say": "A little later, aunty", "next": "later" }
+          ]
+        },
+        "bless": {
+          "speaker": "sharma-aunty",
+          "text": "Jeete raho! Jaldi aana, dal thandi ho jayegi.",
+          "choices": [{ "say": "Back in a minute!", "next": null }]
+        },
+        "later": {
+          "speaker": "sharma-aunty",
+          "text": "Achha theek hai, jab time mile tab aana beta.",
+          "choices": [{ "say": "Okay, aunty", "next": null }]
+        }
+      }
+    },
+    "aunty-waiting": {
+      "start": "remind",
+      "lines": {
+        "remind": {
+          "speaker": "sharma-aunty",
+          "text": "Laaye? Nahi? Ramesh bhaiya ka thela purab wali gali ke aakhir mein hai, beta.",
+          "choices": [{ "say": "Yes aunty, I'm on my way", "next": null }]
+        }
+      }
+    },
+    "aunty-receive": {
+      "start": "ask",
+      "lines": {
+        "ask": {
+          "speaker": "sharma-aunty",
+          "text": "Aa gaye {playerName}! Laaye dhaniya-mirchi?",
+          "choices": [
+            {
+              "say": "Here you go, aunty. I even bargained and saved ₹5!",
+              "when": [{ "flag": "haggled-with-ramesh" }],
+              "do": [{ "takeItem": "dhaniya-mirchi" }, { "completeQuest": "sabzi-for-sharma-aunty" }],
+              "next": "proud"
+            },
+            {
+              "say": "Here you go, aunty",
+              "when": [{ "notFlag": "haggled-with-ramesh" }],
+              "do": [{ "takeItem": "dhaniya-mirchi" }, { "completeQuest": "sabzi-for-sharma-aunty" }],
+              "next": "happy"
+            }
+          ]
+        },
+        "proud": {
+          "speaker": "sharma-aunty",
+          "text": "Arre wah, mol-bhaav bhi aata hai! Woh ₹5 tum hi rakh lo, chai pee lena.",
+          "choices": [{ "say": "Thank you, aunty!", "next": null }]
+        },
+        "happy": {
+          "speaker": "sharma-aunty",
+          "text": "Jeete raho beta! Aaj dal mein maza aayega.",
+          "choices": [{ "say": "No problem, aunty", "next": null }]
+        }
+      }
+    },
+    "aunty-after": {
+      "start": "thanks",
+      "lines": {
+        "thanks": {
+          "speaker": "sharma-aunty",
+          "text": "Beta, dhaniya bahut taaza tha. Mummy ko namaste kehna!",
+          "choices": [{ "say": "Of course, aunty", "next": null }]
+        }
+      }
+    },
+    "ramesh-sell": {
+      "start": "offer",
+      "lines": {
+        "offer": {
+          "speaker": "ramesh-sabziwala",
+          "text": "Haan ji, kya chahiye? Taaza sabzi, ekdum khet se!",
+          "choices": [
+            {
+              "say": "Bhaiya, coriander and chillies for ₹20, please",
+              "when": [{ "moneyAtLeast": 20 }],
+              "do": [{ "takeMoney": 20 }, { "giveItem": "dhaniya-mirchi" }, { "goToStep": ["sabzi-for-sharma-aunty", "bring-back"] }],
+              "next": "packed"
+            },
+            {
+              "say": "Bhaiya, make it ₹15? I come here every day",
+              "when": [{ "notFlag": "tried-haggling-with-ramesh" }],
+              "do": [{ "setFlag": "tried-haggling-with-ramesh" }],
+              "next": "haggle"
+            },
+            { "say": "I'll come back later, bhaiya", "next": null }
+          ]
+        },
+        "haggle": {
+          "speaker": "ramesh-sabziwala",
+          "text": "Arre aap toh roz ke grahak ho... chalo, aapke liye ₹15!",
+          "choices": [
+            {
+              "say": "Now that's a deal!",
+              "when": [{ "moneyAtLeast": 15 }],
+              "do": [{ "takeMoney": 15 }, { "giveItem": "dhaniya-mirchi" }, { "setFlag": "haggled-with-ramesh" }, { "goToStep": ["sabzi-for-sharma-aunty", "bring-back"] }],
+              "next": "packed"
+            }
+          ]
+        },
+        "packed": {
+          "speaker": "ramesh-sabziwala",
+          "text": "Ye lo, thoda extra dhaniya bhi daal diya. Aunty ko namaste kehna!",
+          "choices": [{ "say": "Thanks, bhaiya", "next": null }]
+        }
+      }
+    },
+    "ramesh-chat": {
+      "start": "chat",
+      "lines": {
+        "chat": {
+          "speaker": "ramesh-sabziwala",
+          "text": "Aaj tamatar sasta hai, ₹30 kilo! Le jao.",
+          "choices": [{ "say": "Later, bhaiya", "next": null }]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "$schema": "./schemas/buildings.schema.json",
+  "note": "Corrections to specific buildings: floors, colours, shop or home. Example entry: { \"name\": \"Pink houses on Gali No. 19\", \"where\": { \"facingRoadWayIds\": [188607953] }, \"set\": { \"floors\": 4, \"wallColour\": \"pink-plaster\" }, \"evidence\": [\"Street View Apr 2022 at 28.48523, 77.31447\"] }",
+  "buildings": []
+}

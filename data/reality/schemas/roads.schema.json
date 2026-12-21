@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "roads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "osmWayIds": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "widthMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "main",
+              "local",
+              "gali",
+              "footpath"
+            ]
+          },
+          "shopChance": {
+            "description": "How likely a house facing this road has a shop on its ground floor.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "clearBuildingsStandingOnRoad": {
+            "description": "Drop real (OSM or satellite-traced) buildings standing on this road; how much counts is in generation-rules.json → clearedRoads.",
+            "type": "boolean"
+          },
+          "evidence": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What this correction is based on: a photo, a measurement, local knowledge. Where and when."
+          }
+        },
+        "required": [
+          "name",
+          "osmWayIds",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "roads"
+  ],
+  "additionalProperties": false
+}

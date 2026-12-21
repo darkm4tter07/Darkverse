@@ -1,0 +1,33 @@
+{
+  "$schema": "./schemas/roads.schema.json",
+  "note": "Corrections to OSM roads, from reference photos and local knowledge (docs/PRD.md section 5.4). These win over measured widths and generation rules.",
+  "roads": [
+    {
+      "name": "Market road past Gali No. 17 and 19 (real name unknown)",
+      "osmWayIds": [188607989, 1248002826, 188607949, 188607990, 188607995],
+      "widthMetres": 11,
+      "kind": "local",
+      "shopChance": 0.9,
+      "clearBuildingsStandingOnRoad": true,
+      "evidence": [
+        "Google Street View, Apr 2022, at 28.48523, 77.31447, looking north, south and west: shops with rolling shutters on both sides; a truck, a moving car and parked cars fit side by side",
+        "Satellite-traced building fronts (Overture) across this road are 9 to 14 m apart",
+        "OSM tags it as a plain residential street, which the map builder draws 4.5 m wide",
+        "Vikas, 20 Dec 2026: drop the satellite-traced buildings that stand on this road too"
+      ]
+    },
+    {
+      "name": "3rd 60 Feet Road",
+      "osmWayIds": [188607992, 191222003, 191221855],
+      "widthMetres": 18.3,
+      "kind": "local",
+      "clearBuildingsStandingOnRoad": true,
+      "evidence": [
+        "Vikas, 20 Dec 2026: confirmed it is a 60 ft road (60 ft = 18.3 m, the official right-of-way width its name refers to)",
+        "Labelled \"3rd 60 Feet Rd\" in the reference screenshots; these OSM ways form the straight north-south road there, from the highway service road (south) to about 28.4895 N",
+        "The satellite survey measured only 9.8 m: its 9 m sideways reach can't see across an 18 m road, so it undercounts here. Shop ramps and stalls may also narrow the usable part; to model later",
+        "Vikas, 20 Dec 2026: drop the satellite-traced buildings that stand on this road (52 outlines touched it, some within 1-4 m of the centre line)"
+      ]
+    }
+  ]
+}

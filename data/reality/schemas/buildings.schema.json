@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "buildings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "where": {
+            "type": "object",
+            "properties": {
+              "buildingIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "facingRoadWayIds": {
+                "description": "Every building whose outline touches one of these OSM roads.",
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "set": {
+            "type": "object",
+            "properties": {
+              "floors": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "wallColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "roofColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "shopFront": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          },
+          "evidence": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What this correction is based on: a photo, a measurement, local knowledge. Where and when."
+          }
+        },
+        "required": [
+          "name",
+          "where",
+          "set",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "buildings"
+  ],
+  "additionalProperties": false
+}

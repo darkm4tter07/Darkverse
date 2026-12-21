@@ -1,0 +1,9 @@
+{
+  "$schema": "./schemas/validation-rules.schema.json",
+  "note": "What npm run map:check treats as a problem.",
+  "sampleCellMetres": 0.25,
+  "overlapToleranceSquareMetres": 0.5,
+  "roadEdgeToleranceMetres": 0.25,
+  "buildingAreaSquareMetres": { "min": 4, "max": 2000 },
+  "examplesPerProblem": 5
+}

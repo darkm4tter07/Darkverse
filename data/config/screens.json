@@ -1,0 +1,155 @@
+{
+  "$schema": "./schemas/screens.schema.json",
+  "note": "Everything written on the game's screens (title, main menu, loading, HUD, pause menu, quest complete), in English. Only the people in the colony speak Hindi; their lines are in npc-types.json and data/story/. A word in [square brackets] is drawn as a keyboard key. {placeholders} are filled in by the game.",
+
+  "gameName": "Darkverse",
+  "saveFileName": "darkverse-save.json",
+
+  "title": {
+    "placeLine": "Molarband Extension · New Delhi",
+    "startPrompt": "Press [Enter] or tap anywhere to start",
+    "versionLine": "v0.3 · Early build",
+    "cameraTurnDegreesPerSecond": 3,
+    "note": "The camera slowly circles the player behind the title and the main menu"
+  },
+
+  "menu": {
+    "hints": "[↑] [↓] Select    [Enter] Confirm    [Esc] Back",
+    "confirmKey": "Enter",
+    "pages": {
+      "main": {
+        "rows": [
+          { "id": "continue", "label": "Continue" },
+          { "id": "newGame", "label": "New game" },
+          { "id": "settings", "label": "Settings" },
+          { "id": "credits", "label": "Credits" }
+        ]
+      },
+      "confirmNewGame": {
+        "heading": "New game",
+        "lines": ["Starting a new game erases your current character and progress. Export a save file first if you want to keep them."],
+        "rows": [
+          { "id": "eraseAndStart", "label": "Erase and start" },
+          { "id": "back", "label": "Back" }
+        ]
+      },
+      "settings": {
+        "heading": "Settings",
+        "rows": [
+          { "id": "changeLooks", "label": "Change looks" },
+          { "id": "nextGraphicsLevel", "label": "Graphics: {graphics}" },
+          { "id": "toggleShadows", "label": "Shadows: {shadows}" },
+          { "id": "dayLength", "label": "Day length: {dayMinutes} min" },
+          { "id": "exportSave", "label": "Export save" },
+          { "id": "importSave", "label": "Import save" },
+          { "id": "back", "label": "Back" }
+        ]
+      },
+      "credits": {
+        "heading": "Credits",
+        "lines": [
+          "Streets, buildings and parks come from the real map of Molarband Extension.",
+          "Map data © OpenStreetMap contributors and Overture Maps.",
+          "Land cover © ESA WorldCover 2021 (Copernicus Sentinel data).",
+          "Built with three.js."
+        ],
+        "rows": [{ "id": "back", "label": "Back" }]
+      }
+    },
+    "settingWords": { "on": "On", "off": "Off", "levelAfterReload": "{level} (reload)", "note": "The dayLength row is drawn as a slider (its ends are in sky.json → dayNight → playerCanSetMinutes) and {dayMinutes} is the minutes of play one game day takes. Shown in place of {shadows} and {graphics} in a settings row's label. {graphics} is the level's name from scene.json → graphics, or levelAfterReload when part of the new level (smooth edges) only starts after the page is reloaded. Shadows make the game draw everything twice, so turning them off is the biggest single speed-up on a slow computer" },
+    "lastSave": {
+      "label": "Last save",
+      "stats": "Level {level} · ₹{money}",
+      "xp": "{xp} / {xpForNextLevel} XP",
+      "activeQuest": "Active quest: {title}",
+      "noActiveQuest": "No active quest",
+      "savedAt": "Saved {when} · stored in this browser",
+      "notSavedYet": "Not saved yet · stored in this browser"
+    }
+  },
+
+  "loading": {
+    "label": "Now entering",
+    "placeName": "Molarband Extension",
+    "regionLine": "South East Delhi",
+    "tipLabel": "Tip",
+    "status": "Loading streets and buildings",
+    "statusReady": "Ready",
+    "percent": "{percent}%",
+    "minimumSeconds": 2,
+    "note": "minimumSeconds keeps the screen up long enough to read the tip, even when the map is already loaded",
+    "tips": [
+      "Hold Shift to sprint. The white bar at the bottom is your stamina.",
+      "Stand next to any parked vehicle and press F to drive it.",
+      "The amber dot on the mini-map is where your quest wants you to go.",
+      "Walk up to anyone and press E to talk. People here speak Hindi.",
+      "Drag to look around and scroll to zoom.",
+      "Your progress is saved in this browser. Export a save file from Settings to keep a copy."
+    ]
+  },
+
+  "hud": {
+    "money": "₹{money}",
+    "level": "LVL {level}",
+    "distance": "{metres} m",
+    "inventoryButton": "Inventory",
+    "pauseButton": "Pause",
+    "miniMapButton": "Open the map",
+    "welcome": "Welcome, {name}",
+    "clock": "{time} · {weather}",
+    "rotatePhone": "Turn your phone sideways to play",
+    "frameRate": { "show": true, "text": "{framesPerSecond} FPS · game {gameMilliseconds} (traffic {trafficMilliseconds} · people {peopleMilliseconds}) · map {miniMapMilliseconds} · draw {drawMilliseconds} ms", "refreshEverySeconds": 0.5 }
+  },
+
+  "pause": {
+    "tabs": [
+      { "id": "map", "label": "Map" },
+      { "id": "quests", "label": "Quests" },
+      { "id": "inventory", "label": "Inventory" },
+      { "id": "settings", "label": "Settings" }
+    ],
+    "resume": "Resume [Esc]",
+    "switchTabHint": "[Q] [E] Switch tab",
+    "mapViews": [
+      { "id": "2d", "label": "2D map", "hint": "[Q] [E] Switch tab · Drag to pan · Scroll or pinch to zoom · [V] 3D map" },
+      { "id": "3d", "label": "3D map", "hint": "[Q] [E] Switch tab · Drag to pan · Scroll or pinch to zoom · [T] Top view · [V] 2D map" }
+    ],
+    "mapOpensAs": { "fromGame": "2d", "fromPauseMenu": "3d", "note": "fromGame: the mini-map was clicked or M was pressed while playing. fromPauseMenu: the Map tab was reached from the pause button, Esc or another tab" },
+    "quests": {
+      "activeHeading": "Active · {count}",
+      "completedHeading": "Completed · {count}",
+      "nothingActive": "No active quest. Follow the amber dot on the mini-map to find work.",
+      "nothingCompleted": "Nothing finished yet. Talk to people around the colony to find work.",
+      "activeLabel": "Active quest",
+      "completedLabel": "Completed quest",
+      "givenBy": "Given by {name}",
+      "firstStep": "Talk to {name}",
+      "reward": "Reward",
+      "rewardXp": "{xp} XP",
+      "rewardMoney": "₹{money}",
+      "showOnMap": "Show on map"
+    },
+    "inventory": {
+      "heading": "Inventory",
+      "empty": "You are not carrying anything."
+    },
+    "settingsRows": [
+      { "id": "changeLooks", "label": "Change looks" },
+      { "id": "nextGraphicsLevel", "label": "Graphics: {graphics}" },
+      { "id": "toggleShadows", "label": "Shadows: {shadows}" },
+          { "id": "dayLength", "label": "Day length: {dayMinutes} min" },
+      { "id": "exportSave", "label": "Export save" },
+      { "id": "importSave", "label": "Import save" },
+      { "id": "quitToMenu", "label": "Quit to main menu" }
+    ]
+  },
+
+  "questComplete": {
+    "label": "Quest complete",
+    "xp": "+{xp} XP",
+    "money": "+₹{money}",
+    "level": "Level {level}",
+    "xpProgress": "{xp} / {xpForNextLevel}",
+    "continue": "Continue [Enter]"
+  }
+}

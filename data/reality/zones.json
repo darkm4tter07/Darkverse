@@ -1,0 +1,24 @@
+{
+  "$schema": "./schemas/zones.schema.json",
+  "note": "Areas with special rules, outlined in lat/lon. noGeneratedHouses and noTrees switch off generated houses or trees inside (for open ground the land cover data misses).",
+  "zones": [
+    {
+      "name": "Haryana side of the border road, from the MCD Toll to the canal",
+      "outline": [
+        { "lat": 28.483422, "lon": 77.314138 },
+        { "lat": 28.484478, "lon": 77.31563 },
+        { "lat": 28.484733, "lon": 77.316477 },
+        { "lat": 28.482, "lon": 77.316477 },
+        { "lat": 28.482, "lon": 77.314138 }
+      ],
+      "noGeneratedHouses": true,
+      "noTrees": false,
+      "evidence": [
+        "Vikas, 20 Dec 2026: the ground just south-east of the diagonal road by the MCD Toll is parked cars, not houses",
+        "Reference screenshots, 20 Dec 2026: south-east of that road there is only the parking ground, the walled INOX compound and open ground up to the canal; no colony houses",
+        "North-west edge = the Delhi–Haryana state border from OSM (way 771649588, points 6–8), which follows this road",
+        "Land cover (10 m) marks the paved parking as built-up, which is why houses were being generated there"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "$schema": "./schemas/scene.schema.json",
+  "note": "Camera, sky, light and loading settings. Refresh the game to see changes. nearMetres was 1; at 0.1 since 20 Dec 2026, because the walking camera can come within a metre of the player (in tight galis) and anything closer than nearMetres is cut away.",
+  "camera": {
+    "start": { "lat": 28.4859, "lon": 77.3149, "note": "Near the blue dot by Gali Number 19 in the first reference screenshot, estimated from its scale" },
+    "startDistanceMetres": 300,
+    "startHeadingDegrees": 0,
+    "startTiltDegrees": 35,
+    "fieldOfViewDegrees": 45,
+    "nearMetres": 0.1,
+    "farMetres": 6000,
+    "minDistanceMetres": 5,
+    "maxDistanceMetres": 1500,
+    "maxTiltDegrees": 85
+  },
+  "skyColour": "delhi-haze",
+  "fog": { "colour": "delhi-haze", "startMetres": 900, "endMetres": 3000, "note": "How far you can see in clear weather; sky.json changes the colours with the hour and shortens the distances in haze, rain and smog" },
+  "ambientLight": { "skyColour": "sky-light", "groundColour": "ground-bounce-light", "intensity": 1.4 },
+  "sun": {
+    "note": "The one light that casts shadows. intensity is full midday sunlight; where it stands, its colour through the day and the moonlight at night are in sky.json",
+    "colour": "sunlight",
+    "intensity": 2.2,
+    "shadowMapSize": 2048,
+    "shadowNormalBias": 0.4,
+    "shadowReachMetres": { "min": 60, "max": 450 }
+  },
+  "chunkLoading": {
+    "note": "Further away means more of the map is on screen, so a wider ring of chunks loads",
+    "radiusPerViewDistance": 1.3,
+    "radiusChunks": { "min": 1, "max": 8 }
+  },
+  "graphics": {
+    "note": "The Graphics choice in Settings: each level is a bundle of the costly drawing settings, cheapest first. The player steps through them in this order; until they choose, a computer starts on startLevel.computers and a phone or tablet on startLevel.touchDevices. maxPixelRatio caps sharpness (a phone screen has 3 pixels per point; drawing all of them is 9 times the work of 1). shadows is only where the separate Shadows switch starts: shadows mean drawing everything a second time (measured: 925 drawing instructions a frame with them, 395 without). smoothEdges can only be set when the page loads, so it changes after a reload. drawnAtMostPeople: only this many people, the nearest ones, are drawn and walk at a time (every person is about 8 separately drawn parts)",
+    "startLevel": { "computers": "high", "touchDevices": "low" },
+    "levels": [
+      { "id": "low", "name": "Low", "maxPixelRatio": 1.5, "shadows": false, "smoothEdges": false, "drawnAtMostPeople": 30 },
+      { "id": "medium", "name": "Medium", "maxPixelRatio": 2, "shadows": true, "smoothEdges": false, "drawnAtMostPeople": 45 },
+      { "id": "high", "name": "High", "maxPixelRatio": 2, "shadows": true, "smoothEdges": true, "drawnAtMostPeople": 60 }
+    ]
+  }
+}

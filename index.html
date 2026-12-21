@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- iPhone Safari cannot go full screen from a web page. These make it open without the browser's bars once the player adds it to their Home Screen. -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- The real name is set from data/config/screens.json when the game starts. -->
+    <title>Loading…</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <!-- data-mode says which screen is up (see setMode in src/main.ts); style.css shows and hides parts by it. -->
+  <body data-mode="title">
+    <canvas id="game"></canvas>
+
+    <!-- While playing: mini-map, money and level, the objective, prompts and phone controls. -->
+    <div id="hud">
+      <canvas id="mini-map"></canvas>
+      <div id="stats">
+        <div id="money"></div>
+        <div id="level-row">
+          <span id="level"></span>
+          <div class="bar" id="xp-bar"><i id="xp-fill"></i></div>
+        </div>
+        <div id="clock"></div>
+        <div id="frame-rate" hidden></div>
+      </div>
+      <div id="hud-buttons">
+        <button type="button" class="round" id="inventory-button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14l-1 11H6z" /><path d="M9 9V7a3 3 0 0 1 6 0v2" /></svg>
+        </button>
+        <button type="button" class="round" id="pause-button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7v10" /><path d="M15 7v10" /></svg>
+        </button>
+      </div>
+      <div id="objective" hidden>
+        <div class="label" id="objective-quest"></div>
+        <div id="objective-line"></div>
+        <div id="objective-distance"></div>
+      </div>
+      <div id="prompt-area">
+        <div id="interact-prompt" hidden></div>
+        <div id="stamina-bar"><div id="stamina-fill"></div></div>
+      </div>
+      <div id="touch-controls" hidden></div>
+    </div>
+
+    <div id="notices"></div>
+    <section id="dialogue-box" class="panel" hidden></section>
+    <div id="quest-complete" hidden></div>
+
+    <div id="title-screen" hidden></div>
+    <div id="menu-screen" hidden></div>
+    <div id="character-creator" hidden></div>
+    <div id="loading-screen" hidden></div>
+    <!-- The 2D map of the pause menu's Map tab; the pause menu's tabs sit on top of it. -->
+    <canvas id="full-map" hidden></canvas>
+    <div id="pause-menu" hidden></div>
+
+    <!-- Only on the pause menu's Map tab: where the camera looks, and a box to jump to pasted coordinates. -->
+    <div id="location-panel">
+      <div id="location-readout"></div>
+      <form id="go-to-form">
+        <input id="go-to-input" placeholder="Paste coordinates, e.g. 28.4859, 77.3149" autocomplete="off" />
+      </form>
+    </div>
+
+    <div id="attribution">
+      Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors,
+      <a href="https://overturemaps.org" target="_blank" rel="noreferrer">Overture Maps</a> ·
+      Land cover © <a href="https://esa-worldcover.org" target="_blank" rel="noreferrer">ESA WorldCover</a> 2021 (Copernicus Sentinel data)
+    </div>
+
+    <div id="rotate-phone"></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

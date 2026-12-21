@@ -1,0 +1,124 @@
+{
+  "$schema": "./schemas/building-styles.schema.json",
+  "note": "How buildings look. Sizes are in metres, measured from the bottom-left of one bay of one floor. Refresh the game to see changes.",
+  "floorHeightMetres": 3.1,
+  "bayWidthMetres": 3,
+  "texturePixelsPerMetre": 64,
+
+  "upperFloor": {
+    "slabEdge": { "heightMetres": 0.18, "colour": "slab-edge" },
+    "window": {
+      "widthMetres": 1.3,
+      "heightMetres": 1.25,
+      "sillHeightMetres": 0.9,
+      "frameMetres": 0.08,
+      "glassColour": "window-glass",
+      "frameColour": "window-frame"
+    },
+    "grill": { "barEveryMetres": 0.13, "barWidthMetres": 0.025, "colour": "window-grill" },
+    "ledge": {
+      "overhangMetres": 0.25,
+      "thicknessMetres": 0.1,
+      "gapAboveWindowMetres": 0.12,
+      "colour": "ledge",
+      "shadowMetres": 0.14,
+      "shadowColour": "ledge-shadow"
+    }
+  },
+
+  "homeGroundFloor": {
+    "plinth": { "heightMetres": 0.45, "colour": "plinth" },
+    "door": {
+      "leftMetres": 0.35,
+      "bottomMetres": 0.45,
+      "widthMetres": 1.05,
+      "heightMetres": 2.15,
+      "frameMetres": 0.07,
+      "openingColour": "door-opening",
+      "paintColour": "door-paint-green"
+    },
+    "window": {
+      "leftMetres": 1.9,
+      "bottomMetres": 1.2,
+      "widthMetres": 0.8,
+      "heightMetres": 0.9,
+      "glassColour": "window-glass",
+      "grillColour": "window-grill"
+    },
+    "ledge": { "leftMetres": 1.75, "bottomMetres": 2.2, "widthMetres": 1.1, "heightMetres": 0.1, "colour": "ledge" }
+  },
+
+  "shopGroundFloor": {
+    "wallColour": "shop-pillar",
+    "step": { "heightMetres": 0.3, "colour": "shop-step" },
+    "shutter": {
+      "sideGapMetres": 0.2,
+      "heightMetres": 2.3,
+      "ribEveryMetres": 0.08,
+      "ribDarkness": 0.18,
+      "boxDarkness": 0.35,
+      "colours": ["shutter-grey", "shutter-yellow", "shutter-brown", "shutter-blue-grey"]
+    },
+    "signboard": {
+      "gapAboveShutterMetres": 0.05,
+      "sideGapMetres": 0.1,
+      "heightMetres": 0.55,
+      "colours": ["signboard-red", "signboard-yellow", "signboard-blue", "signboard-green"],
+      "letteringColour": "sign-lettering",
+      "lettering": [
+        { "leftMetres": 0.25, "bottomMetres": 0.22, "widthMetres": 1.3, "heightMetres": 0.18, "opacity": 0.85 },
+        { "leftMetres": 1.7, "bottomMetres": 0.25, "widthMetres": 0.8, "heightMetres": 0.12, "opacity": 0.6 },
+        { "leftMetres": 0.25, "bottomMetres": 0.08, "widthMetres": 0.9, "heightMetres": 0.08, "opacity": 0.6 }
+      ]
+    }
+  },
+
+  "waterTank": { "radiusMetres": 0.6, "heightMetres": 1.2, "sides": 10 },
+
+  "finishes": {
+    "brick": {
+      "note": "Unplastered brick walls draw their own bricks and mortar instead of using the wall colour",
+      "brickColours": ["brick-red", "brick-dark-red", "brick-orange"],
+      "mortarColour": "mortar",
+      "brickLengthMetres": 0.23,
+      "brickHeightMetres": 0.075,
+      "mortarMetres": 0.012
+    },
+    "tiles": { "note": "Glazed tile cladding: square tiles with thin grout lines, tinted by the wall colour", "tileSizeMetres": 0.3, "groutMetres": 0.012, "groutDarkness": 0.12 }
+  },
+
+  "rooftop": {
+    "parapetHeightMetres": 0.9,
+    "stairRoom": { "widthMetres": 2.6, "depthMetres": 3.2, "heightMetres": 2.4, "gapFromBackWallMetres": 0.6, "doorColour": "door-paint-green" }
+  },
+
+  "balcony": {
+    "depthMetres": 0.9,
+    "shareOfFrontage": 0.7,
+    "slabThicknessMetres": 0.15,
+    "slabColour": "ledge",
+    "railing": { "heightMetres": 1.0, "barEveryMetres": 0.12, "barWidthMetres": 0.025, "colour": "window-grill" },
+    "laundry": {
+      "colours": ["laundry-red", "laundry-yellow", "laundry-blue", "laundry-green", "laundry-white", "laundry-orange", "laundry-pink", "laundry-maroon"],
+      "itemsPerBalcony": { "min": 2, "max": 5 },
+      "itemWidthMetres": { "min": 0.4, "max": 0.9 },
+      "itemDropMetres": { "min": 0.5, "max": 1.1 }
+    }
+  },
+
+  "nightLights": {
+    "note": "What buildings give off after dark; both come on and go off with the street lamps (street-styles.json → streetLamps). windows: on the upper floors, litShare of the windows have a light on, each in one of the colours (weight = how common). The pattern of which are lit is drawn once, patternBays windows wide and patternFloors floors tall, and repeats along a wall. brightness: 1 = the colour as written. doorBulbs: the bulb many houses keep on over the front door. shareOfBuildings of the buildings that face a road have one; it throws a patch of light poolRadiusMetres wide on the ground outFromWallMetres in front of the wall, strengthShareOfStreetLamp as strong as a street lamp's",
+    "windows": {
+      "litShare": 0.42,
+      "colours": [
+        { "value": "window-light-bulb", "weight": 5 },
+        { "value": "window-light-tube", "weight": 4 },
+        { "value": "window-light-tv", "weight": 1.5 }
+      ],
+      "brightness": 1,
+      "patternBays": 8,
+      "patternFloors": 4
+    },
+    "doorBulbs": { "shareOfBuildings": 0.35, "outFromWallMetres": 1.5, "poolRadiusMetres": 6, "strengthShareOfStreetLamp": 0.5 }
+  }
+}

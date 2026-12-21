@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "measuredAt": {
+      "type": "string"
+    },
+    "roads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "osmWayId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "widthMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "samples": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "osmWayId",
+          "widthMetres",
+          "samples"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "measuredAt",
+    "roads"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,615 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "seed": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Change it for a different, but again repeatable, set of vehicles."
+    },
+    "drawing": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "activeWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "drawnAtMostVehicles": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Only this many vehicles, the nearest ones, are drawn and drive at a time."
+        },
+        "recheckEverySeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "newVehiclesPerFrame": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "At most this many vehicles are built in one frame."
+        }
+      },
+      "required": [
+        "activeWithinMetres",
+        "drawnAtMostVehicles",
+        "recheckEverySeconds",
+        "newVehiclesPerFrame"
+      ],
+      "additionalProperties": false
+    },
+    "fleet": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A kind of vehicle: a key of driving.json → vehicles."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many of this kind drive around the whole map."
+          },
+          "minRoadHalfWidthMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "They only use roads at least this wide, measured from the middle to the edge or to the nearest building wall, whichever is closer."
+          },
+          "roadKinds": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "main",
+                "local",
+                "gali",
+                "footpath"
+              ]
+            },
+            "description": "The kinds of road they drive on (of generation-rules.json → drivableRoadKinds)."
+          },
+          "mostlyOn": {
+            "description": "Leave out for vehicles that are at home on every road they use.",
+            "type": "object",
+            "properties": {
+              "roadKinds": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "main",
+                    "local",
+                    "gali",
+                    "footpath"
+                  ]
+                },
+                "description": "The roads this kind really belongs on, e.g. the main road for cars."
+              },
+              "startShare": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "This share of them start out on those roads; the rest anywhere they may drive."
+              },
+              "stayShare": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "At a junction that offers one of those roads, the chance they take it over the other turnings."
+              }
+            },
+            "required": [
+              "roadKinds",
+              "startShare",
+              "stayShare"
+            ],
+            "additionalProperties": false
+          },
+          "cruiseMetresPerSecond": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "additionalProperties": false,
+            "description": "Each one gets its own usual speed from this range. 5 m/s = 18 km/h."
+          },
+          "driverTypes": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Ids from npc-types.json."
+          },
+          "note": {
+            "description": "Why this value is what it is. Not used by the game.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "count",
+          "minRoadHalfWidthMetres",
+          "roadKinds",
+          "cruiseMetresPerSecond",
+          "driverTypes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "lanes": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "tryInOrder": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1,
+            "description": "0 = middle of the road, 1 = as far left as the vehicle fits, negative = the wrong side."
+          }
+        },
+        "edgeGapMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Kept free between the vehicle and the edge of the road."
+        },
+        "lookAheadMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sideGapMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "holdSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "rethinkWhenBlockedSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "changeSharePerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How fast a vehicle drifts from one lane to another."
+        }
+      },
+      "required": [
+        "tryInOrder",
+        "edgeGapMetres",
+        "lookAheadMetres",
+        "sideGapMetres",
+        "holdSeconds",
+        "rethinkWhenBlockedSeconds",
+        "changeSharePerSecond"
+      ],
+      "additionalProperties": false
+    },
+    "steering": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "aimAheadMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "arriveWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "turnDegreesPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "turnShareWhenStopped": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A stopped vehicle can still turn this share as fast, so it can get itself pointing the right way."
+        },
+        "fullTurnAtMetresPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "slowestAtDegrees": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "crawlShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        }
+      },
+      "required": [
+        "aimAheadMetres",
+        "arriveWithinMetres",
+        "turnDegreesPerSecond",
+        "turnShareWhenStopped",
+        "fullTurnAtMetresPerSecond",
+        "slowestAtDegrees",
+        "crawlShare"
+      ],
+      "additionalProperties": false
+    },
+    "speed": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "accelerationMetresPerSecondSquared": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "brakingMetresPerSecondSquared": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "overBumpMetresPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "slowForBumpWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "accelerationMetresPerSecondSquared",
+        "brakingMetresPerSecondSquared",
+        "overBumpMetresPerSecond",
+        "slowForBumpWithinMetres"
+      ],
+      "additionalProperties": false
+    },
+    "noAccidents": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "sideGapMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "stopGapMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "lookAheadMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "standingStillBelowMetresPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Slower than this counts as standing: others go round it, and it starts counting as stuck."
+        },
+        "giveUpAfterSeconds": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "sideGapMetres",
+        "stopGapMetres",
+        "lookAheadMetres",
+        "standingStillBelowMetresPerSecond",
+        "giveUpAfterSeconds"
+      ],
+      "additionalProperties": false
+    },
+    "reversing": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "metresPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "turnsRoundIfRoadIsLengthTimes": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A road this many times wider than the vehicle is long has room for it to turn round; on anything narrower it reverses out."
+        },
+        "driveOffIfTurnUnderDegrees": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 180,
+          "description": "Backing up to a junction, it drives off forwards down a road that needs no more of a turn than this; otherwise it keeps reversing."
+        },
+        "wallWithinMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A building wall this close in front of its nose counts as driven into: it stops and reverses out."
+        }
+      },
+      "required": [
+        "metresPerSecond",
+        "turnsRoundIfRoadIsLengthTimes",
+        "driveOffIfTurnUnderDegrees",
+        "wallWithinMetres"
+      ],
+      "additionalProperties": false
+    },
+    "givingWay": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "seeHandWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A driver notices a hand held out this far ahead."
+        },
+        "seeHandBesideMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "…and this far to either side of where it is heading."
+        },
+        "stopShortMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A driver giving way stops this far before the person."
+        },
+        "chanceByKind": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A kind of vehicle: a key of driving.json → vehicles."
+          },
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "A share from 0 (never) to 1 (always)."
+          },
+          "description": "How often each kind of vehicle gives way to a hand: 0 never, 1 always."
+        },
+        "chanceForOtherKinds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "everyoneGivesWayAfterSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A hand held out this long is given way to by the next driver who can still stop."
+        },
+        "waitAtMostSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A driver who stopped for a hand sets off again after this long, crossed or not."
+        }
+      },
+      "required": [
+        "seeHandWithinMetres",
+        "seeHandBesideMetres",
+        "stopShortMetres",
+        "chanceByKind",
+        "chanceForOtherKinds",
+        "everyoneGivesWayAfterSeconds",
+        "waitAtMostSeconds"
+      ],
+      "additionalProperties": false
+    },
+    "honking": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "honkWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "againAfterSeconds": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "heardWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "honkWithinMetres",
+        "againAfterSeconds",
+        "heardWithinMetres"
+      ],
+      "additionalProperties": false
+    },
+    "taxi": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A kind of vehicle: a key of driving.json → vehicles."
+        },
+        "passengers": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "max": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "passengerTypes": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Ids from npc-types.json."
+        },
+        "startWaitingShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "runSeconds": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "waitSeconds": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "waitAtLaneShare": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1,
+          "description": "0 = middle of the road, 1 = as far left as the vehicle fits, negative = the wrong side."
+        },
+        "pullOverMetresPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "kind",
+        "passengers",
+        "passengerTypes",
+        "startWaitingShare",
+        "runSeconds",
+        "waitSeconds",
+        "waitAtLaneShare",
+        "pullOverMetresPerSecond"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "seed",
+    "drawing",
+    "fleet",
+    "lanes",
+    "steering",
+    "speed",
+    "noAccidents",
+    "reversing",
+    "givingWay",
+    "honking",
+    "taxi"
+  ],
+  "additionalProperties": false
+}

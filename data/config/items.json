@@ -1,0 +1,7 @@
+{
+  "$schema": "./schemas/items.schema.json",
+  "note": "Everything that can go in the player's inventory. Quests give and take these by id.",
+  "items": {
+    "dhaniya-mirchi": { "name": "Coriander and chillies", "description": "For Sharma Aunty, from Ramesh's cart. Fresh as it gets.", "colour": "park-grass" }
+  }
+}

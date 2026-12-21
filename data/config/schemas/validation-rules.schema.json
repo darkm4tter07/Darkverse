@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "sampleCellMetres": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "overlapToleranceSquareMetres": {
+      "type": "number",
+      "minimum": 0
+    },
+    "roadEdgeToleranceMetres": {
+      "type": "number",
+      "minimum": 0
+    },
+    "buildingAreaSquareMetres": {
+      "type": "object",
+      "properties": {
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "additionalProperties": false
+    },
+    "examplesPerProblem": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "sampleCellMetres",
+    "overlapToleranceSquareMetres",
+    "roadEdgeToleranceMetres",
+    "buildingAreaSquareMetres",
+    "examplesPerProblem"
+  ],
+  "additionalProperties": false
+}

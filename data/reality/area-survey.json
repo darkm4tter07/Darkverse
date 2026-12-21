@@ -1,0 +1,63 @@
+{
+  "$schema": "./schemas/area-survey.schema.json",
+  "note": "Written by npm run map:survey from the satellite-traced outlines (Overture) in the focus area of map-area.json; do not edit by hand.",
+  "surveyedAt": "2026-12-20T08:02:14.696Z",
+  "area": {
+    "south": 28.4832,
+    "west": 77.3102,
+    "north": 28.4871,
+    "east": 77.3179
+  },
+  "buildingsSurveyed": 730,
+  "frontageMetres": {
+    "count": 730,
+    "p10": 3.4,
+    "p25": 4.3,
+    "median": 6.2,
+    "p75": 8.4,
+    "p90": 10.3
+  },
+  "depthMetres": {
+    "count": 730,
+    "p10": 5.4,
+    "p25": 7.2,
+    "median": 9.8,
+    "p75": 12.4,
+    "p90": 18
+  },
+  "footprintSquareMetres": {
+    "count": 730,
+    "p10": 20.5,
+    "p25": 30.8,
+    "median": 54.9,
+    "p75": 96.6,
+    "p90": 167.4
+  },
+  "gapToNeighbourMetres": {
+    "count": 728,
+    "p10": 0,
+    "p25": 0,
+    "median": 0.2,
+    "p75": 1.5,
+    "p90": 3.5
+  },
+  "shareAttached": 0.5589999999999999,
+  "roadWidthsMetres": {
+    "gali": {
+      "count": 36,
+      "p10": 3,
+      "p25": 3,
+      "median": 5.5,
+      "p75": 9,
+      "p90": 10.9
+    },
+    "local": {
+      "count": 1,
+      "p10": 11.2,
+      "p25": 11.2,
+      "median": 11.2,
+      "p75": 11.2,
+      "p90": 11.2
+    }
+  }
+}

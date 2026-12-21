@@ -1,0 +1,254 @@
+{
+  "$schema": "./schemas/driving.schema.json",
+  "note": "Driving any vehicle (steering made gentler 20 Dec 2026 after Vikas found left/right too sensitive: slower steerDegreesPerSecond plus a maxTurnDegreesPerSecond cap): how each type handles, where the driver sits, its engine sound and horn, and the on-screen text (English). Sounds are made by the browser, no sound files. Speeds are in metres per second (11 m/s ≈ 40 km/h). Refresh the game to see changes.",
+
+  "startingVehicle": {
+    "type": "auto-rickshaw",
+    "colour": "auto-green",
+    "parkedAt": { "lat": 28.485195, "lon": 77.314449, "headingDegrees": 169, "note": "4 m ahead and 2.5 m left of the spawn point on the market road; checked clear of buildings, parked vehicles and poles. Back here on every reload" }
+  },
+
+  "enterReachMetres": 1.5,
+  "exitGapMetres": 0.5,
+
+  "camera": {
+    "note": "Further back than when walking, so the road ahead is visible at speed",
+    "distanceMetres": 7,
+    "tiltDegrees": 70,
+    "lookAtHeightMetres": 1.4,
+    "swingBehindDegreesPerSecond": 200
+  },
+
+  "bumps": {
+    "note": "What a speed breaker or a pothole does to a vehicle. The wheels climb over the breaker (its height and depth are in street-styles.json → roadDetails) and drop into the pothole, and the body rides on springs above them, so it bounces and nods. Taken faster than comfortableSpeedMetresPerSecond the vehicle also gets a jolt: the body is thrown up (or dropped), some speed is lost, the camera shakes and there is a thud",
+    "potholeDepthMetres": 0.06,
+    "sampleEveryMetres": 0.2,
+    "sampleNote": "The road height is checked this often along the path driven in one frame, so a fast vehicle can't jump over a breaker without touching it",
+    "suspension": {
+      "note": "The springs between wheels and body. stiffness: higher = harder ride, quicker bounce. damping: higher = the bouncing dies sooner. stepSeconds: the springs are worked out in steps this small, or they'd go wild on a slow frame",
+      "stiffness": 260,
+      "damping": 11,
+      "stepSeconds": 0.008,
+      "maxBodyTravelMetres": 0.25
+    },
+    "jolt": {
+      "note": "Only for the vehicle the player drives. Above the comfortable speed, each extra metre per second adds kick (how fast the body is thrown, in m/s) and costs a share of the speed, both up to a limit",
+      "comfortableSpeedMetresPerSecond": 2.5,
+      "kickMetresPerSecondPerSpeed": 0.22,
+      "maxKickMetresPerSecond": 2.4,
+      "speedLostSharePerSpeed": 0.04,
+      "maxSpeedLostShare": 0.45
+    },
+    "cameraShakeShare": 0.8,
+    "cameraShakeNote": "How much of the body's bounce the camera follows: 0 = rock steady, 1 = all of it",
+    "thud": {
+      "note": "The thump of tyres hitting the bump: a low tone that drops in pitch. Loudest at fullVolumeAtSpeedMetresPerSecond and above",
+      "frequencyHz": { "start": 130, "end": 45 },
+      "seconds": 0.16,
+      "volume": 0.5,
+      "fullVolumeAtSpeedMetresPerSecond": 12
+    }
+  },
+
+  "vehicles": {
+    "auto-rickshaw": {
+      "name": "Auto",
+      "enterPrompt": "[F] Drive the auto",
+      "seat": [0.25, 0.79, 0],
+      "pose": "sitting",
+      "handling": {
+        "note": "Vikas set the top speed to 40 m/s (≈144 km/h), 20 Dec 2026; a real auto tops out around 11 m/s (40 km/h)",
+        "topSpeedMetresPerSecond": 40,
+        "topReverseSpeedMetresPerSecond": 3,
+        "accelerationMetresPerSecondSquared": 3,
+        "brakingMetresPerSecondSquared": 8,
+        "coastingSlowdownMetresPerSecondSquared": 1.5,
+        "maxSteerDegrees": 35,
+        "steerDegreesPerSecond": 60,
+        "maxTurnDegreesPerSecond": 70,
+        "wheelbaseMetres": 1.8,
+        "bounceOnCrash": 0.25
+      },
+      "engine": {
+        "note": "The phat-phat: a low pulse firing over and over plus a metallic rattle",
+        "firesPerSecond": { "idle": 9, "topSpeed": 28 },
+        "throttleBoostFiresPerSecond": 4,
+        "rumbleCutoffHz": { "idle": 260, "topSpeed": 1000 },
+        "rattleHz": 900,
+        "rattleShare": 0.35,
+        "volume": { "idle": 0.06, "topSpeed": 0.16 },
+        "startSeconds": 0.6,
+        "stopSeconds": 0.8,
+        "smoothingSeconds": 0.12
+      },
+      "horn": { "note": "A quick double peep", "frequenciesHz": [440, 554], "waveform": "square", "beepSeconds": 0.14, "gapSeconds": 0.07, "beeps": 2, "volume": 0.15 }
+    },
+
+    "car": {
+      "name": "Car",
+      "enterPrompt": "[F] Drive the {name}",
+      "seat": [0.1, 0.5, 0.35],
+      "pose": "sitting",
+      "handling": {
+        "note": "Colony speed, not highway speed; the driver sits on the right, as in India",
+        "topSpeedMetresPerSecond": 14,
+        "topReverseSpeedMetresPerSecond": 4,
+        "accelerationMetresPerSecondSquared": 4,
+        "brakingMetresPerSecondSquared": 9,
+        "coastingSlowdownMetresPerSecondSquared": 1.2,
+        "maxSteerDegrees": 32,
+        "steerDegreesPerSecond": 55,
+        "maxTurnDegreesPerSecond": 60,
+        "wheelbaseMetres": 2.4,
+        "bounceOnCrash": 0.2
+      },
+      "engine": {
+        "note": "A smoother, faster hum than the auto",
+        "firesPerSecond": { "idle": 22, "topSpeed": 60 },
+        "throttleBoostFiresPerSecond": 8,
+        "rumbleCutoffHz": { "idle": 200, "topSpeed": 700 },
+        "rattleHz": 600,
+        "rattleShare": 0.1,
+        "volume": { "idle": 0.05, "topSpeed": 0.2 },
+        "startSeconds": 0.5,
+        "stopSeconds": 0.8,
+        "smoothingSeconds": 0.15
+      },
+      "horn": { "note": "One long honk", "frequenciesHz": [380, 480], "waveform": "square", "beepSeconds": 0.35, "gapSeconds": 0.1, "beeps": 1, "volume": 0.15 }
+    },
+
+    "scooter": {
+      "name": "Scooty",
+      "enterPrompt": "[F] Ride the {name}",
+      "seat": [-0.3, 0.9, 0],
+      "pose": "astride",
+      "handling": {
+        "note": "Nippy in the galis; going backwards means paddling with your feet",
+        "topSpeedMetresPerSecond": 12,
+        "topReverseSpeedMetresPerSecond": 1,
+        "accelerationMetresPerSecondSquared": 4,
+        "brakingMetresPerSecondSquared": 9,
+        "coastingSlowdownMetresPerSecondSquared": 1.5,
+        "maxSteerDegrees": 40,
+        "steerDegreesPerSecond": 70,
+        "maxTurnDegreesPerSecond": 90,
+        "wheelbaseMetres": 1.25,
+        "bounceOnCrash": 0.3
+      },
+      "engine": {
+        "note": "A higher, buzzier note",
+        "firesPerSecond": { "idle": 30, "topSpeed": 80 },
+        "throttleBoostFiresPerSecond": 10,
+        "rumbleCutoffHz": { "idle": 500, "topSpeed": 1800 },
+        "rattleHz": 1400,
+        "rattleShare": 0.2,
+        "volume": { "idle": 0.05, "topSpeed": 0.2 },
+        "startSeconds": 0.4,
+        "stopSeconds": 0.6,
+        "smoothingSeconds": 0.1
+      },
+      "horn": { "note": "A thin double beep", "frequenciesHz": [600, 760], "waveform": "square", "beepSeconds": 0.1, "gapSeconds": 0.06, "beeps": 2, "volume": 0.12 }
+    },
+
+    "motorbike": {
+      "name": "Bike",
+      "enterPrompt": "[F] Ride the {name}",
+      "seat": [-0.35, 0.87, 0],
+      "pose": "astride",
+      "handling": {
+        "note": "The quickest thing in the colony",
+        "topSpeedMetresPerSecond": 15,
+        "topReverseSpeedMetresPerSecond": 1,
+        "accelerationMetresPerSecondSquared": 5,
+        "brakingMetresPerSecondSquared": 10,
+        "coastingSlowdownMetresPerSecondSquared": 1.5,
+        "maxSteerDegrees": 38,
+        "steerDegreesPerSecond": 70,
+        "maxTurnDegreesPerSecond": 90,
+        "wheelbaseMetres": 1.35,
+        "bounceOnCrash": 0.3
+      },
+      "engine": {
+        "note": "A deep thump",
+        "firesPerSecond": { "idle": 14, "topSpeed": 45 },
+        "throttleBoostFiresPerSecond": 8,
+        "rumbleCutoffHz": { "idle": 250, "topSpeed": 900 },
+        "rattleHz": 800,
+        "rattleShare": 0.25,
+        "volume": { "idle": 0.07, "topSpeed": 0.25 },
+        "startSeconds": 0.5,
+        "stopSeconds": 0.7,
+        "smoothingSeconds": 0.1
+      },
+      "horn": { "frequenciesHz": [420, 530], "waveform": "square", "beepSeconds": 0.12, "gapSeconds": 0.06, "beeps": 2, "volume": 0.14 }
+    },
+
+    "e-rickshaw": {
+      "name": "E-rickshaw",
+      "enterPrompt": "[F] Drive the e-rickshaw",
+      "seat": [0.4, 0.79, 0],
+      "passengerSeats": [
+        { "seat": [-0.86, 0.77, 0.22], "facing": "forward", "note": "Rear bench, right" },
+        { "seat": [-0.86, 0.77, -0.22], "facing": "forward", "note": "Rear bench, left" },
+        { "seat": [-0.14, 0.77, 0.22], "facing": "backward", "note": "Front bench, facing the rear bench" },
+        { "seat": [-0.14, 0.77, -0.22], "facing": "backward" }
+      ],
+      "pose": "sitting",
+      "handling": {
+        "note": "Battery-powered: slow, quiet and wobbly in turns",
+        "topSpeedMetresPerSecond": 7,
+        "topReverseSpeedMetresPerSecond": 2,
+        "accelerationMetresPerSecondSquared": 2,
+        "brakingMetresPerSecondSquared": 6,
+        "coastingSlowdownMetresPerSecondSquared": 1.5,
+        "maxSteerDegrees": 35,
+        "steerDegreesPerSecond": 50,
+        "maxTurnDegreesPerSecond": 60,
+        "wheelbaseMetres": 2.0,
+        "bounceOnCrash": 0.25
+      },
+      "engine": {
+        "note": "An electric motor's whine: a fast, quiet tone with no rattle",
+        "firesPerSecond": { "idle": 60, "topSpeed": 220 },
+        "throttleBoostFiresPerSecond": 20,
+        "rumbleCutoffHz": { "idle": 400, "topSpeed": 1500 },
+        "rattleHz": 1000,
+        "rattleShare": 0,
+        "volume": { "idle": 0.01, "topSpeed": 0.06 },
+        "startSeconds": 0.3,
+        "stopSeconds": 0.5,
+        "smoothingSeconds": 0.2
+      },
+      "horn": { "note": "E-rickshaws usually have a squeaky electric horn", "frequenciesHz": [700], "waveform": "square", "beepSeconds": 0.08, "gapSeconds": 0.05, "beeps": 3, "volume": 0.12 }
+    },
+
+    "handcart": {
+      "name": "Handcart",
+      "enterPrompt": "[F] Push the handcart",
+      "seat": [-1.55, 0, 0],
+      "pose": "pushing",
+      "handling": {
+        "note": "Pushed by hand at a walk; no engine",
+        "topSpeedMetresPerSecond": 1.8,
+        "topReverseSpeedMetresPerSecond": 1,
+        "accelerationMetresPerSecondSquared": 1.5,
+        "brakingMetresPerSecondSquared": 4,
+        "coastingSlowdownMetresPerSecondSquared": 2.5,
+        "maxSteerDegrees": 40,
+        "steerDegreesPerSecond": 50,
+        "maxTurnDegreesPerSecond": 60,
+        "wheelbaseMetres": 1.0,
+        "bounceOnCrash": 0.1
+      },
+      "engine": null,
+      "horn": { "note": "Not a horn: the little bell vendors ring, trin-trin", "frequenciesHz": [2200, 2640], "waveform": "sine", "beepSeconds": 0.09, "gapSeconds": 0.05, "beeps": 2, "volume": 0.1 }
+    }
+  },
+
+  "text": {
+    "exitPrompt": "[F] Get out · [H] Horn",
+    "exitButton": "Exit",
+    "enterButton": "Drive",
+    "hornButton": "Horn"
+  }
+}

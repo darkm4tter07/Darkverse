@@ -1,0 +1,32 @@
+{
+  "name": "gali-quest",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "map:download": "NODE_OPTIONS=--use-system-ca tsx tools/download-osm.ts",
+    "map:download-buildings": "NODE_OPTIONS=--use-system-ca tsx tools/download-overture.ts",
+    "map:download-landcover": "NODE_OPTIONS=--use-system-ca tsx tools/download-landcover.ts",
+    "map:survey": "tsx tools/survey-area.ts",
+    "map:build": "tsx tools/build-map.ts && tsx tools/validate-map.ts",
+    "map:check": "tsx tools/validate-map.ts",
+    "schemas": "tsx tools/generate-json-schemas.ts"
+  },
+  "dependencies": {
+    "three": "^0.187.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "geotiff": "^3.0.5",
+    "hyparquet": "^1.35.2",
+    "hyparquet-compressors": "^1.1.5",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  }
+}

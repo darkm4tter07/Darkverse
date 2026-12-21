@@ -1,0 +1,124 @@
+// Schema for data/config/screens.json: the words on the title screen, main menu, loading
+// screen, HUD, pause menu and quest-complete banner, plus which rows and tabs they have.
+
+import * as z from 'zod';
+import { note } from './common';
+
+/** What picking a menu row does. The game decides how (src/main.ts → runMenuAction). */
+export const menuAction = z.enum(['continue', 'newGame', 'eraseAndStart', 'settings', 'credits', 'back', 'changeLooks', 'exportSave', 'importSave', 'quitToMenu', 'toggleShadows', 'nextGraphicsLevel', 'dayLength']);
+
+const menuRows = z.array(z.strictObject({ id: menuAction, label: z.string() })).min(1);
+
+const menuPage = z.strictObject({
+  heading: z.string().optional(),
+  lines: z.array(z.string()).default([]).meta({ description: 'Paragraphs shown above the rows.' }),
+  rows: menuRows,
+});
+
+export const pauseTab = z.enum(['map', 'quests', 'inventory', 'settings']);
+
+/** The two ways the Map tab can show the colony: a flat plan seen from above, or the 3D world itself. */
+export const mapView = z.enum(['2d', '3d']);
+
+export const screensSchema = z.strictObject({
+  $schema: z.string().optional(),
+  note,
+  gameName: z.string().min(1).meta({ description: 'Shown on the title screen, the main menu and the browser tab.' }),
+  saveFileName: z.string().min(1).meta({ description: 'The file name an exported save gets.' }),
+
+  title: z.strictObject({
+    placeLine: z.string(),
+    startPrompt: z.string(),
+    versionLine: z.string(),
+    cameraTurnDegreesPerSecond: z.number(),
+    note,
+  }),
+
+  menu: z.strictObject({
+    hints: z.string(),
+    confirmKey: z.string().meta({ description: 'The key drawn on the selected row of a menu.' }),
+    pages: z.strictObject({ main: menuPage, confirmNewGame: menuPage, settings: menuPage, credits: menuPage }),
+    settingWords: z.strictObject({ note, on: z.string(), off: z.string(), levelAfterReload: z.string() }).meta({ description: 'Words a settings row shows for the current choice.' }),
+    lastSave: z.strictObject({
+      label: z.string(),
+      stats: z.string(),
+      xp: z.string(),
+      activeQuest: z.string(),
+      noActiveQuest: z.string(),
+      savedAt: z.string(),
+      notSavedYet: z.string(),
+    }),
+  }),
+
+  loading: z.strictObject({
+    label: z.string(),
+    placeName: z.string(),
+    regionLine: z.string(),
+    tipLabel: z.string(),
+    status: z.string(),
+    statusReady: z.string(),
+    percent: z.string(),
+    minimumSeconds: z.number().nonnegative(),
+    note,
+    tips: z.array(z.string()).min(1).meta({ description: 'One is picked at random each time.' }),
+  }),
+
+  hud: z.strictObject({
+    money: z.string(),
+    level: z.string(),
+    distance: z.string(),
+    inventoryButton: z.string().meta({ description: 'Read out by screen readers; the button itself is an icon.' }),
+    pauseButton: z.string(),
+    miniMapButton: z.string().meta({ description: 'The tooltip of the mini-map, which opens the full map when clicked.' }),
+    welcome: z.string(),
+    clock: z.string().meta({ description: 'The game time and the weather, under the level. {time} is a 24-hour clock.' }),
+    rotatePhone: z.string(),
+    frameRate: z.strictObject({
+      show: z.boolean().meta({ description: 'A small frames-per-second readout under the level, for checking how smoothly the game runs on a device.' }),
+      text: z.string(),
+      refreshEverySeconds: z.number().positive().meta({ description: 'The readout is an average over this long, so the number is steady enough to read.' }),
+    }),
+  }),
+
+  pause: z.strictObject({
+    tabs: z.array(z.strictObject({ id: pauseTab, label: z.string() })).min(1),
+    resume: z.string(),
+    switchTabHint: z.string(),
+    mapViews: z
+      .array(z.strictObject({ id: mapView, label: z.string(), hint: z.string().meta({ description: 'The line of key hints at the bottom while this map is up.' }) }))
+      .min(1)
+      .meta({ description: 'The switch at the top of the Map tab, in this order.' }),
+    mapOpensAs: z.strictObject({ fromGame: mapView, fromPauseMenu: mapView, note }).meta({ description: 'Which map the Map tab starts on.' }),
+    quests: z.strictObject({
+      activeHeading: z.string(),
+      completedHeading: z.string(),
+      nothingActive: z.string(),
+      nothingCompleted: z.string(),
+      activeLabel: z.string(),
+      completedLabel: z.string(),
+      givenBy: z.string(),
+      firstStep: z.string().meta({ description: 'Every quest starts by talking to whoever gives it.' }),
+      reward: z.string(),
+      rewardXp: z.string(),
+      rewardMoney: z.string(),
+      showOnMap: z.string(),
+    }),
+    inventory: z.strictObject({ heading: z.string(), empty: z.string() }),
+    settingsRows: menuRows,
+  }),
+
+  questComplete: z.strictObject({
+    label: z.string(),
+    xp: z.string(),
+    money: z.string(),
+    level: z.string(),
+    xpProgress: z.string(),
+    continue: z.string(),
+  }),
+});
+
+export type Screens = z.infer<typeof screensSchema>;
+export type MenuAction = z.infer<typeof menuAction>;
+export type MenuPageId = keyof Screens['menu']['pages'];
+export type PauseTabId = z.infer<typeof pauseTab>;
+export type MapViewId = z.infer<typeof mapView>;

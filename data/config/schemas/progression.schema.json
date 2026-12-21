@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "startingMoney": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "xpPerLevel": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "autosaveSeconds": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "talkReachMetres": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "questMarker": {
+      "type": "object",
+      "properties": {
+        "colour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "widthMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "heightMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "aboveHeadMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "bobMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How far it floats up and down."
+        },
+        "bobsPerSecond": {
+          "type": "number",
+          "minimum": 0
+        },
+        "turnsPerSecond": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How fast it spins."
+        },
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "colour",
+        "widthMetres",
+        "heightMetres",
+        "aboveHeadMetres",
+        "bobMetres",
+        "bobsPerSecond",
+        "turnsPerSecond"
+      ],
+      "additionalProperties": false,
+      "description": "The marker floating over whoever the current quest step needs you to go to."
+    },
+    "text": {
+      "type": "object",
+      "properties": {
+        "talkPrompt": {
+          "type": "string"
+        },
+        "talkButton": {
+          "type": "string"
+        },
+        "questStarted": {
+          "type": "string"
+        },
+        "levelUp": {
+          "type": "string"
+        },
+        "moneyGained": {
+          "type": "string"
+        },
+        "moneySpent": {
+          "type": "string"
+        },
+        "itemGained": {
+          "type": "string"
+        },
+        "itemGiven": {
+          "type": "string"
+        },
+        "importFailed": {
+          "type": "string"
+        },
+        "saveLoaded": {
+          "type": "string"
+        },
+        "dialogueHint": {
+          "type": "string"
+        },
+        "goodbye": {
+          "type": "string",
+          "description": "What the player says to end small talk with a passer-by."
+        }
+      },
+      "required": [
+        "talkPrompt",
+        "talkButton",
+        "questStarted",
+        "levelUp",
+        "moneyGained",
+        "moneySpent",
+        "itemGained",
+        "itemGiven",
+        "importFailed",
+        "saveLoaded",
+        "dialogueHint",
+        "goodbye"
+      ],
+      "additionalProperties": false,
+      "description": "On-screen text, in English. {placeholders} are filled in by the game; [E] is drawn as a key."
+    }
+  },
+  "required": [
+    "startingMoney",
+    "xpPerLevel",
+    "autosaveSeconds",
+    "talkReachMetres",
+    "questMarker",
+    "text"
+  ],
+  "additionalProperties": false
+}

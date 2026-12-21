@@ -1,0 +1,628 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "seed": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Change it for a different, but again repeatable, scatter of stars."
+    },
+    "domeMetres": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "How far from the camera the sun, moon and stars are drawn. Must be less than scene.json → camera.farMetres."
+    },
+    "dayNight": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "realMinutesPerDay": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Minutes of play for one whole game day, until the player picks their own in Settings."
+        },
+        "playerCanSetMinutes": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "type": "string"
+            },
+            "min": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "max": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "step": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "min",
+            "max",
+            "step"
+          ],
+          "additionalProperties": false
+        },
+        "startHour": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24,
+          "description": "Hour of the game day, e.g. 18.5 is half past six in the evening."
+        },
+        "sunriseHour": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24,
+          "description": "Hour of the game day, e.g. 18.5 is half past six in the evening."
+        },
+        "sunsetHour": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 24,
+          "description": "Hour of the game day, e.g. 18.5 is half past six in the evening."
+        },
+        "highestSunDegrees": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 90,
+          "description": "How high the sun stands at midday."
+        },
+        "light": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "distanceMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "How far from what the camera looks at the light is placed; it only matters for shadows."
+            },
+            "lowestDegrees": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 90
+            },
+            "fadeWithinDegreesOfHorizon": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "distanceMetres",
+            "lowestDegrees",
+            "fadeWithinDegreesOfHorizon"
+          ],
+          "additionalProperties": false
+        },
+        "moods": {
+          "minItems": 2,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "hour": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 24,
+                "description": "Hour of the game day, e.g. 18.5 is half past six in the evening."
+              },
+              "skyColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "fogColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "sunlightColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "ambientSkyColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The colour of the soft light that comes from the whole sky."
+              },
+              "ambientIntensity": {
+                "type": "number",
+                "minimum": 0
+              },
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "hour",
+              "skyColour",
+              "fogColour",
+              "sunlightColour",
+              "ambientSkyColour",
+              "ambientIntensity"
+            ],
+            "additionalProperties": false
+          },
+          "description": "What the sky and light look like at set hours, in order of hour. Between two of them the game blends smoothly; after the last it blends back to the first."
+        }
+      },
+      "required": [
+        "realMinutesPerDay",
+        "playerCanSetMinutes",
+        "startHour",
+        "sunriseHour",
+        "sunsetHour",
+        "highestSunDegrees",
+        "light",
+        "moods"
+      ],
+      "additionalProperties": false
+    },
+    "sun": {
+      "type": "object",
+      "properties": {
+        "discColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "discDegrees": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How wide the sun looks. The real one is half a degree, too small to read in a game."
+        }
+      },
+      "required": [
+        "discColour",
+        "discDegrees"
+      ],
+      "additionalProperties": false
+    },
+    "moon": {
+      "type": "object",
+      "properties": {
+        "discColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "discDegrees": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "lightColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "lightIntensity": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Moonlight at its strongest. scene.json → sun.intensity is the same for sunlight."
+        }
+      },
+      "required": [
+        "discColour",
+        "discDegrees",
+        "lightColour",
+        "lightIntensity"
+      ],
+      "additionalProperties": false
+    },
+    "stars": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "colour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "sizePixels": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "dimmestShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "The faintest star is this share as bright as the brightest."
+        },
+        "lowestDegrees": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 90
+        },
+        "firstSeenSunDegreesBelowHorizon": {
+          "type": "number",
+          "minimum": 0
+        },
+        "allOutSunDegreesBelowHorizon": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "count",
+        "colour",
+        "sizePixels",
+        "dimmestShare",
+        "lowestDegrees",
+        "firstSeenSunDegreesBelowHorizon",
+        "allOutSunDegreesBelowHorizon"
+      ],
+      "additionalProperties": false
+    },
+    "weather": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "startKind": {
+          "type": "string",
+          "description": "The id of the weather the game starts in."
+        },
+        "lastsSeconds": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "changeOverSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "kinds": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Shown next to the clock."
+              },
+              "commonness": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "How often it is picked, compared with the others."
+              },
+              "greySkyShare": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How far the sky and haze lose their colour: 0 keeps it, 1 is plain grey."
+              },
+              "skyBrightnessShare": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How bright the sky stays: 1 is unchanged."
+              },
+              "lightShare": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How much of the sunlight or moonlight gets through."
+              },
+              "fogReachShare": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1,
+                "description": "How far you can see, as a share of the scene.json fog distances."
+              },
+              "discShare": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How clearly the sun or moon itself shows: 0 hides it behind cloud."
+              },
+              "starsShare": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How many of the stars show."
+              },
+              "rainShare": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How hard it rains: 0 is dry, 1 is every drop in weather.rain.drops."
+              },
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "commonness",
+              "greySkyShare",
+              "skyBrightnessShare",
+              "lightShare",
+              "fogReachShare",
+              "discShare",
+              "starsShare",
+              "rainShare"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "rain": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "drops": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "boxWidthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "boxHeightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "fallMetresPerSecond": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "streakMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "driftEastMetresPerSecond": {
+              "type": "number",
+              "description": "Wind: how far the rain is carried sideways as it falls. Negative blows it west."
+            },
+            "colour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "opacity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            }
+          },
+          "required": [
+            "drops",
+            "boxWidthMetres",
+            "boxHeightMetres",
+            "fallMetresPerSecond",
+            "streakMetres",
+            "driftEastMetresPerSecond",
+            "colour",
+            "opacity"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "startKind",
+        "lastsSeconds",
+        "changeOverSeconds",
+        "kinds",
+        "rain"
+      ],
+      "additionalProperties": false
+    },
+    "aeroplanes": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "everySeconds": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "The wait between one aeroplane and the next is a random time in this range."
+        },
+        "heightMetres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "speedMetresPerSecond": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "passWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "appearAtMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "shape": {
+          "type": "object",
+          "properties": {
+            "bodyColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "lengthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "bodyWidthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "wingSpanMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "wingChordMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "The wing measured front to back."
+            },
+            "tailSpanMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "tailFinHeightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "bodyColour",
+            "lengthMetres",
+            "bodyWidthMetres",
+            "wingSpanMetres",
+            "wingChordMetres",
+            "tailSpanMetres",
+            "tailFinHeightMetres"
+          ],
+          "additionalProperties": false
+        },
+        "light": {
+          "type": "object",
+          "properties": {
+            "colour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "sizeMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "blinkEverySeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "onSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "lightWhenSunBelowDegrees": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "colour",
+            "sizeMetres",
+            "blinkEverySeconds",
+            "onSeconds",
+            "lightWhenSunBelowDegrees"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "everySeconds",
+        "heightMetres",
+        "speedMetresPerSecond",
+        "passWithinMetres",
+        "appearAtMetres",
+        "shape",
+        "light"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "seed",
+    "domeMetres",
+    "dayNight",
+    "sun",
+    "moon",
+    "stars",
+    "weather",
+    "aeroplanes"
+  ],
+  "additionalProperties": false
+}

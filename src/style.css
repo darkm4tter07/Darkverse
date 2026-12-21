@@ -1,0 +1,1425 @@
+/* The look of every screen: dark glass panels, one amber accent, condensed uppercase headings.
+   Which parts show is decided by body[data-mode] (set by setMode in src/main.ts). */
+
+:root {
+  --ground: #0b0d10;
+  --text: #f2f3f5;
+  --text-soft: #d5d9df;
+  --muted: #a3aab4;
+  --accent: #f5b83d;
+  --line: rgba(255, 255, 255, 0.14);
+  --line-strong: rgba(255, 255, 255, 0.28);
+  --glass: rgba(10, 12, 16, 0.72);
+  --heading-font: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --body-font: Inter, system-ui, sans-serif;
+  /* How far screens keep their content from the edges. */
+  --edge: 40px;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ground);
+  color: var(--text);
+  font: 15px/1.4 var(--body-font);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Without this, an element with its own `display` would ignore the hidden attribute. */
+[hidden] {
+  display: none !important;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+#game {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* ---- Shared pieces ---- */
+
+.panel {
+  background: var(--glass);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  backdrop-filter: blur(14px);
+}
+
+.title {
+  font: 600 34px/1 var(--heading-font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.label {
+  color: var(--accent);
+  font: 600 14px/1.2 var(--heading-font);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 13px;
+}
+
+.accent-line {
+  width: 64px;
+  height: 2px;
+  background: var(--accent);
+}
+
+.thin-line {
+  height: 1px;
+  margin: 14px 0;
+  background: var(--line);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 2px;
+  font: 600 18px/1 var(--heading-font);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.btn-main {
+  background: var(--text);
+  color: var(--ground);
+}
+
+.btn-main:hover {
+  background: #fff;
+}
+
+.btn-quiet {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line-strong);
+}
+
+.btn-quiet:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* A keyboard key, drawn from a [Key] marker in the data text (withKeycaps in src/ui/dom.ts). */
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  margin: 0 2px;
+  padding: 0 6px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 3px;
+  font: 600 12px/1 var(--body-font);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.bar {
+  height: 3px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.bar > i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+/* A menu row; the selected one (.on) is the solid white one. */
+.row-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: none;
+  color: #c9ced6;
+  font: 500 22px/1 var(--heading-font);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: left;
+}
+
+.row .key {
+  visibility: hidden;
+  border-color: rgba(11, 13, 16, 0.5);
+}
+
+.row.on {
+  background: var(--text);
+  border-left-color: var(--accent);
+  color: var(--ground);
+  font-weight: 600;
+}
+
+.row.on .key {
+  visibility: visible;
+}
+
+/* A settings row with a slider at its right end in place of the Enter key. */
+.slider-row {
+  gap: 16px;
+  cursor: pointer;
+}
+
+.slider-row span {
+  white-space: nowrap;
+}
+
+.slider-row input {
+  flex: 0 1 180px;
+  min-width: 90px;
+  accent-color: var(--accent);
+}
+
+/* The line of key hints at the bottom of a screen. */
+.screen-hints {
+  position: absolute;
+  left: var(--edge);
+  bottom: 18px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+/* ---- Full-screen screens: title, menu, creator, loading, pause ---- */
+
+#title-screen,
+#menu-screen,
+#character-creator,
+#loading-screen,
+#pause-menu,
+#quest-complete {
+  position: fixed;
+  inset: 0;
+}
+
+.shade,
+.shade-soft,
+.shade-menu {
+  position: absolute;
+  inset: 0;
+}
+
+.shade {
+  background: rgba(8, 10, 13, 0.86);
+}
+
+.shade-soft {
+  background: linear-gradient(rgba(8, 10, 13, 0.15), rgba(8, 10, 13, 0.7));
+}
+
+.shade-menu {
+  background: linear-gradient(90deg, rgba(8, 10, 13, 0.88) 0%, rgba(8, 10, 13, 0.55) 55%, rgba(8, 10, 13, 0.7) 100%);
+}
+
+/* Title */
+
+#title-screen {
+  cursor: pointer;
+}
+
+.title-block {
+  position: absolute;
+  left: 64px;
+  bottom: 96px;
+}
+
+.game-name {
+  margin: 10px 0 18px;
+  font-size: clamp(56px, 11vw, 112px);
+  letter-spacing: 0.2em;
+}
+
+.title-prompt {
+  margin-top: 20px;
+  color: var(--text-soft);
+}
+
+.version-line {
+  position: absolute;
+  left: 64px;
+  bottom: 18px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Main menu */
+
+.menu-game-name {
+  position: absolute;
+  left: 64px;
+  top: 48px;
+  font-size: 30px;
+  letter-spacing: 0.2em;
+}
+
+.menu-nav {
+  position: absolute;
+  left: 48px;
+  top: 150px;
+  width: min(340px, calc(100vw - 96px));
+  /* On a short screen the rows scroll rather than run under the key hints. */
+  bottom: 64px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.menu-nav > .label {
+  margin: 0 0 14px 16px;
+}
+
+.menu-line {
+  margin: 0 16px 12px;
+  color: var(--text-soft);
+  font-size: 14px;
+}
+
+.menu-nav .row-list {
+  margin-top: 6px;
+}
+
+#menu-screen .screen-hints {
+  left: 64px;
+}
+
+.last-save {
+  position: absolute;
+  right: var(--edge);
+  bottom: 56px;
+  width: 300px;
+}
+
+.last-save-name {
+  margin-top: 8px;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.last-save-stats {
+  margin: 2px 0 10px;
+  color: var(--text-soft);
+}
+
+.last-save .bar {
+  margin-bottom: 6px;
+}
+
+.last-save-quest {
+  margin-bottom: 4px;
+  color: var(--text-soft);
+  font-size: 14px;
+}
+
+/* Character creator: the panel on the right, so the figure stays visible on the left. */
+
+.creator-back {
+  position: absolute;
+  left: var(--edge);
+  top: 24px;
+}
+
+.creator-panel {
+  position: absolute;
+  right: var(--edge);
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(580px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 22px 24px;
+}
+
+.creator-panel > .title {
+  margin-bottom: 14px;
+  font-size: 28px;
+}
+
+.creator-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  padding: 2px 0;
+}
+
+.creator-caption {
+  flex: none;
+  width: 104px;
+  color: var(--muted);
+  font: 600 14px/1.2 var(--heading-font);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.creator-name {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font: 15px var(--body-font);
+}
+
+.creator-name:focus {
+  outline: 0;
+  border-color: var(--accent);
+}
+
+.creator-problem {
+  margin-left: 120px;
+  color: #ff8f8f;
+  font-size: 13px;
+}
+
+.creator-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 2px;
+  background: none;
+  color: var(--text-soft);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.chip.on {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--ground);
+}
+
+/* A colour swatch. The chosen one gets a dark gap and then an amber ring. */
+.sw {
+  width: 44px;
+  height: 44px;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+  background-clip: padding-box;
+}
+
+.sw.on {
+  border-color: var(--ground);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.creator-buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.creator-done {
+  flex: 1;
+}
+
+/* Loading */
+
+.loading-heading {
+  position: absolute;
+  left: 64px;
+  top: 64px;
+}
+
+.loading-place {
+  margin: 10px 0 8px;
+  font-size: 48px;
+}
+
+.loading-tip {
+  position: absolute;
+  left: 64px;
+  bottom: 120px;
+  width: min(440px, calc(100vw - 128px));
+}
+
+.loading-tip p {
+  margin-top: 8px;
+  color: var(--text-soft);
+  font-size: 17px;
+}
+
+.loading-progress {
+  position: absolute;
+  left: 64px;
+  right: 64px;
+  bottom: 48px;
+}
+
+.loading-status {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- HUD: only while walking, driving or talking ---- */
+
+#hud {
+  display: none;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+body[data-mode='walk'] #hud,
+body[data-mode='drive'] #hud,
+body[data-mode='talk'] #hud {
+  display: block;
+}
+
+/* While talking only the mini-map and the money stay; the dialogue box needs the room. */
+body[data-mode='talk'] #hud-buttons,
+body[data-mode='talk'] #objective,
+body[data-mode='talk'] #prompt-area,
+body[data-mode='talk'] #touch-controls,
+body:not([data-mode='walk']) #stamina-bar {
+  display: none;
+}
+
+/* Both maps' colours are read once, by readMapColours in src/ui/mapDrawing.ts. */
+#mini-map,
+#full-map {
+  --mini-map-ground: rgba(10, 12, 16, 0.78);
+  --mini-map-road: #8d949e;
+  --mini-map-building: #2c313a;
+  --mini-map-water: #3d5f73;
+  --mini-map-park: #3c4d3a;
+  --mini-map-player: #f2f3f5;
+  --mini-map-north: #f2f3f5;
+  --mini-map-target: #f5b83d;
+}
+
+/* The 2D map of the pause menu's Map tab fills the screen; its drags and pinches are its own. */
+#full-map {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--ground);
+  cursor: grab;
+  touch-action: none;
+}
+
+/* Clicking the mini-map opens the full map. */
+#mini-map {
+  cursor: pointer;
+  position: fixed;
+  left: 24px;
+  top: 24px;
+  width: 124px;
+  height: 124px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+}
+
+#stats {
+  position: fixed;
+  top: 24px;
+  right: 136px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+#money {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+#clock,
+#frame-rate {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+#level-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+  font: 600 14px/1 var(--heading-font);
+  letter-spacing: 0.12em;
+}
+
+#xp-bar {
+  width: 70px;
+}
+
+#hud-buttons {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  display: flex;
+  gap: 8px;
+}
+
+.round {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+  background: rgba(10, 12, 16, 0.5);
+  backdrop-filter: blur(8px);
+}
+
+.round:hover {
+  background: rgba(10, 12, 16, 0.8);
+}
+
+.round svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#objective {
+  position: fixed;
+  top: 88px;
+  right: 24px;
+  width: 250px;
+  padding-right: 12px;
+  border-right: 2px solid var(--accent);
+  text-align: right;
+  pointer-events: none;
+}
+
+#objective-line {
+  margin-top: 4px;
+  font-weight: 500;
+}
+
+#objective-distance {
+  color: var(--text-soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+#prompt-area {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+
+#interact-prompt {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+#interact-prompt .key {
+  margin-right: 6px;
+  background: rgba(10, 12, 16, 0.5);
+}
+
+#stamina-bar {
+  width: 160px;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+#stamina-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--text);
+  transition: background 0.3s;
+}
+
+/* Out of breath: amber until it has refilled enough to sprint again. */
+#stamina-bar.is-winded #stamina-fill {
+  background: var(--accent);
+}
+
+/* Phone controls: joystick bottom left, buttons bottom right (built by src/player/playerInput.ts). */
+
+.joystick {
+  position: fixed;
+  left: 40px;
+  bottom: 32px;
+  width: 120px;
+  height: 120px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+  background: rgba(10, 12, 16, 0.35);
+  touch-action: none;
+}
+
+.joystick-knob {
+  position: absolute;
+  left: 35px;
+  top: 35px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(242, 243, 245, 0.85);
+  pointer-events: none;
+}
+
+.action-button,
+.run-button,
+.horn-button {
+  position: fixed;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+  background: rgba(10, 12, 16, 0.5);
+  backdrop-filter: blur(8px);
+  font: 600 14px/1 var(--heading-font);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: none;
+  touch-action: none;
+}
+
+.action-button {
+  right: 40px;
+  bottom: 96px;
+  width: 76px;
+  height: 76px;
+  border: 0;
+  background: var(--text);
+  color: var(--ground);
+  font-size: 16px;
+}
+
+.run-button {
+  right: 128px;
+  bottom: 36px;
+}
+
+.horn-button {
+  right: 48px;
+  bottom: 184px;
+}
+
+@media (pointer: coarse) {
+  /* On phones the buttons say it; the keyboard line would only confuse. */
+  #interact-prompt {
+    display: none;
+  }
+
+  /* Blurring what is behind a button means re-blurring the moving game picture every frame, which phones do slowly. */
+  .panel,
+  .round,
+  .horn-button {
+    backdrop-filter: none;
+  }
+}
+
+/* ---- Notices: short lines at the top that fade by themselves ---- */
+
+#notices {
+  position: fixed;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+/* The pause tabs sit in the same spot, so notices wait out of sight. */
+body[data-mode='paused'] #notices {
+  display: none;
+}
+
+.notice {
+  color: var(--accent);
+  font: 600 18px/1.2 var(--heading-font);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+  transition: opacity 0.6s;
+}
+
+.notice.is-leaving {
+  opacity: 0;
+}
+
+/* ---- Dialogue ---- */
+
+#dialogue-box {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  width: min(740px, calc(100vw - 32px));
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 18px 22px 16px;
+}
+
+.dialogue-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.dialogue-text {
+  margin: 8px 0 14px;
+  font-size: 19px;
+}
+
+.dialogue-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.say {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 0;
+  border-left: 2px solid rgba(255, 255, 255, 0.25);
+  background: none;
+  color: var(--text-soft);
+  font-weight: 500;
+  text-align: left;
+}
+
+.say:hover,
+.say:focus-visible {
+  outline: 0;
+  background: var(--text);
+  border-left-color: var(--accent);
+  color: var(--ground);
+  font-weight: 600;
+}
+
+.say:hover .key,
+.say:focus-visible .key {
+  border-color: rgba(11, 13, 16, 0.5);
+}
+
+/* ---- Quest complete: a dark band across the middle ---- */
+
+.quest-complete-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-60%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 56px 24px;
+  background: linear-gradient(rgba(8, 10, 13, 0), rgba(8, 10, 13, 0.86) 22%, rgba(8, 10, 13, 0.86) 78%, rgba(8, 10, 13, 0));
+  text-align: center;
+}
+
+.quest-complete-band > .label {
+  font-size: 16px;
+}
+
+.quest-complete-band > .title {
+  margin-top: 12px;
+  font-size: 46px;
+}
+
+.quest-complete-band > .accent-line {
+  width: 56px;
+  margin: 18px 0 16px;
+}
+
+.quest-complete-rewards,
+.quest-complete-level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 28px;
+}
+
+.quest-complete-level {
+  gap: 10px;
+}
+
+.quest-complete-level .bar {
+  width: 110px;
+}
+
+.reward {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+#quest-complete > .btn {
+  position: absolute;
+  left: 50%;
+  bottom: 56px;
+  transform: translateX(-50%);
+  background: rgba(10, 12, 16, 0.6);
+  font-size: 16px;
+}
+
+/* ---- Pause menu ---- */
+
+.pause-header {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  top: 20px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+
+.tab {
+  min-height: 44px;
+  margin: 0 28px -1px 0;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: 500 20px/1 var(--heading-font);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab.on {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.resume-button {
+  min-height: 36px;
+  margin-bottom: 6px;
+  padding: 0 12px;
+  font-size: 15px;
+}
+
+.pause-body {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  top: 96px;
+  bottom: 52px;
+  display: flex;
+  gap: 48px;
+  overflow-y: auto;
+}
+
+.pause-body > .row-list {
+  width: min(340px, 100%);
+}
+
+/* The Map tab has no panel: the 3D map shows through, and drags go to it. */
+body[data-pause-tab='map'] #pause-menu {
+  pointer-events: none;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+body[data-pause-tab='map'] .shade {
+  /* Just enough dark at the top and bottom for the tabs and the hints to read. */
+  background: linear-gradient(rgba(8, 10, 13, 0.8), rgba(8, 10, 13, 0) 110px, rgba(8, 10, 13, 0) calc(100% - 90px), rgba(8, 10, 13, 0.7));
+}
+
+/* Over a map the tabs get a solid bar across the top, or they are lost against the picture. */
+body[data-pause-tab='map'] .pause-header {
+  left: 0;
+  right: 0;
+  top: 0;
+  padding: 20px var(--edge) 0;
+  background: rgba(8, 10, 13, 0.92);
+  border-bottom-color: var(--line-strong);
+  pointer-events: auto;
+  text-shadow: none;
+}
+
+body[data-pause-tab='map'] .tab:not(.on) {
+  color: var(--text-soft);
+}
+
+body[data-pause-tab='map'] .pause-body {
+  display: none;
+}
+
+/* The 2D / 3D switch: top middle, where it is seen first but covers little of the map. */
+.map-view-switch {
+  position: absolute;
+  left: 50%;
+  top: 84px;
+  transform: translateX(-50%);
+  display: flex;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(10, 12, 16, 0.88);
+  pointer-events: auto;
+  text-shadow: none;
+}
+
+.map-view-button {
+  min-height: 36px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-soft);
+  font: 600 16px/1 var(--heading-font);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.map-view-button:hover {
+  color: var(--text);
+}
+
+.map-view-button.on {
+  background: var(--accent);
+  color: var(--ground);
+}
+
+/* The coordinates box moves the 3D camera, so it has no place on the 2D map. */
+body[data-map-view='2d'] #location-panel {
+  display: none;
+}
+
+/* Quests tab */
+
+.quest-list {
+  flex: none;
+  width: 300px;
+}
+
+.quest-list > .label {
+  padding-left: 16px;
+}
+
+.quest-list > .label:not(:first-child) {
+  margin-top: 32px;
+}
+
+.quest-list > p {
+  margin: 10px 16px 0;
+}
+
+.quest-row {
+  min-height: 60px;
+  margin-top: 10px;
+  font-size: 19px;
+  letter-spacing: 0.06em;
+}
+
+.quest-detail {
+  flex: 1;
+  min-width: 0;
+}
+
+.quest-detail > .title {
+  margin: 8px 0 6px;
+}
+
+.quest-description {
+  max-width: 480px;
+  margin-top: 14px;
+  color: var(--text-soft);
+  line-height: 1.5;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.step > i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+}
+
+.step.done,
+.step.next {
+  color: var(--muted);
+}
+
+.step.done > i {
+  background: var(--muted);
+}
+
+.step.now {
+  font-weight: 600;
+}
+
+.step.now > i {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(245, 184, 61, 0.2);
+}
+
+.step-distance {
+  margin-left: auto;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.quest-reward-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 28px;
+}
+
+.quest-reward {
+  display: flex;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.quest-reward-row .btn {
+  font-size: 16px;
+}
+
+/* Inventory tab */
+
+.inventory-tab {
+  width: min(480px, 100%);
+}
+
+.inventory-tab > p {
+  margin-top: 14px;
+}
+
+.item-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.item-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  border-radius: 50%;
+}
+
+/* ---- Map tab extras: where the camera looks, and the paste-coordinates box ---- */
+
+#location-panel {
+  display: none;
+  position: fixed;
+  left: var(--edge);
+  bottom: 52px;
+  width: min(320px, calc(100vw - 80px));
+  color: var(--text-soft);
+  font-size: 12px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+body[data-pause-tab='map'] #location-panel {
+  display: block;
+}
+
+#location-readout {
+  font-variant-numeric: tabular-nums;
+}
+
+#go-to-input {
+  width: 100%;
+  height: 36px;
+  margin-top: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  background: rgba(10, 12, 16, 0.6);
+  color: var(--text);
+  font: 13px var(--body-font);
+}
+
+#go-to-input:focus {
+  outline: 0;
+  border-color: var(--accent);
+}
+
+#go-to-input.is-invalid {
+  border-color: #ff8f8f;
+}
+
+/* Who the map data is from: on the map (the main menu's Credits page says it too). */
+#attribution {
+  display: none;
+  position: fixed;
+  right: 24px;
+  bottom: 18px;
+  max-width: 60vw;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: right;
+}
+
+body[data-pause-tab='map'] #attribution {
+  display: block;
+}
+
+/* On the map the key hints run along the bottom, so the credit sits above them. */
+body[data-pause-tab='map'] #attribution {
+  bottom: 48px;
+}
+
+#attribution a {
+  color: inherit;
+}
+
+/* ---- Phones held upright: ask to turn them sideways ---- */
+
+#rotate-phone {
+  display: none;
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+  #rotate-phone {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    background: var(--ground);
+    font: 600 24px/1.3 var(--heading-font);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-align: center;
+  }
+}
+
+/* ---- Short screens (phones in landscape): everything moves closer to the edges ---- */
+
+@media (max-height: 500px) {
+  :root {
+    --edge: 20px;
+  }
+  .title-block {
+    left: 32px;
+    bottom: 56px;
+  }
+  .game-name {
+    font-size: 56px;
+  }
+  .version-line,
+  .menu-game-name,
+  #menu-screen .screen-hints {
+    left: 32px;
+  }
+  .menu-game-name {
+    top: 20px;
+    font-size: 24px;
+  }
+  .menu-nav {
+    left: 16px;
+    top: 64px;
+  }
+  .row {
+    min-height: 44px;
+    font-size: 19px;
+  }
+  .last-save {
+    bottom: 40px;
+    width: 240px;
+  }
+  .creator-back {
+    top: 12px;
+  }
+  .creator-panel {
+    right: 12px;
+    width: min(440px, calc(100vw - 150px));
+    max-height: calc(100vh - 16px);
+    padding: 12px 16px;
+  }
+  .creator-row {
+    min-height: 50px;
+  }
+  .loading-heading {
+    left: 32px;
+    top: 24px;
+  }
+  .loading-place {
+    font-size: 36px;
+  }
+  .loading-tip {
+    left: 32px;
+    bottom: 84px;
+  }
+  .loading-progress {
+    left: 32px;
+    right: 32px;
+    bottom: 28px;
+  }
+  #mini-map {
+    left: 12px;
+    top: 12px;
+    width: 96px;
+    height: 96px;
+  }
+  #stats,
+  #hud-buttons {
+    top: 12px;
+  }
+  #hud-buttons {
+    right: 12px;
+  }
+  #stats {
+    right: 120px;
+  }
+  #objective {
+    top: 68px;
+    right: 12px;
+    width: 210px;
+  }
+  #prompt-area {
+    bottom: 12px;
+  }
+  .joystick {
+    bottom: 20px;
+  }
+  #dialogue-box {
+    bottom: 8px;
+    max-height: calc(100vh - 16px);
+    padding: 12px 16px;
+  }
+  .dialogue-text {
+    margin: 4px 0 8px;
+    font-size: 16px;
+  }
+  .quest-complete-band {
+    padding: 28px 16px;
+  }
+  .quest-complete-band > .title {
+    font-size: 32px;
+  }
+  #quest-complete > .btn {
+    bottom: 16px;
+  }
+  .pause-header {
+    top: 4px;
+  }
+  body[data-pause-tab='map'] .pause-header {
+    padding-top: 4px;
+  }
+  .map-view-switch {
+    top: 60px;
+  }
+  .pause-body {
+    top: 64px;
+    bottom: 40px;
+    gap: 24px;
+  }
+  .quest-list {
+    width: 220px;
+  }
+  .quest-detail > .title {
+    font-size: 26px;
+  }
+  .steps {
+    margin-top: 14px;
+    padding-top: 14px;
+  }
+  .quest-reward-row {
+    margin-top: 16px;
+  }
+  .screen-hints {
+    bottom: 10px;
+  }
+  #location-panel {
+    display: none !important;
+  }
+}

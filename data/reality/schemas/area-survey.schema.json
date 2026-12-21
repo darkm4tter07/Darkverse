@@ -1,0 +1,242 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "surveyedAt": {
+      "type": "string"
+    },
+    "area": {
+      "type": "object",
+      "properties": {
+        "south": {
+          "type": "number"
+        },
+        "west": {
+          "type": "number"
+        },
+        "north": {
+          "type": "number"
+        },
+        "east": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "south",
+        "west",
+        "north",
+        "east"
+      ],
+      "additionalProperties": false
+    },
+    "buildingsSurveyed": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "frontageMetres": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "p10": {
+          "type": "number"
+        },
+        "p25": {
+          "type": "number"
+        },
+        "median": {
+          "type": "number"
+        },
+        "p75": {
+          "type": "number"
+        },
+        "p90": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "count",
+        "p10",
+        "p25",
+        "median",
+        "p75",
+        "p90"
+      ],
+      "additionalProperties": false,
+      "description": "Short side of each building, which faces the gali in this colony."
+    },
+    "depthMetres": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "p10": {
+          "type": "number"
+        },
+        "p25": {
+          "type": "number"
+        },
+        "median": {
+          "type": "number"
+        },
+        "p75": {
+          "type": "number"
+        },
+        "p90": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "count",
+        "p10",
+        "p25",
+        "median",
+        "p75",
+        "p90"
+      ],
+      "additionalProperties": false,
+      "description": "Long side of each building."
+    },
+    "footprintSquareMetres": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "p10": {
+          "type": "number"
+        },
+        "p25": {
+          "type": "number"
+        },
+        "median": {
+          "type": "number"
+        },
+        "p75": {
+          "type": "number"
+        },
+        "p90": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "count",
+        "p10",
+        "p25",
+        "median",
+        "p75",
+        "p90"
+      ],
+      "additionalProperties": false
+    },
+    "gapToNeighbourMetres": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "p10": {
+          "type": "number"
+        },
+        "p25": {
+          "type": "number"
+        },
+        "median": {
+          "type": "number"
+        },
+        "p75": {
+          "type": "number"
+        },
+        "p90": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "count",
+        "p10",
+        "p25",
+        "median",
+        "p75",
+        "p90"
+      ],
+      "additionalProperties": false,
+      "description": "Distance to the nearest other building. 0 means walls touch."
+    },
+    "shareAttached": {
+      "type": "number",
+      "description": "Share of buildings whose walls touch a neighbour (gap under 0.5 m)."
+    },
+    "roadWidthsMetres": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "p10": {
+            "type": "number"
+          },
+          "p25": {
+            "type": "number"
+          },
+          "median": {
+            "type": "number"
+          },
+          "p75": {
+            "type": "number"
+          },
+          "p90": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "count",
+          "p10",
+          "p25",
+          "median",
+          "p75",
+          "p90"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Measured road widths in the area, by road kind."
+    }
+  },
+  "required": [
+    "surveyedAt",
+    "area",
+    "buildingsSurveyed",
+    "frontageMetres",
+    "depthMetres",
+    "footprintSquareMetres",
+    "gapToNeighbourMetres",
+    "shareAttached",
+    "roadWidthsMetres"
+  ],
+  "additionalProperties": false
+}

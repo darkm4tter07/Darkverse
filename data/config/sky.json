@@ -1,0 +1,81 @@
+{
+  "$schema": "./schemas/sky.schema.json",
+  "note": "The clock, the sun, moon and stars, the weather, and the aeroplanes passing overhead. Colours are names from palettes.json. To look at one moment while testing, add ?hour=21 or ?weather=rain (a weather id from below) to the game's address; the clock then stands still at that hour.",
+  "seed": "molarband-sky-1",
+  "domeMetres": 4500,
+
+  "dayNight": {
+    "note": "One game day takes realMinutesPerDay minutes of play. The sun rises in the east at sunriseHour, is highest at midday in the south (Delhi is north of the tropics) and sets in the west at sunsetHour. The moon is kept exactly opposite the sun, so it is up all night. A new game starts at startHour; after that the time of day is kept in the save, along with where the player is standing",
+    "realMinutesPerDay": 25,
+    "playerCanSetMinutes": { "min": 10, "max": 60, "step": 5, "note": "The ends and step of the Day and night slider in Settings. realMinutesPerDay is used until the player moves it" },
+    "startHour": 9,
+    "sunriseHour": 6,
+    "sunsetHour": 18.5,
+    "highestSunDegrees": 62,
+    "light": {
+      "note": "One light does both jobs: sunlight by day, moonlight by night (two would mean drawing every shadow twice). It fades to nothing within fadeWithinDegreesOfHorizon, which hides the swap. It never shines from lower than lowestDegrees, or shadows would stretch across the whole colony",
+      "distanceMetres": 370,
+      "lowestDegrees": 14,
+      "fadeWithinDegreesOfHorizon": 7
+    },
+    "moods": [
+      { "hour": 0, "skyColour": "night-sky", "fogColour": "night-haze", "sunlightColour": "low-sun", "ambientSkyColour": "night-ambient", "ambientIntensity": 0.55 },
+      { "hour": 5, "skyColour": "night-sky", "fogColour": "night-haze", "sunlightColour": "low-sun", "ambientSkyColour": "night-ambient", "ambientIntensity": 0.55 },
+      { "hour": 6.2, "skyColour": "dawn-sky", "fogColour": "dawn-sky", "sunlightColour": "low-sun", "ambientSkyColour": "sky-light", "ambientIntensity": 0.9, "note": "Sunrise" },
+      { "hour": 8, "skyColour": "delhi-haze", "fogColour": "delhi-haze", "sunlightColour": "sunlight", "ambientSkyColour": "sky-light", "ambientIntensity": 1.4 },
+      { "hour": 16.5, "skyColour": "delhi-haze", "fogColour": "delhi-haze", "sunlightColour": "sunlight", "ambientSkyColour": "sky-light", "ambientIntensity": 1.4 },
+      { "hour": 18.3, "skyColour": "dusk-sky", "fogColour": "dusk-sky", "sunlightColour": "low-sun", "ambientSkyColour": "sky-light", "ambientIntensity": 0.9, "note": "Sunset" },
+      { "hour": 19.5, "skyColour": "night-sky", "fogColour": "night-haze", "sunlightColour": "low-sun", "ambientSkyColour": "night-ambient", "ambientIntensity": 0.55 }
+    ]
+  },
+
+  "sun": { "discColour": "sun-disc", "discDegrees": 5 },
+  "moon": { "discColour": "moon-disc", "discDegrees": 4, "lightColour": "moonlight", "lightIntensity": 0.7 },
+  "stars": {
+    "note": "They start to show once the sun is firstSeenSunDegreesBelowHorizon under the horizon and are all out at allOutSunDegreesBelowHorizon. None are drawn lower than lowestDegrees, where haze and rooftops would hide them anyway",
+    "count": 700,
+    "colour": "star-light",
+    "sizePixels": 2,
+    "dimmestShare": 0.35,
+    "lowestDegrees": 8,
+    "firstSeenSunDegreesBelowHorizon": 4,
+    "allOutSunDegreesBelowHorizon": 14
+  },
+
+  "weather": {
+    "note": "The weather changes by itself: each kind lasts a random time from lastsSeconds, then the next is picked by commonness and blends in over changeOverSeconds. For each kind: greySkyShare washes the sky's colour out to grey, skyBrightnessShare darkens it, lightShare dims the sun or moon, fogReachShare shortens how far you can see (1 = scene.json fog distances), discShare is how clearly the sun or moon shows, starsShare how many stars get through, rainShare how hard it rains (0 = dry)",
+    "startKind": "clear",
+    "lastsSeconds": { "min": 150, "max": 420 },
+    "changeOverSeconds": 25,
+    "kinds": [
+      { "id": "clear", "name": "Clear", "commonness": 5, "greySkyShare": 0, "skyBrightnessShare": 1, "lightShare": 1, "fogReachShare": 1, "discShare": 1, "starsShare": 1, "rainShare": 0 },
+      { "id": "hazy", "name": "Hazy", "commonness": 4, "greySkyShare": 0.35, "skyBrightnessShare": 0.95, "lightShare": 0.8, "fogReachShare": 0.45, "discShare": 0.6, "starsShare": 0.4, "rainShare": 0 },
+      { "id": "overcast", "name": "Cloudy", "commonness": 2, "greySkyShare": 0.85, "skyBrightnessShare": 0.78, "lightShare": 0.4, "fogReachShare": 0.7, "discShare": 0, "starsShare": 0, "rainShare": 0 },
+      { "id": "drizzle", "name": "Drizzle", "commonness": 1, "greySkyShare": 0.9, "skyBrightnessShare": 0.7, "lightShare": 0.35, "fogReachShare": 0.5, "discShare": 0, "starsShare": 0, "rainShare": 0.35 },
+      { "id": "rain", "name": "Rain", "commonness": 1.5, "greySkyShare": 1, "skyBrightnessShare": 0.58, "lightShare": 0.25, "fogReachShare": 0.3, "discShare": 0, "starsShare": 0, "rainShare": 1 },
+      { "id": "smog", "name": "Smog", "commonness": 1, "greySkyShare": 0.9, "skyBrightnessShare": 0.85, "lightShare": 0.45, "fogReachShare": 0.07, "discShare": 0.2, "starsShare": 0, "rainShare": 0, "note": "A Delhi winter morning: you can barely see the end of the gali" }
+    ],
+    "rain": {
+      "note": "Streaks falling in a box around the camera, which follows it. drops is how many at rainShare 1",
+      "drops": 900,
+      "boxWidthMetres": 44,
+      "boxHeightMetres": 20,
+      "fallMetresPerSecond": 15,
+      "streakMetres": 0.55,
+      "driftEastMetresPerSecond": 2,
+      "colour": "rain-streak",
+      "opacity": 0.5
+    }
+  },
+
+  "aeroplanes": {
+    "note": "Delhi's airport is to the west, so there is nearly always something overhead. After each one, the wait for the next is a random time from everySeconds. Each flies a straight line that passes within passWithinMetres of the player, starting and ending appearAtMetres away, where the haze hides it. The light blinks only when the sun is lower than lightWhenSunBelowDegrees",
+    "everySeconds": { "min": 35, "max": 150 },
+    "heightMetres": { "min": 450, "max": 900 },
+    "speedMetresPerSecond": { "min": 70, "max": 110 },
+    "passWithinMetres": 700,
+    "appearAtMetres": 2600,
+    "shape": { "bodyColour": "aeroplane-body", "lengthMetres": 38, "bodyWidthMetres": 4, "wingSpanMetres": 34, "wingChordMetres": 6, "tailSpanMetres": 13, "tailFinHeightMetres": 8 },
+    "light": { "colour": "aeroplane-light", "sizeMetres": 4, "blinkEverySeconds": 1.3, "onSeconds": 0.18, "lightWhenSunBelowDegrees": 6 }
+  }
+}
