@@ -1,6 +1,6 @@
 {
   "$schema": "./schemas/zones.schema.json",
-  "note": "Areas with special rules, outlined in lat/lon. noGeneratedHouses and noTrees switch off generated houses or trees inside (for open ground the land cover data misses).",
+  "note": "Areas with special rules, outlined in lat/lon. noGeneratedHouses and noTrees switch off generated houses or trees inside (for open ground the land cover data misses). dropRealBuildingsSmallerThanSquareMetres removes small traced buildings too. parkingGround fills the area with rows of parked vehicles and tin sheds, dumpYard with garbage; how much of each is in data/config/generation-rules.json → parkingGrounds and dumpYards.",
   "zones": [
     {
       "name": "Haryana side of the border road, from the MCD Toll to the canal",
@@ -18,6 +18,81 @@
         "Reference screenshots, 20 Dec 2026: south-east of that road there is only the parking ground, the walled INOX compound and open ground up to the canal; no colony houses",
         "North-west edge = the Delhi–Haryana state border from OSM (way 771649588, points 6–8), which follows this road",
         "Land cover (10 m) marks the paved parking as built-up, which is why houses were being generated there"
+      ]
+    },
+    {
+      "name": "Right side of the entry road, from the highway to the dump yard",
+      "outline": [
+        { "lat": 28.483496, "lon": 77.313728 },
+        { "lat": 28.483632, "lon": 77.313949 },
+        { "lat": 28.483723, "lon": 77.314104 },
+        { "lat": 28.483832, "lon": 77.314341 },
+        { "lat": 28.483995, "lon": 77.314690 },
+        { "lat": 28.484273, "lon": 77.315254 },
+        { "lat": 28.484370, "lon": 77.315458 },
+        { "lat": 28.484169, "lon": 77.315575 },
+        { "lat": 28.483780, "lon": 77.315391 },
+        { "lat": 28.483373, "lon": 77.315237 },
+        { "lat": 28.483012, "lon": 77.314573 },
+        { "lat": 28.483057, "lon": 77.314133 },
+        { "lat": 28.483337, "lon": 77.313878 }
+      ],
+      "noGeneratedHouses": true,
+      "noTrees": false,
+      "dropRealBuildingsSmallerThanSquareMetres": 100,
+      "evidence": [
+        "Vikas, 22 Dec 2026: entering from the highway there are no buildings on the right side, just parking and sheds; remove the buildings there",
+        "Reference screenshots, 22 Dec 2026 (satellite view, Street View of May 2026), look-only: the right side is a footbridge, railings, parked vehicles and long sheds; houses stand only on the left",
+        "The zone above starts at the state border, which runs up to 35 m south of this road near the highway; this one starts at the road itself (OSM way 188607999) and reaches back to the highway",
+        "Two big traced outlines (461 and 356 m²) show plainly in the satellite view as large flat roofs inside a walled compound, so they stay, as single-storey godowns (data/reality/buildings.json). The 100 m² limit keeps them and drops the 13 small outlines (11 to 54 m²) that the builder was turning into 3 to 5 storey houses"
+      ]
+    },
+    {
+      "name": "Parking ground with sheds beside the entry road",
+      "outline": [
+        { "lat": 28.483632, "lon": 77.313949 },
+        { "lat": 28.483723, "lon": 77.314104 },
+        { "lat": 28.483832, "lon": 77.314341 },
+        { "lat": 28.483995, "lon": 77.314690 },
+        { "lat": 28.484273, "lon": 77.315254 },
+        { "lat": 28.484370, "lon": 77.315458 },
+        { "lat": 28.484169, "lon": 77.315575 },
+        { "lat": 28.484037, "lon": 77.315407 },
+        { "lat": 28.483754, "lon": 77.314834 },
+        { "lat": 28.483591, "lon": 77.314484 },
+        { "lat": 28.483407, "lon": 77.314118 }
+      ],
+      "noGeneratedHouses": true,
+      "noTrees": false,
+      "parkingGround": { "rowsHeadingDegrees": 61 },
+      "evidence": [
+        "Vikas, 22 Dec 2026: on the right side of the entry road there is just parking and sheds",
+        "Satellite reference screenshot, 22 Dec 2026, look-only: parked vehicles and long narrow roofs lying along the road, within about 30 m of it",
+        "The strip is the first 30 m to the right of the road's centre line. 61 degrees is the road's own compass direction here, so the rows and sheds lie along it"
+      ]
+    },
+    {
+      "name": "Kachra dump yard between the entry road, the nala and the pond",
+      "outline": [
+        { "lat": 28.484370, "lon": 77.315458 },
+        { "lat": 28.484412, "lon": 77.315573 },
+        { "lat": 28.484475, "lon": 77.315879 },
+        { "lat": 28.484513, "lon": 77.315963 },
+        { "lat": 28.484404, "lon": 77.316065 },
+        { "lat": 28.484097, "lon": 77.316086 },
+        { "lat": 28.484033, "lon": 77.315963 },
+        { "lat": 28.484079, "lon": 77.315707 },
+        { "lat": 28.483961, "lon": 77.315626 },
+        { "lat": 28.484169, "lon": 77.315575 }
+      ],
+      "noGeneratedHouses": true,
+      "noTrees": false,
+      "dropRealBuildingsSmallerThanSquareMetres": 100,
+      "dumpYard": true,
+      "evidence": [
+        "Vikas, 22 Dec 2026: kachra dump yards on the right side of the entry road as you go towards the nala",
+        "Satellite reference screenshot, 22 Dec 2026, look-only: grey-white rubble and garbage cover the open ground from the road down to the pond, along the nala. The outline is drawn by eye from it",
+        "Three small traced outlines (18 to 26 m²) stood here as houses; nothing in the screenshot looks like one"
       ]
     }
   ]

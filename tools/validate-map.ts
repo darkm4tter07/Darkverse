@@ -229,6 +229,19 @@ const reality = await readReality();
 const osm = (await readJson(DATA_FILES.osm)) as { elements: Array<{ type: string; id: number; tags?: Record<string, string> }> };
 const osmRoadIds = new Set(osm.elements.filter((element) => element.type === 'way' && element.tags?.highway).map((element) => element.id));
 
+for (const split of reality.roadSplits) {
+  if (!osmRoadIds.has(split.osmWayId)) report('error', 'reality references', `roads.json → splits "${split.name}" points at OSM way ${split.osmWayId}, which isn't a road in the OSM data (deleted or merged?)`);
+  // The part cut off is a road of its own from here on, known by the number the split gives it.
+  osmRoadIds.add(split.partAfterGetsWayId);
+}
+for (const divider of reality.roadDividers) {
+  for (const wayId of divider.betweenOsmWayIds) {
+    if (!osmRoadIds.has(wayId)) report('error', 'reality references', `roads.json → dividers "${divider.name}" points at OSM way ${wayId}, which isn't a road in the OSM data`);
+  }
+}
+for (const raised of reality.raisedRoads) {
+  if (!osmRoadIds.has(raised.osmWayId)) report('error', 'reality references', `roads.json → raised "${raised.name}" points at OSM way ${raised.osmWayId}, which isn't a road in the OSM data`);
+}
 for (const road of reality.roads) {
   for (const wayId of road.osmWayIds) {
     if (!osmRoadIds.has(wayId)) report('error', 'reality references', `roads.json "${road.name}" points at OSM way ${wayId}, which isn't a road in the OSM data (deleted or merged?)`);
@@ -449,6 +462,9 @@ const isInABuilding = (point: WorldPoint) => {
 const nalaShape = manifest?.nala ? new NalaShape(manifest.nala) : null;
 const isInWater = (point: WorldPoint) =>
   waterAndParks.some((area) => area.kind === 'water' && isInsidePolygon(point.x, point.z, area.outline)) || (nalaShape?.isInside(point.x, point.z) ?? false);
+for (const kind of Object.keys(manifest?.groundLitter ?? {})) {
+  if (!streetStyles.nala.litter.kinds[kind]) report('error', 'dump yards', `the map has dump yard litter of kind "${kind}", which has no look in street-styles.json → nala → litter → kinds`);
+}
 for (const kind of Object.keys(manifest?.nala?.litter ?? {})) {
   if (!streetStyles.nala.litter.kinds[kind]) report('error', 'nala', `the map has nala litter of kind "${kind}", which has no look in street-styles.json → nala → litter → kinds`);
 }
@@ -463,6 +479,7 @@ for (const chunk of chunks) {
     { name: 'sewer cover', numbers: chunk.roadDetails.manholes, groupSize: 3 },
     { name: 'pothole', numbers: chunk.roadDetails.potholes, groupSize: 5 },
     { name: 'drain piece', numbers: chunk.roadDetails.drains, groupSize: 5 },
+    { name: 'piece of divider', numbers: chunk.roadDetails.dividers, groupSize: 5 },
   ];
   for (const { name, numbers, groupSize } of roadDetailLists) {
     for (let index = 0; index < numbers.length; index += groupSize) {

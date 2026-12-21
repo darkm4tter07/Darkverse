@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { colourHex, streetStyles } from '../config/worldConfig';
+import type { GroundTilt } from './raisedGround';
 
 const { vehicles: vehicleModels, vehicleBodies, vehicleDrawing } = streetStyles;
 type VehiclePart = (typeof vehicleBodies)[string]['parts'][number];
@@ -115,6 +116,15 @@ function wheelSetsOf(wheelParts: VehiclePart[]): WheelSet[] {
 }
 
 const shapes = new Map<string, VehicleShape>();
+
+/**
+ * The turn that points a vehicle model along a compass heading and lays it on tilted ground.
+ * The model's front is +x and its right side is +z, so (in this order) nose up is a turn about z,
+ * right side up a turn about x, and the heading a turn about y.
+ */
+export function vehicleTurnOnGround(headingDegrees: number, tilt: GroundTilt, extraNoseDownRadians = 0): THREE.Euler {
+  return new THREE.Euler(-tilt.rightSideUpRadians, THREE.MathUtils.degToRad(90 - headingDegrees), tilt.noseUpRadians - extraNoseDownRadians, 'YXZ');
+}
 
 export function vehicleShape(type: string): VehicleShape {
   let shape = shapes.get(type);

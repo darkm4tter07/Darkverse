@@ -7,7 +7,7 @@
 // exception: shutters and boards keep their own colours.
 
 import * as THREE from 'three';
-import { buildingStyles, colourHex } from '../config/worldConfig';
+import { buildingStyles, colourHex, streetStyles } from '../config/worldConfig';
 import type { WallFinish } from '../schema/common';
 import { SeededRandom } from './seededRandom';
 
@@ -199,6 +199,19 @@ export function createShopfrontTexture(): THREE.CanvasTexture {
 }
 
 /** Balcony railing: vertical bars with a rail on top and bottom; the gaps are see-through. */
+/** The railing on a highway's divider: one post, then thin upright bars between a top and a bottom rail. Clear between the bars. */
+export function createDividerRailingTexture(): THREE.CanvasTexture {
+  const { railing } = streetStyles.roadDetails.dividers;
+  const { canvas, fillBox } = createFacadeCanvas(railing.postEveryMetres, railing.heightMetres);
+  for (let bar = railing.barEveryMetres; bar < railing.postEveryMetres; bar += railing.barEveryMetres) {
+    fillBox(colourHex(railing.barColour), bar, 0, railing.barWidthMetres, railing.heightMetres);
+  }
+  fillBox(colourHex(railing.railColour), 0, railing.heightMetres - railing.railThicknessMetres, railing.postEveryMetres, railing.railThicknessMetres);
+  fillBox(colourHex(railing.railColour), 0, railing.railThicknessMetres, railing.postEveryMetres, railing.railThicknessMetres);
+  fillBox(colourHex(railing.postColour), 0, 0, railing.postWidthMetres, railing.heightMetres);
+  return toRepeatingTexture(canvas, railing.postEveryMetres, railing.heightMetres);
+}
+
 export function createRailingTexture(): THREE.CanvasTexture {
   const { railing } = buildingStyles.balcony;
   const width = railing.barEveryMetres * 8;

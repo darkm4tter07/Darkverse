@@ -181,6 +181,47 @@
     ]
   },
 
+  "parkingGrounds": {
+    "note": "For zones marked parkingGround in data/reality/zones.json: open ground where vehicles stand in rows, nose to the row, some of them under long tin sheds (as beside the entry road by the MCD Toll). After changing anything here run npm run map:build",
+    "rowGapMetres": 11,
+    "rowGapNote": "From the middle of one row to the middle of the next: a vehicle's length plus room to drive between rows",
+    "bayWidthMetres": 2.8,
+    "filledShare": 0.35,
+    "types": [
+      { "value": "car", "weight": 5 },
+      { "value": "e-rickshaw", "weight": 2 },
+      { "value": "auto-rickshaw", "weight": 2 },
+      { "value": "scooter", "weight": 1.5 },
+      { "value": "motorbike", "weight": 1.5 },
+      { "value": "handcart", "weight": 0.5 }
+    ],
+    "sheds": {
+      "note": "A shed is a tin roof on posts over a run of bays. startShare is the chance that a bay outside a shed begins one",
+      "startShare": 0.3,
+      "baysLong": { "min": 4, "max": 9 },
+      "depthMetres": 5.5,
+      "heightMetres": { "min": 2.6, "max": 3.2 }
+    }
+  },
+
+  "dumpYards": {
+    "note": "For zones marked dumpYard in data/reality/zones.json: open ground covered in kachra. Each kind must also be in street-styles.json → nala → litter → kinds, which says how it is drawn (the nala's banks use the same kinds, in smaller sizes). After changing anything here run npm run map:build",
+    "kinds": {
+      "garbage-heap": { "perHundredSquareMetres": 3, "sizeMetres": { "min": 1.2, "max": 5 } },
+      "plastic": { "perHundredSquareMetres": 28, "sizeMetres": { "min": 0.15, "max": 0.45 } },
+      "bush": { "perHundredSquareMetres": 1, "sizeMetres": { "min": 0.6, "max": 1.6 } },
+      "gobar": { "perHundredSquareMetres": 0.8, "sizeMetres": { "min": 0.25, "max": 0.45 } }
+    }
+  },
+
+  "raisedRoads": {
+    "note": "For roads marked raised in data/reality/roads.json: the road stands on a low bank. The ground is at full height under the road and a little past its edges, then slopes down to street level; a gali that leaves the road runs down the same slope. After changing anything here run npm run map:build",
+    "sampleEveryMetres": 2,
+    "flatBeyondRoadEdgeMetres": 1,
+    "sideSlopeMetres": 9,
+    "sideSlopeNote": "How far from the flat top the ground is back at street level. 9 m for a 1.2 m bank is about 1 in 7.5 on average and 1 in 5 at its steepest: plain to see and to feel, and a pushed handcart (the weakest vehicle) can still get up it"
+  },
+
   "roadDetails": {
     "note": "Where the map builder puts speed breakers, sewer covers, potholes and side drains. How they look is in street-styles.json → roadDetails. null = none on that kind of road. After changing anything here run npm run map:build",
     "keepClearOfOtherRoadsMetres": 1.5,
@@ -217,6 +258,13 @@
       "widthMetres": { "min": 0.4, "max": 1.1 },
       "sidewaysShareOfHalfWidth": 0.7,
       "keepClearOfRoadEndsMetres": 3
+    },
+    "dividers": {
+      "note": "For pairs of roads listed in data/reality/roads.json → dividers: a kerb down the middle between the two, with a railing on it. The kerb is as wide as the gap between the two road surfaces, within kerbWidthMetres; where the roads drift further apart than furthestApartMetres (centre line to centre line) there is none. It is left open where another road or a crossing goes through, and openBeyondCrossingMetres to either side of that",
+      "pieceLengthMetres": 4,
+      "kerbWidthMetres": { "min": 0.5, "max": 3 },
+      "furthestApartMetres": 20,
+      "openBeyondCrossingMetres": 1
     },
     "drains": {
       "note": "Side drains run along the edge of galis and the market road, on one side of a narrow road and both sides of a wide one. They are cut where another road joins. Stretches in front of doors and shops are covered with slabs; coveredShare is how much of the length that is",

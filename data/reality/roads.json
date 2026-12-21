@@ -1,7 +1,51 @@
 {
   "$schema": "./schemas/roads.schema.json",
   "note": "Corrections to OSM roads, from reference photos and local knowledge (docs/PRD.md section 5.4). These win over measured widths and generation rules.",
+  "splits": [
+    {
+      "name": "Entry road / nala-side road",
+      "osmWayId": 188607999,
+      "at": { "lat": 28.484587, "lon": 77.315982 },
+      "partAfterGetsWayId": -188607999,
+      "evidence": [
+        "OSM draws the entry road from the highway and the road north along the nala as one way; they turn a corner at the nala and are not alike",
+        "Vikas, 22 Dec 2026: the entry road is wider and stands higher than the map had it. He said nothing of the kind about the road along the nala, so that part keeps what it had"
+      ]
+    }
+  ],
+  "dividers": [
+    {
+      "name": "Highway past the MCD Toll",
+      "betweenOsmWayIds": [1105780781, 1306306858],
+      "evidence": [
+        "Vikas, 22 Dec 2026: the highway has a grill partition over its divider",
+        "Street View of May 2026, look-only: a low kerb down the middle with a yellow and green steel railing on it, unbroken as far as the picture shows",
+        "The railing is left open only where OSM has a road or a crossing going through the divider"
+      ]
+    }
+  ],
   "roads": [
+    {
+      "name": "Highway past the MCD Toll (both carriageways)",
+      "osmWayIds": [1105780781, 1306306858],
+      "widthMetres": 12,
+      "shiftLeftMetres": 1.5,
+      "evidence": [
+        "Vikas, 22 Dec 2026: this highway is broader than the map had it (9 m a side, the builder's guess for an OSM 'secondary' road)",
+        "Street View of May 2026, look-only: three lanes and a shoulder on each side of the divider. 12 m a side is judged by eye, not measured",
+        "OSM draws the two carriageways only 9.6 to 11.3 m apart, so wider roads on those lines would run into each other. Each is one-way and keeps left, so 1.5 m to its left is away from the divider: the inner edges stay where they were and all 3 m of extra width goes to the outside"
+      ]
+    },
+    {
+      "name": "Entry road from the highway by the MCD Toll to the nala",
+      "osmWayIds": [188607999],
+      "widthMetres": 11,
+      "evidence": [
+        "Vikas, 22 Dec 2026: this entry road is wider than the map had it (7 m, the builder's guess for an OSM 'tertiary' road)",
+        "Reference screenshots, 22 Dec 2026 (satellite view, and Street View of May 2026 from the highway), look-only: the mouth of the road takes two vehicles passing with room to spare. 11 m is judged by eye, not measured",
+        "Five traced houses on its left stand 3.5 to 5 m from OSM's centre line, so part of the 11 m runs under their fronts; they are left standing, and the open right side gets the full width"
+      ]
+    },
     {
       "name": "Market road past Gali No. 17 and 19 (real name unknown)",
       "osmWayIds": [188607989, 1248002826, 188607949, 188607990, 188607995],
@@ -27,6 +71,20 @@
         "Labelled \"3rd 60 Feet Rd\" in the reference screenshots; these OSM ways form the straight north-south road there, from the highway service road (south) to about 28.4895 N",
         "The satellite survey measured only 9.8 m: its 9 m sideways reach can't see across an 18 m road, so it undercounts here. Shop ramps and stalls may also narrow the usable part; to model later",
         "Vikas, 20 Dec 2026: drop the satellite-traced buildings that stand on this road (52 outlines touched it, some within 1-4 m of the centre line)"
+      ]
+    }
+  ],
+  "raised": [
+    {
+      "name": "Entry road from the highway by the MCD Toll to the nala",
+      "osmWayId": 188607999,
+      "heightMetres": 1.2,
+      "climbFromStart": { "beginsAfterMetres": 8, "lengthMetres": 12 },
+      "dropBeforeEnd": { "endsBeforeEndMetres": 22, "lengthMetres": 14 },
+      "evidence": [
+        "Vikas, 22 Dec 2026: coming off the highway you rise about 3 to 4 feet onto this road (1.2 m is 4 ft), and the galis that leave it drop back to normal ground level",
+        "Street View of May 2026 from the highway, look-only: the road visibly climbs between the houses and the footbridge",
+        "The climb begins 8 m in, just clear of the highway's own surface (6 m to its edge), and is over in 12 m: Vikas, 22 Dec 2026, could not feel the first version, which spread 1.1 m over 25 m. Street View shows a short, plain ramp. 12 m is judged by eye. Where it comes down again is a guess: it is back at street level 22 m before the corner at the nala, so the nala's wall and bank stay as they are"
       ]
     }
   ]

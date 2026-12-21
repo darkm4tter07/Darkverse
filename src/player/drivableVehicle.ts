@@ -8,10 +8,13 @@ import type { ChunkData } from '../schema/mapOutputSchemas';
 import type { WorldPoint } from '../world/projection';
 import { MovingVehicleBody } from '../world/movingVehicle';
 import type { Ground } from '../world/nalaShape';
+import { groundTiltUnder, type GroundHeight, type GroundTilt } from '../world/raisedGround';
+import { vehicleTurnOnGround } from '../world/vehicleModels';
 import { roadHeightAt, roadHeightBetween } from '../world/roadBumps';
 import { directionOfHeading } from '../world/viewAngles';
 import { circlesCovering, rectangle, type Circle, type CollisionWorld } from './collision';
 import type { Movement } from './playerInput';
+import { paceShareOnSlope } from './slopePace';
 import type { VehicleOnTheMove } from '../npcs/roadCrossing';
 
 /** Moves `value` towards `target` by at most `step`. */
@@ -36,6 +39,8 @@ export class DrivableVehicle {
   private sinkingNewsWaiting = false;
   // How far a sunk vehicle has tipped forward so far.
   private noseDownDegrees = 0;
+  // How the ramp or bank under it tips it; level on flat ground.
+  private tilt: GroundTilt = { noseUpRadians: 0, rightSideUpRadians: 0 };
   readonly profile;
   private readonly model;
   /** The vehicle's shape for bumping into things: circles along its length, as wide as the vehicle. */
@@ -47,6 +52,8 @@ export class DrivableVehicle {
     readonly colour: string,
     spot: WorldPoint,
     headingDegrees: number,
+    /** The height of the dry ground anywhere, for tilting on ramps and banks and feeling their pull. */
+    private readonly groundHeightAt: GroundHeight,
   ) {
     const model = streetStyles.vehicles[type];
     this.profile = drivingProfileOf(type);
@@ -86,6 +93,11 @@ export class DrivableVehicle {
     const facing = directionOfHeading(this.headingDegrees);
     const travelSign = this.speed < 0 ? -1 : 1;
     return { x: this.position.x, z: this.position.z, travelX: facing.x * travelSign, travelZ: facing.z * travelSign, metresPerSecond: Math.abs(this.speed), widthMetres: this.model.widthMetres };
+  }
+
+  /** The slope it is travelling over, as rise over distance: positive going uphill, whether forwards or in reverse. 0 on the flat. */
+  get slopeAhead(): number {
+    return Math.tan(this.tilt.noseUpRadians) * (this.speed < 0 ? -1 : 1);
   }
 
   /** How high the body rides above the ground, bounce included: the driver and the camera go with it. */
@@ -147,15 +159,23 @@ export class DrivableVehicle {
     const handling = this.profile.handling;
     // A sunk vehicle answers nothing: it only rolls to a stop.
     const throttle = this.isSunk ? 0 : wish.forward;
+    // A slope pulls the vehicle downhill by gravity × how steep it is: against the engine going up, with it going down.
+    this.speed -= driving.slopes.pullMetresPerSecondSquared * Math.sin(this.tilt.noseUpRadians) * secondsPassed;
     if (throttle > 0.05) {
       // Pressing forward while rolling backwards brakes first.
       this.speed += (this.speed < 0 ? handling.brakingMetresPerSecondSquared : handling.accelerationMetresPerSecondSquared * throttle) * secondsPassed;
     } else if (throttle < -0.05) {
       this.speed -= (this.speed > 0 ? handling.brakingMetresPerSecondSquared : handling.accelerationMetresPerSecondSquared * -throttle) * secondsPassed;
     } else {
+      // Coasting only ever slows the vehicle; it cannot push it backwards. So on a gentle slope this
+      // cancels the pull above and a standing vehicle stays put, and on a steep one it rolls away.
       this.speed = moveTowards(this.speed, 0, handling.coastingSlowdownMetresPerSecondSquared * secondsPassed);
     }
-    this.speed = THREE.MathUtils.clamp(this.speed, -handling.topReverseSpeedMetresPerSecond, handling.topSpeedMetresPerSecond);
+    // A cart pushed by hand goes at the pace of whoever pushes it, and they slow on a slope like anyone on foot.
+    const noseUpSlope = Math.tan(this.tilt.noseUpRadians);
+    const paceForwards = this.profile.pose === 'pushing' ? paceShareOnSlope(noseUpSlope) : 1;
+    const paceBackwards = this.profile.pose === 'pushing' ? paceShareOnSlope(-noseUpSlope) : 1;
+    this.speed = THREE.MathUtils.clamp(this.speed, -handling.topReverseSpeedMetresPerSecond * paceBackwards, handling.topSpeedMetresPerSecond * paceForwards);
     // Water drags at the wheels.
     if (ground.waterDepthMetres > 0) this.speed *= Math.max(0, 1 - driving.water.speedLostSharePerSecond * secondsPassed);
 
@@ -243,9 +263,8 @@ export class DrivableVehicle {
 
   syncModel(): void {
     this.group.position.copy(this.position);
-    // The model was built facing east (heading 90); turn it to the current heading.
-    this.group.rotation.y = THREE.MathUtils.degToRad(90 - this.headingDegrees);
-    // The model's front is +x, so a turn about its across axis (z) tips the nose; negative is down.
-    this.group.rotation.z = -THREE.MathUtils.degToRad(this.noseDownDegrees);
+    this.tilt = groundTiltUnder(this.groundHeightAt, this.position.x, this.position.z, this.headingDegrees, this.model.lengthMetres, this.model.widthMetres);
+    // A sunk vehicle's nose dips further, on top of whatever the ground does.
+    this.group.rotation.copy(vehicleTurnOnGround(this.headingDegrees, this.tilt, THREE.MathUtils.degToRad(this.noseDownDegrees)));
   }
 }

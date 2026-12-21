@@ -20,6 +20,12 @@
     "noseDownDegreesPerSecond": 2.5
   },
 
+  "slopes": {
+    "note": "On a raised road's ramp or bank. Gravity pulls a vehicle downhill by pullMetresPerSecondSquared × how steep the ground is under it (real gravity is 9.81; raise it for more drama). So a vehicle gathers speed slower going up and faster going down, and rolls on by itself down a steep enough slope. With no throttle, a standing vehicle holds still unless the pull beats its own coastingSlowdown. The body also tilts to lie along the ground. Climbing with the throttle down, the engine note rises as if the throttle were pressed (1 + slope × engineStrainPerSlope) times as hard; slope is rise over distance, 0.1 = 1 m up in 10 m. A handcart, pushed on foot, also keeps to a walker's pace on slopes (character.json → movement → slopes)",
+    "pullMetresPerSecondSquared": 9.81,
+    "engineStrainPerSlope": 5
+  },
+
   "camera": {
     "note": "Further back than when walking, so the road ahead is visible at speed",
     "distanceMetres": 7,

@@ -379,6 +379,49 @@
           "exclusiveMinimum": 0,
           "description": "How far one step carries the player; sets how fast the legs swing."
         },
+        "slopes": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "lookAheadMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "The slope underfoot is measured over this distance in the direction walked."
+            },
+            "steepnessCost": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "How quickly the pace falls as the slope gets steeper. Tobler found 3.5 for people on foot."
+            },
+            "easiestSlope": {
+              "type": "number",
+              "description": "The slope walked fastest, as rise over distance; negative is downhill. Tobler found -0.05."
+            },
+            "slowestShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "However steep it is, the pace never drops below this share of the pace on flat ground."
+            },
+            "sprintDrainPerSlope": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Sprinting uphill empties stamina faster by this much per unit of slope: 8 means a 0.1 slope costs 1.8 times as much."
+            }
+          },
+          "required": [
+            "lookAheadMetres",
+            "steepnessCost",
+            "easiestSlope",
+            "slowestShare",
+            "sprintDrainPerSlope"
+          ],
+          "additionalProperties": false,
+          "description": "How a ramp or bank changes the pace on foot."
+        },
         "water": {
           "type": "object",
           "properties": {
@@ -442,6 +485,7 @@
         "turnDegreesPerSecond",
         "collisionRadiusMetres",
         "strideMetres",
+        "slopes",
         "water"
       ],
       "additionalProperties": false

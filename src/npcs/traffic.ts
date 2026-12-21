@@ -26,6 +26,8 @@ import { randomLooksOf } from './crowd';
 import type { ShownHand, VehicleOnTheMove } from './roadCrossing';
 import type { RoadKind } from '../schema/common';
 import type { RoadNetwork } from './roadNetwork';
+import { groundTiltUnder, type GroundHeight } from '../world/raisedGround';
+import { vehicleTurnOnGround } from '../world/vehicleModels';
 
 type TrafficFleetEntry = (typeof traffic.fleet)[number];
 
@@ -146,6 +148,7 @@ export class Traffic {
     private readonly scene: THREE.Scene,
     private readonly network: RoadNetwork,
     private readonly takenVehicleIds: ReadonlySet<string>,
+    private readonly groundHeightAt: GroundHeight,
   ) {
     this.populate();
   }
@@ -496,9 +499,9 @@ export class Traffic {
   }
 
   private placeBody(vehicle: TrafficVehicle): void {
-    vehicle.body!.group.position.set(vehicle.position.x, 0, vehicle.position.z);
-    // The model was built facing east (heading 90); turn it to the current heading.
-    vehicle.body!.group.rotation.y = THREE.MathUtils.degToRad(90 - vehicle.headingDegrees);
+    vehicle.body!.group.position.set(vehicle.position.x, this.groundHeightAt(vehicle.position.x, vehicle.position.z), vehicle.position.z);
+    const tilt = groundTiltUnder(this.groundHeightAt, vehicle.position.x, vehicle.position.z, vehicle.headingDegrees, vehicle.lengthMetres, vehicle.widthMetres);
+    vehicle.body!.group.rotation.copy(vehicleTurnOnGround(vehicle.headingDegrees, tilt));
   }
 
   /** At the end of a stretch of road: carry on down any road it fits on; at a dead end, go back. */

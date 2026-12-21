@@ -944,6 +944,213 @@
       ],
       "additionalProperties": false
     },
+    "parkingGrounds": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "rowGapMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "From the middle of one row of vehicles to the middle of the next."
+        },
+        "rowGapNote": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "bayWidthMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The room one vehicle gets along its row."
+        },
+        "filledShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How many of the bays have a vehicle in them."
+        },
+        "types": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string"
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "weight"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The kinds of vehicle that stand here (a kind from street-styles.json → vehicles)."
+        },
+        "sheds": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "startShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "The chance that a bay outside a shed is where the next shed begins."
+            },
+            "baysLong": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false,
+              "description": "How many bays one shed covers."
+            },
+            "depthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "The roof’s size across the row: enough to cover a car nose to tail."
+            },
+            "heightMetres": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "startShare",
+            "baysLong",
+            "depthMetres",
+            "heightMetres"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "rowGapMetres",
+        "bayWidthMetres",
+        "filledShare",
+        "types",
+        "sheds"
+      ],
+      "additionalProperties": false
+    },
+    "dumpYards": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "kinds": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "perHundredSquareMetres": {
+                "type": "number",
+                "minimum": 0,
+                "description": "How many lie on every 100 m² of the yard."
+              },
+              "sizeMetres": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "perHundredSquareMetres",
+              "sizeMetres"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "kinds"
+      ],
+      "additionalProperties": false
+    },
+    "raisedRoads": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "sampleEveryMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The raised road’s line and its heights are written out once every this many metres."
+        },
+        "flatBeyondRoadEdgeMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The ground stays at the road’s height this far past the road’s edge, so house fronts and parked vehicles beside it stand level."
+        },
+        "sideSlopeMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The width of the slope from the flat top down to street level, on both sides."
+        },
+        "sideSlopeNote": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sampleEveryMetres",
+        "flatBeyondRoadEdgeMetres",
+        "sideSlopeMetres"
+      ],
+      "additionalProperties": false
+    },
     "roadDetails": {
       "type": "object",
       "properties": {
@@ -1220,6 +1427,51 @@
           ],
           "additionalProperties": false
         },
+        "dividers": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "pieceLengthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A divider is saved as short straight pieces of this length."
+            },
+            "kerbWidthMetres": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "furthestApartMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "openBeyondCrossingMetres": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "pieceLengthMetres",
+            "kerbWidthMetres",
+            "furthestApartMetres",
+            "openBeyondCrossingMetres"
+          ],
+          "additionalProperties": false
+        },
         "drains": {
           "type": "object",
           "properties": {
@@ -1298,6 +1550,7 @@
         "speedBreakers",
         "manholes",
         "potholes",
+        "dividers",
         "drains"
       ],
       "additionalProperties": false
@@ -1440,6 +1693,9 @@
     "drivableRoadKinds",
     "roadClearance",
     "parkedVehicles",
+    "parkingGrounds",
+    "dumpYards",
+    "raisedRoads",
     "roadDetails",
     "landCover",
     "trees",

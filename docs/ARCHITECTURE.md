@@ -77,6 +77,12 @@ the same map.
 | The nala: which canal it is, its banks and depth, how broken its wall is, how much garbage lies about | `data/config/generation-rules.json` → `nala` | `npm run map:build` |
 | How the nala looks: water, wall and garbage colours and shapes | `data/config/street-styles.json` → `nala` | Refresh |
 | Wading and swimming; vehicles sinking in the nala | `data/config/character.json` → `movement.water` and `figure.swimming`; `data/config/driving.json` → `water` | Refresh |
+| A road that is wider than, or lies to one side of, the line OSM drew | `data/reality/roads.json` → `roads` (`widthMetres`, `shiftLeftMetres`) | `npm run map:build` |
+| Treating one OSM road as two (only part of it is wide or raised) | `data/reality/roads.json` → `splits` | `npm run map:build` |
+| A road that climbs above street level, with the ground sloping away from it | `data/reality/roads.json` → `raised`; bank sizes in `generation-rules.json` → `raisedRoads`; how the slope is drawn in `street-styles.json` → `raisedGround` | `npm run map:build` |
+| Slopes: how much slower the player walks uphill, how hard a slope pulls a vehicle, engine strain on a climb | `data/config/character.json` → `movement.slopes`; `data/config/driving.json` → `slopes` | Refresh |
+| A highway's divider: kerb and railing between two carriageways | `data/reality/roads.json` → `dividers`; sizes in `generation-rules.json` → `roadDetails.dividers`; looks in `street-styles.json` → `roadDetails.dividers` | `npm run map:build` (looks: refresh) |
+| Open ground: no houses, a parking ground with sheds, a kachra dump yard | `data/reality/zones.json` (`parkingGround`, `dumpYard`, `dropRealBuildingsSmallerThanSquareMetres`); amounts in `generation-rules.json` → `parkingGrounds`, `dumpYards`; shed looks in `street-styles.json` → `sheds` | `npm run map:build` |
 | The map area or the focus area | `data/config/map-area.json` | All three downloads, then `npm run map:build` |
 | What the checker treats as a problem | `data/config/validation-rules.json` | `npm run map:check` |
 

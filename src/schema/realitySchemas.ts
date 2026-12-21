@@ -2,7 +2,7 @@
 // Whatever is set here beats both the generation rules and the measured values.
 
 import * as z from 'zod';
-import { colourName, latLon, note, positiveMetres, roadKind, schemaPointer, share } from './common';
+import { colourName, latLon, metres, note, positiveMetres, roadKind, schemaPointer, share } from './common';
 
 const evidence = z
   .array(z.string())
@@ -12,11 +12,58 @@ const evidence = z
 export const realityRoadsSchema = z.strictObject({
   $schema: schemaPointer,
   note,
+  splits: z
+    .array(
+      z.strictObject({
+        name: z.string(),
+        osmWayId: z.number().int(),
+        at: latLon.meta({ description: 'Where to cut: the point of the OSM way nearest to this. It can’t be either end.' }),
+        partAfterGetsWayId: z
+          .number()
+          .int()
+          .negative()
+          .meta({ description: 'The part from the way’s first point up to the cut keeps the OSM id. The part after it is known by this number everywhere (in roads below too); negative, so it can never clash with a real OSM id.' }),
+        evidence,
+      }),
+    )
+    .optional()
+    .meta({ description: 'OSM ways to cut in two, for when one way is really two different roads.' }),
+  dividers: z
+    .array(
+      z.strictObject({
+        name: z.string(),
+        betweenOsmWayIds: z.array(z.number().int()).length(2).meta({ description: 'The two carriageways. The divider runs midway between them.' }),
+        evidence,
+      }),
+    )
+    .optional()
+    .meta({ description: 'Pairs of roads with a kerb and railing down the middle between them. Its sizes are in generation-rules.json → roadDetails → dividers.' }),
+  raised: z
+    .array(
+      z.strictObject({
+        name: z.string(),
+        osmWayId: z.number().int(),
+        heightMetres: positiveMetres.meta({ description: 'How far above street level the road stands along its level part.' }),
+        climbFromStart: z
+          .strictObject({ beginsAfterMetres: metres, lengthMetres: positiveMetres })
+          .meta({ description: 'The road stays at street level for beginsAfterMetres from the way’s first point, then climbs to its full height over lengthMetres.' }),
+        dropBeforeEnd: z
+          .strictObject({ endsBeforeEndMetres: metres, lengthMetres: positiveMetres })
+          .meta({ description: 'The road comes back down over lengthMetres and is at street level again endsBeforeEndMetres before the way’s last point.' }),
+        evidence,
+      }),
+    )
+    .optional()
+    .meta({ description: 'Roads that stand higher than the ground around them. How their banks slope is in generation-rules.json → raisedRoads.' }),
   roads: z.array(
     z.strictObject({
       name: z.string(),
       osmWayIds: z.array(z.number().int()).min(1),
       widthMetres: positiveMetres.optional(),
+      shiftLeftMetres: z
+        .number()
+        .optional()
+        .meta({ description: 'Moves the road sideways off the line OSM drew: this far to the left of the direction OSM drew it in (negative = to the right). For a one-way road, which keeps left here, left is away from the divider.' }),
       kind: roadKind.optional(),
       shopChance: share.optional().meta({ description: 'How likely a house facing this road has a shop on its ground floor.' }),
       clearBuildingsStandingOnRoad: z
@@ -60,6 +107,16 @@ export const realityZonesSchema = z.strictObject({
       outline: z.array(latLon).min(3),
       noGeneratedHouses: z.boolean().meta({ description: 'No generated houses inside. Real (OSM and satellite-traced) buildings stay.' }),
       noTrees: z.boolean().meta({ description: 'No trees inside.' }),
+      dropRealBuildingsSmallerThanSquareMetres: z
+        .number()
+        .positive()
+        .optional()
+        .meta({ description: 'Real (OSM and satellite-traced) buildings inside with a smaller footprint than this are left out of the map.' }),
+      parkingGround: z
+        .strictObject({ rowsHeadingDegrees: z.number().meta({ description: 'Compass direction the rows of vehicles (and the sheds over them) run in: 0 = north, 90 = east.' }) })
+        .optional()
+        .meta({ description: 'Fill the zone with rows of parked vehicles and tin sheds (generation-rules.json → parkingGrounds).' }),
+      dumpYard: z.boolean().optional().meta({ description: 'true = cover the zone in garbage (generation-rules.json → dumpYards).' }),
       evidence,
     }),
   ),

@@ -70,6 +70,31 @@
       "exclusiveMinimum": 0,
       "description": "How far from the vehicle’s side the player steps out."
     },
+    "slopes": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "pullMetresPerSecondSquared": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How hard a slope pulls a vehicle downhill, before the steepness is counted in. Real gravity is 9.81."
+        },
+        "engineStrainPerSlope": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How much harder the engine sounds pressed while climbing, per unit of slope: 5 means a 0.1 slope sounds 1.5 times the throttle."
+        }
+      },
+      "required": [
+        "pullMetresPerSecondSquared",
+        "engineStrainPerSlope"
+      ],
+      "additionalProperties": false,
+      "description": "Driving up and down a ramp or bank."
+    },
     "water": {
       "type": "object",
       "properties": {
@@ -677,6 +702,7 @@
     "startingVehicle",
     "enterReachMetres",
     "exitGapMetres",
+    "slopes",
     "water",
     "camera",
     "bumps",

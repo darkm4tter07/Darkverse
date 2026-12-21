@@ -14,6 +14,7 @@ import { toWorld, type WorldPoint } from '../world/projection';
 import { SeededRandom } from '../world/seededRandom';
 import { isVehicleFacingLine, newCrossing, vehicleComingAt, type Crossing, type ShownHand, type VehicleOnTheMove } from './roadCrossing';
 import type { RoadNetwork } from './roadNetwork';
+import type { GroundHeight } from '../world/raisedGround';
 
 const { crowd: crowdRules, drawing: drawingRules, residents } = npcSpawns;
 const crossingRules = crowdRules.crossing;
@@ -81,6 +82,7 @@ export class Crowd {
     private readonly scene: THREE.Scene,
     network: RoadNetwork,
     buildingCount: number,
+    private readonly groundHeightAt: GroundHeight,
   ) {
     this.points = network.points;
     this.neighbours = network.neighbours;
@@ -237,7 +239,8 @@ export class Crowd {
         this.turnTheWayTheyMoved(person, movedX, movedZ, secondsPassed);
         if (isWalking) this.turnBackIfBlocked(person, Math.hypot(movedX, movedZ), secondsPassed);
       }
-      person.figure.group.position.copy(person.position);
+      // People are steered on the flat map; only the figure that is drawn stands at the ground's real height.
+      person.figure.group.position.copy(person.position).setY(this.groundHeightAt(person.position.x, person.position.z));
       person.figure.group.rotation.y = -THREE.MathUtils.degToRad(person.headingDegrees);
     }
   }

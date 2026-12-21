@@ -143,6 +143,38 @@ export const generationRulesSchema = z.strictObject({
     headingWobbleDegrees: metres.meta({ description: 'Parked vehicles are never perfectly straight; each turns up to this much either way.' }),
     colours: z.array(weighted(colourName)).min(1),
   }),
+  parkingGrounds: z.strictObject({
+    note,
+    rowGapMetres: positiveMetres.meta({ description: 'From the middle of one row of vehicles to the middle of the next.' }),
+    rowGapNote: note,
+    bayWidthMetres: positiveMetres.meta({ description: 'The room one vehicle gets along its row.' }),
+    filledShare: share.meta({ description: 'How many of the bays have a vehicle in them.' }),
+    types: z.array(weighted(z.string())).min(1).meta({ description: 'The kinds of vehicle that stand here (a kind from street-styles.json → vehicles).' }),
+    sheds: z.strictObject({
+      note,
+      startShare: share.meta({ description: 'The chance that a bay outside a shed is where the next shed begins.' }),
+      baysLong: range.meta({ description: 'How many bays one shed covers.' }),
+      depthMetres: positiveMetres.meta({ description: 'The roof’s size across the row: enough to cover a car nose to tail.' }),
+      heightMetres: range,
+    }),
+  }),
+  dumpYards: z.strictObject({
+    note,
+    kinds: z.record(
+      z.string(),
+      z.strictObject({
+        perHundredSquareMetres: z.number().nonnegative().meta({ description: 'How many lie on every 100 m² of the yard.' }),
+        sizeMetres: range,
+      }),
+    ),
+  }),
+  raisedRoads: z.strictObject({
+    note,
+    sampleEveryMetres: positiveMetres.meta({ description: 'The raised road’s line and its heights are written out once every this many metres.' }),
+    flatBeyondRoadEdgeMetres: metres.meta({ description: 'The ground stays at the road’s height this far past the road’s edge, so house fronts and parked vehicles beside it stand level.' }),
+    sideSlopeMetres: positiveMetres.meta({ description: 'The width of the slope from the flat top down to street level, on both sides.' }),
+    sideSlopeNote: note,
+  }),
   roadDetails: z.strictObject({
     note,
     keepClearOfOtherRoadsMetres: metres.meta({ description: 'Nothing is put this close to where a different road joins or crosses.' }),
@@ -165,6 +197,13 @@ export const generationRulesSchema = z.strictObject({
       widthMetres: range,
       sidewaysShareOfHalfWidth: share,
       keepClearOfRoadEndsMetres: metres,
+    }),
+    dividers: z.strictObject({
+      note,
+      pieceLengthMetres: positiveMetres.meta({ description: 'A divider is saved as short straight pieces of this length.' }),
+      kerbWidthMetres: range,
+      furthestApartMetres: positiveMetres,
+      openBeyondCrossingMetres: metres,
     }),
     drains: z.strictObject({
       note,
@@ -378,6 +417,23 @@ export const streetStylesSchema = z.strictObject({
   groundSizeTimesMap: z.number().positive(),
   surfaceHeightsMetres: z.strictObject({ park: metres, water: metres, road: metres, note }),
   roundJointSides: z.number().int().min(3),
+  sheds: z.strictObject({
+    note,
+    roofColours: z.array(colourName).min(1).meta({ description: 'Each shed takes one of these.' }),
+    roofThicknessMetres: positiveMetres,
+    roofOverhangMetres: metres.meta({ description: 'How far the roof sticks out past the posts on every side.' }),
+    roofTiltDegrees: z.number().meta({ description: 'A tin roof slopes a little to one long side so rain runs off.' }),
+    postColour: colourName,
+    postThicknessMetres: positiveMetres,
+    postEveryMetres: positiveMetres.meta({ description: 'Roughly how far apart the posts stand along each long side.' }),
+  }),
+  raisedGround: z.strictObject({
+    note,
+    squareMetres: positiveMetres.meta({ description: 'The size of the squares the bank’s surface is made of. Smaller follows the slope more smoothly and costs more to draw.' }),
+    longestFlatPieceMetres: positiveMetres.meta({ description: 'On a bank, road surfaces are cut into triangles with no side longer than this.' }),
+    sinkMetres: metres.meta({ description: 'The bank is drawn this far below its true height.' }),
+    sinkNote: note,
+  }),
   nala: z
     .strictObject({
       note,
@@ -444,6 +500,23 @@ export const streetStylesSchema = z.strictObject({
       frameColour: colourName,
     }),
     potholes: z.strictObject({ heightMetres: positiveMetres, colour: colourName, sides: z.number().int().min(3) }),
+    dividers: z.strictObject({
+      note,
+      kerbHeightMetres: positiveMetres,
+      kerbBandLengthMetres: positiveMetres.meta({ description: 'The kerb is painted in bands about this long.' }),
+      kerbColours: z.array(colourName).min(1).meta({ description: 'The bands of paint take these in turn.' }),
+      railing: z.strictObject({
+        heightMetres: positiveMetres.meta({ description: 'From the top of the kerb to the top rail.' }),
+        postEveryMetres: positiveMetres,
+        postWidthMetres: positiveMetres,
+        postColour: colourName,
+        railThicknessMetres: positiveMetres,
+        railColour: colourName,
+        barEveryMetres: positiveMetres,
+        barWidthMetres: positiveMetres,
+        barColour: colourName,
+      }),
+    }),
     drains: z.strictObject({
       note,
       channelWidthMetres: positiveMetres,
@@ -645,6 +718,16 @@ export const characterSchema = z.strictObject({
     turnDegreesPerSecond: z.number().positive(),
     collisionRadiusMetres: positiveMetres,
     strideMetres: positiveMetres.meta({ description: 'How far one step carries the player; sets how fast the legs swing.' }),
+    slopes: z
+      .strictObject({
+        note,
+        lookAheadMetres: positiveMetres.meta({ description: 'The slope underfoot is measured over this distance in the direction walked.' }),
+        steepnessCost: z.number().positive().meta({ description: 'How quickly the pace falls as the slope gets steeper. Tobler found 3.5 for people on foot.' }),
+        easiestSlope: z.number().meta({ description: 'The slope walked fastest, as rise over distance; negative is downhill. Tobler found -0.05.' }),
+        slowestShare: share.meta({ description: 'However steep it is, the pace never drops below this share of the pace on flat ground.' }),
+        sprintDrainPerSlope: z.number().min(0).meta({ description: 'Sprinting uphill empties stamina faster by this much per unit of slope: 8 means a 0.1 slope costs 1.8 times as much.' }),
+      })
+      .meta({ description: 'How a ramp or bank changes the pace on foot.' }),
     water: z
       .strictObject({
         note,
@@ -760,6 +843,13 @@ export const drivingSchema = z.strictObject({
     .meta({ description: 'One vehicle that always waits near the start point, so there’s something to drive straight away.' }),
   enterReachMetres: positiveMetres.meta({ description: 'How close to a vehicle’s edge the player must stand to get in.' }),
   exitGapMetres: positiveMetres.meta({ description: 'How far from the vehicle’s side the player steps out.' }),
+  slopes: z
+    .strictObject({
+      note,
+      pullMetresPerSecondSquared: z.number().min(0).meta({ description: 'How hard a slope pulls a vehicle downhill, before the steepness is counted in. Real gravity is 9.81.' }),
+      engineStrainPerSlope: z.number().min(0).meta({ description: 'How much harder the engine sounds pressed while climbing, per unit of slope: 5 means a 0.1 slope sounds 1.5 times the throttle.' }),
+    })
+    .meta({ description: 'Driving up and down a ramp or bank.' }),
   water: z
     .strictObject({
       note,

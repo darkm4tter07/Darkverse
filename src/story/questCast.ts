@@ -7,6 +7,7 @@ import type { Quest } from '../schema/storySchemas';
 import { buildCharacterFigure, type CharacterFigure } from '../player/characterModel';
 import { rectangle } from '../player/collision';
 import { toWorld, type WorldPoint } from '../world/projection';
+import type { GroundHeight } from '../world/raisedGround';
 import { buildParkedVehiclesGroup } from '../world/streetFurniture';
 
 export interface QuestCharacter {
@@ -29,7 +30,7 @@ export class QuestCast {
   private readonly marker: THREE.Mesh;
   private markerTarget: QuestCharacter | null = null;
 
-  constructor(scene: THREE.Scene, quests: Quest[]) {
+  constructor(scene: THREE.Scene, quests: Quest[], groundHeightAt: GroundHeight) {
     this.marker = new THREE.Mesh(
       new THREE.OctahedronGeometry(questMarker.widthMetres / 2),
       // Unlit, so it stays bright and easy to spot in shade.
@@ -43,7 +44,8 @@ export class QuestCast {
       for (const [characterId, character] of Object.entries(quest.characters)) {
         const spot = toWorld(character.standAt.lat, character.standAt.lon);
         const figure = buildCharacterFigure({ name: character.name, ...character.looks });
-        figure.group.position.set(spot.x, 0, spot.z);
+        const groundHeight = groundHeightAt(spot.x, spot.z);
+        figure.group.position.set(spot.x, groundHeight, spot.z);
         figure.group.rotation.y = -THREE.MathUtils.degToRad(character.standAt.headingDegrees);
         figure.animate(0, 0);
         scene.add(figure.group);
@@ -51,7 +53,7 @@ export class QuestCast {
         const propOutlines: WorldPoint[][] = [];
         for (const [index, prop] of character.props.entries()) {
           const at = toWorld(prop.at.lat, prop.at.lon);
-          const group = buildParkedVehiclesGroup([{ id: `${quest.id}:${characterId}:prop-${index}`, type: prop.vehicle, x: at.x, z: at.z, headingDegrees: prop.at.headingDegrees, colour: prop.colour }]);
+          const group = buildParkedVehiclesGroup([{ id: `${quest.id}:${characterId}:prop-${index}`, type: prop.vehicle, x: at.x, z: at.z, headingDegrees: prop.at.headingDegrees, colour: prop.colour }], groundHeightAt);
           if (group) scene.add(group);
           const model = streetStyles.vehicles[prop.vehicle];
           propOutlines.push(rectangle(at, prop.at.headingDegrees, model.lengthMetres, model.widthMetres));
@@ -61,7 +63,7 @@ export class QuestCast {
           quest,
           characterId,
           name: character.name,
-          position: new THREE.Vector3(spot.x, 0, spot.z),
+          position: new THREE.Vector3(spot.x, groundHeight, spot.z),
           standingHeadingDegrees: character.standAt.headingDegrees,
           figure,
           isTalking: false,
@@ -82,7 +84,7 @@ export class QuestCast {
     if (this.markerTarget) {
       const { position, figure } = this.markerTarget;
       const bob = Math.sin(timeSeconds * questMarker.bobsPerSecond * Math.PI * 2) * questMarker.bobMetres;
-      this.marker.position.set(position.x, figure.heightMetres + questMarker.aboveHeadMetres + questMarker.heightMetres / 2 + bob, position.z);
+      this.marker.position.set(position.x, position.y + figure.heightMetres + questMarker.aboveHeadMetres + questMarker.heightMetres / 2 + bob, position.z);
       this.marker.rotation.y = timeSeconds * questMarker.turnsPerSecond * Math.PI * 2;
     }
     for (const character of this.characters) {

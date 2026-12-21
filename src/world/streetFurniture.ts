@@ -7,7 +7,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildingStyles, colourHex, streetStyles } from '../config/worldConfig';
 import type { LightSpot } from './buildingMeshes';
 import type { ParkedVehicle } from '../schema/mapOutputSchemas';
-import { vehiclePartsMaterial, vehicleShape } from './vehicleModels';
+import { groundTiltUnder, type GroundHeight } from './raisedGround';
+import { vehiclePartsMaterial, vehicleShape, vehicleTurnOnGround } from './vehicleModels';
 
 const { poles: poleStyle, wires: wireStyle, streetLamps: lampStyle } = streetStyles;
 
@@ -18,13 +19,13 @@ const wireMaterial = new THREE.LineBasicMaterial({ color: new THREE.Color(colour
 export const unitBox = new THREE.BoxGeometry(1, 1, 1);
 
 /** Poles as one instanced mesh; `poles` is the flat [x, z, height, ...] list from the chunk file. */
-export function buildPolesMesh(poles: number[]): THREE.InstancedMesh | null {
+export function buildPolesMesh(poles: number[], groundHeightAt: GroundHeight): THREE.InstancedMesh | null {
   const poleCount = poles.length / 3;
   if (poleCount === 0) return null;
   const mesh = new THREE.InstancedMesh(poleGeometry, poleMaterial, poleCount);
   const placement = new THREE.Matrix4();
   for (let pole = 0; pole < poleCount; pole++) {
-    placement.makeScale(1, poles[pole * 3 + 2], 1).setPosition(poles[pole * 3], 0, poles[pole * 3 + 1]);
+    placement.makeScale(1, poles[pole * 3 + 2], 1).setPosition(poles[pole * 3], groundHeightAt(poles[pole * 3], poles[pole * 3 + 1]), poles[pole * 3 + 1]);
     mesh.setMatrixAt(pole, placement);
   }
   mesh.castShadow = true;
@@ -78,7 +79,7 @@ export function lightStreetLamps(litShare: number): void {
 }
 
 /** Lamp heads and their light on the ground, for a chunk's poles (the same flat list as buildPolesMesh). */
-export function buildStreetLampsGroup(poles: number[]): THREE.Group | null {
+export function buildStreetLampsGroup(poles: number[], groundHeightAt: GroundHeight): THREE.Group | null {
   const lampCount = Math.ceil(poles.length / 3 / lampStyle.onEveryNthPole);
   if (lampCount === 0) return null;
   const heads = new THREE.InstancedMesh(lampHeadGeometry, lampHeadMaterial, lampCount);
@@ -86,21 +87,22 @@ export function buildStreetLampsGroup(poles: number[]): THREE.Group | null {
   const placement = new THREE.Matrix4();
   for (let lamp = 0; lamp < lampCount; lamp++) {
     const pole = lamp * lampStyle.onEveryNthPole * 3;
-    heads.setMatrixAt(lamp, placement.makeTranslation(poles[pole], poles[pole + 2] * lampStyle.heightShareOfPole, poles[pole + 1]));
-    pools.setMatrixAt(lamp, placement.makeScale(lampStyle.pool.radiusMetres, 1, lampStyle.pool.radiusMetres).setPosition(poles[pole], lampStyle.pool.heightMetres, poles[pole + 1]));
+    const groundHeight = groundHeightAt(poles[pole], poles[pole + 1]);
+    heads.setMatrixAt(lamp, placement.makeTranslation(poles[pole], groundHeight + poles[pole + 2] * lampStyle.heightShareOfPole, poles[pole + 1]));
+    pools.setMatrixAt(lamp, placement.makeScale(lampStyle.pool.radiusMetres, 1, lampStyle.pool.radiusMetres).setPosition(poles[pole], groundHeight + lampStyle.pool.heightMetres, poles[pole + 1]));
   }
   return new THREE.Group().add(heads, pools);
 }
 
 /** The light that bulbs over front doors throw on the ground: weaker and smaller than a street lamp's. */
-export function buildDoorBulbLightMesh(spots: LightSpot[]): THREE.InstancedMesh | null {
+export function buildDoorBulbLightMesh(spots: LightSpot[], groundHeightAt: GroundHeight): THREE.InstancedMesh | null {
   if (spots.length === 0) return null;
   const pools = new THREE.InstancedMesh(lightPoolGeometry, lightPoolMaterial, spots.length);
   const placement = new THREE.Matrix4();
   // An instance's colour multiplies the shared material's, which is the street lamp's light.
   const strength = new THREE.Color().setScalar(buildingStyles.nightLights.doorBulbs.strengthShareOfStreetLamp);
   spots.forEach((spot, spotIndex) => {
-    pools.setMatrixAt(spotIndex, placement.makeScale(spot.radiusMetres, 1, spot.radiusMetres).setPosition(spot.x, lampStyle.pool.heightMetres, spot.z));
+    pools.setMatrixAt(spotIndex, placement.makeScale(spot.radiusMetres, 1, spot.radiusMetres).setPosition(spot.x, groundHeightAt(spot.x, spot.z) + lampStyle.pool.heightMetres, spot.z));
     pools.setColorAt(spotIndex, strength);
   });
   return pools;
@@ -108,14 +110,16 @@ export function buildDoorBulbLightMesh(spots: LightSpot[]): THREE.InstancedMesh 
 
 /**
  * Cables as thin lines that droop in the middle. `wires` is the flat
- * [fromX, fromY, fromZ, toX, toY, toZ, ...] list from the chunk file.
+ * [fromX, fromY, fromZ, toX, toY, toZ, ...] list from the chunk file; its heights are measured from the ground at each end.
  */
-export function buildWiresLines(wires: number[]): THREE.LineSegments | null {
+export function buildWiresLines(wires: number[], groundHeightAt: GroundHeight): THREE.LineSegments | null {
   if (wires.length === 0) return null;
   const positions: number[] = [];
   const steps = wireStyle.pointsPerSpan;
   for (let wire = 0; wire < wires.length; wire += 6) {
-    const [fromX, fromY, fromZ, toX, toY, toZ] = wires.slice(wire, wire + 6);
+    const [fromX, fromAboveGround, fromZ, toX, toAboveGround, toZ] = wires.slice(wire, wire + 6);
+    const fromY = fromAboveGround + groundHeightAt(fromX, fromZ);
+    const toY = toAboveGround + groundHeightAt(toX, toZ);
     const droop = wireStyle.sagShareOfSpan * Math.hypot(toX - fromX, toZ - fromZ);
     // A parabola is close enough to how a hanging cable really curves.
     const pointAt = (share: number) => [
@@ -134,7 +138,7 @@ export function buildWiresLines(wires: number[]): THREE.LineSegments | null {
  * Parked vehicles, all joined into one shape: a chunk's vehicles are then one instruction to the
  * graphics card, not two per model (which was most of what a chunk asked it to draw).
  */
-export function buildParkedVehiclesGroup(vehicles: ParkedVehicle[]): THREE.Group | null {
+export function buildParkedVehiclesGroup(vehicles: ParkedVehicle[], groundHeightAt: GroundHeight): THREE.Group | null {
   if (vehicles.length === 0) return null;
   const placement = new THREE.Matrix4();
   const turn = new THREE.Matrix4();
@@ -143,10 +147,11 @@ export function buildParkedVehiclesGroup(vehicles: ParkedVehicle[]): THREE.Group
 
   for (const vehicle of vehicles) {
     const shape = vehicleShape(vehicle.type);
-    // Compass heading (0 = north = -z) to a turn about y: the model's front (+x) must end up pointing that way.
-    turn.makeRotationY(THREE.MathUtils.degToRad(90 - vehicle.headingDegrees));
+    // Turned to its heading, and tipped to lie along the ground where it stands on a ramp or bank.
+    const model = streetStyles.vehicles[vehicle.type];
+    turn.makeRotationFromEuler(vehicleTurnOnGround(vehicle.headingDegrees, groundTiltUnder(groundHeightAt, vehicle.x, vehicle.z, vehicle.headingDegrees, model.lengthMetres, model.widthMetres)));
     // On the road's surface, not the ground under it, or the tyres would sink in.
-    placement.makeTranslation(vehicle.x, streetStyles.surfaceHeightsMetres.road, vehicle.z).multiply(turn);
+    placement.makeTranslation(vehicle.x, groundHeightAt(vehicle.x, vehicle.z) + streetStyles.surfaceHeightsMetres.road, vehicle.z).multiply(turn);
     if (shape.otherParts) placedParts.push(shape.otherParts.clone().applyMatrix4(placement));
     if (shape.paintedParts) {
       const painted = shape.paintedParts.clone().applyMatrix4(placement);
@@ -162,4 +167,62 @@ export function buildParkedVehiclesGroup(vehicles: ParkedVehicle[]): THREE.Group
   for (const part of placedParts) part.dispose();
   mesh.castShadow = true;
   return new THREE.Group().add(mesh);
+}
+
+// ---- Parking sheds: a tin roof on steel posts ----
+
+const shedStyle = streetStyles.sheds;
+// A box one metre each way, standing on the ground; each post and roof stretches it to its own size.
+const boxOnGround = unitBox.clone().translate(0, 0.5, 0);
+const shedMaterial = new THREE.MeshLambertMaterial();
+const shedRoofColours = shedStyle.roofColours.map((colourName) => new THREE.Color(colourHex(colourName)));
+const shedPostColour = new THREE.Color(colourHex(shedStyle.postColour));
+
+/** A chunk's sheds as one instanced mesh of stretched boxes; `sheds` is the flat list from the chunk file. */
+export function buildShedsMesh(sheds: number[], groundHeightAt: GroundHeight): THREE.InstancedMesh | null {
+  if (sheds.length === 0) return null;
+  const placements: THREE.Matrix4[] = [];
+  const colours: THREE.Color[] = [];
+  const upwards = new THREE.Vector3(0, 1, 0);
+  const tiltRadians = THREE.MathUtils.degToRad(shedStyle.roofTiltDegrees);
+
+  for (let shed = 0; shed < sheds.length; shed += 6) {
+    const [middleX, middleZ, headingDegrees, lengthMetres, depthMetres, heightMetres] = sheds.slice(shed, shed + 6);
+    const groundHeight = groundHeightAt(middleX, middleZ);
+    // Compass heading (0 = north = -z, 90 = east = +x) to the way the shed's long side runs on the ground.
+    const headingRadians = THREE.MathUtils.degToRad(headingDegrees);
+    const along = new THREE.Vector3(Math.sin(headingRadians), 0, -Math.cos(headingRadians));
+    const across = new THREE.Vector3().crossVectors(along, upwards);
+    // Places a box given in the shed's own directions: along its length, upwards, across its depth.
+    const addBox = (alongMetres: number, upMetres: number, acrossMetres: number, size: THREE.Vector3, tiltedRadians: number, colour: THREE.Color) => {
+      const placement = new THREE.Matrix4().makeBasis(along, upwards, across).multiply(new THREE.Matrix4().makeRotationX(tiltedRadians)).scale(size);
+      placement.setPosition(middleX + along.x * alongMetres + across.x * acrossMetres, groundHeight + upMetres, middleZ + along.z * alongMetres + across.z * acrossMetres);
+      placements.push(placement);
+      colours.push(colour);
+    };
+
+    // The roof leans to one long side, so the posts on that side are shorter.
+    const dropAtEdgeMetres = (depthMetres / 2) * Math.tan(tiltRadians);
+    const roofSize = new THREE.Vector3(lengthMetres + shedStyle.roofOverhangMetres * 2, shedStyle.roofThicknessMetres, (depthMetres + shedStyle.roofOverhangMetres * 2) / Math.cos(tiltRadians));
+    // The shed's length is already random, so it doubles as a cheap way to pick the roof's colour.
+    addBox(0, heightMetres, 0, roofSize, tiltRadians, shedRoofColours[Math.round(lengthMetres * 10 + middleX) % shedRoofColours.length]);
+
+    const postGaps = Math.max(1, Math.round(lengthMetres / shedStyle.postEveryMetres));
+    for (const side of [1, -1]) {
+      const postHeight = heightMetres - side * dropAtEdgeMetres;
+      for (let post = 0; post <= postGaps; post++) {
+        const postSize = new THREE.Vector3(shedStyle.postThicknessMetres, postHeight, shedStyle.postThicknessMetres);
+        addBox(-lengthMetres / 2 + (post / postGaps) * lengthMetres, 0, (side * depthMetres) / 2, postSize, 0, shedPostColour);
+      }
+    }
+  }
+
+  const mesh = new THREE.InstancedMesh(boxOnGround, shedMaterial, placements.length);
+  placements.forEach((placement, index) => {
+    mesh.setMatrixAt(index, placement);
+    mesh.setColorAt(index, colours[index]);
+  });
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
 }

@@ -64,6 +64,7 @@ export const roadDetailsSchema = z.strictObject({
   speedBreakers: flatGroupsOf(5, 'Flat [x, z, headingDegrees, lengthAcrossRoadMetres, painted (1 or 0), ...] list.'),
   manholes: flatGroupsOf(3, 'Sewer covers. Flat [x, z, headingDegrees, ...] list.'),
   potholes: flatGroupsOf(5, 'Flat [x, z, headingDegrees, lengthMetres, widthMetres, ...] list.'),
+  dividers: flatGroupsOf(5, 'Straight pieces of a highway’s divider: a kerb with a railing on it. Flat [middleX, middleZ, headingDegrees, lengthMetres, kerbWidthMetres, ...] list.'),
   drains: flatGroupsOf(5, 'Straight pieces of side drain (nala). Flat [middleX, middleZ, headingDegrees, lengthMetres, covered (1 or 0), ...] list.'),
 });
 
@@ -84,6 +85,7 @@ export const chunkSchema = z.strictObject({
     .refine((numbers) => numbers.length % 6 === 0, { message: 'Wires come as x, y, z, x, y, z (start and end)' })
     .meta({ description: 'Overhead cables, each from one point to another; the droop is added when drawn.' }),
   parkedVehicles: z.array(parkedVehicleSchema),
+  sheds: flatGroupsOf(6, 'Parking sheds: a tin roof on posts. Flat [middleX, middleZ, headingDegrees (the way its long side runs), lengthMetres, depthMetres, heightMetres, ...] list.'),
   roadDetails: roadDetailsSchema,
 });
 
@@ -120,6 +122,19 @@ export const nalaSchema = z.strictObject({
     .meta({ description: 'Garbage, bushes and the rest, keyed by kind (street-styles.json → nala → litter says how each is drawn).' }),
 });
 
+/**
+ * A road that stands higher than the ground around it, on a bank. The ground is at the line's own
+ * height within flatHalfWidthMetres of it, then slopes down to street level over slopeWidthMetres.
+ * src/world/raisedGround.ts turns these into "how high is the ground here".
+ */
+export const raisedRoadSchema = z.strictObject({
+  name: z.string(),
+  centreLine: flatPoints.refine((numbers) => numbers.length >= 4, { message: 'A raised road needs at least 2 points' }).meta({ description: 'Evenly spaced points down the middle of the road.' }),
+  heightsMetres: z.array(z.number().nonnegative()).meta({ description: 'How high the road stands at each centre-line point; 0 at both ends, where it meets the street.' }),
+  flatHalfWidthMetres: positiveMetres,
+  slopeWidthMetres: positiveMetres,
+});
+
 export const manifestSchema = z.strictObject({
   generatedAt: z.string(),
   chunkSizeMetres: positiveMetres,
@@ -131,6 +146,10 @@ export const manifestSchema = z.strictObject({
   areas: z.array(areaSchema),
   waterLines: z.array(waterLineSchema),
   nala: nalaSchema.nullable().meta({ description: 'null = this map has no nala.' }),
+  raisedRoads: z.array(raisedRoadSchema),
+  groundLitter: z
+    .record(z.string(), flatGroupsOf(4, 'Flat [x, z, sizeMetres, turnDegrees, ...] list.'))
+    .meta({ description: 'Garbage lying on open ground (the dump yards), keyed by kind; drawn like the nala’s litter (street-styles.json → nala → litter).' }),
 });
 
 /**
@@ -158,5 +177,6 @@ export type RoadDetails = z.infer<typeof roadDetailsSchema>;
 export type Area = z.infer<typeof areaSchema>;
 export type WaterLine = z.infer<typeof waterLineSchema>;
 export type Nala = z.infer<typeof nalaSchema>;
+export type RaisedRoad = z.infer<typeof raisedRoadSchema>;
 export type MapManifest = z.infer<typeof manifestSchema>;
 export type WalkingNetwork = z.infer<typeof walkingNetworkSchema>;

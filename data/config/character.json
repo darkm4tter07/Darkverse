@@ -63,6 +63,14 @@
     "turnDegreesPerSecond": 720,
     "collisionRadiusMetres": 0.3,
     "strideMetres": 0.7,
+    "slopes": {
+      "note": "On a raised road's ramp or bank, after Tobler's hiking function (the usual rule of thumb for walking pace on a slope): pace = flat pace × e^(−steepnessCost × |slope − easiestSlope|), measured against flat ground. Slope is rise over distance, uphill positive: 0.1 = 1 m up in 10 m. So the player is quickest on a gentle downhill (easiestSlope) and slower the steeper it gets either way, but never below slowestShare of the flat pace. Sprinting uphill empties stamina faster: × (1 + slope × sprintDrainPerSlope). The slope is measured over lookAheadMetres in the direction walked",
+      "lookAheadMetres": 0.5,
+      "steepnessCost": 3.5,
+      "easiestSlope": -0.05,
+      "slowestShare": 0.35,
+      "sprintDrainPerSlope": 8
+    },
     "water": {
       "note": "In the nala. Up to swimWhenDeeperThanMetres of water the player wades on the bed at wadeSpeedShare of the usual speed (no sprinting); deeper than that they swim. A swimmer lies along the surface, bodyBelowSurfaceMetres under it, and one arm stroke carries them swimStrokeMetres. settleMetresPerSecond is how fast they rise or drop between standing and floating, so it is a glide and not a jump",
       "wadeSpeedShare": 0.5,

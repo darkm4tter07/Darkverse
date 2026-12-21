@@ -50,6 +50,29 @@
             "type": "boolean",
             "description": "No trees inside."
           },
+          "dropRealBuildingsSmallerThanSquareMetres": {
+            "description": "Real (OSM and satellite-traced) buildings inside with a smaller footprint than this are left out of the map.",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "parkingGround": {
+            "description": "Fill the zone with rows of parked vehicles and tin sheds (generation-rules.json → parkingGrounds).",
+            "type": "object",
+            "properties": {
+              "rowsHeadingDegrees": {
+                "type": "number",
+                "description": "Compass direction the rows of vehicles (and the sheds over them) run in: 0 = north, 90 = east."
+              }
+            },
+            "required": [
+              "rowsHeadingDegrees"
+            ],
+            "additionalProperties": false
+          },
+          "dumpYard": {
+            "description": "true = cover the zone in garbage (generation-rules.json → dumpYards).",
+            "type": "boolean"
+          },
           "evidence": {
             "minItems": 1,
             "type": "array",

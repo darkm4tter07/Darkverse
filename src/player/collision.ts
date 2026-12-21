@@ -80,6 +80,11 @@ function obstaclesOf(chunk: ChunkData, takenVehicleIds: ReadonlySet<string>): Ob
   for (let index = 0; index < chunk.poles.length; index += 3) {
     obstacles.push(obstacleFrom(rectangle({ x: chunk.poles[index], z: chunk.poles[index + 1] }, 0, poleWidth, poleWidth)));
   }
+  // A divider's kerb carries a railing, so nobody walks or drives across it.
+  const { dividers } = chunk.roadDetails;
+  for (let index = 0; index < dividers.length; index += 5) {
+    obstacles.push(obstacleFrom(rectangle({ x: dividers[index], z: dividers[index + 1] }, dividers[index + 2], dividers[index + 3], dividers[index + 4])));
+  }
   return obstacles;
 }
 

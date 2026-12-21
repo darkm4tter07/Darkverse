@@ -115,6 +115,23 @@
       "frameColour": "manhole-frame"
     },
     "potholes": { "heightMetres": 0.012, "colour": "pothole-dirt", "sides": 9 },
+    "dividers": {
+      "note": "The divider of a highway: a painted kerb with a steel railing standing on it (the grill partition). The railing is one flat picture per stretch, see-through between its bars; posts stand postEveryMetres apart, which should divide generation-rules.json → roadDetails → dividers → pieceLengthMetres evenly",
+      "kerbHeightMetres": 0.3,
+      "kerbBandLengthMetres": 1,
+      "kerbColours": ["divider-kerb-black", "divider-kerb-yellow"],
+      "railing": {
+        "heightMetres": 1.1,
+        "postEveryMetres": 2,
+        "postWidthMetres": 0.09,
+        "postColour": "railing-yellow",
+        "railThicknessMetres": 0.07,
+        "railColour": "railing-green",
+        "barEveryMetres": 0.14,
+        "barWidthMetres": 0.03,
+        "barColour": "railing-grey"
+      }
+    },
     "drains": {
       "note": "The side drain (nala): a dark channel between two low cement edges. Covered stretches get a row of concrete slabs with small gaps between them",
       "channelWidthMetres": 0.35,
@@ -130,6 +147,23 @@
     }
   },
   "roundJointSides": 10,
+  "sheds": {
+    "note": "Parking sheds: a tin roof on steel posts, open on all sides. Where they stand comes from the map builder (generation-rules.json → parkingGrounds)",
+    "roofColours": ["shed-tin-blue", "shed-tin-grey", "shed-tin-blue", "shed-tin-rust"],
+    "roofThicknessMetres": 0.06,
+    "roofOverhangMetres": 0.4,
+    "roofTiltDegrees": 5,
+    "postColour": "shed-post",
+    "postThicknessMetres": 0.1,
+    "postEveryMetres": 2.8
+  },
+  "raisedGround": {
+    "note": "How the bank under a raised road is drawn (which roads are raised is in data/reality/roads.json). The bank is a net of squares laid over the flat ground. Roads, and everything else lying flat on the bank, are cut into pieces no longer than longestFlatPieceMetres so they bend with the slope instead of cutting through it",
+    "squareMetres": 1.5,
+    "longestFlatPieceMetres": 1.5,
+    "sinkMetres": 0.03,
+    "sinkNote": "The bank is drawn this much lower than it really is, so its edge slips under the flat ground instead of flickering against it, and roads always stay above it"
+  },
   "nala": {
     "note": "How the nala looks; where its wall pieces and garbage are is decided by the map builder (generation-rules.json → nala). The water is nearly black and only slightly see-through (waterOpacity: 1 = solid). The bank fades from bankColour at the wall to mudColour at the water line; under water the bed is bedColour",
     "waterColour": "nala-water",
@@ -139,7 +173,7 @@
     "bedColour": "nala-sludge",
     "wall": { "thicknessMetres": 0.25, "colours": ["exposed-brick", "brick-dark-red", "bare-concrete", "brick-orange", "mortar"], "crumbledColour": "nala-rubble" },
     "litter": {
-      "note": "Each kind is one simple shape, as wide as its size and heightShareOfSize of that tall: lump (a rough ball, part buried), scrap (a flat bit) or disc. Each one takes one of the colours",
+      "note": "Each kind is one simple shape, as wide as its size and heightShareOfSize of that tall: lump (a rough ball, part buried), scrap (a flat bit) or disc. Each one takes one of the colours. Dump yards (generation-rules.json → dumpYards) are drawn from these same kinds",
       "kinds": {
         "garbage-heap": { "shape": "lump", "heightShareOfSize": 0.4, "colours": ["garbage-grey", "garbage-brown", "garbage-ash"] },
         "plastic": { "shape": "scrap", "heightShareOfSize": 0.2, "colours": ["plastic-white", "plastic-blue", "plastic-pink", "plastic-black", "plastic-yellow", "plastic-white"] },

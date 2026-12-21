@@ -30,8 +30,12 @@ async function readChecked<Schema extends z.ZodType>(path: string, schema: Schem
 }
 
 export async function readReality() {
+  const roadsFile = await readChecked(DATA_FILES.realityRoads, realityRoadsSchema, { roads: [] });
   return {
-    roads: (await readChecked(DATA_FILES.realityRoads, realityRoadsSchema, { roads: [] })).roads,
+    roads: roadsFile.roads,
+    roadSplits: roadsFile.splits ?? [],
+    roadDividers: roadsFile.dividers ?? [],
+    raisedRoads: roadsFile.raised ?? [],
     buildings: (await readChecked(DATA_FILES.realityBuildings, realityBuildingsSchema, { buildings: [] })).buildings,
     zones: (await readChecked(DATA_FILES.realityZones, realityZonesSchema, { zones: [] })).zones,
     measuredRoadWidths: (await readChecked(DATA_FILES.measuredRoadWidths, measuredRoadWidthsSchema, { measuredAt: '', roads: [] })).roads,

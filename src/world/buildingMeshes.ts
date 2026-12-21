@@ -9,12 +9,23 @@ import { buildingStyles, colourHex } from '../config/worldConfig';
 import { wallFinish, type WallFinish } from '../schema/common';
 import type { Building } from '../schema/mapOutputSchemas';
 import { createHomeGroundFloorTexture, createLitWindowsTexture, createRailingTexture, createShopfrontTexture, createUpperFloorTexture, shopfrontBayCount } from './facadeTextures';
+import type { GroundHeight } from './raisedGround';
 import { SeededRandom } from './seededRandom';
 
 const { floorHeightMetres, bayWidthMetres, rooftop, balcony, nightLights } = buildingStyles;
 
 export function buildingHeight(building: Building): number {
   return building.floors * floorHeightMetres;
+}
+
+/**
+ * How high a building's ground floor stands above street level: at the highest ground under any of its corners.
+ * A house on a slope is built level, with its door at the high side.
+ */
+export function buildingBaseHeight(building: Building, groundHeightAt: GroundHeight): number {
+  let highestMetres = 0;
+  for (let index = 0; index < building.footprint.length; index += 2) highestMetres = Math.max(highestMetres, groundHeightAt(building.footprint[index], building.footprint[index + 1]));
+  return highestMetres;
 }
 
 /** One of something per wall finish. Adding a finish to the schema makes TypeScript point here. */
@@ -43,15 +54,20 @@ const plainMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: 
 // alphaTest makes the gaps between railing bars see-through without slow transparency sorting.
 const railingMaterial = new THREE.MeshLambertMaterial({ map: createRailingTexture(), alphaTest: 0.5, side: THREE.DoubleSide });
 
-/** Collects triangles for one material, then turns them into a mesh. */
+/**
+ * Collects triangles for one material, then turns them into a mesh. Heights are given from the building's own
+ * ground floor; `base.metres` is how high that floor stands, set before each building is added.
+ */
 class SurfaceCollector {
   private positions: number[] = [];
   private normals: number[] = [];
   private uvs: number[] = [];
   private colours: number[] = [];
 
+  constructor(private readonly base: { metres: number }) {}
+
   addVertex(x: number, y: number, z: number, normal: THREE.Vector3, u: number, v: number, colour: THREE.Color): void {
-    this.positions.push(x, y, z);
+    this.positions.push(x, this.base.metres + y, z);
     this.normals.push(normal.x, normal.y, normal.z);
     this.uvs.push(u, v);
     this.colours.push(colour.r, colour.g, colour.b);
@@ -265,12 +281,14 @@ export function doorBulbSpots(buildings: Building[]): LightSpot[] {
 }
 
 /** All of a chunk's buildings, as one mesh per material (about ten draw calls per chunk). */
-export function buildBuildingsGroup(buildings: Building[]): THREE.Group | null {
+export function buildBuildingsGroup(buildings: Building[], groundHeightAt: GroundHeight): THREE.Group | null {
   if (buildings.length === 0) return null;
-  const collectors: Collectors = { roofs: new SurfaceCollector(), plain: new SurfaceCollector(), railings: new SurfaceCollector() };
-  const upperWalls = perFinish(() => new SurfaceCollector());
-  const homeGroundWalls = perFinish(() => new SurfaceCollector());
-  const shopfronts = new SurfaceCollector();
+  // Shared by every collector: how high the building being added stands.
+  const base = { metres: 0 };
+  const collectors: Collectors = { roofs: new SurfaceCollector(base), plain: new SurfaceCollector(base), railings: new SurfaceCollector(base) };
+  const upperWalls = perFinish(() => new SurfaceCollector(base));
+  const homeGroundWalls = perFinish(() => new SurfaceCollector(base));
+  const shopfronts = new SurfaceCollector(base);
 
   buildings.forEach((building, buildingIndex) => {
     const corners: THREE.Vector2[] = [];
@@ -287,6 +305,9 @@ export function buildBuildingsGroup(buildings: Building[]): THREE.Group | null {
     // Shifts each building's pattern a little, so neighbours' windows and shops don't line up exactly.
     const textureShift = (buildingIndex * 1.37) % bayWidthMetres;
 
+    base.metres = buildingBaseHeight(building, groundHeightAt);
+    // On a bank the ground falls away under part of the house: a plain plinth fills in from its floor down to street level.
+    if (base.metres > 0) addWallBand(collectors.plain, corners, -base.metres, 0, 0, wallColour);
     addRoof(collectors.roofs, corners, height, roofColour);
     addWallBand(collectors.plain, corners, height, height + rooftop.parapetHeightMetres, 0, wallColour);
     if (building.shopFront) {

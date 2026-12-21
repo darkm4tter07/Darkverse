@@ -161,8 +161,11 @@ const litterShapes = {
 };
 const litterMaterial = new THREE.MeshLambertMaterial();
 
-/** All the litter of one kind, as one instanced mesh. Each bit lies on the bank, or floats if it is over water. */
-function buildLitterMesh(shape: NalaShape, kind: string, spots: number[]): THREE.InstancedMesh {
+/**
+ * All the litter of one kind, as one instanced mesh; `spots` is a flat [x, z, sizeMetres, turnDegrees, ...] list.
+ * `restsAtHeight` says how high each bit lies: on the ground, or on the water if it floats.
+ */
+function buildLitterMesh(kind: string, spots: number[], restsAtHeight: (x: number, z: number) => number): THREE.InstancedMesh {
   const look = style.litter.kinds[kind];
   const spotCount = spots.length / 4;
   const litter = new THREE.InstancedMesh(litterShapes[look.shape](), litterMaterial, spotCount);
@@ -172,9 +175,8 @@ function buildLitterMesh(shape: NalaShape, kind: string, spots: number[]): THREE
   const colours = look.colours.map(colourOf);
   for (let spot = 0; spot < spotCount; spot++) {
     const [x, z, sizeMetres, turnDegrees] = spots.slice(spot * 4, spot * 4 + 4);
-    const ground = shape.groundAt(x, z);
     turn.setFromAxisAngle(upwards, THREE.MathUtils.degToRad(turnDegrees));
-    placement.compose(new THREE.Vector3(x, ground.heightMetres + ground.waterDepthMetres, z), turn, new THREE.Vector3(sizeMetres, sizeMetres * look.heightShareOfSize, sizeMetres));
+    placement.compose(new THREE.Vector3(x, restsAtHeight(x, z), z), turn, new THREE.Vector3(sizeMetres, sizeMetres * look.heightShareOfSize, sizeMetres));
     litter.setMatrixAt(spot, placement);
     // The turn is already random, so it doubles as a cheap way to pick the colour.
     litter.setColorAt(spot, colours[turnDegrees % colours.length]);
@@ -183,13 +185,25 @@ function buildLitterMesh(shape: NalaShape, kind: string, spots: number[]): THREE
   return litter;
 }
 
+/** Litter keyed by kind, as the map files store it, one instanced mesh per kind. Used for the nala's banks and for the dump yards. */
+export function buildLitterGroup(litter: Record<string, number[]>, restsAtHeight: (x: number, z: number) => number): THREE.Group {
+  const group = new THREE.Group();
+  for (const [kind, spots] of Object.entries(litter)) {
+    // A kind the map has but street-styles.json no longer describes can't be drawn (the checker reports it).
+    if (style.litter.kinds[kind] && spots.length > 0) group.add(buildLitterMesh(kind, spots, restsAtHeight));
+  }
+  return group;
+}
+
 /** Everything of the nala that is drawn. It is always shown, like the parks and canals: it crosses the whole map. */
 export function buildNalaGroup(shape: NalaShape, nala: Nala): THREE.Group {
   const group = new THREE.Group();
   group.add(buildBedMesh(shape), buildWaterMesh(shape), buildEndWallsMesh(shape, nala), buildWallsMesh(nala));
-  for (const [kind, spots] of Object.entries(nala.litter)) {
-    // A kind the map has but street-styles.json no longer describes can't be drawn (the checker reports it).
-    if (style.litter.kinds[kind] && spots.length > 0) group.add(buildLitterMesh(shape, kind, spots));
-  }
+  // Each bit lies on the bank, or floats if it is over water.
+  const floatsAt = (x: number, z: number) => {
+    const ground = shape.groundAt(x, z);
+    return ground.heightMetres + ground.waterDepthMetres;
+  };
+  group.add(buildLitterGroup(nala.litter, floatsAt));
   return group;
 }

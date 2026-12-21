@@ -95,6 +95,96 @@
       "minimum": 3,
       "maximum": 9007199254740991
     },
+    "sheds": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "roofColours": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A colour name from data/config/palettes.json."
+          },
+          "description": "Each shed takes one of these."
+        },
+        "roofThicknessMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "roofOverhangMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How far the roof sticks out past the posts on every side."
+        },
+        "roofTiltDegrees": {
+          "type": "number",
+          "description": "A tin roof slopes a little to one long side so rain runs off."
+        },
+        "postColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "postThicknessMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "postEveryMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Roughly how far apart the posts stand along each long side."
+        }
+      },
+      "required": [
+        "roofColours",
+        "roofThicknessMetres",
+        "roofOverhangMetres",
+        "roofTiltDegrees",
+        "postColour",
+        "postThicknessMetres",
+        "postEveryMetres"
+      ],
+      "additionalProperties": false
+    },
+    "raisedGround": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "squareMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The size of the squares the bank’s surface is made of. Smaller follows the slope more smoothly and costs more to draw."
+        },
+        "longestFlatPieceMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "On a bank, road surfaces are cut into triangles with no side longer than this."
+        },
+        "sinkMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The bank is drawn this far below its true height."
+        },
+        "sinkNote": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "squareMetres",
+        "longestFlatPieceMetres",
+        "sinkMetres"
+      ],
+      "additionalProperties": false
+    },
     "nala": {
       "type": "object",
       "properties": {
@@ -823,6 +913,98 @@
           ],
           "additionalProperties": false
         },
+        "dividers": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "kerbHeightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "kerbBandLengthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "The kerb is painted in bands about this long."
+            },
+            "kerbColours": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "description": "The bands of paint take these in turn."
+            },
+            "railing": {
+              "type": "object",
+              "properties": {
+                "heightMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "From the top of the kerb to the top rail."
+                },
+                "postEveryMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "postWidthMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "postColour": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A colour name from data/config/palettes.json."
+                },
+                "railThicknessMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "railColour": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A colour name from data/config/palettes.json."
+                },
+                "barEveryMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "barWidthMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "barColour": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A colour name from data/config/palettes.json."
+                }
+              },
+              "required": [
+                "heightMetres",
+                "postEveryMetres",
+                "postWidthMetres",
+                "postColour",
+                "railThicknessMetres",
+                "railColour",
+                "barEveryMetres",
+                "barWidthMetres",
+                "barColour"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "kerbHeightMetres",
+            "kerbBandLengthMetres",
+            "kerbColours",
+            "railing"
+          ],
+          "additionalProperties": false
+        },
         "drains": {
           "type": "object",
           "properties": {
@@ -897,6 +1079,7 @@
         "speedBreakers",
         "manholes",
         "potholes",
+        "dividers",
         "drains"
       ],
       "additionalProperties": false
@@ -1657,6 +1840,8 @@
     "groundSizeTimesMap",
     "surfaceHeightsMetres",
     "roundJointSides",
+    "sheds",
+    "raisedGround",
     "nala",
     "roadSurface",
     "roadDetails",

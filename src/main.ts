@@ -20,6 +20,7 @@ import { openCharacterCreator } from './player/characterCreator';
 import { loadCharacterLooks, saveCharacterLooks, type CharacterLooks } from './player/characterLooks';
 import { circleAround, CollisionWorld } from './player/collision';
 import { DrivableVehicle } from './player/drivableVehicle';
+import { paceShareOnSlope } from './player/slopePace';
 import { FollowCamera } from './player/followCamera';
 import { soundHorn, soundThud, startEngine, stopEngine, updateEngine } from './player/vehicleSounds';
 import { PlayerInput } from './player/playerInput';
@@ -37,13 +38,14 @@ import { exportSaveFile, pickSaveFile } from './ui/saveFiles';
 import { handleMenuKey, hideLoadingScreen, hideMenu, hideTitleScreen, showLoadingProgress, showLoadingScreen, showMenu, showTitleScreen, type LastSave } from './ui/startScreens';
 import { announce, hideDialogue, hideQuestComplete, notify, showDialogue, showObjective, showObjectiveDistance, showQuestComplete, showStats } from './ui/storyScreens';
 import { ChunkStreamer } from './world/chunkStreamer';
-import { buildAreasMesh, buildGroundMesh } from './world/meshBuilders';
+import { buildAreasMesh, buildBanksMesh, buildGroundMesh } from './world/meshBuilders';
 import { toWorld, type WorldPoint } from './world/projection';
 import { Aeroplanes } from './world/aeroplanes';
 import { Sky } from './world/sky';
 import { lightTheNight } from './world/nightLights';
-import { buildNalaGroup } from './world/nalaMeshes';
-import { NalaShape, STREET_LEVEL, type Ground } from './world/nalaShape';
+import { buildLitterGroup, buildNalaGroup } from './world/nalaMeshes';
+import { NalaShape, type Ground } from './world/nalaShape';
+import { RaisedGround } from './world/raisedGround';
 import { directionOfHeading, headingAndTiltBetween, offsetForHeadingAndTilt } from './world/viewAngles';
 
 const { camera: mapCameraSettings, sun: sunSettings, fog: fogSettings, ambientLight, chunkLoading } = sceneSettings;
@@ -103,23 +105,31 @@ const nalaShape = manifest.nala ? new NalaShape(manifest.nala) : null;
 scene.add(buildGroundMesh(manifest.bounds, nalaShape?.outline() ?? null));
 if (manifest.nala && nalaShape) scene.add(buildNalaGroup(nalaShape, manifest.nala));
 
-/** The ground under a spot: street level everywhere, except down in the nala. */
+// A few roads stand on a bank, higher than the ground around them.
+const raisedGround = new RaisedGround(manifest.raisedRoads);
+const banks = buildBanksMesh(raisedGround);
+if (banks) scene.add(banks);
+// The dump yards' kachra lies on open ground, wherever that ground is.
+scene.add(buildLitterGroup(manifest.groundLitter, raisedGround.heightAt));
+
+/** The ground under a spot: down in the nala, up on a raised road's bank, street level everywhere else. */
 function groundAt(spot: { x: number; z: number }): Ground {
-  return nalaShape?.groundAt(spot.x, spot.z) ?? STREET_LEVEL;
+  if (nalaShape?.isInside(spot.x, spot.z)) return nalaShape.groundAt(spot.x, spot.z);
+  return { heightMetres: raisedGround.heightAt(spot.x, spot.z), waterDepthMetres: 0 };
 }
 // Parks and water are few, so they're always shown.
 scene.add(buildAreasMesh(manifest.areas, manifest.waterLines));
 // Parked vehicles the player has taken from the map: they're drivable vehicles now, so
 // their chunks stop drawing them (and stop treating their old spot as solid).
 const takenVehicleIds = new Set<string>();
-const chunkStreamer = new ChunkStreamer(scene, manifest, takenVehicleIds);
+const chunkStreamer = new ChunkStreamer(scene, manifest, takenVehicleIds, raisedGround);
 
 // The people: the crowd wandering the walking network, and the quest characters standing where their quest files say.
 const walkingNetwork = walkingNetworkSchema.parse(await (await fetch(`${import.meta.env.BASE_URL}chunks/walking-network.json`)).json());
 // People keep off the main roads; traffic keeps off the footpaths (generation-rules.json).
-const crowd = new Crowd(scene, readRoadNetwork(walkingNetwork, generationRules.pedestrianRoadKinds), manifest.buildingCount);
-const traffic = new Traffic(scene, readRoadNetwork(walkingNetwork, generationRules.drivableRoadKinds), takenVehicleIds);
-const questCast = new QuestCast(scene, quests);
+const crowd = new Crowd(scene, readRoadNetwork(walkingNetwork, generationRules.pedestrianRoadKinds), manifest.buildingCount, raisedGround.heightAt);
+const traffic = new Traffic(scene, readRoadNetwork(walkingNetwork, generationRules.drivableRoadKinds), takenVehicleIds, raisedGround.heightAt);
+const questCast = new QuestCast(scene, quests, raisedGround.heightAt);
 const gameState = new GameState(quests);
 gameState.loadFromBrowser();
 // The clock carries on from the save, unless ?hour is holding it still for a test.
@@ -219,7 +229,7 @@ const followCamera = new FollowCamera(camera, player.headingDegrees);
 // the map. They stay where the player leaves them; the save remembers where.
 const startingSpot = toWorld(driving.startingVehicle.parkedAt.lat, driving.startingVehicle.parkedAt.lon);
 const freeVehicles: DrivableVehicle[] = [
-  new DrivableVehicle('starting-vehicle', driving.startingVehicle.type, driving.startingVehicle.colour, startingSpot, driving.startingVehicle.parkedAt.headingDegrees),
+  new DrivableVehicle('starting-vehicle', driving.startingVehicle.type, driving.startingVehicle.colour, startingSpot, driving.startingVehicle.parkedAt.headingDegrees, raisedGround.heightAt),
 ];
 for (const vehicle of freeVehicles) scene.add(vehicle.group);
 let currentVehicle: DrivableVehicle | null = null;
@@ -256,7 +266,9 @@ function takeParkedVehicle(parked: ParkedVehicle, chunk: ChunkData): DrivableVeh
 }
 
 function addFreeVehicle(id: string, type: string, colour: string, spot: WorldPoint, headingDegrees: number): DrivableVehicle {
-  const vehicle = new DrivableVehicle(id, type, colour, spot, headingDegrees);
+  const vehicle = new DrivableVehicle(id, type, colour, spot, headingDegrees, raisedGround.heightAt);
+  // Parked on a bank, it starts at the bank's height.
+  vehicle.restOnGround(groundAt(spot));
   freeVehicles.push(vehicle);
   scene.add(vehicle.group);
   return vehicle;
@@ -311,11 +323,13 @@ function headingDifference(from: number, to: number): number {
  * winded: holding sprint only jogs until the bar is back to `sprintAgainAtShare`.
  * Returns whether the player is actually sprinting this frame.
  */
-function updateStamina(secondsPassed: number, wantsToSprint: boolean): boolean {
+function updateStamina(secondsPassed: number, wantsToSprint: boolean, slopeAhead = 0): boolean {
   const { sprintSeconds, refillSeconds, sprintAgainAtShare } = movement.stamina;
   const isSprinting = wantsToSprint && !player.isWinded;
   if (isSprinting) {
-    player.stamina = Math.max(0, player.stamina - secondsPassed / sprintSeconds);
+    // Sprinting uphill is harder work; downhill costs no less than the flat.
+    const timesAsTiring = 1 + Math.max(0, slopeAhead) * movement.slopes.sprintDrainPerSlope;
+    player.stamina = Math.max(0, player.stamina - (secondsPassed * timesAsTiring) / sprintSeconds);
     if (player.stamina === 0) player.isWinded = true;
   } else {
     player.stamina = Math.min(1, player.stamina + secondsPassed / refillSeconds);
@@ -335,8 +349,21 @@ function walk(secondsPassed: number): number | null {
   const isInWater = groundHere.waterDepthMetres > 0;
   const isSwimming = isDeepEnoughToSwim(groundHere);
   figure?.setSwimming(isSwimming);
+
+  // "Forward" is away from the camera, like in third-person games.
+  const forward = directionOfHeading(followCamera.headingDegrees);
+  const right = { x: -forward.z, z: forward.x };
+  const directionX = forward.x * wish.forward + right.x * wish.right;
+  const directionZ = forward.z * wish.forward + right.z * wish.right;
+  const length = Math.hypot(directionX, directionZ);
+  // The slope of the ramp or bank in the direction walked: rise over distance, uphill positive. Water has its own pace.
+  const lookAhead = movement.slopes.lookAheadMetres;
+  const slopeAhead =
+    length === 0 || isInWater
+      ? 0
+      : (raisedGround.heightAt(player.position.x + (directionX / length) * lookAhead, player.position.z + (directionZ / length) * lookAhead) - raisedGround.heightAt(player.position.x, player.position.z)) / lookAhead;
   // Nobody sprints through water.
-  const isSprinting = updateStamina(secondsPassed, wish.running && effort >= 0.05 && !isInWater);
+  const isSprinting = updateStamina(secondsPassed, wish.running && effort >= 0.05 && !isInWater, slopeAhead);
 
   // Even standing still, stay out of anything solid (e.g. a chunk that just loaded around the player).
   if (effort < 0.05) {
@@ -348,18 +375,12 @@ function walk(secondsPassed: number): number | null {
     return null;
   }
 
-  // "Forward" is away from the camera, like in third-person games.
-  const forward = directionOfHeading(followCamera.headingDegrees);
-  const right = { x: -forward.z, z: forward.x };
-  const directionX = forward.x * wish.forward + right.x * wish.right;
-  const directionZ = forward.z * wish.forward + right.z * wish.right;
-  const length = Math.hypot(directionX, directionZ);
   const walkingHeading = (Math.atan2(directionX / length, -directionZ / length) * 180) / Math.PI;
 
   // Holding sprint: a full sprint while there's stamina, a jog once winded; otherwise a walk.
   const speedOnLand = !wish.running ? movement.walkMetresPerSecond : isSprinting ? movement.sprintMetresPerSecond : movement.runMetresPerSecond;
   const fullSpeed = isSwimming ? movement.water.swimMetresPerSecond : isInWater ? speedOnLand * movement.water.wadeSpeedShare : speedOnLand;
-  const speed = fullSpeed * effort;
+  const speed = fullSpeed * effort * paceShareOnSlope(slopeAhead);
   const wanted = { x: player.position.x + (directionX / length) * speed * secondsPassed, z: player.position.z + (directionZ / length) * speed * secondsPassed };
   const resolved = collisionWorld.resolve(wanted, movement.collisionRadiusMetres, chunkStreamer.loadedChunksData, [...freeVehicleOutlines(), ...peopleOutlines()]);
   const movedMetres = Math.hypot(resolved.x - player.position.x, resolved.z - player.position.z);
@@ -381,7 +402,9 @@ function driveVehicle(vehicle: DrivableVehicle, secondsPassed: number): number |
   const wish = input.readMovement();
   const movedMetres = vehicle.drive(secondsPassed, wish, collisionWorld, [...chunkStreamer.loadedChunksData], [...freeVehicleOutlines(vehicle), ...peopleOutlines()], groundAt(vehicle.position));
   // The engine note follows speed (either direction) and revs while the throttle is pressed.
-  updateEngine(Math.min(1, Math.abs(vehicle.speed) / vehicle.profile.handling.topSpeedMetresPerSecond), Math.max(0, wish.forward));
+  // Climbing with the throttle down, the engine labours: its note rises as if the throttle were pressed harder.
+  const climbingStrain = 1 + Math.max(0, vehicle.slopeAhead) * driving.slopes.engineStrainPerSlope;
+  updateEngine(Math.min(1, Math.abs(vehicle.speed) / vehicle.profile.handling.topSpeedMetresPerSecond), Math.max(0, wish.forward) * climbingStrain);
   const jolt = vehicle.takeJolt();
   if (jolt > 0) soundThud(driving.bumps.thud, jolt);
   // The player goes wherever the vehicle goes. Someone pushing a thela walks in step with it.

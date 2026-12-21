@@ -6,7 +6,8 @@ import { chunkSchema, type Building, type ChunkData, type MapManifest } from '..
 import { buildBuildingsGroup, doorBulbSpots } from './buildingMeshes';
 import { buildRoadsMesh, buildTreesGroup, buildWaterTanksMesh } from './meshBuilders';
 import { buildRoadDetailsGroup } from './roadDetails';
-import { buildDoorBulbLightMesh, buildParkedVehiclesGroup, buildPolesMesh, buildStreetLampsGroup, buildWiresLines } from './streetFurniture';
+import { buildDoorBulbLightMesh, buildParkedVehiclesGroup, buildPolesMesh, buildShedsMesh, buildStreetLampsGroup, buildWiresLines } from './streetFurniture';
+import type { RaisedGround } from './raisedGround';
 import { chunkGridPosition, chunkKeyAt } from './projection';
 
 export class ChunkStreamer {
@@ -23,6 +24,7 @@ export class ChunkStreamer {
     private readonly scene: THREE.Scene,
     manifest: MapManifest,
     private readonly takenVehicleIds: ReadonlySet<string>,
+    private readonly raisedGround: RaisedGround,
   ) {
     this.existingKeys = new Set(manifest.chunkKeys);
   }
@@ -54,7 +56,7 @@ export class ChunkStreamer {
 
   private addParkedVehicles(key: string, chunkGroup: THREE.Group, chunk: ChunkData): void {
     const stillParked = chunk.parkedVehicles.filter((vehicle) => !this.takenVehicleIds.has(vehicle.id));
-    const vehicles = buildParkedVehiclesGroup(stillParked);
+    const vehicles = buildParkedVehiclesGroup(stillParked, this.raisedGround.heightAt);
     if (!vehicles) return;
     chunkGroup.add(vehicles);
     this.parkedVehicleGroups.set(key, vehicles);
@@ -112,23 +114,27 @@ export class ChunkStreamer {
 
       const group = new THREE.Group();
       group.name = `chunk ${key}`;
-      group.add(buildRoadsMesh(chunk.roads));
-      const roadDetails = buildRoadDetailsGroup(chunk.roadDetails);
+      // Everything stands on the ground, which is not level on the banks of the raised roads.
+      const groundHeightAt = this.raisedGround.heightAt;
+      group.add(buildRoadsMesh(chunk.roads, this.raisedGround));
+      const roadDetails = buildRoadDetailsGroup(chunk.roadDetails, groundHeightAt);
       if (roadDetails) group.add(roadDetails);
-      const buildings = buildBuildingsGroup(chunk.buildings);
+      const buildings = buildBuildingsGroup(chunk.buildings, groundHeightAt);
       if (buildings) group.add(buildings);
-      const waterTanks = buildWaterTanksMesh(chunk.buildings);
+      const waterTanks = buildWaterTanksMesh(chunk.buildings, groundHeightAt);
       if (waterTanks) group.add(waterTanks);
-      const trees = buildTreesGroup(chunk.trees);
+      const trees = buildTreesGroup(chunk.trees, groundHeightAt);
       if (trees) group.add(trees);
-      const poles = buildPolesMesh(chunk.poles);
+      const poles = buildPolesMesh(chunk.poles, groundHeightAt);
       if (poles) group.add(poles);
-      const streetLamps = buildStreetLampsGroup(chunk.poles);
+      const streetLamps = buildStreetLampsGroup(chunk.poles, groundHeightAt);
       if (streetLamps) group.add(streetLamps);
-      const doorBulbLight = buildDoorBulbLightMesh(doorBulbSpots(chunk.buildings));
+      const doorBulbLight = buildDoorBulbLightMesh(doorBulbSpots(chunk.buildings), groundHeightAt);
       if (doorBulbLight) group.add(doorBulbLight);
-      const wires = buildWiresLines(chunk.wires);
+      const wires = buildWiresLines(chunk.wires, groundHeightAt);
       if (wires) group.add(wires);
+      const sheds = buildShedsMesh(chunk.sheds, groundHeightAt);
+      if (sheds) group.add(sheds);
       this.addParkedVehicles(key, group, chunk);
 
       this.scene.add(group);
