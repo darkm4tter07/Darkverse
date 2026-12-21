@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { buildingStyles, colourHex, streetStyles } from '../config/worldConfig';
 import type { Area, Building, RoadPiece, WaterLine } from '../schema/mapOutputSchemas';
 import { buildingHeight } from './buildingMeshes';
+import type { WorldPoint } from './projection';
 import { createSurfaceMaterial } from './roadTextures';
 
 const surfaceHeightsMetres = streetStyles.surfaceHeightsMetres;
@@ -195,21 +196,32 @@ export function buildAreasMesh(areas: Area[], waterLines: WaterLine[]): THREE.Me
     builder.addPolygon(area.outline, height, colourOf(streetStyles.areaColours[area.kind]));
   }
   for (const waterLine of waterLines) {
-    builder.addThickLine(waterLine.points, waterLine.widthMetres, surfaceHeightsMetres.water, colourOf(streetStyles.areaColours.water));
+    const colourName = waterLine.isNala ? streetStyles.nala.waterColour : streetStyles.areaColours.water;
+    builder.addThickLine(waterLine.points, waterLine.widthMetres, surfaceHeightsMetres.water, colourOf(colourName));
   }
   return builder.toMesh();
 }
 
-export function buildGroundMesh(bounds: { minX: number; maxX: number; minZ: number; maxZ: number }): THREE.Mesh {
+/** The ground under everything. `dugOut` is the outline of a channel cut into it (the nala), which gets its own ground lower down. */
+export function buildGroundMesh(bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, dugOut: WorldPoint[] | null): THREE.Mesh {
   // Covers the map box and well past it, so the edge of the map doesn't look like a cliff.
-  const size = Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) * streetStyles.groundSizeTimesMap;
-  const groundGeometry = new THREE.PlaneGeometry(size, size);
-  // A plane's UVs run 0 to 1 across it; the wear picture wants metres.
-  const groundUvs = groundGeometry.getAttribute('uv');
-  for (let corner = 0; corner < groundUvs.count; corner++) groundUvs.setXY(corner, groundUvs.getX(corner) * size, groundUvs.getY(corner) * size);
-  const ground = new THREE.Mesh(groundGeometry, createSurfaceMaterial('ground', { color: colourOf(streetStyles.groundColour) }));
+  const halfSize = (Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) * streetStyles.groundSizeTimesMap) / 2;
+  const middleX = (bounds.minX + bounds.maxX) / 2;
+  const middleZ = (bounds.minZ + bounds.maxZ) / 2;
+  // Drawn as a flat shape standing upright (x across, -z up), then laid down: that way south stays +z on the ground.
+  const upright = (point: WorldPoint) => new THREE.Vector2(point.x, -point.z);
+  const square = new THREE.Shape(
+    [
+      { x: middleX - halfSize, z: middleZ - halfSize },
+      { x: middleX + halfSize, z: middleZ - halfSize },
+      { x: middleX + halfSize, z: middleZ + halfSize },
+      { x: middleX - halfSize, z: middleZ + halfSize },
+    ].map(upright),
+  );
+  if (dugOut) square.holes.push(new THREE.Path(dugOut.map(upright)));
+  // A shape's UVs are its own x and y, which are metres already: what the wear picture wants.
+  const ground = new THREE.Mesh(new THREE.ShapeGeometry(square), createSurfaceMaterial('ground', { color: colourOf(streetStyles.groundColour) }));
   ground.rotation.x = -Math.PI / 2;
-  ground.position.set((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2);
   ground.receiveShadow = true;
   return ground;
 }

@@ -10,6 +10,15 @@
 
   "enterReachMetres": 1.5,
   "exitGapMetres": 0.5,
+  "water": {
+    "note": "Driving into the nala. With its wheels in water a vehicle loses speedLostSharePerSecond of its speed every second. In water deeper than stallsDeeperThanMetres the engine dies for good: the vehicle has sunk and nobody can drive it again; it rolls on a little, and once it has stopped the driver is put out to swim. It goes down slowly (sinkMetresPerSecond) until it rests on the bed, tipping nose-down by up to sunkNoseDownDegrees (noseDownDegreesPerSecond at a time). On dry ground it follows a slope at fallMetresPerSecond at most",
+    "speedLostSharePerSecond": 0.8,
+    "stallsDeeperThanMetres": 0.8,
+    "sinkMetresPerSecond": 0.3,
+    "fallMetresPerSecond": 4,
+    "sunkNoseDownDegrees": 5,
+    "noseDownDegreesPerSecond": 2.5
+  },
 
   "camera": {
     "note": "Further back than when walking, so the road ahead is visible at speed",
@@ -249,6 +258,7 @@
     "exitPrompt": "[F] Get out · [H] Horn",
     "exitButton": "Exit",
     "enterButton": "Drive",
-    "hornButton": "Horn"
+    "hornButton": "Horn",
+    "sunkNotice": "The {name} has sunk in the nala"
   }
 }

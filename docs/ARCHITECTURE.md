@@ -23,6 +23,9 @@ or where things are, you edit data, not code.
                   → http://localhost:5173/layout.html  the 2D plan, for measuring and checking
 ```
 
+After `npm run map:build`, restart `npm run dev`: the build deletes and rewrites
+`public/chunks/`, and a dev server that was already running stops serving those files.
+
 All decisions (where houses go, how wide roads are, which house has a shop) happen
 in stage 2. The browser only draws what the chunk files say, so every player sees
 the same map.
@@ -71,6 +74,9 @@ the same map.
 | One road's width or kind | `data/reality/roads.json` (get the OSM way id by hovering in the layout view) | `npm run map:build` |
 | Some buildings' floors, colour, shop | `data/reality/buildings.json` | `npm run map:build` |
 | An area with no generated houses or no trees | `data/reality/zones.json` | `npm run map:build` |
+| The nala: which canal it is, its banks and depth, how broken its wall is, how much garbage lies about | `data/config/generation-rules.json` → `nala` | `npm run map:build` |
+| How the nala looks: water, wall and garbage colours and shapes | `data/config/street-styles.json` → `nala` | Refresh |
+| Wading and swimming; vehicles sinking in the nala | `data/config/character.json` → `movement.water` and `figure.swimming`; `data/config/driving.json` → `water` | Refresh |
 | The map area or the focus area | `data/config/map-area.json` | All three downloads, then `npm run map:build` |
 | What the checker treats as a problem | `data/config/validation-rules.json` | `npm run map:check` |
 

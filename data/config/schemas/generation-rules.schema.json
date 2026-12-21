@@ -110,6 +110,237 @@
       },
       "description": "Width for canals and drains that OSM gives no width for. Keyed by the OSM \"waterway\" tag."
     },
+    "nala": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "osmWayId": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "The OSM waterway that is the nala. It must be one the builder draws (a waterway kind listed in waterwayWidthsMetres)."
+        },
+        "sunkenBeyondMapMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The channel is dug into the ground along the map and this far past its edges; beyond that it is painted flat."
+        },
+        "sunkenNote": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "sampleEveryMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The centre line and the bed’s depths are written out once every this many metres."
+        },
+        "bankWidthMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The strip of dirt between each wall and the water."
+        },
+        "waterSurfaceBelowGroundMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How far below street level the water stands; the bank slopes down by this much."
+        },
+        "bedDepthMetres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "How deep the water is away from the edges."
+        },
+        "bedChangesEveryMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A new depth is picked once every this many metres along the channel."
+        },
+        "bedNote": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "wall": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "pieceLengthMetres": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "heightMetres": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false,
+              "description": "Each standing piece picks its own height, so the top of the wall is uneven."
+            },
+            "crumbledShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "How many pieces have fallen to low rubble that anyone can cross."
+            },
+            "crumbledHeightMetres": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "missingShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "How many pieces are gone altogether."
+            },
+            "brokenPieceAtLeastMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A crumbled or missing piece is never shorter than this, so a vehicle fits through."
+            }
+          },
+          "required": [
+            "pieceLengthMetres",
+            "heightMetres",
+            "crumbledShare",
+            "crumbledHeightMetres",
+            "missingShare",
+            "brokenPieceAtLeastMetres"
+          ],
+          "additionalProperties": false
+        },
+        "litter": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "kinds": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "perHundredMetres": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "How many lie along 100 m of one bank."
+                  },
+                  "sizeMetres": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number"
+                      },
+                      "max": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "fromWallShare": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number"
+                      },
+                      "max": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "max"
+                    ],
+                    "additionalProperties": false,
+                    "description": "0 = against the wall, 1 = at the water’s edge, more than 1 = floating on the water."
+                  }
+                },
+                "required": [
+                  "perHundredMetres",
+                  "sizeMetres",
+                  "fromWallShare"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Keyed by kind of litter; each needs a look in street-styles.json → nala → litter."
+            }
+          },
+          "required": [
+            "kinds"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "osmWayId",
+        "sunkenBeyondMapMetres",
+        "sampleEveryMetres",
+        "bankWidthMetres",
+        "waterSurfaceBelowGroundMetres",
+        "bedDepthMetres",
+        "bedChangesEveryMetres",
+        "wall",
+        "litter"
+      ],
+      "additionalProperties": false,
+      "description": "The nala: the one canal the player can climb down into."
+    },
     "areaTags": {
       "type": "array",
       "items": {
@@ -1200,6 +1431,7 @@
     "gapBetweenRoadAndHouseMetres",
     "canalBankClearanceMetres",
     "waterwayWidthsMetres",
+    "nala",
     "areaTags",
     "plots",
     "buildings",

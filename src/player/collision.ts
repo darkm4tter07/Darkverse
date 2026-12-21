@@ -1,4 +1,4 @@
-// Keeps the player out of buildings, parked vehicles, poles and the canal.
+// Keeps the player out of buildings, parked vehicles, poles and the canal, and behind the nala's wall where it still stands.
 // The player is a circle on the ground; anything solid is a polygon on the ground.
 
 import { streetStyles } from '../config/worldConfig';
@@ -105,7 +105,9 @@ function closestPointOnEdge(point: WorldPoint, outline: WorldPoint[]): WorldPoin
 }
 
 export class CollisionWorld {
+  // Things that are solid everywhere on the map, whichever chunks are loaded: the canal, and the standing pieces of the nala's wall.
   private readonly waterObstacles: Obstacle[];
+  private readonly nalaWallObstacles: Obstacle[] = [];
   private readonly bounds: MapManifest['bounds'];
   // Worked out once per loaded chunk; keyed by the chunk data object, so an unloaded chunk's entry can be forgotten.
   private readonly obstaclesByChunk = new WeakMap<ChunkData, Obstacle[]>();
@@ -116,6 +118,15 @@ export class CollisionWorld {
   ) {
     this.bounds = manifest.bounds;
     this.waterObstacles = manifest.areas.filter((area) => area.kind === 'water').map((area) => obstacleFrom(pointsFromFlat(area.outline)));
+    const walls = manifest.nala?.walls ?? [];
+    for (let index = 0; index < walls.length; index += 6) {
+      const [startX, startZ, endX, endZ, , standing] = walls.slice(index, index + 6);
+      // Crumbled pieces are low rubble: anyone can walk or drive over them, which is how the player gets down to the water.
+      if (standing !== 1) continue;
+      const middle = { x: (startX + endX) / 2, z: (startZ + endZ) / 2 };
+      const headingDegrees = (Math.atan2(endX - startX, -(endZ - startZ)) * 180) / Math.PI;
+      this.nalaWallObstacles.push(obstacleFrom(rectangle(middle, headingDegrees, Math.hypot(endX - startX, endZ - startZ), streetStyles.nala.wall.thicknessMetres)));
+    }
   }
 
   private chunkObstacles(chunk: ChunkData): Obstacle[] {
@@ -148,7 +159,7 @@ export class CollisionWorld {
     for (const chunk of loadedChunks) {
       for (const obstacle of this.chunkObstacles(chunk)) if (isNearby(obstacle)) nearby.push(obstacle);
     }
-    nearby.push(...this.waterObstacles.filter(isNearby), ...extras.filter(isNearby));
+    nearby.push(...this.waterObstacles.filter(isNearby), ...this.nalaWallObstacles.filter(isNearby), ...extras.filter(isNearby));
 
     for (let pass = 0; pass < 3; pass++) {
       for (const { outline } of nearby) {

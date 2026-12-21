@@ -231,6 +231,32 @@
           "exclusiveMinimum": 0,
           "description": "How far out to the side an arm is lifted to show a hand to traffic; 1.57 is level with the shoulder."
         },
+        "swimming": {
+          "type": "object",
+          "properties": {
+            "leanRadians": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1.57,
+              "description": "How far the body leans forward while swimming; 1.57 is flat on the water."
+            },
+            "kickRadians": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "How far each leg kicks up and down."
+            },
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "leanRadians",
+            "kickRadians"
+          ],
+          "additionalProperties": false,
+          "description": "The swimming pose (front crawl)."
+        },
         "poses": {
           "type": "object",
           "propertyNames": {
@@ -285,6 +311,7 @@
         "eyeColour",
         "swingRadians",
         "raisedHandRadians",
+        "swimming",
         "poses"
       ],
       "additionalProperties": false,
@@ -352,6 +379,55 @@
           "exclusiveMinimum": 0,
           "description": "How far one step carries the player; sets how fast the legs swing."
         },
+        "water": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "wadeSpeedShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Walking speed in shallow water, as a share of the speed on dry ground."
+            },
+            "swimWhenDeeperThanMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "In water deeper than this the player swims instead of wading."
+            },
+            "swimMetresPerSecond": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "swimStrokeMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "How far one arm stroke carries a swimmer; sets how fast the arms go round."
+            },
+            "bodyBelowSurfaceMetres": {
+              "type": "number",
+              "minimum": 0,
+              "description": "How far under the surface a swimmer’s body lies."
+            },
+            "settleMetresPerSecond": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "How fast the player rises or drops when the ground or the water under them changes height."
+            }
+          },
+          "required": [
+            "wadeSpeedShare",
+            "swimWhenDeeperThanMetres",
+            "swimMetresPerSecond",
+            "swimStrokeMetres",
+            "bodyBelowSurfaceMetres",
+            "settleMetresPerSecond"
+          ],
+          "additionalProperties": false,
+          "description": "Wading and swimming in the nala."
+        },
         "note": {
           "description": "Why this value is what it is. Not used by the game.",
           "type": "string"
@@ -365,7 +441,8 @@
         "stamina",
         "turnDegreesPerSecond",
         "collisionRadiusMetres",
-        "strideMetres"
+        "strideMetres",
+        "water"
       ],
       "additionalProperties": false
     },

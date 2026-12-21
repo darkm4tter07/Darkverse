@@ -7,6 +7,7 @@ import { driving, streetStyles, drivingProfileOf } from '../config/worldConfig';
 import type { ChunkData } from '../schema/mapOutputSchemas';
 import type { WorldPoint } from '../world/projection';
 import { MovingVehicleBody } from '../world/movingVehicle';
+import type { Ground } from '../world/nalaShape';
 import { roadHeightAt, roadHeightBetween } from '../world/roadBumps';
 import { directionOfHeading } from '../world/viewAngles';
 import { circlesCovering, rectangle, type Circle, type CollisionWorld } from './collision';
@@ -29,6 +30,12 @@ export class DrivableVehicle {
   /** Metres per second along the heading; negative when reversing. */
   speed = 0;
   private steerDegrees = 0;
+  /** Driven into water too deep for it: the engine is dead for good and nobody can drive it again. */
+  isSunk = false;
+  // Set the moment it sinks, until the player has been told.
+  private sinkingNewsWaiting = false;
+  // How far a sunk vehicle has tipped forward so far.
+  private noseDownDegrees = 0;
   readonly profile;
   private readonly model;
   /** The vehicle's shape for bumping into things: circles along its length, as wide as the vehicle. */
@@ -93,12 +100,19 @@ export class DrivableVehicle {
     return jolt;
   }
 
+  /** Whether it sank just now; asking clears it, so the player is told once. */
+  takeSinkingNews(): boolean {
+    const hasNews = this.sinkingNewsWaiting;
+    this.sinkingNewsWaiting = false;
+    return hasNews;
+  }
+
   /** A point given as [along, up, across] the vehicle, in world space. */
   pointOnVehicle([along, up, across]: [number, number, number]): THREE.Vector3 {
     const forward = directionOfHeading(this.headingDegrees);
     // "Across" is to the vehicle's right.
     const right = { x: -forward.z, z: forward.x };
-    return new THREE.Vector3(this.position.x + forward.x * along + right.x * across, up, this.position.z + forward.z * along + right.z * across);
+    return new THREE.Vector3(this.position.x + forward.x * along + right.x * across, this.position.y + up, this.position.z + forward.z * along + right.z * across);
   }
 
   get driverSeat(): THREE.Vector3 {
@@ -129,9 +143,10 @@ export class DrivableVehicle {
    * One frame of driving: `wish.forward` is throttle (or brake/reverse), `wish.right` is steering.
    * Returns how far it moved, so a pushing figure can step in time.
    */
-  drive(secondsPassed: number, wish: Movement, collisionWorld: CollisionWorld, chunks: ChunkData[], otherVehicles: WorldPoint[][]): number {
+  drive(secondsPassed: number, wish: Movement, collisionWorld: CollisionWorld, chunks: ChunkData[], otherVehicles: WorldPoint[][], ground: Ground): number {
     const handling = this.profile.handling;
-    const throttle = wish.forward;
+    // A sunk vehicle answers nothing: it only rolls to a stop.
+    const throttle = this.isSunk ? 0 : wish.forward;
     if (throttle > 0.05) {
       // Pressing forward while rolling backwards brakes first.
       this.speed += (this.speed < 0 ? handling.brakingMetresPerSecondSquared : handling.accelerationMetresPerSecondSquared * throttle) * secondsPassed;
@@ -141,6 +156,8 @@ export class DrivableVehicle {
       this.speed = moveTowards(this.speed, 0, handling.coastingSlowdownMetresPerSecondSquared * secondsPassed);
     }
     this.speed = THREE.MathUtils.clamp(this.speed, -handling.topReverseSpeedMetresPerSecond, handling.topSpeedMetresPerSecond);
+    // Water drags at the wheels.
+    if (ground.waterDepthMetres > 0) this.speed *= Math.max(0, 1 - driving.water.speedLostSharePerSecond * secondsPassed);
 
     this.steerDegrees = moveTowards(this.steerDegrees, wish.right * handling.maxSteerDegrees, handling.steerDegreesPerSecond * secondsPassed);
     // Bicycle model: how fast it turns depends on speed and steering angle; in reverse it turns the other way, as real ones do.
@@ -154,9 +171,10 @@ export class DrivableVehicle {
     this.position.x += forward.x * this.speed * secondsPassed;
     this.position.z += forward.z * this.speed * secondsPassed;
     this.pushOutOfObstacles(collisionWorld, chunks, otherVehicles);
+    this.settleOnGround(secondsPassed, ground);
     this.syncModel();
 
-    const movedMetres = before.distanceTo(this.position);
+    const movedMetres = Math.hypot(this.position.x - before.x, this.position.z - before.z);
     this.body.roll(movedMetres * Math.sign(this.speed));
     this.feelBumps(before, chunks);
     this.body.rideOver(secondsPassed, (alongMetres) => roadHeightAt(this.pointOnVehicle([alongMetres, 0, 0]), chunks));
@@ -200,9 +218,34 @@ export class DrivableVehicle {
     if (pushAgainstMotion > 0.01) this.speed = -this.speed * this.profile.handling.bounceOnCrash;
   }
 
+  /**
+   * One frame of the vehicle finding its height: `ground` is the ground under its middle.
+   * Going up it follows the ground at once; going down it drops, slowly if that is through
+   * water. Water deeper than driving.json → water → stallsDeeperThanMetres sinks it for good.
+   */
+  settleOnGround(secondsPassed: number, ground: Ground): void {
+    const water = driving.water;
+    if (!this.isSunk && ground.waterDepthMetres > water.stallsDeeperThanMetres) {
+      this.isSunk = true;
+      this.sinkingNewsWaiting = true;
+    }
+    const dropMetresPerSecond = ground.waterDepthMetres > 0 ? water.sinkMetresPerSecond : water.fallMetresPerSecond;
+    this.position.y = Math.max(ground.heightMetres, this.position.y - dropMetresPerSecond * secondsPassed);
+    if (this.isSunk) this.noseDownDegrees = Math.min(water.sunkNoseDownDegrees, this.noseDownDegrees + water.noseDownDegreesPerSecond * secondsPassed);
+  }
+
+  /** Puts the vehicle straight onto the ground, already settled: for one just loaded from a save, which must not sink all over again. */
+  restOnGround(ground: Ground): void {
+    this.position.y = ground.heightMetres;
+    this.noseDownDegrees = this.isSunk ? driving.water.sunkNoseDownDegrees : 0;
+    this.syncModel();
+  }
+
   syncModel(): void {
     this.group.position.copy(this.position);
     // The model was built facing east (heading 90); turn it to the current heading.
     this.group.rotation.y = THREE.MathUtils.degToRad(90 - this.headingDegrees);
+    // The model's front is +x, so a turn about its across axis (z) tips the nose; negative is down.
+    this.group.rotation.z = -THREE.MathUtils.degToRad(this.noseDownDegrees);
   }
 }

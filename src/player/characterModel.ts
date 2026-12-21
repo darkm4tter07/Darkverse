@@ -56,6 +56,8 @@ export interface CharacterFigure {
   animate(stridePhase: number, effort: number): void;
   /** A driving pose from character.json → figure.poses, or null to stand and walk normally. */
   setPose(pose: DrivingPose | null): void;
+  /** Swimming: the body lies forward along the water, the arms go round and the legs kick. While swimming, the figure's own position is the middle of its body, not its feet. */
+  setSwimming(isSwimming: boolean): void;
   /** Holds one arm straight out to the side, palm to the traffic: how people here ask a driver to let them cross. Null puts it down. */
   showHand(arm: 'left' | 'right' | null): void;
   dispose(): void;
@@ -149,6 +151,7 @@ export function buildCharacterFigure(looks: CharacterLooks): CharacterFigure {
   for (const movingTogether of [...legs, ...arms, body]) joinPartsOf(movingTogether);
 
   let pose: DrivingPose | null = null;
+  let isSwimming = false;
   let shownHand: 'left' | 'right' | null = null;
   return {
     group,
@@ -160,7 +163,30 @@ export function buildCharacterFigure(looks: CharacterLooks): CharacterFigure {
     showHand(arm) {
       shownHand = arm;
     },
+    setSwimming(nowSwimming) {
+      isSwimming = nowSwimming;
+      if (!nowSwimming) {
+        body.rotation.x = 0;
+        body.position.set(0, 0, 0);
+        for (const shoulder of arms) shoulder.rotation.z = 0;
+      }
+    },
     animate(stridePhase, effort) {
+      if (isSwimming) {
+        // Leaning the body forward about its feet would throw the head far ahead of where the player is;
+        // sliding it back and down by half its length keeps the middle of the body on the spot instead.
+        const lean = figure.swimming.leanRadians;
+        body.rotation.x = -lean;
+        body.position.set(0, (-height / 2) * Math.cos(lean), (height / 2) * Math.sin(lean));
+        // Front crawl: each arm goes right round, half a turn after the other; the legs kick opposite each other.
+        // The turn is backwards (negative), so a hand reaches forward through the air and pulls back through the water.
+        arms[0].rotation.x = -stridePhase;
+        arms[1].rotation.x = -stridePhase + Math.PI;
+        const kick = Math.sin(stridePhase * 2) * figure.swimming.kickRadians;
+        legs[0].rotation.x = kick;
+        legs[1].rotation.x = -kick;
+        return;
+      }
       const posed = pose ? figure.poses[pose] : null;
       // Legs swing opposite each other; each arm swings with the opposite leg, like real walking.
       // Effort tops out at 3 (sprinting); beyond that the limbs would swing past natural.

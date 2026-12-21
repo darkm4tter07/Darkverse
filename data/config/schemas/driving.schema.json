@@ -70,6 +70,56 @@
       "exclusiveMinimum": 0,
       "description": "How far from the vehicle’s side the player steps out."
     },
+    "water": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "speedLostSharePerSecond": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Share of its speed a vehicle loses every second while its wheels are in water."
+        },
+        "stallsDeeperThanMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "In water deeper than this the engine dies for good: the vehicle has sunk."
+        },
+        "sinkMetresPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How fast a vehicle goes down through water until it rests on the bed."
+        },
+        "fallMetresPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How fast a vehicle drops to lower dry ground, such as down the bank."
+        },
+        "sunkNoseDownDegrees": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 45,
+          "description": "How far a sunk vehicle ends up tipped forward."
+        },
+        "noseDownDegreesPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "speedLostSharePerSecond",
+        "stallsDeeperThanMetres",
+        "sinkMetresPerSecond",
+        "fallMetresPerSecond",
+        "sunkNoseDownDegrees",
+        "noseDownDegreesPerSecond"
+      ],
+      "additionalProperties": false,
+      "description": "What happens to a vehicle driven into the nala."
+    },
     "camera": {
       "type": "object",
       "properties": {
@@ -627,6 +677,7 @@
     "startingVehicle",
     "enterReachMetres",
     "exitGapMetres",
+    "water",
     "camera",
     "bumps",
     "vehicles",

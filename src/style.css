@@ -533,6 +533,7 @@ body:not([data-mode='walk']) #stamina-bar {
   --mini-map-road: #8d949e;
   --mini-map-building: #2c313a;
   --mini-map-water: #3d5f73;
+  --mini-map-nala: #4f4a3c;
   --mini-map-park: #3c4d3a;
   --mini-map-player: #f2f3f5;
   --mini-map-north: #f2f3f5;

@@ -13,6 +13,7 @@ import { buildingStyles, character, driving, generationRules, items, npcSpawns, 
 import { chunkSchema, manifestSchema, walkingNetworkSchema, type Building, type ChunkData, type MapManifest } from '../src/schema/mapOutputSchemas';
 import { questSchema, type Action, type Condition, type Quest } from '../src/schema/storySchemas';
 import { centreOf, distanceToSegment, isConvex, isInsidePolygon, overlapArea, pointsFromFlat, polygonArea, segmentsCross } from '../src/world/geometry';
+import { NalaShape } from '../src/world/nalaShape';
 import { chunkKeyAt, toLatLon, toWorld, type WorldPoint } from '../src/world/projection';
 import { DATA_FILES, readJson, readReality } from './dataFiles';
 
@@ -444,7 +445,13 @@ const isInABuilding = (point: WorldPoint) => {
   const nearby = buildingsByCell.get(`${Math.floor(point.x / NEIGHBOUR_CELL_METRES)},${Math.floor(point.z / NEIGHBOUR_CELL_METRES)}`) ?? [];
   return nearby.some((index) => isInsidePolygon(point.x, point.z, placed[index].outline));
 };
-const isInWater = (point: WorldPoint) => waterAndParks.some((area) => area.kind === 'water' && isInsidePolygon(point.x, point.z, area.outline));
+// The nala counts as water here, from wall to wall: nothing of the street belongs down in it.
+const nalaShape = manifest?.nala ? new NalaShape(manifest.nala) : null;
+const isInWater = (point: WorldPoint) =>
+  waterAndParks.some((area) => area.kind === 'water' && isInsidePolygon(point.x, point.z, area.outline)) || (nalaShape?.isInside(point.x, point.z) ?? false);
+for (const kind of Object.keys(manifest?.nala?.litter ?? {})) {
+  if (!streetStyles.nala.litter.kinds[kind]) report('error', 'nala', `the map has nala litter of kind "${kind}", which has no look in street-styles.json → nala → litter → kinds`);
+}
 for (const chunk of chunks) {
   for (let index = 0; index < chunk.poles.length; index += 3) {
     const pole = { x: chunk.poles[index], z: chunk.poles[index + 1] };

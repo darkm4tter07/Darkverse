@@ -33,6 +33,36 @@
   "gapBetweenRoadAndHouseMetres": 0.3,
   "canalBankClearanceMetres": 12,
   "waterwayWidthsMetres": { "canal": 10, "river": 10, "drain": 3 },
+  "nala": {
+    "note": "The Gurgaon Canal is the neighbourhood's nala: about 1 to 1.5 m of dirty black water, a low broken wall along each bank, and garbage between the wall and the water (as Vikas described it, 22 Dec 2026). Unlike the Agra Canal, the player can climb down into it. Across the channel, from one side to the other: wall, bank (bankWidthMetres of dirt sloping down by waterSurfaceBelowGroundMetres), water (the OSM width), bank, wall",
+    "osmWayId": 86720994,
+    "sunkenBeyondMapMetres": 300,
+    "sunkenNote": "The channel is dug into the ground only near the map; further away it is painted flat like the other canals, too far off to tell",
+    "sampleEveryMetres": 4,
+    "bankWidthMetres": 3,
+    "waterSurfaceBelowGroundMetres": 0.5,
+    "bedDepthMetres": { "min": 1, "max": 1.5 },
+    "bedChangesEveryMetres": 14,
+    "bedNote": "The bed is uneven: its depth is picked anew every bedChangesEveryMetres (separately for the left, the middle and the right of the channel) and slopes smoothly in between. At the water's edge the depth is 0",
+    "wall": {
+      "note": "About 2 feet (0.6 m) high. Built in pieces; each piece has its own height, so the top is uneven. crumbledShare of the pieces have fallen to low rubble and missingShare are gone altogether: those are the places to get down to the water. Broken pieces are at least brokenPieceAtLeastMetres long, so a car fits through",
+      "pieceLengthMetres": { "min": 2, "max": 6 },
+      "heightMetres": { "min": 0.45, "max": 0.7 },
+      "crumbledShare": 0.14,
+      "crumbledHeightMetres": { "min": 0.08, "max": 0.25 },
+      "missingShare": 0.1,
+      "brokenPieceAtLeastMetres": 3
+    },
+    "litter": {
+      "note": "What lies on each bank between the wall and the water, per 100 m of one bank. fromWallShare says where across the bank: 0 = against the wall, 1 = at the water's edge, more than 1 = floating on the water (2 = one bank-width out). The kinds are drawn the way street-styles.json → nala → litter says",
+      "kinds": {
+        "garbage-heap": { "perHundredMetres": 5, "sizeMetres": { "min": 0.8, "max": 2.2 }, "fromWallShare": { "min": 0.05, "max": 0.7 } },
+        "plastic": { "perHundredMetres": 40, "sizeMetres": { "min": 0.15, "max": 0.4 }, "fromWallShare": { "min": 0, "max": 2 } },
+        "bush": { "perHundredMetres": 7, "sizeMetres": { "min": 0.6, "max": 1.4 }, "fromWallShare": { "min": 0.05, "max": 0.85 } },
+        "gobar": { "perHundredMetres": 4, "sizeMetres": { "min": 0.25, "max": 0.45 }, "fromWallShare": { "min": 0.05, "max": 0.6 } }
+      }
+    }
+  },
 
   "areaTags": [
     { "tag": "leisure", "value": "park", "kind": "park" },

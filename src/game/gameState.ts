@@ -29,7 +29,18 @@ export type SavedPlace = z.infer<typeof savedPlaceSchema>;
 // The vehicles the player has moved (the starting one, and any taken from the map), where each
 // was left, and which one the player was sitting in.
 const savedVehiclesSchema = z.strictObject({
-  leftAt: z.array(z.strictObject({ id: z.string(), type: z.string(), colour: z.string(), x: z.number(), z: z.number(), headingDegrees: z.number() })),
+  leftAt: z.array(
+    z.strictObject({
+      id: z.string(),
+      type: z.string(),
+      colour: z.string(),
+      x: z.number(),
+      z: z.number(),
+      headingDegrees: z.number(),
+      // Left out of saves made before vehicles could sink in the nala.
+      sunk: z.boolean().optional(),
+    }),
+  ),
   drivingId: z.string().nullable(),
 });
 export type SavedVehicles = z.infer<typeof savedVehiclesSchema>;

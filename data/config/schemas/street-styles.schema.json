@@ -95,6 +95,137 @@
       "minimum": 3,
       "maximum": 9007199254740991
     },
+    "nala": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "waterColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "waterOpacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "1 = solid; lower lets the bed, and whoever is in the water, show through."
+        },
+        "bankColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The dry dirt at the foot of the wall."
+        },
+        "mudColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The wet edge where the bank meets the water."
+        },
+        "bedColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "wall": {
+          "type": "object",
+          "properties": {
+            "thicknessMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "colours": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "description": "Each standing piece takes one of these."
+            },
+            "crumbledColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            }
+          },
+          "required": [
+            "thicknessMetres",
+            "colours",
+            "crumbledColour"
+          ],
+          "additionalProperties": false
+        },
+        "litter": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "kinds": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "shape": {
+                    "type": "string",
+                    "enum": [
+                      "lump",
+                      "scrap",
+                      "disc"
+                    ],
+                    "description": "lump = a rough ball, part buried; scrap = a flat bit; disc = a low round pat."
+                  },
+                  "heightShareOfSize": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "How tall it is, as a share of its size (its width)."
+                  },
+                  "colours": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    },
+                    "description": "Each one takes one of these."
+                  }
+                },
+                "required": [
+                  "shape",
+                  "heightShareOfSize",
+                  "colours"
+                ],
+                "additionalProperties": false
+              },
+              "description": "How each kind of litter in generation-rules.json → nala → litter is drawn."
+            }
+          },
+          "required": [
+            "kinds"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "waterColour",
+        "waterOpacity",
+        "bankColour",
+        "mudColour",
+        "bedColour",
+        "wall",
+        "litter"
+      ],
+      "additionalProperties": false,
+      "description": "How the nala looks."
+    },
     "roadSurface": {
       "type": "object",
       "properties": {
@@ -1526,6 +1657,7 @@
     "groundSizeTimesMap",
     "surfaceHeightsMetres",
     "roundJointSides",
+    "nala",
     "roadSurface",
     "roadDetails",
     "trees",

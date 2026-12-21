@@ -4,7 +4,7 @@
 
 import type { Building, MapManifest, RoadPiece } from '../schema/mapOutputSchemas';
 
-export type MapColours = Record<'ground' | 'road' | 'building' | 'water' | 'park' | 'player' | 'north' | 'target', string>;
+export type MapColours = Record<'ground' | 'road' | 'building' | 'water' | 'nala' | 'park' | 'player' | 'north' | 'target', string>;
 
 /** The part of a chunk a flat map needs; a whole chunk file fits too. */
 export interface FlatMapChunk {
@@ -16,7 +16,7 @@ export interface FlatMapChunk {
 export function readMapColours(canvas: HTMLCanvasElement): MapColours {
   const styles = getComputedStyle(canvas);
   const colour = (name: string) => styles.getPropertyValue(`--mini-map-${name}`).trim();
-  return { ground: colour('ground'), road: colour('road'), building: colour('building'), water: colour('water'), park: colour('park'), player: colour('player'), north: colour('north'), target: colour('target') };
+  return { ground: colour('ground'), road: colour('road'), building: colour('building'), water: colour('water'), nala: colour('nala'), park: colour('park'), player: colour('player'), north: colour('north'), target: colour('target') };
 }
 
 /**
@@ -40,10 +40,12 @@ export function drawStreetsAndBuildings(context: CanvasRenderingContext2D, manif
   }
   context.lineCap = 'round';
   context.lineJoin = 'round';
-  for (const waterLine of manifest.waterLines) {
+  // The nala's dug-out stretch is kept apart from the water lines in the map files; on a flat map it is one more line, in its own colour.
+  const nalaLine = manifest.nala ? [{ points: manifest.nala.centreLine, widthMetres: manifest.nala.waterWidthMetres, isNala: true }] : [];
+  for (const waterLine of [...manifest.waterLines, ...nalaLine]) {
     context.beginPath();
     for (let index = 0; index < waterLine.points.length; index += 2) context.lineTo(waterLine.points[index], waterLine.points[index + 1]);
-    context.strokeStyle = colours.water;
+    context.strokeStyle = waterLine.isNala ? colours.nala : colours.water;
     context.lineWidth = waterLine.widthMetres;
     context.stroke();
   }

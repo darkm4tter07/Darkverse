@@ -90,7 +90,35 @@ export const chunkSchema = z.strictObject({
 export const areaSchema = z.strictObject({ kind: areaKind, name: z.string().optional(), outline: flatPoints });
 
 /** A canal or stream mapped as a centre line with a width, not an outline. */
-export const waterLineSchema = z.strictObject({ name: z.string().optional(), widthMetres: positiveMetres, points: flatPoints });
+export const waterLineSchema = z.strictObject({
+  name: z.string().optional(),
+  widthMetres: positiveMetres,
+  points: flatPoints,
+  isNala: z.boolean().optional().meta({ description: 'true for the far ends of the nala, beyond its sunken stretch: painted flat like a canal, but in the nala’s dark colour.' }),
+});
+
+/**
+ * The nala: the dirty canal the player can climb down into. Only the stretch along the map is here,
+ * dug into the ground; its far ends are ordinary water lines. What each number means across the
+ * channel is explained in data/config/generation-rules.json → nala.
+ */
+export const nalaSchema = z.strictObject({
+  name: z.string().optional(),
+  waterWidthMetres: positiveMetres,
+  bankWidthMetres: positiveMetres,
+  waterSurfaceBelowGroundMetres: positiveMetres,
+  centreLine: flatPoints
+    .refine((numbers) => numbers.length >= 4, { message: 'The nala needs at least 2 points' })
+    .meta({ description: 'Evenly spaced points down the middle of the water.' }),
+  bedDepthsMetres: flatGroupsOf(
+    3,
+    'How deep the water is at each centre-line point: flat [leftOfMiddle, middle, rightOfMiddle, ...]. Left and right are halfway to the water’s edges; at the edges the depth is 0. Left is the side on your left when walking along the centre line.',
+  ),
+  walls: flatGroupsOf(6, 'The pieces of the low wall along both banks. Flat [startX, startZ, endX, endZ, heightMetres, standing (1 = solid, 0 = crumbled rubble anyone can cross), ...] list.'),
+  litter: z
+    .record(z.string(), flatGroupsOf(4, 'Flat [x, z, sizeMetres, turnDegrees, ...] list.'))
+    .meta({ description: 'Garbage, bushes and the rest, keyed by kind (street-styles.json → nala → litter says how each is drawn).' }),
+});
 
 export const manifestSchema = z.strictObject({
   generatedAt: z.string(),
@@ -102,6 +130,7 @@ export const manifestSchema = z.strictObject({
   // they're always loaded instead of being cut into chunks.
   areas: z.array(areaSchema),
   waterLines: z.array(waterLineSchema),
+  nala: nalaSchema.nullable().meta({ description: 'null = this map has no nala.' }),
 });
 
 /**
@@ -128,5 +157,6 @@ export type ParkedVehicle = z.infer<typeof parkedVehicleSchema>;
 export type RoadDetails = z.infer<typeof roadDetailsSchema>;
 export type Area = z.infer<typeof areaSchema>;
 export type WaterLine = z.infer<typeof waterLineSchema>;
+export type Nala = z.infer<typeof nalaSchema>;
 export type MapManifest = z.infer<typeof manifestSchema>;
 export type WalkingNetwork = z.infer<typeof walkingNetworkSchema>;

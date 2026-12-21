@@ -132,9 +132,11 @@ function draw(): void {
   }
   context.lineCap = 'round';
   context.lineJoin = 'round';
-  for (const waterLine of manifest.waterLines) {
+  // The nala's dug-out stretch is kept apart from the water lines in the map files; on the plan it is one more line, in its own colour.
+  const nalaLine = manifest.nala ? [{ points: manifest.nala.centreLine, widthMetres: manifest.nala.waterWidthMetres, isNala: true }] : [];
+  for (const waterLine of [...manifest.waterLines, ...nalaLine]) {
     tracePath(pointsOf(waterLine.points), false);
-    context.strokeStyle = cssColour('water');
+    context.strokeStyle = cssColour(waterLine.isNala ? 'nala' : 'water');
     context.lineWidth = waterLine.widthMetres * view.pixelsPerMetre;
     context.stroke();
   }

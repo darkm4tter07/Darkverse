@@ -17,7 +17,8 @@ import { existsSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { buildingStyles, generationRules, mapArea, streetStyles, vehicleModelsOfKind } from '../src/config/worldConfig';
 import type { AreaKind, RoadKind } from '../src/schema/common';
-import type { Area, Building, ChunkData, MapManifest, ParkedVehicle, RoadPiece, WalkingNetwork, WaterLine } from '../src/schema/mapOutputSchemas';
+import type { Area, Building, ChunkData, MapManifest, Nala, ParkedVehicle, RoadPiece, WalkingNetwork, WaterLine } from '../src/schema/mapOutputSchemas';
+import { NalaShape } from '../src/world/nalaShape';
 import { chunkKeyAt, toLatLon, toWorld, type WorldPoint } from '../src/world/projection';
 import { SeededRandom } from '../src/world/seededRandom';
 import { DATA_FILES, readJson, readReality } from './dataFiles';
@@ -75,7 +76,7 @@ function areaKindOf(tags: Record<string, string>): AreaKind | null {
 const roadWays: OsmWay[] = [];
 const osmBuildingWays: OsmWay[] = [];
 const areas: Array<{ kind: AreaKind; name?: string; points: WorldPoint[] }> = [];
-const waterLines: Array<{ name?: string; widthMetres: number; linePoints: WorldPoint[] }> = [];
+const waterLines: Array<{ osmWayId: number; name?: string; widthMetres: number; linePoints: WorldPoint[]; isNala?: boolean }> = [];
 
 for (const way of ways) {
   const tags = way.tags ?? {};
@@ -87,7 +88,7 @@ for (const way of ways) {
     areas.push({ kind: areaKindOf(tags)!, name: tags.name, points: outlinePoints(way) });
   } else if (tags.waterway && rules.waterwayWidthsMetres[tags.waterway]) {
     const widthMetres = Number(tags.width) || rules.waterwayWidthsMetres[tags.waterway];
-    waterLines.push({ name: tags.name, widthMetres, linePoints: wayPoints(way) });
+    waterLines.push({ osmWayId: way.id, name: tags.name, widthMetres, linePoints: wayPoints(way) });
   }
 }
 
@@ -653,8 +654,130 @@ function walkAlong(line: WorldPoint[], firstStop: number, nextGap: () => number,
   }
 }
 
+// ---------------------------------------------------------------------------
+// The nala: one canal is dug into the ground, with a broken wall and garbage along its banks
+// ---------------------------------------------------------------------------
+
+const nalaRules = rules.nala;
+const roundToCentimetre = (value: number) => Math.round(value * 100) / 100;
+
+/**
+ * Cuts the nala's stretch along the map out of its OSM line and decides everything about it:
+ * the uneven bed, each piece of wall, each bit of litter. The far ends of the line stay
+ * ordinary water lines, painted flat. Null when the line never comes near the map.
+ */
+function buildNala(): Nala | null {
+  const wholeLine = waterLines.find((waterLine) => waterLine.osmWayId === nalaRules.osmWayId);
+  if (!wholeLine) throw new Error(`generation-rules.json → nala → osmWayId ${nalaRules.osmWayId} is not a waterway in the OSM download`);
+  const random = new SeededRandom(`nala:${nalaRules.osmWayId}`);
+  const sampleEvery = nalaRules.sampleEveryMetres;
+
+  // Evenly spaced points down the line; the sunken stretch is the run of them near the map.
+  const reach = nalaRules.sunkenBeyondMapMetres;
+  const isNearMap = (point: WorldPoint) => point.x >= bounds.minX - reach && point.x <= bounds.maxX + reach && point.z >= bounds.minZ - reach && point.z <= bounds.maxZ + reach;
+  const sunkenPoints: Array<WorldPoint & { distanceAlong: number }> = [];
+  let hasLeftTheMap = false;
+  walkAlong(wholeLine.linePoints, 0, () => sampleEvery, (point, _direction, distanceAlong) => {
+    if (isNearMap(point) && !hasLeftTheMap) sunkenPoints.push({ x: roundToDecimetre(point.x), z: roundToDecimetre(point.z), distanceAlong });
+    else if (sunkenPoints.length > 0) hasLeftTheMap = true;
+  });
+  if (sunkenPoints.length < 2) return null;
+
+  // What is left of the line on either side of the sunken stretch.
+  const sunkenFrom = sunkenPoints[0].distanceAlong;
+  const sunkenTo = sunkenPoints[sunkenPoints.length - 1].distanceAlong;
+  const pointsBefore: WorldPoint[] = [];
+  const pointsAfter: WorldPoint[] = [];
+  let distanceAlong = 0;
+  wholeLine.linePoints.forEach((point, index) => {
+    if (index > 0) distanceAlong += Math.hypot(point.x - wholeLine.linePoints[index - 1].x, point.z - wholeLine.linePoints[index - 1].z);
+    if (distanceAlong < sunkenFrom) pointsBefore.push(point);
+    if (distanceAlong > sunkenTo) pointsAfter.push(point);
+  });
+  waterLines.splice(waterLines.indexOf(wholeLine), 1);
+  const farEnds = [
+    [...pointsBefore, sunkenPoints[0]],
+    [sunkenPoints[sunkenPoints.length - 1], ...pointsAfter],
+  ];
+  for (const linePoints of farEnds) {
+    if (linePoints.length >= 2) waterLines.push({ ...wholeLine, linePoints, isNala: true });
+  }
+
+  // The bed: a new depth every few points, sloping evenly from one to the next, for each of the three lanes across.
+  const pointsPerDepth = Math.max(1, Math.round(nalaRules.bedChangesEveryMetres / sampleEvery));
+  const pickedDepthCount = Math.ceil((sunkenPoints.length - 1) / pointsPerDepth) + 1;
+  const pickedDepthsByLane = [0, 1, 2].map(() => Array.from({ length: pickedDepthCount }, () => random.between(nalaRules.bedDepthMetres.min, nalaRules.bedDepthMetres.max)));
+  const bedDepthsMetres = sunkenPoints.flatMap((_, pointIndex) =>
+    pickedDepthsByLane.map((pickedDepths) => {
+      const pickedBefore = Math.floor(pointIndex / pointsPerDepth);
+      const shareToNext = pointIndex / pointsPerDepth - pickedBefore;
+      const depthAfter = pickedDepths[Math.min(pickedDepthCount - 1, pickedBefore + 1)];
+      return roundToCentimetre(pickedDepths[pickedBefore] + (depthAfter - pickedDepths[pickedBefore]) * shareToNext);
+    }),
+  );
+
+  const nala: Nala = {
+    name: wholeLine.name,
+    waterWidthMetres: wholeLine.widthMetres,
+    bankWidthMetres: nalaRules.bankWidthMetres,
+    waterSurfaceBelowGroundMetres: nalaRules.waterSurfaceBelowGroundMetres,
+    centreLine: flatten(sunkenPoints),
+    bedDepthsMetres,
+    walls: [],
+    litter: {},
+  };
+  const shape = new NalaShape(nala);
+  const lengthMetres = (sunkenPoints.length - 1) * sampleEvery;
+  const spotAlong = (metresAlong: number, rightMetres: number) => shape.pointAt(metresAlong / sampleEvery, rightMetres);
+  const banks = [
+    { name: 'left', rightwards: -1 },
+    { name: 'right', rightwards: 1 },
+  ];
+
+  // The wall along each bank, piece by piece: standing, crumbled to rubble, or gone.
+  const wallRules = nalaRules.wall;
+  for (const bank of banks) {
+    let pieceFrom = 0;
+    while (pieceFrom < lengthMetres) {
+      const roll = random.next();
+      const isMissing = roll < wallRules.missingShare;
+      const isCrumbled = !isMissing && roll < wallRules.missingShare + wallRules.crumbledShare;
+      let pieceLength = random.between(wallRules.pieceLengthMetres.min, wallRules.pieceLengthMetres.max);
+      if (isMissing || isCrumbled) pieceLength = Math.max(pieceLength, wallRules.brokenPieceAtLeastMetres);
+      const pieceTo = Math.min(lengthMetres, pieceFrom + pieceLength);
+      if (!isMissing) {
+        const start = spotAlong(pieceFrom, bank.rightwards * shape.wallOffsetMetres);
+        const end = spotAlong(pieceTo, bank.rightwards * shape.wallOffsetMetres);
+        const heightRange = isCrumbled ? wallRules.crumbledHeightMetres : wallRules.heightMetres;
+        nala.walls.push(roundToDecimetre(start.x), roundToDecimetre(start.z), roundToDecimetre(end.x), roundToDecimetre(end.z), roundToCentimetre(random.between(heightRange.min, heightRange.max)), isCrumbled ? 0 : 1);
+      }
+      pieceFrom = pieceTo;
+    }
+  }
+
+  // Garbage, bushes and gobar scattered over each bank, and plastic floating near the edge.
+  for (const [kind, litterRule] of Object.entries(nalaRules.litter.kinds)) {
+    if (!streetStyles.nala.litter.kinds[kind]) throw new Error(`generation-rules.json → nala → litter has "${kind}", which has no look in street-styles.json → nala → litter → kinds`);
+    const spots: number[] = [];
+    for (const bank of banks) {
+      const howMany = Math.round((litterRule.perHundredMetres * lengthMetres) / 100);
+      for (let count = 0; count < howMany; count++) {
+        const fromWallMetres = random.between(litterRule.fromWallShare.min, litterRule.fromWallShare.max) * nalaRules.bankWidthMetres;
+        const spot = spotAlong(random.between(0, lengthMetres), bank.rightwards * (shape.wallOffsetMetres - fromWallMetres));
+        spots.push(roundToDecimetre(spot.x), roundToDecimetre(spot.z), roundToCentimetre(random.between(litterRule.sizeMetres.min, litterRule.sizeMetres.max)), Math.round(random.between(0, 360)));
+      }
+    }
+    nala.litter[kind] = spots;
+  }
+  return nala;
+}
+const nala = buildNala();
+const nalaShape = nala ? new NalaShape(nala) : null;
+
 const isOnABuilding = (point: WorldPoint) => [...outlinesNear([point])].some((outline) => isInsidePolygon(point.x, point.z, outline));
-const isInWater = (point: WorldPoint) => areas.some((area) => area.kind === 'water' && isInsidePolygon(point.x, point.z, area.points));
+// "Water" for anything placed on the street (poles, parked vehicles, road details) includes the nala, bank to bank.
+const isInWater = (point: WorldPoint) =>
+  areas.some((area) => area.kind === 'water' && isInsidePolygon(point.x, point.z, area.points)) || (nalaShape?.isInside(point.x, point.z) ?? false);
 const pickInt = (random: SeededRandom, range: { min: number; max: number }) => Math.floor(random.between(range.min, range.max + 1));
 /** Compass heading of a direction: 0 = facing north (-z), 90 = east (+x). */
 const compassHeading = (direction: WorldPoint) => (Math.atan2(direction.x, -direction.z) * 180) / Math.PI;
@@ -811,7 +934,6 @@ const isNearAnotherRoad = (point: WorldPoint, ownWayId: number) =>
   );
 const isOpenRoad = (point: WorldPoint) => isInsideMapBox(point) && !isOnABuilding(point) && !isInWater(point);
 // Drain pieces must line up end to end, so these are kept to the centimetre, not the usual 10 cm.
-const roundToCentimetre = (value: number) => Math.round(value * 100) / 100;
 /** A spot `sideways` metres to the right of the road's direction (negative = left), rounded the way the map files store it. */
 const spotBeside = (point: WorldPoint, direction: WorldPoint, sideways: number): RoadSpot => ({
   x: roundToCentimetre(point.x - direction.z * sideways),
@@ -995,7 +1117,8 @@ const manifest: MapManifest = {
   chunkKeys: [...chunks.keys()].sort(),
   buildingCount: buildings.length,
   areas: areas.map(({ kind, name, points }): Area => ({ kind, name, outline: flatten(points) })),
-  waterLines: waterLines.map(({ name, widthMetres, linePoints }): WaterLine => ({ name, widthMetres, points: flatten(linePoints) })),
+  waterLines: waterLines.map(({ name, widthMetres, linePoints, isNala }): WaterLine => ({ name, widthMetres, points: flatten(linePoints), isNala })),
+  nala,
 };
 await writeFile(`${DATA_FILES.mapOutputFolder}/manifest.json`, JSON.stringify(manifest));
 
@@ -1071,5 +1194,6 @@ console.log(`Street: ${poles.length} electric poles, ${wires.length} cables, ${p
 console.log(`Road details: ${speedBreakers.length} speed breakers, ${manholes.length} sewer covers, ${potholes.length} potholes, ${drainPieces.length} drain pieces`);
 console.log(`Trees: ${trees.length}${landCover ? '' : ' (no land cover file, so no trees and houses generated everywhere)'}`);
 console.log(`Parks and water: ${areas.length} areas, ${waterLines.length} canal lines`);
+if (nala) console.log(`Nala: ${nala.centreLine.length / 2} points dug in, ${nala.walls.length / 6} wall pieces, ${Object.values(nala.litter).reduce((sum, spots) => sum + spots.length / 4, 0)} bits of litter`);
 console.log(`Walking network: ${walkingNetwork.points.length / 2} points, ${walkingNetwork.links.length / 2} links`);
 console.log(`Wrote ${chunks.size} chunks + manifest + walking network to ${DATA_FILES.mapOutputFolder}/`);

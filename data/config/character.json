@@ -45,6 +45,7 @@
     "eyeColour": "hair-black",
     "swingRadians": 0.45,
     "raisedHandRadians": 1.9,
+    "swimming": { "leanRadians": 1.4, "kickRadians": 0.3, "note": "Swimming front crawl: the body leans forward by leanRadians (1.57 would be flat on the water), the arms go round one after the other and the legs kick kickRadians each way" },
     "poses": {
       "sitting": { "legRadians": 1.45, "armRadians": 1.1 },
       "astride": { "legRadians": 0.75, "armRadians": 1.0 },
@@ -61,7 +62,16 @@
     "stamina": { "sprintSeconds": 6, "refillSeconds": 8, "sprintAgainAtShare": 0.3 },
     "turnDegreesPerSecond": 720,
     "collisionRadiusMetres": 0.3,
-    "strideMetres": 0.7
+    "strideMetres": 0.7,
+    "water": {
+      "note": "In the nala. Up to swimWhenDeeperThanMetres of water the player wades on the bed at wadeSpeedShare of the usual speed (no sprinting); deeper than that they swim. A swimmer lies along the surface, bodyBelowSurfaceMetres under it, and one arm stroke carries them swimStrokeMetres. settleMetresPerSecond is how fast they rise or drop between standing and floating, so it is a glide and not a jump",
+      "wadeSpeedShare": 0.5,
+      "swimWhenDeeperThanMetres": 0.9,
+      "swimMetresPerSecond": 1.2,
+      "swimStrokeMetres": 1.5,
+      "bodyBelowSurfaceMetres": 0.1,
+      "settleMetresPerSecond": 2
+    }
   },
 
   "camera": {

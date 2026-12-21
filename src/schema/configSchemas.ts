@@ -54,6 +54,42 @@ export const generationRulesSchema = z.strictObject({
   waterwayWidthsMetres: z
     .record(z.string(), positiveMetres)
     .meta({ description: 'Width for canals and drains that OSM gives no width for. Keyed by the OSM "waterway" tag.' }),
+  nala: z
+    .strictObject({
+      note,
+      osmWayId: z.number().int().meta({ description: 'The OSM waterway that is the nala. It must be one the builder draws (a waterway kind listed in waterwayWidthsMetres).' }),
+      sunkenBeyondMapMetres: metres.meta({ description: 'The channel is dug into the ground along the map and this far past its edges; beyond that it is painted flat.' }),
+      sunkenNote: note,
+      sampleEveryMetres: positiveMetres.meta({ description: 'The centre line and the bed’s depths are written out once every this many metres.' }),
+      bankWidthMetres: positiveMetres.meta({ description: 'The strip of dirt between each wall and the water.' }),
+      waterSurfaceBelowGroundMetres: positiveMetres.meta({ description: 'How far below street level the water stands; the bank slopes down by this much.' }),
+      bedDepthMetres: range.meta({ description: 'How deep the water is away from the edges.' }),
+      bedChangesEveryMetres: positiveMetres.meta({ description: 'A new depth is picked once every this many metres along the channel.' }),
+      bedNote: note,
+      wall: z.strictObject({
+        note,
+        pieceLengthMetres: range,
+        heightMetres: range.meta({ description: 'Each standing piece picks its own height, so the top of the wall is uneven.' }),
+        crumbledShare: share.meta({ description: 'How many pieces have fallen to low rubble that anyone can cross.' }),
+        crumbledHeightMetres: range,
+        missingShare: share.meta({ description: 'How many pieces are gone altogether.' }),
+        brokenPieceAtLeastMetres: positiveMetres.meta({ description: 'A crumbled or missing piece is never shorter than this, so a vehicle fits through.' }),
+      }),
+      litter: z.strictObject({
+        note,
+        kinds: z
+          .record(
+            z.string(),
+            z.strictObject({
+              perHundredMetres: z.number().nonnegative().meta({ description: 'How many lie along 100 m of one bank.' }),
+              sizeMetres: range,
+              fromWallShare: range.meta({ description: '0 = against the wall, 1 = at the water’s edge, more than 1 = floating on the water.' }),
+            }),
+          )
+          .meta({ description: 'Keyed by kind of litter; each needs a look in street-styles.json → nala → litter.' }),
+      }),
+    })
+    .meta({ description: 'The nala: the one canal the player can climb down into.' }),
   areaTags: z
     .array(z.strictObject({ tag: z.string(), value: z.string(), kind: areaKind }))
     .meta({ description: 'Which OSM tags make a park, water or wetland.' }),
@@ -342,6 +378,34 @@ export const streetStylesSchema = z.strictObject({
   groundSizeTimesMap: z.number().positive(),
   surfaceHeightsMetres: z.strictObject({ park: metres, water: metres, road: metres, note }),
   roundJointSides: z.number().int().min(3),
+  nala: z
+    .strictObject({
+      note,
+      waterColour: colourName,
+      waterOpacity: share.meta({ description: '1 = solid; lower lets the bed, and whoever is in the water, show through.' }),
+      bankColour: colourName.meta({ description: 'The dry dirt at the foot of the wall.' }),
+      mudColour: colourName.meta({ description: 'The wet edge where the bank meets the water.' }),
+      bedColour: colourName,
+      wall: z.strictObject({
+        thicknessMetres: positiveMetres,
+        colours: z.array(colourName).min(1).meta({ description: 'Each standing piece takes one of these.' }),
+        crumbledColour: colourName,
+      }),
+      litter: z.strictObject({
+        note,
+        kinds: z
+          .record(
+            z.string(),
+            z.strictObject({
+              shape: z.enum(['lump', 'scrap', 'disc']).meta({ description: 'lump = a rough ball, part buried; scrap = a flat bit; disc = a low round pat.' }),
+              heightShareOfSize: z.number().positive().meta({ description: 'How tall it is, as a share of its size (its width).' }),
+              colours: z.array(colourName).min(1).meta({ description: 'Each one takes one of these.' }),
+            }),
+          )
+          .meta({ description: 'How each kind of litter in generation-rules.json → nala → litter is drawn.' }),
+      }),
+    })
+    .meta({ description: 'How the nala looks.' }),
   roadSurface: z.strictObject({
     note,
     tileMetres: positiveMetres.meta({ description: 'The wear picture covers a square of road this big, then repeats.' }),
@@ -547,6 +611,13 @@ export const characterSchema = z.strictObject({
       eyeColour: colourName,
       swingRadians: z.number().positive().meta({ description: 'How far arms and legs swing while walking.' }),
       raisedHandRadians: z.number().positive().meta({ description: 'How far out to the side an arm is lifted to show a hand to traffic; 1.57 is level with the shoulder.' }),
+      swimming: z
+        .strictObject({
+          leanRadians: z.number().positive().max(1.57).meta({ description: 'How far the body leans forward while swimming; 1.57 is flat on the water.' }),
+          kickRadians: z.number().positive().meta({ description: 'How far each leg kicks up and down.' }),
+          note,
+        })
+        .meta({ description: 'The swimming pose (front crawl).' }),
       poses: z
         .record(
           z.enum(['sitting', 'astride', 'pushing']),
@@ -574,6 +645,17 @@ export const characterSchema = z.strictObject({
     turnDegreesPerSecond: z.number().positive(),
     collisionRadiusMetres: positiveMetres,
     strideMetres: positiveMetres.meta({ description: 'How far one step carries the player; sets how fast the legs swing.' }),
+    water: z
+      .strictObject({
+        note,
+        wadeSpeedShare: share.meta({ description: 'Walking speed in shallow water, as a share of the speed on dry ground.' }),
+        swimWhenDeeperThanMetres: positiveMetres.meta({ description: 'In water deeper than this the player swims instead of wading.' }),
+        swimMetresPerSecond: positiveMetres,
+        swimStrokeMetres: positiveMetres.meta({ description: 'How far one arm stroke carries a swimmer; sets how fast the arms go round.' }),
+        bodyBelowSurfaceMetres: metres.meta({ description: 'How far under the surface a swimmer’s body lies.' }),
+        settleMetresPerSecond: positiveMetres.meta({ description: 'How fast the player rises or drops when the ground or the water under them changes height.' }),
+      })
+      .meta({ description: 'Wading and swimming in the nala.' }),
     note,
   }),
   camera: z.strictObject({
@@ -678,6 +760,17 @@ export const drivingSchema = z.strictObject({
     .meta({ description: 'One vehicle that always waits near the start point, so there’s something to drive straight away.' }),
   enterReachMetres: positiveMetres.meta({ description: 'How close to a vehicle’s edge the player must stand to get in.' }),
   exitGapMetres: positiveMetres.meta({ description: 'How far from the vehicle’s side the player steps out.' }),
+  water: z
+    .strictObject({
+      note,
+      speedLostSharePerSecond: share.meta({ description: 'Share of its speed a vehicle loses every second while its wheels are in water.' }),
+      stallsDeeperThanMetres: positiveMetres.meta({ description: 'In water deeper than this the engine dies for good: the vehicle has sunk.' }),
+      sinkMetresPerSecond: positiveMetres.meta({ description: 'How fast a vehicle goes down through water until it rests on the bed.' }),
+      fallMetresPerSecond: positiveMetres.meta({ description: 'How fast a vehicle drops to lower dry ground, such as down the bank.' }),
+      sunkNoseDownDegrees: z.number().min(0).max(45).meta({ description: 'How far a sunk vehicle ends up tipped forward.' }),
+      noseDownDegreesPerSecond: z.number().positive(),
+    })
+    .meta({ description: 'What happens to a vehicle driven into the nala.' }),
   camera: z.strictObject({ distanceMetres: positiveMetres, tiltDegrees: z.number().min(5).max(85), lookAtHeightMetres: metres, swingBehindDegreesPerSecond: z.number().nonnegative(), note }),
   bumps: z.strictObject({
     note,

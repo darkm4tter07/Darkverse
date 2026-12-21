@@ -42,6 +42,8 @@ import { toWorld, type WorldPoint } from './world/projection';
 import { Aeroplanes } from './world/aeroplanes';
 import { Sky } from './world/sky';
 import { lightTheNight } from './world/nightLights';
+import { buildNalaGroup } from './world/nalaMeshes';
+import { NalaShape, STREET_LEVEL, type Ground } from './world/nalaShape';
 import { directionOfHeading, headingAndTiltBetween, offsetForHeadingAndTilt } from './world/viewAngles';
 
 const { camera: mapCameraSettings, sun: sunSettings, fog: fogSettings, ambientLight, chunkLoading } = sceneSettings;
@@ -96,7 +98,15 @@ showTitleScreen(() => {
 });
 
 const manifest = manifestSchema.parse(await (await fetch(`${import.meta.env.BASE_URL}chunks/manifest.json`)).json());
-scene.add(buildGroundMesh(manifest.bounds));
+// The nala is dug into the ground: the one place in the map that isn't at street level.
+const nalaShape = manifest.nala ? new NalaShape(manifest.nala) : null;
+scene.add(buildGroundMesh(manifest.bounds, nalaShape?.outline() ?? null));
+if (manifest.nala && nalaShape) scene.add(buildNalaGroup(nalaShape, manifest.nala));
+
+/** The ground under a spot: street level everywhere, except down in the nala. */
+function groundAt(spot: { x: number; z: number }): Ground {
+  return nalaShape?.groundAt(spot.x, spot.z) ?? STREET_LEVEL;
+}
 // Parks and water are few, so they're always shown.
 scene.add(buildAreasMesh(manifest.areas, manifest.waterLines));
 // Parked vehicles the player has taken from the map: they're drivable vehicles now, so
@@ -149,7 +159,7 @@ const [testLat, testLon] = (addressOptions.get('at') ?? '').split(',').map(Numbe
 const isTestVisit = addressOptions.has('at') || addressOptions.has('hour');
 const startAt = Number.isFinite(testLat) && Number.isFinite(testLon) ? toWorld(testLat, testLon) : (gameState.place ?? spawn);
 const player = {
-  position: new THREE.Vector3(startAt.x, 0, startAt.z),
+  position: new THREE.Vector3(startAt.x, playerHeightOn(groundAt(startAt)), startAt.z),
   headingDegrees: gameState.place?.headingDegrees ?? character.spawn.headingDegrees,
   // Grows as the player walks; the figure's arms and legs swing with it.
   stridePhase: 0,
@@ -175,6 +185,29 @@ function showFigure(newLooks: CharacterLooks | null): void {
 }
 
 const collisionWorld = new CollisionWorld(manifest, takenVehicleIds);
+
+/** Water this deep is swum in; anything shallower is waded through on the bed. */
+function isDeepEnoughToSwim(ground: Ground): boolean {
+  return ground.waterDepthMetres > movement.water.swimWhenDeeperThanMetres;
+}
+
+/** How high the player's figure belongs on this ground: feet on it, or, swimming, lying just under the water's surface. */
+function playerHeightOn(ground: Ground): number {
+  if (!isDeepEnoughToSwim(ground)) return ground.heightMetres;
+  return ground.heightMetres + ground.waterDepthMetres - movement.water.bodyBelowSurfaceMetres;
+}
+
+/** Moves the player up or down towards where they belong, a little each frame: wading in or starting to swim is a glide, not a jump. */
+function settlePlayerHeight(secondsPassed: number): void {
+  const furthestThisFrame = movement.water.settleMetresPerSecond * secondsPassed;
+  const stillToGo = playerHeightOn(groundAt(player.position)) - player.position.y;
+  player.position.y += THREE.MathUtils.clamp(stillToGo, -furthestThisFrame, furthestThisFrame);
+}
+
+/** Puts the player somewhere at once (a loaded save, stepping out of a vehicle), already at the right height. */
+function putPlayerAt(spot: { x: number; z: number }): void {
+  player.position.set(spot.x, playerHeightOn(groundAt(spot)), spot.z);
+}
 
 /** Outlines of everyone standing or walking nearby, the quest props and the traffic, for bumping into. */
 function peopleOutlines() {
@@ -204,7 +237,7 @@ function reachableVehicle(): ReachableVehicle | null {
   // "Next to" = within reach of the vehicle's edge, roughly: its half-length plus the reach.
   const isClose = (spot: { x: number; z: number }, type: string) =>
     Math.hypot(spot.x - player.position.x, spot.z - player.position.z) <= driving.enterReachMetres + streetStyles.vehicles[type].lengthMetres / 2;
-  const free = freeVehicles.find((vehicle) => isClose(vehicle.position, vehicle.type));
+  const free = freeVehicles.find((vehicle) => !vehicle.isSunk && isClose(vehicle.position, vehicle.type));
   if (free) return { free };
   for (const chunk of chunkStreamer.loadedChunksData) {
     const parked = chunk.parkedVehicles.find((vehicle) => !takenVehicleIds.has(vehicle.id) && isClose(vehicle, vehicle.type));
@@ -252,9 +285,11 @@ function restoreSavedVehicles(): void {
       addFreeVehicle(saved.id, saved.type, saved.colour, saved, saved.headingDegrees);
     }
   }
+  const sunkVehicleIds = new Set((gameState.vehicles?.leftAt ?? []).filter((saved) => saved.sunk).map((saved) => saved.id));
   for (const vehicle of freeVehicles) {
     vehicle.speed = 0;
-    vehicle.syncModel();
+    vehicle.isSunk = sunkVehicleIds.has(vehicle.id);
+    vehicle.restOnGround(groundAt(vehicle.position));
   }
   // Chunks already on screen still show (and treat as solid) the parked vehicles as they were.
   for (const chunk of chunkStreamer.loadedChunksData) {
@@ -263,7 +298,7 @@ function restoreSavedVehicles(): void {
     chunkStreamer.refreshParkedVehicles(chunk);
   }
   // On a test visit the player starts on foot at the test spot, not in a vehicle somewhere else.
-  currentVehicle = isTestVisit ? null : (freeVehicles.find((vehicle) => vehicle.id === gameState.vehicles?.drivingId) ?? null);
+  currentVehicle = isTestVisit ? null : (freeVehicles.find((vehicle) => vehicle.id === gameState.vehicles?.drivingId && !vehicle.isSunk) ?? null);
 }
 
 /** The shortest turn from one compass heading to another, -180 to 180 degrees. */
@@ -295,13 +330,20 @@ function updateStamina(secondsPassed: number, wantsToSprint: boolean): boolean {
 function walk(secondsPassed: number): number | null {
   const wish = input.readMovement();
   const effort = Math.min(1, Math.hypot(wish.forward, wish.right));
-  const isSprinting = updateStamina(secondsPassed, wish.running && effort >= 0.05);
+  // In the nala: wading while the water is shallow, swimming once it is deep.
+  const groundHere = groundAt(player.position);
+  const isInWater = groundHere.waterDepthMetres > 0;
+  const isSwimming = isDeepEnoughToSwim(groundHere);
+  figure?.setSwimming(isSwimming);
+  // Nobody sprints through water.
+  const isSprinting = updateStamina(secondsPassed, wish.running && effort >= 0.05 && !isInWater);
 
   // Even standing still, stay out of anything solid (e.g. a chunk that just loaded around the player).
   if (effort < 0.05) {
     updateStamina(secondsPassed, false);
     const settled = collisionWorld.resolve(player.position, movement.collisionRadiusMetres, chunkStreamer.loadedChunksData, [...freeVehicleOutlines(), ...peopleOutlines()]);
-    player.position.set(settled.x, 0, settled.z);
+    player.position.set(settled.x, player.position.y, settled.z);
+    settlePlayerHeight(secondsPassed);
     figure?.animate(player.stridePhase, 0);
     return null;
   }
@@ -315,15 +357,18 @@ function walk(secondsPassed: number): number | null {
   const walkingHeading = (Math.atan2(directionX / length, -directionZ / length) * 180) / Math.PI;
 
   // Holding sprint: a full sprint while there's stamina, a jog once winded; otherwise a walk.
-  const fullSpeed = !wish.running ? movement.walkMetresPerSecond : isSprinting ? movement.sprintMetresPerSecond : movement.runMetresPerSecond;
+  const speedOnLand = !wish.running ? movement.walkMetresPerSecond : isSprinting ? movement.sprintMetresPerSecond : movement.runMetresPerSecond;
+  const fullSpeed = isSwimming ? movement.water.swimMetresPerSecond : isInWater ? speedOnLand * movement.water.wadeSpeedShare : speedOnLand;
   const speed = fullSpeed * effort;
   const wanted = { x: player.position.x + (directionX / length) * speed * secondsPassed, z: player.position.z + (directionZ / length) * speed * secondsPassed };
   const resolved = collisionWorld.resolve(wanted, movement.collisionRadiusMetres, chunkStreamer.loadedChunksData, [...freeVehicleOutlines(), ...peopleOutlines()]);
   const movedMetres = Math.hypot(resolved.x - player.position.x, resolved.z - player.position.z);
-  player.position.set(resolved.x, 0, resolved.z);
+  player.position.set(resolved.x, player.position.y, resolved.z);
+  settlePlayerHeight(secondsPassed);
 
-  // One stride is half a swing cycle (left leg forward, then right); sprinting strides are longer.
-  player.stridePhase += (movedMetres / (isSprinting ? movement.sprintStrideMetres : movement.strideMetres)) * Math.PI;
+  // One stride is half a swing cycle (left leg forward, then right); sprinting strides are longer. A swimmer's arm stroke counts the same way.
+  const strideMetres = isSwimming ? movement.water.swimStrokeMetres : isSprinting ? movement.sprintStrideMetres : movement.strideMetres;
+  player.stridePhase += (movedMetres / strideMetres) * Math.PI;
   const turnAllowed = movement.turnDegreesPerSecond * secondsPassed;
   player.headingDegrees = (player.headingDegrees + THREE.MathUtils.clamp(headingDifference(player.headingDegrees, walkingHeading), -turnAllowed, turnAllowed) + 360) % 360;
   // How hard the arms and legs swing: 1 walking, 2 jogging, 3 sprinting.
@@ -334,7 +379,7 @@ function walk(secondsPassed: number): number | null {
 /** Drives the current vehicle for one frame; returns the way it's going, or null when (nearly) stopped. */
 function driveVehicle(vehicle: DrivableVehicle, secondsPassed: number): number | null {
   const wish = input.readMovement();
-  const movedMetres = vehicle.drive(secondsPassed, wish, collisionWorld, [...chunkStreamer.loadedChunksData], [...freeVehicleOutlines(vehicle), ...peopleOutlines()]);
+  const movedMetres = vehicle.drive(secondsPassed, wish, collisionWorld, [...chunkStreamer.loadedChunksData], [...freeVehicleOutlines(vehicle), ...peopleOutlines()], groundAt(vehicle.position));
   // The engine note follows speed (either direction) and revs while the throttle is pressed.
   updateEngine(Math.min(1, Math.abs(vehicle.speed) / vehicle.profile.handling.topSpeedMetresPerSecond), Math.max(0, wish.forward));
   const jolt = vehicle.takeJolt();
@@ -353,9 +398,10 @@ function placeFigure(): void {
   if (!figure) return;
   if (currentVehicle) {
     const seat = currentVehicle.driverSeat;
+    const [, seatUpMetres] = currentVehicle.profile.seat;
     // On a seat the hips rest on it, so the feet are a hip-height below; a seat at ground level means standing (pushing).
     // The seat bounces with the vehicle's body.
-    figure.group.position.copy(seat).setY(seat.y > 0 ? seat.y + currentVehicle.rideHeightMetres - figure.hipHeightMetres : 0);
+    figure.group.position.copy(seat).setY(seatUpMetres > 0 ? seat.y + currentVehicle.rideHeightMetres - figure.hipHeightMetres : currentVehicle.position.y);
   } else {
     figure.group.position.copy(player.position);
   }
@@ -411,6 +457,7 @@ function showPrompt(prompt: { line: string; button: string; talks?: boolean } | 
 
 function getInto(vehicle: DrivableVehicle): void {
   currentVehicle = vehicle;
+  figure?.setSwimming(false);
   startEngine(vehicle.profile.engine);
   figure?.setPose(vehicle.profile.pose);
   setMode('drive');
@@ -422,7 +469,7 @@ function getOut(vehicle: DrivableVehicle): void {
   currentVehicle = null;
   stopEngine();
   vehicle.speed = 0;
-  player.position.set(spot.x, 0, spot.z);
+  putPlayerAt(spot);
   figure?.setPose(null);
   startWalking();
 }
@@ -551,7 +598,7 @@ function saveGame(): void {
   if (!isTestVisit) {
     gameState.place = { x: player.position.x, z: player.position.z, headingDegrees: player.headingDegrees, hourOfDay: skyAbove.hour };
     gameState.vehicles = {
-      leftAt: freeVehicles.map(({ id, type, colour, position, headingDegrees }) => ({ id, type, colour, x: position.x, z: position.z, headingDegrees })),
+      leftAt: freeVehicles.map(({ id, type, colour, position, headingDegrees, isSunk }) => ({ id, type, colour, x: position.x, z: position.z, headingDegrees, sunk: isSunk })),
       drivingId: currentVehicle?.id ?? null,
     };
   }
@@ -562,7 +609,7 @@ function saveGame(): void {
 function goToSavedPlace(): void {
   const place = gameState.place;
   restoreSavedVehicles();
-  player.position.set(place?.x ?? spawn.x, 0, place?.z ?? spawn.z);
+  putPlayerAt({ x: place?.x ?? spawn.x, z: place?.z ?? spawn.z });
   player.headingDegrees = place?.headingDegrees ?? character.spawn.headingDegrees;
   if (!addressOptions.has('hour')) skyAbove.hour = place?.hourOfDay ?? skySettings.dayNight.startHour;
 }
@@ -980,10 +1027,24 @@ renderer.setAnimationLoop(() => {
       else if (wantsToGetIn && reachable) getInto('free' in reachable ? reachable.free : takeParkedVehicle(reachable.parked, reachable.chunk));
     } else if (mode === 'drive' && currentVehicle) {
       movingHeading = driveVehicle(currentVehicle, secondsPassed);
-      showPrompt({ line: driving.text.exitPrompt, button: driving.text.exitButton });
-      if (input.takeHornPress()) soundHorn(currentVehicle.profile.horn);
-      if (input.takeActionPress()) getOut(currentVehicle);
+      const wantsToHonk = input.takeHornPress();
+      const wantsToGetOut = input.takeActionPress();
       input.takeTalkPress();
+      if (currentVehicle.takeSinkingNews()) {
+        notify(fillIn(driving.text.sunkNotice, { name: vehicleNameOf(currentVehicle.type) }));
+        stopEngine();
+      }
+      if (currentVehicle.isSunk) {
+        // The engine has drowned in the nala. The vehicle rolls on a little, deeper in; once it has stopped the driver is out, swimming.
+        if (movingHeading === null || wantsToGetOut) {
+          getOut(currentVehicle);
+          saveGame();
+        }
+      } else {
+        showPrompt({ line: driving.text.exitPrompt, button: driving.text.exitButton });
+        if (wantsToHonk) soundHorn(currentVehicle.profile.horn);
+        if (wantsToGetOut) getOut(currentVehicle);
+      }
     } else {
       figure?.animate(player.stridePhase, 0);
     }
@@ -991,7 +1052,7 @@ renderer.setAnimationLoop(() => {
     // Behind the title and the main menu the camera slowly circles the player.
     if (mode === 'title' || mode === 'menu') followCamera.applyChanges({ turnDegrees: screens.title.cameraTurnDegreesPerSecond * secondsPassed, tiltDegrees: 0, zoomFactor: 1 });
     // In a vehicle the camera follows some of the body's bounce, so a breaker taken fast shakes the view.
-    const cameraFocus = mode === 'drive' && currentVehicle ? player.position.clone().setY(currentVehicle.rideHeightMetres * driving.bumps.cameraShakeShare) : player.position;
+    const cameraFocus = mode === 'drive' && currentVehicle ? player.position.clone().setY(player.position.y + currentVehicle.rideHeightMetres * driving.bumps.cameraShakeShare) : player.position;
     followCamera.update(secondsPassed, cameraFocus, movingHeading, chunkStreamer.buildingsNear(player.position));
     chunkStreamer.update(player.position, character.camera.chunkRadius);
     focus = player.position;
@@ -1031,6 +1092,8 @@ renderer.setAnimationLoop(() => {
   for (const vehicle of freeVehicles) {
     if (vehicle === currentVehicle) continue;
     vehicle.pushOutOfObstacles(collisionWorld, loadedChunks, freeVehicleOutlines(vehicle));
+    // One left in the nala goes on sinking after its driver has swum away.
+    vehicle.settleOnGround(secondsPassed, groundAt(vehicle.position));
     vehicle.syncModel();
   }
   placeFigure();

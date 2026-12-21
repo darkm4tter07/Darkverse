@@ -130,6 +130,24 @@
     }
   },
   "roundJointSides": 10,
+  "nala": {
+    "note": "How the nala looks; where its wall pieces and garbage are is decided by the map builder (generation-rules.json → nala). The water is nearly black and only slightly see-through (waterOpacity: 1 = solid). The bank fades from bankColour at the wall to mudColour at the water line; under water the bed is bedColour",
+    "waterColour": "nala-water",
+    "waterOpacity": 0.9,
+    "bankColour": "nala-bank",
+    "mudColour": "nala-mud",
+    "bedColour": "nala-sludge",
+    "wall": { "thicknessMetres": 0.25, "colours": ["exposed-brick", "brick-dark-red", "bare-concrete", "brick-orange", "mortar"], "crumbledColour": "nala-rubble" },
+    "litter": {
+      "note": "Each kind is one simple shape, as wide as its size and heightShareOfSize of that tall: lump (a rough ball, part buried), scrap (a flat bit) or disc. Each one takes one of the colours",
+      "kinds": {
+        "garbage-heap": { "shape": "lump", "heightShareOfSize": 0.4, "colours": ["garbage-grey", "garbage-brown", "garbage-ash"] },
+        "plastic": { "shape": "scrap", "heightShareOfSize": 0.2, "colours": ["plastic-white", "plastic-blue", "plastic-pink", "plastic-black", "plastic-yellow", "plastic-white"] },
+        "bush": { "shape": "lump", "heightShareOfSize": 0.8, "colours": ["dusty-leaf-green", "dark-leaf-green", "neem-green"] },
+        "gobar": { "shape": "disc", "heightShareOfSize": 0.2, "colours": ["gobar-brown"] }
+      }
+    }
+  },
   "trees": {
     "trunkColour": "tree-trunk",
     "canopyColours": ["neem-green", "peepal-green", "dark-leaf-green", "dusty-leaf-green"],
