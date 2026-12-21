@@ -75,6 +75,14 @@ npm run map:survey
 npm run map:build
 ```
 
+## Deployment
+
+Every push to `main` builds the game and publishes it to GitHub Pages via
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
+https://darkm4tter07.github.io/Darkverse/
+
+Production builds use the `/Darkverse/` base path (set in `vite.config.ts`); the dev server still runs at `/`.
+
 ## How it's organised
 
 The one rule: **data describes the world, code only reads data and draws it.** Every colour, size, width and
