@@ -37,6 +37,8 @@ interface PersonStop {
   seller: WorldPoint | null;
   /** The person they're chatting with: when one of the two walks on, so does the other. */
   chattingWith: Person | null;
+  /** How far they were from the spot a frame ago, to notice when something solid keeps them from reaching it; null on the first frame. */
+  gapMetresLastFrame: number | null;
 }
 
 /** Looks for one person of a kind, picked from npc-types.json; the same every time for the same seed text. */
@@ -319,7 +321,7 @@ export class Crowd {
     const distance = Math.max(0.01, Math.hypot(person.position.x - seller.x, person.position.z - seller.z));
     // On the side they came from, which is the road side: sellers sit against the shops.
     const standAt = { x: seller.x + ((person.position.x - seller.x) / distance) * standAwayMetres, z: seller.z + ((person.position.z - seller.z) / distance) * standAwayMetres };
-    person.stop = { standAt, facing: seller, secondsLeft: person.random.between(seconds.min, seconds.max), seller, chattingWith: null };
+    person.stop = { standAt, facing: seller, secondsLeft: person.random.between(seconds.min, seconds.max), seller, chattingWith: null, gapMetresLastFrame: null };
   }
 
   /** Two walkers who come close sometimes stop where they are and talk, facing each other. */
@@ -335,8 +337,8 @@ export class Crowd {
         if (!this.isFreeToStop(person) || !this.isFreeToStop(other) || person.random.next() >= stopChance) continue;
         const secondsLeft = person.random.between(seconds.min, seconds.max);
         const placeOf = (someone: Person) => ({ x: someone.position.x, z: someone.position.z });
-        person.stop = { standAt: placeOf(person), facing: placeOf(other), secondsLeft, seller: null, chattingWith: other };
-        other.stop = { standAt: placeOf(other), facing: placeOf(person), secondsLeft, seller: null, chattingWith: person };
+        person.stop = { standAt: placeOf(person), facing: placeOf(other), secondsLeft, seller: null, chattingWith: other, gapMetresLastFrame: null };
+        other.stop = { standAt: placeOf(other), facing: placeOf(person), secondsLeft, seller: null, chattingWith: person, gapMetresLastFrame: null };
       }
     }
   }
@@ -363,6 +365,13 @@ export class Crowd {
     const gapX = stop.standAt.x - person.position.x;
     const gapZ = stop.standAt.z - person.position.z;
     const gap = Math.hypot(gapX, gapZ);
+    // Something solid in the way (a thela, a parked scooter) and they're getting no nearer: this is as close as it gets, so they stand here.
+    const gotNearerBy = stop.gapMetresLastFrame === null ? Infinity : stop.gapMetresLastFrame - gap;
+    if (gap > stopRules.arriveWithinMetres && gotNearerBy < person.speed * secondsPassed * crowdRules.blocked.belowShareOfPace) {
+      stop.standAt = { x: person.position.x, z: person.position.z };
+      return false;
+    }
+    stop.gapMetresLastFrame = gap;
     if (gap > stopRules.arriveWithinMetres) {
       const stepMetres = Math.min(gap, person.speed * secondsPassed);
       person.position.set(person.position.x + (gapX / gap) * stepMetres, 0, person.position.z + (gapZ / gap) * stepMetres);
