@@ -775,6 +775,10 @@ export const sceneSchema = z.strictObject({
 
 const labelledOption = z.strictObject({ id: z.string().regex(/^[a-z0-9-]+$/), label: z.string() });
 
+const modelColourChoice = z
+  .enum(['skinColour', 'shirtColour', 'trouserColour', 'shoeColour'])
+  .meta({ description: "Which colour it takes: the player's skin, their Shirt choice (the main garment: shirt, kurta, saree), their Trousers choice (the second garment: trousers, pajama, salwar and dupatta, blouse, lungi), or the shoe colour everyone has (figure → shoeColour)." });
+
 export const characterSchema = z.strictObject({
   $schema: schemaPointer,
   note,
@@ -785,6 +789,7 @@ export const characterSchema = z.strictObject({
     hairColours: z.array(colourName).min(1),
     shirtColours: z.array(colourName).min(1),
     trouserColours: z.array(colourName).min(1),
+    outfits: z.array(labelledOption).min(1).meta({ description: 'What the player can wear. Each id needs an entry of the same name in model → outfits. Only the 3D model wears them; box figures are always in shirt and trousers.' }),
   }),
   defaults: z.strictObject({
     bodyType: z.string(),
@@ -793,6 +798,7 @@ export const characterSchema = z.strictObject({
     hairColour: colourName,
     shirtColour: colourName,
     trouserColour: colourName,
+    outfit: z.string(),
   }),
   nameLengthMax: z.number().int().positive(),
   // How far the creator pushes the view sideways so the figure is not behind the panel (share of the screen width).
@@ -828,6 +834,86 @@ export const characterSchema = z.strictObject({
       note,
     })
     .meta({ description: 'The shape of the player figure, as shares of its height.' }),
+  model: z
+    .strictObject({
+      note,
+      useForPlayer: z.boolean().meta({ description: 'true = the player is drawn with the 3D model file below; false = with the box figure. Everyone else in the street is always a box figure.' }),
+      file: z.string().min(1).meta({ description: 'The model file (GLB) under public/. Made from the downloaded original by npm run model:trim, which keeps only the animations named in clips.' }),
+      facesDegrees: z.number().meta({ description: 'Which way the model faces as it comes out of the file, against the box figure: 0 = the same way, 180 = the opposite way. It is turned back by this much.' }),
+      hipBone: z.string().min(1).meta({ description: "The name of the model's hip bone. The game reads its height to sit the model on a seat and to lay it on the water." }),
+      blendSeconds: z.number().min(0).meta({ description: 'How long one animation takes to melt into the next, e.g. from walking to jogging.' }),
+      headBone: z.string().min(1).meta({ description: "The name of the model's head bone. The hair (or cap) and the eyes are fixed to it, sized to the part of the body that follows this bone." }),
+      limbThickness: z
+        .array(
+          z.strictObject({
+            bone: z.string().min(1).meta({ description: 'The bone a limb starts at; everything further down the limb gets thinner or thicker with it.' }),
+            share: z.number().positive().meta({ description: '1 = as thick as in the file, 0.8 = a fifth thinner.' }),
+          }),
+        )
+        .meta({ description: 'The mannequin in the file has the arms and legs of a bodybuilder. This slims them to an ordinary build.' }),
+      outfits: z
+        .record(
+          z.string(),
+          z.strictObject({
+            note,
+            paint: z
+              .array(
+                z.strictObject({
+                  wears: modelColourChoice,
+                  bones: z.array(z.string().min(1)).min(1).meta({ description: 'The parts of the body painted this way, named by the bone they follow. A name also covers every bone whose name starts with it: DEF-spine covers DEF-spine.001 to .003. Where two entries cover a bone, the earlier one wins.' }),
+                }),
+              )
+              .min(1)
+              .meta({ description: 'Which parts of the bare body are skin and which are cloth lying tight on it (sleeves, trouser legs, shoes).' }),
+            cloths: z
+              .array(
+                z.discriminatedUnion('shape', [
+                  z.strictObject({
+                    what: z.string(),
+                    shape: z.literal('tube'),
+                    bone: z.string().min(1),
+                    wears: modelColourChoice,
+                    topMetres: z.number().min(0).meta({ description: 'How high above the feet the cloth starts.' }),
+                    bottomMetres: z.number().min(0).meta({ description: 'How high above the feet its hem hangs.' }),
+                    topWidthMetres: positiveMetres,
+                    bottomWidthMetres: positiveMetres,
+                    depthShare: z.number().positive().meta({ description: 'Front to back against side to side: 1 = round, 0.8 = a little flat, as a body is.' }),
+                  }),
+                  z.strictObject({
+                    what: z.string(),
+                    shape: z.literal('slab'),
+                    bone: z.string().min(1),
+                    wears: modelColourChoice,
+                    leftMetres: z.number().meta({ description: "Its middle, sideways from the middle of the body: positive is towards the figure's own left." }),
+                    upMetres: z.number().meta({ description: 'Its middle, above the feet.' }),
+                    frontMetres: z.number().meta({ description: 'Its middle, in front of the middle of the body: negative is behind the back.' }),
+                    widthMetres: positiveMetres,
+                    heightMetres: positiveMetres,
+                    thicknessMetres: positiveMetres,
+                    leanToLeftDegrees: z.number().optional().meta({ description: "Tips the top towards the figure's own left: a saree's pallu runs slanted across the chest." }),
+                  }),
+                ]),
+              )
+              .meta({ description: 'Loose cloth that hangs away from the body: the skirt of a kurta, a saree, a lungi (a tube), a dupatta or pallu (slabs). Each hangs from one bone. All measures are taken on the model as it stands in the file, feet at 0.' }),
+          }),
+        )
+        .meta({ description: 'How the bare model is dressed, one entry for each id in options → outfits.' }),
+      clips: z
+        .strictObject({
+          standing: z.string().min(1),
+          walking: z.string().min(1),
+          jogging: z.string().min(1),
+          sprinting: z.string().min(1),
+          swimming: z.string().min(1).meta({ description: 'Swimming forward.' }),
+          floating: z.string().min(1).meta({ description: 'In deep water without moving.' }),
+          sitting: z.string().min(1).meta({ description: 'Driving pose of a car or auto.' }),
+          astride: z.string().min(1).meta({ description: 'Driving pose of a motorbike, scooter or cycle.' }),
+          pushing: z.string().min(1).meta({ description: 'Pushing a thela.' }),
+          resting: z.string().min(1).meta({ description: 'Sitting still on a stool.' }),
+        })
+        .meta({ description: 'Which animation in the model file plays for each thing the player does: the name the file gives it.' }),
+    })
+    .meta({ description: 'A ready-made 3D model with a skeleton and animations, tried for the player in place of the box figure.' }),
   movement: z.strictObject({
     walkMetresPerSecond: positiveMetres,
     runMetresPerSecond: positiveMetres.meta({ description: 'A jog: the speed while holding sprint with no stamina left.' }),

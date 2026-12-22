@@ -110,6 +110,28 @@
             "minLength": 1,
             "description": "A colour name from data/config/palettes.json."
           }
+        },
+        "outfits": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "label"
+            ],
+            "additionalProperties": false
+          },
+          "description": "What the player can wear. Each id needs an entry of the same name in model → outfits. Only the 3D model wears them; box figures are always in shirt and trousers."
         }
       },
       "required": [
@@ -118,7 +140,8 @@
         "hairStyles",
         "hairColours",
         "shirtColours",
-        "trouserColours"
+        "trouserColours",
+        "outfits"
       ],
       "additionalProperties": false
     },
@@ -150,6 +173,9 @@
           "type": "string",
           "minLength": 1,
           "description": "A colour name from data/config/palettes.json."
+        },
+        "outfit": {
+          "type": "string"
         }
       },
       "required": [
@@ -158,7 +184,8 @@
         "hairStyle",
         "hairColour",
         "shirtColour",
-        "trouserColour"
+        "trouserColour",
+        "outfit"
       ],
       "additionalProperties": false
     },
@@ -318,6 +345,336 @@
       ],
       "additionalProperties": false,
       "description": "The shape of the player figure, as shares of its height."
+    },
+    "model": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "useForPlayer": {
+          "type": "boolean",
+          "description": "true = the player is drawn with the 3D model file below; false = with the box figure. Everyone else in the street is always a box figure."
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The model file (GLB) under public/. Made from the downloaded original by npm run model:trim, which keeps only the animations named in clips."
+        },
+        "facesDegrees": {
+          "type": "number",
+          "description": "Which way the model faces as it comes out of the file, against the box figure: 0 = the same way, 180 = the opposite way. It is turned back by this much."
+        },
+        "hipBone": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The name of the model's hip bone. The game reads its height to sit the model on a seat and to lay it on the water."
+        },
+        "blendSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How long one animation takes to melt into the next, e.g. from walking to jogging."
+        },
+        "headBone": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The name of the model's head bone. The hair (or cap) and the eyes are fixed to it, sized to the part of the body that follows this bone."
+        },
+        "limbThickness": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "bone": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The bone a limb starts at; everything further down the limb gets thinner or thicker with it."
+              },
+              "share": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "1 = as thick as in the file, 0.8 = a fifth thinner."
+              }
+            },
+            "required": [
+              "bone",
+              "share"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The mannequin in the file has the arms and legs of a bodybuilder. This slims them to an ordinary build."
+        },
+        "outfits": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              },
+              "paint": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "wears": {
+                      "type": "string",
+                      "enum": [
+                        "skinColour",
+                        "shirtColour",
+                        "trouserColour",
+                        "shoeColour"
+                      ],
+                      "description": "Which colour it takes: the player's skin, their Shirt choice (the main garment: shirt, kurta, saree), their Trousers choice (the second garment: trousers, pajama, salwar and dupatta, blouse, lungi), or the shoe colour everyone has (figure → shoeColour)."
+                    },
+                    "bones": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "description": "The parts of the body painted this way, named by the bone they follow. A name also covers every bone whose name starts with it: DEF-spine covers DEF-spine.001 to .003. Where two entries cover a bone, the earlier one wins."
+                    }
+                  },
+                  "required": [
+                    "wears",
+                    "bones"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Which parts of the bare body are skin and which are cloth lying tight on it (sleeves, trouser legs, shoes)."
+              },
+              "cloths": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "what": {
+                          "type": "string"
+                        },
+                        "shape": {
+                          "type": "string",
+                          "const": "tube"
+                        },
+                        "bone": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "wears": {
+                          "type": "string",
+                          "enum": [
+                            "skinColour",
+                            "shirtColour",
+                            "trouserColour",
+                            "shoeColour"
+                          ],
+                          "description": "Which colour it takes: the player's skin, their Shirt choice (the main garment: shirt, kurta, saree), their Trousers choice (the second garment: trousers, pajama, salwar and dupatta, blouse, lungi), or the shoe colour everyone has (figure → shoeColour)."
+                        },
+                        "topMetres": {
+                          "type": "number",
+                          "minimum": 0,
+                          "description": "How high above the feet the cloth starts."
+                        },
+                        "bottomMetres": {
+                          "type": "number",
+                          "minimum": 0,
+                          "description": "How high above the feet its hem hangs."
+                        },
+                        "topWidthMetres": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "bottomWidthMetres": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "depthShare": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "description": "Front to back against side to side: 1 = round, 0.8 = a little flat, as a body is."
+                        }
+                      },
+                      "required": [
+                        "what",
+                        "shape",
+                        "bone",
+                        "wears",
+                        "topMetres",
+                        "bottomMetres",
+                        "topWidthMetres",
+                        "bottomWidthMetres",
+                        "depthShare"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "what": {
+                          "type": "string"
+                        },
+                        "shape": {
+                          "type": "string",
+                          "const": "slab"
+                        },
+                        "bone": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "wears": {
+                          "type": "string",
+                          "enum": [
+                            "skinColour",
+                            "shirtColour",
+                            "trouserColour",
+                            "shoeColour"
+                          ],
+                          "description": "Which colour it takes: the player's skin, their Shirt choice (the main garment: shirt, kurta, saree), their Trousers choice (the second garment: trousers, pajama, salwar and dupatta, blouse, lungi), or the shoe colour everyone has (figure → shoeColour)."
+                        },
+                        "leftMetres": {
+                          "type": "number",
+                          "description": "Its middle, sideways from the middle of the body: positive is towards the figure's own left."
+                        },
+                        "upMetres": {
+                          "type": "number",
+                          "description": "Its middle, above the feet."
+                        },
+                        "frontMetres": {
+                          "type": "number",
+                          "description": "Its middle, in front of the middle of the body: negative is behind the back."
+                        },
+                        "widthMetres": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "heightMetres": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "thicknessMetres": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "leanToLeftDegrees": {
+                          "description": "Tips the top towards the figure's own left: a saree's pallu runs slanted across the chest.",
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "what",
+                        "shape",
+                        "bone",
+                        "wears",
+                        "leftMetres",
+                        "upMetres",
+                        "frontMetres",
+                        "widthMetres",
+                        "heightMetres",
+                        "thicknessMetres"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "description": "Loose cloth that hangs away from the body: the skirt of a kurta, a saree, a lungi (a tube), a dupatta or pallu (slabs). Each hangs from one bone. All measures are taken on the model as it stands in the file, feet at 0."
+              }
+            },
+            "required": [
+              "paint",
+              "cloths"
+            ],
+            "additionalProperties": false
+          },
+          "description": "How the bare model is dressed, one entry for each id in options → outfits."
+        },
+        "clips": {
+          "type": "object",
+          "properties": {
+            "standing": {
+              "type": "string",
+              "minLength": 1
+            },
+            "walking": {
+              "type": "string",
+              "minLength": 1
+            },
+            "jogging": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sprinting": {
+              "type": "string",
+              "minLength": 1
+            },
+            "swimming": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Swimming forward."
+            },
+            "floating": {
+              "type": "string",
+              "minLength": 1,
+              "description": "In deep water without moving."
+            },
+            "sitting": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Driving pose of a car or auto."
+            },
+            "astride": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Driving pose of a motorbike, scooter or cycle."
+            },
+            "pushing": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Pushing a thela."
+            },
+            "resting": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Sitting still on a stool."
+            }
+          },
+          "required": [
+            "standing",
+            "walking",
+            "jogging",
+            "sprinting",
+            "swimming",
+            "floating",
+            "sitting",
+            "astride",
+            "pushing",
+            "resting"
+          ],
+          "additionalProperties": false,
+          "description": "Which animation in the model file plays for each thing the player does: the name the file gives it."
+        }
+      },
+      "required": [
+        "useForPlayer",
+        "file",
+        "facesDegrees",
+        "hipBone",
+        "blendSeconds",
+        "headBone",
+        "limbThickness",
+        "outfits",
+        "clips"
+      ],
+      "additionalProperties": false,
+      "description": "A ready-made 3D model with a skeleton and animations, tried for the player in place of the box figure."
     },
     "movement": {
       "type": "object",
@@ -723,6 +1080,7 @@
     "nameLengthMax",
     "creatorViewShiftShare",
     "figure",
+    "model",
     "movement",
     "camera",
     "spawn",

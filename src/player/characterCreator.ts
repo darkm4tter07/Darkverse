@@ -82,6 +82,10 @@ export function openCharacterCreator(startingLooks: CharacterLooks, isNewCharact
     choiceRow(text.shirtColourLabel, options.shirtColours, () => looks.shirtColour, asSwatch, (value) => (looks.shirtColour = value)),
     choiceRow(text.trouserColourLabel, options.trouserColours, () => looks.trouserColour, asSwatch, (value) => (looks.trouserColour = value)),
   ];
+  // Only the 3D model can wear outfits; with the box figure the row would change nothing.
+  if (character.model.useForPlayer) {
+    rows.splice(1, 0, choiceRow(text.outfitLabel, idsOf(options.outfits), () => looks.outfit ?? character.defaults.outfit, asWord(options.outfits), (value) => (looks.outfit = value)));
+  }
 
   const randomiseButton = make('button', 'btn btn-quiet', text.randomiseButton);
   randomiseButton.addEventListener('click', () => {
@@ -92,6 +96,7 @@ export function openCharacterCreator(startingLooks: CharacterLooks, isNewCharact
     looks.hairColour = pickAtRandom(options.hairColours);
     looks.shirtColour = pickAtRandom(options.shirtColours);
     looks.trouserColour = pickAtRandom(options.trouserColours);
+    looks.outfit = pickAtRandom(idsOf(options.outfits));
     for (const redraw of redrawRows) redraw();
     callbacks.onChange({ ...looks });
   });

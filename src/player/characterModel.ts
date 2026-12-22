@@ -16,7 +16,7 @@ function box(width: number, height: number, depth: number, colourName: string): 
 }
 
 // Each merged part carries its colours on its corners, so one material draws every figure.
-const figureMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+export const figureMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
 
 /**
  * Joins the shapes directly inside `parent` into one shape. Every separate shape costs the
@@ -44,6 +44,46 @@ function joinPartsOf(parent: THREE.Group): void {
   parent.add(joined);
 }
 
+/**
+ * The eyes and the hair (or cap) for a head of this size, placed around the middle of the head and
+ * facing north (-z) like the figure. Shared by the box figure and the 3D model figure.
+ */
+export function buildFaceAndHair(looks: CharacterLooks, headRadius: number): THREE.Mesh[] {
+  const hairStyle = character.options.hairStyles.find((option) => option.id === looks.hairStyle) ?? character.options.hairStyles[0];
+  const parts: THREE.Mesh[] = [];
+
+  // Two dark eyes on the face, so it's clear which way the figure is looking.
+  for (const side of [-1, 1]) {
+    const eye = box(0.02, 0.02, 0.01, figure.eyeColour);
+    eye.position.set(side * headRadius * 0.35, headRadius * 0.15, -headRadius * 0.95);
+    parts.push(eye);
+  }
+
+  const hairMaterial = new THREE.MeshLambertMaterial({ color: new THREE.Color(colourHex(looks.hairColour)) });
+  if (hairStyle.shape === 'short' || hairStyle.shape === 'long') {
+    // A flattened cap of hair over the top and back of the head.
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(headRadius * 1.08, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMaterial);
+    hair.position.set(0, headRadius * 0.05, headRadius * 0.06);
+    // Tipped back, so the hairline sits on the forehead and the back of the head is covered.
+    hair.rotation.x = 0.45;
+    hair.castShadow = true;
+    parts.push(hair);
+    if (hairStyle.shape === 'long') {
+      const backHair = new THREE.Mesh(new THREE.BoxGeometry(headRadius * 1.8, headRadius * 2.4, headRadius * 0.5), hairMaterial);
+      backHair.position.set(0, -headRadius * 0.7, headRadius * 0.75);
+      backHair.castShadow = true;
+      parts.push(backHair);
+    }
+  } else if (hairStyle.shape === 'cap') {
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(headRadius * 1.02, headRadius * 1.08, headRadius * 0.7, 12), hairMaterial);
+    crown.position.y = headRadius * 0.55;
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(headRadius * 1.6, headRadius * 0.12, headRadius * 1.2), hairMaterial);
+    brim.position.set(0, headRadius * 0.25, -headRadius * 1.1);
+    parts.push(crown, brim);
+  }
+  return parts;
+}
+
 export type DrivingPose = 'sitting' | 'astride' | 'pushing';
 /** Every pose in character.json → figure.poses: the driving ones, and resting (sitting still on a stool). */
 export type FigurePose = DrivingPose | 'resting';
@@ -68,7 +108,6 @@ export interface CharacterFigure {
 
 export function buildCharacterFigure(looks: CharacterLooks): CharacterFigure {
   const bodyType = character.options.bodyTypes.find((option) => option.id === looks.bodyType) ?? character.options.bodyTypes[0];
-  const hairStyle = character.options.hairStyles.find((option) => option.id === looks.hairStyle) ?? character.options.hairStyles[0];
   const height = bodyType.heightMetres;
   const width = bodyType.widthScale;
 
@@ -119,34 +158,10 @@ export function buildCharacterFigure(looks: CharacterLooks): CharacterFigure {
   head.position.y = hipHeight + torsoLength + 0.06 + headRadius;
   body.add(neck, head);
 
-  // Two dark eyes on the face, so it's clear which way the figure is looking.
-  for (const side of [-1, 1]) {
-    const eye = box(0.02, 0.02, 0.01, figure.eyeColour);
-    eye.position.set(side * headRadius * 0.35, head.position.y + headRadius * 0.15, -headRadius * 0.95);
-    body.add(eye);
-  }
-
-  const hairMaterial = new THREE.MeshLambertMaterial({ color: new THREE.Color(colourHex(looks.hairColour)) });
-  if (hairStyle.shape === 'short' || hairStyle.shape === 'long') {
-    // A flattened cap of hair over the top and back of the head.
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(headRadius * 1.08, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMaterial);
-    hair.position.set(0, head.position.y + headRadius * 0.05, headRadius * 0.06);
-    // Tipped back, so the hairline sits on the forehead and the back of the head is covered.
-    hair.rotation.x = 0.45;
-    hair.castShadow = true;
-    body.add(hair);
-    if (hairStyle.shape === 'long') {
-      const backHair = new THREE.Mesh(new THREE.BoxGeometry(headRadius * 1.8, headRadius * 2.4, headRadius * 0.5), hairMaterial);
-      backHair.position.set(0, head.position.y - headRadius * 0.7, headRadius * 0.75);
-      backHair.castShadow = true;
-      body.add(backHair);
-    }
-  } else if (hairStyle.shape === 'cap') {
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(headRadius * 1.02, headRadius * 1.08, headRadius * 0.7, 12), hairMaterial);
-    crown.position.y = head.position.y + headRadius * 0.55;
-    const brim = new THREE.Mesh(new THREE.BoxGeometry(headRadius * 1.6, headRadius * 0.12, headRadius * 1.2), hairMaterial);
-    brim.position.set(0, head.position.y + headRadius * 0.25, -headRadius * 1.1);
-    body.add(crown, brim);
+  // Eyes and hair are made around the middle of the head; here they are lifted to where this figure's head is.
+  for (const part of buildFaceAndHair(looks, headRadius)) {
+    part.position.y += head.position.y;
+    body.add(part);
   }
 
   // A leg, an arm, and everything on the trunk each become one shape: 5 per person.

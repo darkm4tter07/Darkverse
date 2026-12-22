@@ -13,7 +13,8 @@
     "map:survey": "tsx tools/survey-area.ts",
     "map:build": "tsx tools/build-map.ts && tsx tools/validate-map.ts",
     "map:check": "tsx tools/validate-map.ts",
-    "schemas": "tsx tools/generate-json-schemas.ts"
+    "schemas": "tsx tools/generate-json-schemas.ts",
+    "model:trim": "tsx tools/trim-character-model.ts"
   },
   "dependencies": {
     "three": "^0.187.0",

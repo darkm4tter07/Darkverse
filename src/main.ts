@@ -18,6 +18,7 @@ import { Traffic } from './npcs/traffic';
 import { buildCharacterFigure, type CharacterFigure } from './player/characterModel';
 import { openCharacterCreator } from './player/characterCreator';
 import { loadCharacterLooks, saveCharacterLooks, type CharacterLooks } from './player/characterLooks';
+import { buildModelFigure, loadCharacterModel } from './player/modelFigure';
 import { circleAround, CollisionWorld } from './player/collision';
 import { DrivableVehicle } from './player/drivableVehicle';
 import { paceShareOnSlope } from './player/slopePace';
@@ -179,6 +180,8 @@ const player = {
 };
 let looks: CharacterLooks | null = loadCharacterLooks();
 let figure: CharacterFigure | null = null;
+// The ready-made 3D model for the player, when character.json → model asks for it and the file could be read.
+const playerModel = character.model.useForPlayer ? await loadCharacterModel() : null;
 
 /** Draws the player with these looks; null takes the figure away (no character yet). */
 function showFigure(newLooks: CharacterLooks | null): void {
@@ -188,7 +191,7 @@ function showFigure(newLooks: CharacterLooks | null): void {
     figure = null;
   }
   if (!newLooks) return;
-  figure = buildCharacterFigure(newLooks);
+  figure = playerModel ? buildModelFigure(playerModel, newLooks) : buildCharacterFigure(newLooks);
   scene.add(figure.group);
   // A new figure starts standing; put it back in the driver's pose if the player is in a vehicle.
   if (currentVehicle) figure.setPose(currentVehicle.profile.pose);

@@ -15,6 +15,8 @@ export const characterLooksSchema = z.strictObject({
   hairColour: z.enum(options.hairColours as [string, ...string[]]),
   shirtColour: z.enum(options.shirtColours as [string, ...string[]]),
   trouserColour: z.enum(options.trouserColours as [string, ...string[]]),
+  // Only the player's 3D model wears outfits; street people and characters saved before outfits existed have none.
+  outfit: z.enum(ids(options.outfits)).optional(),
 });
 export type CharacterLooks = z.infer<typeof characterLooksSchema>;
 
