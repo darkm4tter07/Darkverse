@@ -86,13 +86,57 @@
       ],
       "additionalProperties": false,
       "description": "The part of the map being made accurate first. Surveys and the 2D layout start here."
+    },
+    "referencePicture": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "tileUrl": {
+          "type": "string",
+          "description": "Where the picture comes from, one square tile at a time. {level}, {row} and {column} are filled in by the layout view."
+        },
+        "credit": {
+          "type": "string",
+          "description": "Who the picture belongs to. Shown in the corner of the layout view while the picture is on."
+        },
+        "tilePixels": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Width and height of one tile of the picture, in pixels."
+        },
+        "deepestLevel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 22,
+          "description": "The most detailed zoom level the picture has here. Each level is twice as detailed as the one before; asking for a deeper one gives blank tiles."
+        },
+        "roadEdgePixels": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How thick each edge line of a road is drawn over the picture, in screen pixels."
+        }
+      },
+      "required": [
+        "tileUrl",
+        "credit",
+        "tilePixels",
+        "deepestLevel",
+        "roadEdgePixels"
+      ],
+      "additionalProperties": false,
+      "description": "A satellite picture the 2D layout view can show under the map, to check roads against the real ground. Look-only: never copied into the map."
     }
   },
   "required": [
     "centre",
     "box",
     "chunkSizeMetres",
-    "focusArea"
+    "focusArea",
+    "referencePicture"
   ],
   "additionalProperties": false
 }

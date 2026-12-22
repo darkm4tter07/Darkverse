@@ -85,6 +85,19 @@ function obstaclesOf(chunk: ChunkData, takenVehicleIds: ReadonlySet<string>): Ob
   for (let index = 0; index < dividers.length; index += 5) {
     obstacles.push(obstacleFrom(rectangle({ x: dividers[index], z: dividers[index + 1] }, dividers[index + 2], dividers[index + 3], dividers[index + 4])));
   }
+  // Fences and walls, and the solid foot of each single roadside thing.
+  for (const pieces of Object.values(chunk.fences)) {
+    for (let index = 0; index < pieces.length; index += 4) {
+      obstacles.push(obstacleFrom(rectangle({ x: pieces[index], z: pieces[index + 1] }, pieces[index + 2], pieces[index + 3], streetStyles.fences.solidThicknessMetres)));
+    }
+  }
+  for (const thing of chunk.roadsideThings) {
+    const look = streetStyles.roadsideThings.kinds[thing.kind];
+    if (look) obstacles.push(obstacleFrom(rectangle(thing, thing.headingDegrees, look.solidAlongMetres, look.solidAcrossMetres)));
+  }
+  // People who stay put (shopkeepers on their stools, vendors) are solid too.
+  const personWidth = streetStyles.stillPeople.solidWidthMetres;
+  for (const person of chunk.stillPeople) obstacles.push(obstacleFrom(rectangle(person, person.headingDegrees, personWidth, personWidth)));
   return obstacles;
 }
 

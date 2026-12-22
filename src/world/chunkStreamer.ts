@@ -6,6 +6,8 @@ import { chunkSchema, type Building, type ChunkData, type MapManifest } from '..
 import { buildBuildingsGroup, doorBulbSpots } from './buildingMeshes';
 import { buildRoadsMesh, buildTreesGroup, buildWaterTanksMesh } from './meshBuilders';
 import { buildRoadDetailsGroup } from './roadDetails';
+import { buildFencesGroup, buildRoadsideThingsMesh } from './roadside';
+import { buildStillPeopleGroup } from '../npcs/stillPeople';
 import { buildDoorBulbLightMesh, buildParkedVehiclesGroup, buildPolesMesh, buildShedsMesh, buildStreetLampsGroup, buildWiresLines } from './streetFurniture';
 import type { RaisedGround } from './raisedGround';
 import { chunkGridPosition, chunkKeyAt } from './projection';
@@ -135,6 +137,12 @@ export class ChunkStreamer {
       if (wires) group.add(wires);
       const sheds = buildShedsMesh(chunk.sheds, groundHeightAt);
       if (sheds) group.add(sheds);
+      const fences = buildFencesGroup(chunk.fences, groundHeightAt);
+      if (fences) group.add(fences);
+      const roadsideThings = buildRoadsideThingsMesh(chunk.roadsideThings, groundHeightAt);
+      if (roadsideThings) group.add(roadsideThings);
+      const stillPeople = buildStillPeopleGroup(chunk.stillPeople, groundHeightAt);
+      if (stillPeople) group.add(stillPeople);
       this.addParkedVehicles(key, group, chunk);
 
       this.scene.add(group);

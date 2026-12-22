@@ -94,6 +94,274 @@
         "Satellite reference screenshot, 22 Dec 2026, look-only: grey-white rubble and garbage cover the open ground from the road down to the pond, along the nala. The outline is drawn by eye from it",
         "Three small traced outlines (18 to 26 m²) stood here as houses; nothing in the screenshot looks like one"
       ]
+    },
+    {
+      "name": "Nala road: strip of trees between the houses and the road, north end",
+      "outline": [
+        { "lat": 28.49108, "lon": 77.315193 },
+        { "lat": 28.49108, "lon": 77.315317 },
+        { "lat": 28.490659, "lon": 77.315345 },
+        { "lat": 28.490659, "lon": 77.315204 }
+      ],
+      "noGeneratedHouses": true,
+      "noTrees": false,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "The picture shows a band of tree tops about 12 m wide between the last houses and the road; the builder had been free to put houses there"
+      ]
+    },
+    {
+      "name": "Nala road: wooded ground north of the high-mast lane",
+      "outline": [
+        { "lat": 28.490636, "lon": 77.314919 },
+        { "lat": 28.490636, "lon": 77.315351 },
+        { "lat": 28.490219, "lon": 77.315399 },
+        { "lat": 28.489826, "lon": 77.315438 },
+        { "lat": 28.489826, "lon": 77.315075 },
+        { "lat": 28.49, "lon": 77.315075 },
+        { "lat": 28.490267, "lon": 77.314956 },
+        { "lat": 28.490478, "lon": 77.314912 }
+      ],
+      "noGeneratedHouses": true,
+      "noTrees": false,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "Dense tree cover with one sandy clearing; a curved wall on its west side. The builder had generated a column of houses along its road edge, where the picture shows trees and parked vehicles"
+      ]
+    },
+    {
+      "name": "Nala road: fenced ground with the sandy strip, between the high-mast lane and the flagpole lane",
+      "outline": [
+        { "lat": 28.48978, "lon": 77.315107 },
+        { "lat": 28.48978, "lon": 77.315384 },
+        { "lat": 28.489418, "lon": 77.315422 },
+        { "lat": 28.488873, "lon": 77.315446 },
+        { "lat": 28.48886, "lon": 77.314988 },
+        { "lat": 28.489036, "lon": 77.314908 },
+        { "lat": 28.489208, "lon": 77.314988 },
+        { "lat": 28.489418, "lon": 77.3151 }
+      ],
+      "noGeneratedHouses": true,
+      "noTrees": false,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "Grass with a bare sandy strip down the middle, a white picket fence on the road side and a walkway curving along its west side"
+      ]
+    },
+    {
+      "name": "Nala road: taxi stand on the verge beside the fenced ground",
+      "outline": [
+        { "lat": 28.489772, "lon": 77.315384 },
+        { "lat": 28.489772, "lon": 77.31545 },
+        { "lat": 28.489418, "lon": 77.315485 },
+        { "lat": 28.488873, "lon": 77.315539 },
+        { "lat": 28.488873, "lon": 77.31545 },
+        { "lat": 28.489418, "lon": 77.315422 }
+      ],
+      "noGeneratedHouses": true,
+      "noTrees": false,
+      "parkingGround": {
+        "rowsHeadingDegrees": 175,
+        "rowGapMetres": 7,
+        "withoutSheds": true,
+        "filledShare": 0.6,
+        "types": [
+          { "value": "car", "weight": 8 },
+          { "value": "auto-rickshaw", "weight": 1 },
+          { "value": "e-rickshaw", "weight": 1 }
+        ]
+      },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "About ten white cars stand nose-in to the picket fence along the first 35 m in the picture, and a row of taxis in Street View; trucks further south. 175 degrees is the road's own direction here, so the single row lies along it"
+      ]
+    },
+    {
+      "name": "Nala road: green field with the shrine, between the flagpole lane and the hoarding lane",
+      "outline": [
+        { "lat": 28.488787, "lon": 77.314967 },
+        { "lat": 28.488797, "lon": 77.315533 },
+        { "lat": 28.488271, "lon": 77.315589 },
+        { "lat": 28.487718, "lon": 77.315647 },
+        { "lat": 28.48755, "lon": 77.315654 },
+        { "lat": 28.487527, "lon": 77.315183 },
+        { "lat": 28.487718, "lon": 77.315118 },
+        { "lat": 28.48808, "lon": 77.314988 },
+        { "lat": 28.488424, "lon": 77.314956 }
+      ],
+      "noGeneratedHouses": true,
+      "noTrees": false,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "A big grass field with sandy patches, a thick row of trees along the road, and a small walled plot with a white-roofed building and a red-roofed shrine-like corner"
+      ]
+    },
+    {
+      "name": "Nala road: fenced plot with the tent, and the tree-lined open ground down to the white shed",
+      "outline": [
+        { "lat": 28.486294, "lon": 77.315431 },
+        { "lat": 28.486299, "lon": 77.31577 },
+        { "lat": 28.486018, "lon": 77.315831 },
+        { "lat": 28.485731, "lon": 77.315852 },
+        { "lat": 28.485253, "lon": 77.315896 },
+        { "lat": 28.48489, "lon": 77.315939 },
+        { "lat": 28.48468, "lon": 77.315928 },
+        { "lat": 28.484603, "lon": 77.31595 },
+        { "lat": 28.484508, "lon": 77.315571 },
+        { "lat": 28.484947, "lon": 77.31555 },
+        { "lat": 28.485693, "lon": 77.315593 },
+        { "lat": 28.486018, "lon": 77.315571 },
+        { "lat": 28.486189, "lon": 77.315528 }
+      ],
+      "noGeneratedHouses": true,
+      "noTrees": false,
+      "dropRealBuildingsSmallerThanSquareMetres": 20,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "From the lane to the entry road corner the picture shows a green plot with a pink-and-yellow tent roof, then bare sandy ground behind a row of big trees, a rubble heap and one long shed. Street View shows concrete fence posts, benches under the trees and no houses. The builder had generated houses along this stretch",
+        "One traced outline of 10 m² stood here as a three-storey house, where the picture shows the long shed; the 20 m² limit drops it"
+      ]
+    },
+    {
+      "name": "Nala road: rubble and garbage heap north of the white shed",
+      "outline": [
+        { "lat": 28.484986, "lon": 77.315755 },
+        { "lat": 28.484986, "lon": 77.315885 },
+        { "lat": 28.484871, "lon": 77.315896 },
+        { "lat": 28.484871, "lon": 77.315766 }
+      ],
+      "noGeneratedHouses": true,
+      "noTrees": false,
+      "dumpYard": true,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "A pale heap of rubble and garbage about 12 m across, just north of the shed"
+      ]
+    },
+    {
+      "name": "Landmark: Gali 56: front yard of the school",
+      "outline": [
+        { "lat": 28.489806, "lon": 77.312939 },
+        { "lat": 28.489806, "lon": 77.313236 },
+        { "lat": 28.489719, "lon": 77.313236 },
+        { "lat": 28.489719, "lon": 77.312939 }
+      ],
+      "noGeneratedHouses": true,
+      "noTrees": false,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Between the lane and the school building the picture shows a strip of trees, and Street View a painted wall with a gate and a palm behind it. The builder had put a row of houses there"
+      ]
+    },
+    {
+      "name": "Landmark: Gali 56: parking lot west of the temple garden",
+      "outline": [
+        { "lat": 28.490137, "lon": 77.31226 },
+        { "lat": 28.490137, "lon": 77.312412 },
+        { "lat": 28.489895, "lon": 77.312412 },
+        { "lat": 28.489895, "lon": 77.31226 }
+      ],
+      "noGeneratedHouses": true,
+      "noTrees": true,
+      "parkingGround": {
+        "rowsHeadingDegrees": 0,
+        "rowGapMetres": 7,
+        "withoutSheds": true,
+        "filledShare": 0.5,
+        "types": [
+          { "value": "car", "weight": 8 },
+          { "value": "auto-rickshaw", "weight": 1 }
+        ]
+      },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "About a dozen cars stand on bare ground here in the picture, loosely. OSM draws this as part of the park"
+      ]
+    },
+    {
+      "name": "Landmark: Gali 56: parking lot east of the temple garden",
+      "outline": [
+        { "lat": 28.490137, "lon": 77.312818 },
+        { "lat": 28.490137, "lon": 77.312976 },
+        { "lat": 28.489946, "lon": 77.312976 },
+        { "lat": 28.489946, "lon": 77.312818 }
+      ],
+      "noGeneratedHouses": true,
+      "noTrees": true,
+      "parkingGround": {
+        "rowsHeadingDegrees": 0,
+        "rowGapMetres": 7,
+        "withoutSheds": true,
+        "filledShare": 0.85,
+        "types": [
+          { "value": "car", "weight": 8 },
+          { "value": "auto-rickshaw", "weight": 1 }
+        ]
+      },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Three tight columns of parked cars on bare ground in the picture, about 25 in all. OSM draws this as part of the park"
+      ]
+    },
+    {
+      "name": "Landmark: Municipal school by the highway: school grounds",
+      "outline": [
+        { "lat": 28.486338, "lon": 77.310997 },
+        { "lat": 28.486398, "lon": 77.311076 },
+        { "lat": 28.486406, "lon": 77.31117 },
+        { "lat": 28.485879, "lon": 77.311645 },
+        { "lat": 28.485822, "lon": 77.311631 },
+        { "lat": 28.485752, "lon": 77.311595 },
+        { "lat": 28.485675, "lon": 77.311551 },
+        { "lat": 28.485739, "lon": 77.311472 },
+        { "lat": 28.485847, "lon": 77.311357 },
+        { "lat": 28.485968, "lon": 77.311227 },
+        { "lat": 28.486115, "lon": 77.311098 },
+        { "lat": 28.486249, "lon": 77.31098 }
+      ],
+      "noGeneratedHouses": true,
+      "noTrees": false,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2026 from the highway at 28.48602, 77.31102 and 28.48575, 77.31150, both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "One building about 80 m long with a sandy yard and a band of trees between it and the highway. The builder had put houses on the yard and among the trees"
+      ]
+    },
+    {
+      "name": "Landmark: Municipal school by the highway: verge between the highway and the school wall",
+      "outline": [
+        { "lat": 28.48616, "lon": 77.310903 },
+        { "lat": 28.486249, "lon": 77.31098 },
+        { "lat": 28.486115, "lon": 77.311098 },
+        { "lat": 28.485968, "lon": 77.311227 },
+        { "lat": 28.485847, "lon": 77.311357 },
+        { "lat": 28.485739, "lon": 77.311472 },
+        { "lat": 28.485675, "lon": 77.311551 },
+        { "lat": 28.485634, "lon": 77.311504 },
+        { "lat": 28.485809, "lon": 77.311307 },
+        { "lat": 28.485981, "lon": 77.311112 }
+      ],
+      "noGeneratedHouses": true,
+      "noTrees": true,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2026 from the highway at 28.48602, 77.31102 and 28.48575, 77.31150, both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "A bare dirt verge about 8 m wide where cars and rickshaws stand; the builder had put houses on its north end"
+      ]
+    },
+    {
+      "name": "Landmark: Municipal school by the highway: garbage heap on the verge",
+      "outline": [
+        { "lat": 28.48606, "lon": 77.311109 },
+        { "lat": 28.486007, "lon": 77.31117 },
+        { "lat": 28.485986, "lon": 77.311144 },
+        { "lat": 28.486037, "lon": 77.311086 }
+      ],
+      "noGeneratedHouses": true,
+      "noTrees": true,
+      "dumpYard": true,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2026 from the highway at 28.48602, 77.31102 and 28.48575, 77.31150, both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Street View: a spread of garbage on the verge at the kerb, a cow eating from it"
+      ]
     }
   ]
 }

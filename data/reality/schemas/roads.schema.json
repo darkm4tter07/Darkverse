@@ -224,6 +224,23 @@
             "minimum": 0,
             "maximum": 1
           },
+          "parkedVehicleGapMetres": {
+            "description": "How far apart vehicles stand parked along this road, in place of the usual gap for its kind (generation-rules.json → parkedVehicles). A big gap = a nearly clear road.",
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "additionalProperties": false
+          },
           "clearBuildingsStandingOnRoad": {
             "description": "Drop real (OSM or satellite-traced) buildings standing on this road; how much counts is in generation-rules.json → clearedRoads.",
             "type": "boolean"

@@ -14,8 +14,8 @@ export const roadPieceSchema = z.strictObject({
   kind: roadKind,
   widthMetres: positiveMetres,
   widthSource: z
-    .enum(['reality', 'osm', 'measured', 'rule'])
-    .meta({ description: 'reality = hand correction, osm = width tag set by an OSM mapper, measured = from satellite outlines, rule = guessed from the OSM road type.' }),
+    .enum(['reality', 'osm', 'observed', 'measured', 'rule'])
+    .meta({ description: 'reality = hand correction, osm = width tag set by an OSM mapper, observed = marked by a person on the satellite picture, measured = from satellite outlines, rule = guessed from the OSM road type.' }),
   points: flatPoints.refine((numbers) => numbers.length >= 4, { message: 'A road piece needs at least 2 points' }),
 });
 
@@ -87,6 +87,15 @@ export const chunkSchema = z.strictObject({
   parkedVehicles: z.array(parkedVehicleSchema),
   sheds: flatGroupsOf(6, 'Parking sheds: a tin roof on posts. Flat [middleX, middleZ, headingDegrees (the way its long side runs), lengthMetres, depthMetres, heightMetres, ...] list.'),
   roadDetails: roadDetailsSchema,
+  fences: z
+    .record(z.string(), flatGroupsOf(4, 'Straight pieces of fence. Flat [middleX, middleZ, headingDegrees, lengthMetres, ...] list.'))
+    .meta({ description: 'Fences and walls from data/reality/roadside.json, keyed by kind (street-styles.json → fences → kinds says how each looks).' }),
+  roadsideThings: z
+    .array(z.strictObject({ kind: z.string(), x: z.number(), z: z.number(), headingDegrees: z.number() }))
+    .meta({ description: 'Single things from data/reality/roadside.json: a flagpole, a hoarding, a transformer (street-styles.json → roadsideThings → kinds).' }),
+  stillPeople: z
+    .array(z.strictObject({ type: z.string(), x: z.number(), z: z.number(), headingDegrees: z.number(), pose: z.enum(['standing', 'sitting']) }))
+    .meta({ description: 'People who stay where they are: shopkeepers sitting in front of their shops (generation-rules.json → shopkeepers) and people placed by hand (data/reality/roadside.json → people). type is an id from npc-types.json; headingDegrees is the way they face.' }),
 });
 
 export const areaSchema = z.strictObject({ kind: areaKind, name: z.string().optional(), outline: flatPoints });

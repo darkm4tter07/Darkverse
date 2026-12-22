@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "strokes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string",
+            "enum": [
+              "marker",
+              "eraser"
+            ],
+            "description": "marker lays paint down; eraser rubs out whatever paint is under it."
+          },
+          "widthMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "How wide the round brush was, on the ground."
+          },
+          "line": {
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "The path of the brush: lat, lon, lat, lon… One pair is a single dab."
+          }
+        },
+        "required": [
+          "tool",
+          "widthMetres",
+          "line"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "strokes"
+  ],
+  "additionalProperties": false
+}

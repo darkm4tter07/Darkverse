@@ -15,7 +15,7 @@ import { questSchema, type Action, type Condition, type Quest } from '../src/sch
 import { centreOf, distanceToSegment, isConvex, isInsidePolygon, overlapArea, pointsFromFlat, polygonArea, segmentsCross } from '../src/world/geometry';
 import { NalaShape } from '../src/world/nalaShape';
 import { chunkKeyAt, toLatLon, toWorld, type WorldPoint } from '../src/world/projection';
-import { DATA_FILES, readJson, readReality } from './dataFiles';
+import { DATA_FILES, readJson, readReality, stretchWayId } from './dataFiles';
 
 // ---------------------------------------------------------------------------
 // Collecting problems
@@ -251,6 +251,10 @@ for (const correction of reality.buildings) {
   for (const wayId of correction.where.facingRoadWayIds ?? []) {
     if (!osmRoadIds.has(wayId)) report('error', 'reality references', `buildings.json "${correction.name}" points at OSM way ${wayId}, which isn't a road in the OSM data`);
   }
+}
+// The later stretches of a road the builder cut where its width changes have ids of their own.
+for (const measured of reality.measuredRoadWidths) {
+  (measured.stretches ?? []).forEach((_stretch, stretchNumber) => osmRoadIds.add(stretchWayId(measured.osmWayId, stretchNumber)));
 }
 for (const measured of reality.measuredRoadWidths) {
   if (!osmRoadIds.has(measured.osmWayId)) report('warning', 'reality references', `measured-road-widths.json has OSM way ${measured.osmWayId}, which no longer exists; re-run npm run map:survey`);

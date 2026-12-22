@@ -14,7 +14,7 @@ or where things are, you edit data, not code.
     npm run map:download-landcover   → data/sources/landcover/worldcover.json built-up / trees / water per 10 m square
 
  2. SURVEY + BUILD   (on your laptop, a few seconds)
-    npm run map:survey   → data/reality/measured-road-widths.json + area-survey.json
+    npm run map:survey   → data/reality/measured-road-widths.json + measured-road-positions.json + area-survey.json
     npm run map:build    → public/chunks/   (then checks it: same as npm run map:check)
 
  3. GAME   (in the browser)
@@ -77,6 +77,24 @@ the same map.
 | The nala: which canal it is, its banks and depth, how broken its wall is, how much garbage lies about | `data/config/generation-rules.json` → `nala` | `npm run map:build` |
 | How the nala looks: water, wall and garbage colours and shapes | `data/config/street-styles.json` → `nala` | Refresh |
 | Wading and swimming; vehicles sinking in the nala | `data/config/character.json` → `movement.water` and `figure.swimming`; `data/config/driving.json` → `water` | Refresh |
+| A road's real surface, painted by a person over the satellite picture: in `/layout.html` press P, then M for the marker or E for the eraser, `[` and `]` for the brush size (shown in metres, true to scale), Z to take back a stroke, V to hide or show the paint. The builder moves each painted road onto the middle of its paint and takes its width from it. What was found when the whole settlement was painted (22 Dec 2026) is in `docs/GALI-SURVEY.md` | `data/reality/painted-roads.json` (saved by the layout view) | `npm run map:build` |
+| How the builder reads the paint, and the brush sizes | `data/config/generation-rules.json` → `paintedRoads` | `npm run map:build` |
+| Fences and walls, rows of trees, and single things (flagpole, high-mast light, hoarding, shed, tent) beside a road, placed by hand | `data/reality/roadside.json` | `npm run map:build` |
+| How each kind of fence and each roadside thing looks (things are built from plain coloured boxes) | `data/config/street-styles.json` → `fences`, `roadsideThings` | reload |
+| A taxi stand or parking verge: one row, no sheds, its own vehicle mix | `data/reality/zones.json` → `parkingGround` (`rowGapMetres`, `withoutSheds`, `filledShare`, `types`) | `npm run map:build` |
+| How many vehicles stand parked along one particular road | `data/reality/roads.json` → that road → `parkedVehicleGapMetres` | `npm run map:build` |
+| How much of the real map is in the game | `data/config/map-area.json` → `box` | `npm run map:download`, `npm run map:download-buildings`, `npm run map:download-landcover`, `npm run map:survey`, then `npm run map:build` |
+| How many shops have a shopkeeper sitting out front, and who sits there | `data/config/generation-rules.json` → `shopkeepers` | `npm run map:build` |
+| One person who stays put (a vendor by a thela, someone sitting at a stall) | `data/reality/roadside.json` → `people` | `npm run map:build` |
+| The stool under someone sitting, and how solid such a person is | `data/config/street-styles.json` → `stillPeople`; the sitting pose is `data/config/character.json` → `figure.poses.resting` | reload |
+| A loaded vegetable or fruit thela, a spread on the ground | look: `data/config/street-styles.json` → `roadsideThings.kinds`; place: `data/reality/roadside.json` → `things` | `npm run map:build` |
+| How tall a building may be for the ground it stands on, and the mix of 1 to 5 floors | `data/config/generation-rules.json` → `buildings.mostFloorsByFootprint` and `buildings.floors` | `npm run map:build` |
+| Real building outlines that cover each other (leave the smaller out, pull a poking corner back) | `data/config/generation-rules.json` → `realBuildingOverlaps` | `npm run map:build` |
+| A road's real width, marked by a person on the satellite picture: in `/layout.html` press P, click the road's two edges, press S (Z takes the last one back). Several marks along one road give it stretches of different width | `data/reality/observed-road-widths.json` (saved by the layout view) | `npm run map:build` |
+| How near a mark must be to a road to count for it | `data/config/generation-rules.json` → `observedRoadWidths` | `npm run map:build` |
+| Which measured gali widths are too wide to believe (missed roofs make galis look wide) | `data/config/generation-rules.json` → `roadWidthMeasurement` → `widestGaliBelievedMetres` | `npm run map:survey`, then `npm run map:build` |
+| The satellite picture the 2D layout view can show under the map (press P there). Look-only: for checking and measuring against, never saved into the map | `data/config/map-area.json` → `referencePicture` | Reload `/layout.html` |
+| How galis are measured from the traced houses: how often to look across, how sure to be of a width, when a gali is cut into stretches, how far a road may be moved to the middle of its gap | `data/config/generation-rules.json` → `roadWidthMeasurement` | `npm run map:survey`, then `npm run map:build` |
 | A road that is wider than, or lies to one side of, the line OSM drew | `data/reality/roads.json` → `roads` (`widthMetres`, `shiftLeftMetres`) | `npm run map:build` |
 | Treating one OSM road as two (only part of it is wide or raised) | `data/reality/roads.json` → `splits` | `npm run map:build` |
 | A road that climbs above street level, with the ground sloping away from it | `data/reality/roads.json` → `raised`; bank sizes in `generation-rules.json` → `raisedRoads`; how the slope is drawn in `street-styles.json` → `raisedGround` | `npm run map:build` |
@@ -89,7 +107,8 @@ the same map.
 ## Who wins when two sources disagree
 
 **Road width:** your correction in `reality/roads.json` → an OSM mapper's `width`
-tag → the satellite measurement (`measured-road-widths.json`) → the guess for the
+tag → a width marked on the satellite picture (`observed-road-widths.json`) → the
+satellite measurement (`measured-road-widths.json`) → the guess for the
 road type (`generation-rules.json`). The layout view colours each road by which one
 it used.
 

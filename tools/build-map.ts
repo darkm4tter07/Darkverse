@@ -14,7 +14,7 @@
 // © ESA WorldCover project 2021 / Copernicus Sentinel data (CC BY 4.0).
 
 import { existsSync } from 'node:fs';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { buildingStyles, generationRules, mapArea, streetStyles, vehicleModelsOfKind } from '../src/config/worldConfig';
 import type { AreaKind, RoadKind } from '../src/schema/common';
 import type { Area, Building, ChunkData, MapManifest, Nala, ParkedVehicle, RaisedRoad, RoadPiece, WalkingNetwork, WaterLine } from '../src/schema/mapOutputSchemas';
@@ -22,8 +22,10 @@ import { NalaShape } from '../src/world/nalaShape';
 import { easeInOut, RaisedGround } from '../src/world/raisedGround';
 import { chunkKeyAt, toLatLon, toWorld, type WorldPoint } from '../src/world/projection';
 import { SeededRandom } from '../src/world/seededRandom';
-import { DATA_FILES, readJson, readReality } from './dataFiles';
-import { centreOf, distanceToSegment, flatten, isInsidePolygon, overlapArea, pointsFromFlat, polygonArea, roundToDecimetre } from '../src/world/geometry';
+import { DATA_FILES, readJson, readReality, roadsSetByHand, stretchWayId } from './dataFiles';
+import { paintAlongRoad, paintMiddleAt, PaintSheet } from './paintedRoads';
+import { acrossOf, moveThatSuitsAll, type MoveAsked } from './roadMoves';
+import { centreOf, distanceToSegment, flatten, isInsidePolygon, nearestPointOnSegment, overlapArea, pointsFromFlat, polygonArea, roundToDecimetre } from '../src/world/geometry';
 
 const rules = generationRules;
 const reality = await readReality();
@@ -57,6 +59,57 @@ for (const element of osm.elements) {
   if (element.type === 'way') ways.push(element);
 }
 
+// Moves from npm run map:survey: OSM's line for a gali, shifted onto the middle of the gap between its houses.
+// Done before anything else looks at a road, so every later step sees the road where it really runs.
+for (const moved of reality.measuredRoadPositions) {
+  const position = nodePositions.get(moved.osmNodeId);
+  if (position) nodePositions.set(moved.osmNodeId, { x: position.x + moved.eastMetres, z: position.z + moved.southMetres });
+}
+
+const setByHand = roadsSetByHand(reality);
+const isRoad = (way: OsmWay) => Boolean(way.tags?.highway && rules.roadTypes[way.tags.highway] && way.tags.area !== 'yes');
+const nodesOnMap = (way: OsmWay) => way.nodes.filter((nodeId) => nodePositions.has(nodeId));
+
+// Paint from the 2D layout view (data/reality/painted-roads.json): where a person painted a road's surface over the
+// satellite picture, the road's points move onto the middle of that paint. Done after the survey's moves, so
+// what a person painted has the last word. Roads set in roads.json stay where their owner put them.
+const paintSheet = new PaintSheet(reality.paintedRoadStrokes);
+let pointsMovedOntoPaint = 0;
+if (paintSheet.hasPaint) {
+  const nodesHeldInPlace = new Set(ways.filter((way) => setByHand.has(way.id)).flatMap((way) => way.nodes));
+  const movesAskedByNodeId = new Map<number, MoveAsked[]>();
+  for (const way of ways) {
+    if (!isRoad(way) || setByHand.has(way.id)) continue;
+    const nodes = nodesOnMap(way);
+    const roadLine = nodes.map((nodeId) => nodePositions.get(nodeId)!);
+    const readings = paintAlongRoad(paintSheet, roadLine);
+    let alongMetres = 0;
+    nodes.forEach((nodeId, index) => {
+      if (index > 0) alongMetres += Math.hypot(roadLine[index].x - roadLine[index - 1].x, roadLine[index].z - roadLine[index - 1].z);
+      const middleLiesAcrossMetres = paintMiddleAt(readings, alongMetres);
+      if (middleLiesAcrossMetres === null || nodesHeldInPlace.has(nodeId)) return;
+      // The road's heading at this point: from the point before it to the point after it.
+      const before = roadLine[Math.max(0, index - 1)];
+      const after = roadLine[Math.min(roadLine.length - 1, index + 1)];
+      const length = Math.hypot(after.x - before.x, after.z - before.z);
+      if (length === 0) return;
+      const across = acrossOf({ x: (after.x - before.x) / length, z: (after.z - before.z) / length });
+      movesAskedByNodeId.set(nodeId, [...(movesAskedByNodeId.get(nodeId) ?? []), { across, metres: middleLiesAcrossMetres }]);
+    });
+  }
+  for (const [nodeId, movesAsked] of movesAskedByNodeId) {
+    let { eastMetres, southMetres } = moveThatSuitsAll(movesAsked);
+    const moveMetres = Math.hypot(eastMetres, southMetres);
+    if (moveMetres > rules.paintedRoads.furthestMoveMetres) {
+      eastMetres *= rules.paintedRoads.furthestMoveMetres / moveMetres;
+      southMetres *= rules.paintedRoads.furthestMoveMetres / moveMetres;
+    }
+    const position = nodePositions.get(nodeId)!;
+    nodePositions.set(nodeId, { x: position.x + eastMetres, z: position.z + southMetres });
+    pointsMovedOntoPaint++;
+  }
+}
+
 // Cuts from data/reality/roads.json → splits: an OSM way that is really two different roads becomes two ways here.
 for (const split of reality.roadSplits) {
   const way = ways.find((candidate) => candidate.id === split.osmWayId);
@@ -75,6 +128,121 @@ for (const split of reality.roadSplits) {
   // Both parts keep the point they are cut at, so the two roads still join there.
   ways.push({ ...way, id: split.partAfterGetsWayId, nodes: way.nodes.slice(cutIndex) });
   way.nodes = way.nodes.slice(0, cutIndex + 1);
+}
+
+// Cuts from npm run map:survey: a gali whose width changes along its length becomes one way per stretch,
+// each with its own measured width. Roads set by hand keep the one width their owner gave them.
+
+// Widths a person marked on the satellite picture (data/reality/observed-road-widths.json). Each spot belongs to
+// the road passing nearest to it and tells that road's width there.
+interface SpotOnRoad {
+  alongMetres: number;
+  widthMetres: number;
+}
+const spotsByWayId = new Map<number, SpotOnRoad[]>();
+let spotsFarFromEveryRoad = 0;
+let spotsOnRoadsSetByHand = 0;
+for (const spot of reality.observedRoadWidthSpots) {
+  const spotAt = toWorld(spot.lat, spot.lon);
+  let nearest: { wayId: number; alongMetres: number; distanceMetres: number } | null = null;
+  for (const way of ways) {
+    if (!isRoad(way)) continue;
+    const nodes = nodesOnMap(way);
+    let travelled = 0;
+    for (let index = 0; index < nodes.length - 1; index++) {
+      const start = nodePositions.get(nodes[index])!;
+      const end = nodePositions.get(nodes[index + 1])!;
+      const length = Math.hypot(end.x - start.x, end.z - start.z);
+      if (length === 0) continue;
+      // How far along this piece the spot sits, held to the piece's two ends.
+      const shareAlong = Math.min(1, Math.max(0, ((spotAt.x - start.x) * (end.x - start.x) + (spotAt.z - start.z) * (end.z - start.z)) / (length * length)));
+      const distanceMetres = Math.hypot(start.x + (end.x - start.x) * shareAlong - spotAt.x, start.z + (end.z - start.z) * shareAlong - spotAt.z);
+      if (!nearest || distanceMetres < nearest.distanceMetres) nearest = { wayId: way.id, alongMetres: travelled + shareAlong * length, distanceMetres };
+      travelled += length;
+    }
+  }
+  if (!nearest || nearest.distanceMetres > rules.observedRoadWidths.spotBelongsWithinMetres) spotsFarFromEveryRoad++;
+  else if (setByHand.has(nearest.wayId)) spotsOnRoadsSetByHand++;
+  else spotsByWayId.set(nearest.wayId, [...(spotsByWayId.get(nearest.wayId) ?? []), { alongMetres: nearest.alongMetres, widthMetres: spot.widthMetres }]);
+}
+
+// Paint says the same kind of thing as a marked spot, many times over: the road's width at places along it.
+// Read again here, along the roads as they now lie on the paint.
+let roadsFollowingPaint = 0;
+if (paintSheet.hasPaint) {
+  for (const way of ways) {
+    if (!isRoad(way) || setByHand.has(way.id)) continue;
+    const readings = paintAlongRoad(paintSheet, nodesOnMap(way).map((nodeId) => nodePositions.get(nodeId)!));
+    if (readings.length === 0) continue;
+    roadsFollowingPaint++;
+    spotsByWayId.set(way.id, [...(spotsByWayId.get(way.id) ?? []), ...readings.map(({ alongMetres, widthMetres }) => ({ alongMetres, widthMetres }))]);
+  }
+}
+
+/** A road's width from the spots marked on it, in the same shape the survey writes: one width, or stretches where it changes. */
+function widthFromSpots(osmWayId: number, spots: SpotOnRoad[]): (typeof reality.measuredRoadWidths)[number] {
+  const averageWidth = (group: SpotOnRoad[]) => group.reduce((sum, spot) => sum + spot.widthMetres, 0) / group.length;
+  // Going along the road, neighbouring spots of about the same width are one stretch.
+  const groups: SpotOnRoad[][] = [];
+  for (const spot of [...spots].sort((first, second) => first.alongMetres - second.alongMetres)) {
+    const lastGroup = groups[groups.length - 1];
+    if (lastGroup && Math.abs(spot.widthMetres - averageWidth(lastGroup)) < rules.roadWidthMeasurement.stretches.newStretchFromDifferenceMetres) lastGroup.push(spot);
+    else groups.push([spot]);
+  }
+  const stretches = groups.map((group, index) => {
+    const groupBefore = groups[index - 1];
+    // A new stretch begins midway between the last spot of one width and the first spot of the next.
+    const fromMetres = groupBefore ? roundToDecimetre((groupBefore[groupBefore.length - 1].alongMetres + group[0].alongMetres) / 2) : 0;
+    return { fromMetres, widthMetres: roundToDecimetre(averageWidth(group)) };
+  });
+  return { osmWayId, widthMetres: stretches[0].widthMetres, samples: spots.length, ...(stretches.length >= 2 ? { stretches } : {}) };
+}
+
+// A road with marked spots uses those; any other road uses what the survey measured for it, if anything.
+const observedWayIds = new Set<number>(spotsByWayId.keys());
+const widthRecords = [
+  ...[...spotsByWayId].map(([wayId, spots]) => widthFromSpots(wayId, spots)),
+  ...reality.measuredRoadWidths.filter((measured) => !spotsByWayId.has(measured.osmWayId)),
+];
+const stretchWidthByWayId = new Map<number, number>();
+// A cut needs a point of its own on the road; these are not OSM's, so they count down from -1.
+let nextCutNodeId = -1;
+for (const measured of widthRecords) {
+  const way = ways.find((candidate) => candidate.id === measured.osmWayId);
+  if (!measured.stretches || !way || setByHand.has(way.id)) continue;
+  let nodesLeft = way.nodes.filter((nodeId) => nodePositions.has(nodeId));
+  let metresBeforeNodesLeft = 0;
+  const parts: number[][] = [];
+  for (const stretch of measured.stretches.slice(1)) {
+    // Walk along what is left of the road to the spot where this stretch begins, and cut there.
+    let travelled = metresBeforeNodesLeft;
+    for (let index = 0; index < nodesLeft.length - 1; index++) {
+      const start = nodePositions.get(nodesLeft[index])!;
+      const end = nodePositions.get(nodesLeft[index + 1])!;
+      const length = Math.hypot(end.x - start.x, end.z - start.z);
+      if (travelled + length <= stretch.fromMetres || length === 0) {
+        travelled += length;
+        continue;
+      }
+      const share = (stretch.fromMetres - travelled) / length;
+      const cutNodeId = nextCutNodeId--;
+      nodePositions.set(cutNodeId, { x: start.x + (end.x - start.x) * share, z: start.z + (end.z - start.z) * share });
+      // Both parts keep the point they are cut at, so the two stretches still join there.
+      parts.push([...nodesLeft.slice(0, index + 1), cutNodeId]);
+      nodesLeft = [cutNodeId, ...nodesLeft.slice(index + 1)];
+      metresBeforeNodesLeft = stretch.fromMetres;
+      break;
+    }
+  }
+  parts.push(nodesLeft);
+  // The survey measured along OSM's own line; if moving the points shortened the road past a cut, the cut is skipped.
+  parts.forEach((nodes, partNumber) => {
+    const stretchId = stretchWayId(way.id, partNumber);
+    stretchWidthByWayId.set(stretchId, measured.stretches![Math.min(partNumber, measured.stretches!.length - 1)].widthMetres);
+    if (observedWayIds.has(way.id)) observedWayIds.add(stretchId);
+    if (partNumber === 0) way.nodes = nodes;
+    else ways.push({ ...way, id: stretchId, nodes });
+  });
 }
 
 // Sideways shifts from data/reality/roads.json: a road whose surface lies to one side of the line OSM drew for it.
@@ -183,7 +351,8 @@ function looksBuiltUp(x: number, z: number): boolean {
 // ---------------------------------------------------------------------------
 
 const roadCorrectionByWayId = new Map(reality.roads.flatMap((correction) => correction.osmWayIds.map((wayId) => [wayId, correction] as const)));
-const measuredWidthByWayId = new Map(reality.measuredRoadWidths.map((measured) => [measured.osmWayId, measured.widthMetres]));
+// A road cut into stretches has a width for each stretch; that wins over the one width measured for the whole road.
+const measuredWidthByWayId = new Map([...widthRecords.map((measured) => [measured.osmWayId, measured.widthMetres] as const), ...stretchWidthByWayId]);
 
 /** OSM's width tag in metres. Mappers write "6", "6 m", "6.5m" or, in India, often feet: "20'" or "20 ft". */
 function osmWidthMetres(way: OsmWay): number | undefined {
@@ -205,7 +374,7 @@ function roadTypeOf(way: OsmWay): { kind: RoadKind; widthMetres: number; widthSo
   const kind = correction?.kind ?? ruleForType.kind;
   if (correction?.widthMetres !== undefined) return { kind, widthMetres: correction.widthMetres, widthSource: 'reality' };
   if (osmWidth !== undefined) return { kind, widthMetres: osmWidth, widthSource: 'osm' };
-  if (measuredWidth !== undefined) return { kind, widthMetres: measuredWidth, widthSource: 'measured' };
+  if (measuredWidth !== undefined) return { kind, widthMetres: measuredWidth, widthSource: observedWayIds.has(way.id) ? 'observed' : 'measured' };
   return { kind, widthMetres: ruleForType.widthMetres, widthSource: 'rule' };
 }
 
@@ -360,6 +529,17 @@ for (const area of areas) {
 for (const waterLine of waterLines) {
   taken.takeAlongLine(waterLine.linePoints, waterLine.widthMetres / 2 + rules.canalBankClearanceMetres);
 }
+// Fences and single things from data/reality/roadside.json take their ground before anything is generated,
+// so no house, tree or parked vehicle ends up standing in a fence.
+const roadsideRules = rules.roadside;
+const fenceLines = reality.roadside.fences.map((fence) => ({ ...fence, points: fence.line.map(({ lat, lon }) => toWorld(lat, lon)) }));
+const roadsideThingSpots = reality.roadside.things.map((thing) => {
+  const look = streetStyles.roadsideThings.kinds[thing.kind];
+  if (!look) throw new Error(`roadside.json → things "${thing.name}": kind "${thing.kind}" has no look in street-styles.json → roadsideThings → kinds`);
+  return { ...thing, look, spot: toWorld(thing.at.lat, thing.at.lon) };
+});
+for (const fence of fenceLines) taken.takeAlongLine(fence.points, roadsideRules.keepClearOfFencesMetres);
+for (const thing of roadsideThingSpots) taken.takeAlongLine([thing.spot, thing.spot], Math.max(thing.look.solidAlongMetres, thing.look.solidAcrossMetres) / 2);
 
 // Real building outlines. The satellite file already contains the OSM buildings,
 // so it replaces them rather than adding to them.
@@ -405,8 +585,92 @@ function isDroppedByItsZone(building: RealBuilding): boolean {
 
 const realBuildingsOffClearedRoads = realBuildingsInBox.filter((building) => !standsOnClearedRoad(building));
 const droppedFromClearedRoads = realBuildingsInBox.length - realBuildingsOffClearedRoads.length;
-const realBuildings = realBuildingsOffClearedRoads.filter((building) => !isDroppedByItsZone(building));
-const droppedByZones = realBuildingsOffClearedRoads.length - realBuildings.length;
+const realBuildingsLeftByZones = realBuildingsOffClearedRoads.filter((building) => !isDroppedByItsZone(building));
+const droppedByZones = realBuildingsOffClearedRoads.length - realBuildingsLeftByZones.length;
+
+// The open data sometimes has the same house twice, or a small outline inside a big one. Drawn as they are,
+// the two walls flicker through each other. The bigger outline stays; a smaller one mostly inside it goes.
+const overlapRules = rules.realBuildingOverlaps;
+const buildingIdsCorrectedByHand = new Set(reality.buildings.flatMap((correction) => correction.where.buildingIds ?? []));
+const boundsOf = (outline: WorldPoint[]) => ({
+  minX: Math.min(...outline.map((corner) => corner.x)),
+  maxX: Math.max(...outline.map((corner) => corner.x)),
+  minZ: Math.min(...outline.map((corner) => corner.z)),
+  maxZ: Math.max(...outline.map((corner) => corner.z)),
+});
+/** What share of the smaller outline lies inside the bigger one, measured on a grid of test points. */
+function coveredShare(smaller: WorldPoint[], bigger: WorldPoint[]): number {
+  const bounds = boundsOf(smaller);
+  let pointsInSmaller = 0;
+  let pointsInBoth = 0;
+  for (let x = bounds.minX + overlapRules.sampleStepMetres / 2; x < bounds.maxX; x += overlapRules.sampleStepMetres) {
+    for (let z = bounds.minZ + overlapRules.sampleStepMetres / 2; z < bounds.maxZ; z += overlapRules.sampleStepMetres) {
+      if (!isInsidePolygon(x, z, smaller)) continue;
+      pointsInSmaller += 1;
+      if (isInsidePolygon(x, z, bigger)) pointsInBoth += 1;
+    }
+  }
+  return pointsInSmaller === 0 ? 0 : pointsInBoth / pointsInSmaller;
+}
+// Biggest first (hand-corrected ones before all others), so each outline is only ever tested against bigger ones that stay.
+const realBuildingsBiggestFirst = realBuildingsLeftByZones
+  .map((building) => ({ building, bounds: boundsOf(building.outline), area: polygonArea(building.outline), isCorrectedByHand: buildingIdsCorrectedByHand.has(building.id) }))
+  .sort((first, second) => Number(second.isCorrectedByHand) - Number(first.isCorrectedByHand) || second.area - first.area);
+const keptRealBuildings: typeof realBuildingsBiggestFirst = [];
+for (const candidate of realBuildingsBiggestFirst) {
+  const isMostlyInsideAnother =
+    !candidate.isCorrectedByHand &&
+    keptRealBuildings.some(
+      (kept) =>
+        kept.bounds.minX < candidate.bounds.maxX &&
+        kept.bounds.maxX > candidate.bounds.minX &&
+        kept.bounds.minZ < candidate.bounds.maxZ &&
+        kept.bounds.maxZ > candidate.bounds.minZ &&
+        coveredShare(candidate.building.outline, kept.building.outline) > overlapRules.dropSmallerWhenCoveredShare,
+    );
+  if (!isMostlyInsideAnother) keptRealBuildings.push(candidate);
+}
+const droppedAsOverlapping = realBuildingsLeftByZones.length - keptRealBuildings.length;
+
+// Neighbours traced from the satellite picture often cut a little into each other: one house's corner pokes
+// through the next house's wall. Such a corner is pulled back onto that wall. The smaller house gives way
+// first; a house corrected by hand is left as it was looked at.
+let cornersPulledBack = 0;
+function pullCornersOutOf(wallsOf: WorldPoint[], poking: WorldPoint[]): WorldPoint[] {
+  const pulledBack: WorldPoint[] = [];
+  for (const corner of poking) {
+    let placed = corner;
+    if (isInsidePolygon(corner.x, corner.z, wallsOf)) {
+      const onWalls = wallsOf.map((wallStart, wallIndex) => nearestPointOnSegment(corner.x, corner.z, wallStart, wallsOf[(wallIndex + 1) % wallsOf.length]));
+      const nearest = onWalls.reduce((best, onWall) => (Math.hypot(onWall.x - corner.x, onWall.z - corner.z) < Math.hypot(best.x - corner.x, best.z - corner.z) ? onWall : best));
+      const moveMetres = Math.hypot(nearest.x - corner.x, nearest.z - corner.z);
+      if (moveMetres > 0 && moveMetres <= overlapRules.pullCornerBackAtMostMetres) {
+        placed = { x: roundToDecimetre(nearest.x), z: roundToDecimetre(nearest.z) };
+        cornersPulledBack += 1;
+      }
+    }
+    // Two corners pulled onto the same spot would leave a wall of no length.
+    const previous = pulledBack.at(-1);
+    if (!previous || previous.x !== placed.x || previous.z !== placed.z) pulledBack.push(placed);
+  }
+  if (pulledBack.length > 1 && pulledBack[0].x === pulledBack.at(-1)!.x && pulledBack[0].z === pulledBack.at(-1)!.z) pulledBack.pop();
+  // A house that would lose its shape (fewer than three corners, or most of its ground) keeps its old outline.
+  const keepsItsShape = pulledBack.length >= 3 && polygonArea(pulledBack) >= polygonArea(poking) * overlapRules.keepAtLeastShareOfGround;
+  return keepsItsShape ? pulledBack : poking;
+}
+for (let biggerIndex = 0; biggerIndex < keptRealBuildings.length; biggerIndex++) {
+  const bigger = keptRealBuildings[biggerIndex];
+  for (let smallerIndex = biggerIndex + 1; smallerIndex < keptRealBuildings.length; smallerIndex++) {
+    const smaller = keptRealBuildings[smallerIndex];
+    // The bounds are those from before any corner moved; corners only ever move inwards, so they still hold.
+    if (bigger.bounds.minX >= smaller.bounds.maxX || bigger.bounds.maxX <= smaller.bounds.minX || bigger.bounds.minZ >= smaller.bounds.maxZ || bigger.bounds.maxZ <= smaller.bounds.minZ) continue;
+    if (!smaller.isCorrectedByHand) smaller.building = { ...smaller.building, outline: pullCornersOutOf(bigger.building.outline, smaller.building.outline) };
+    if (!bigger.isCorrectedByHand) bigger.building = { ...bigger.building, outline: pullCornersOutOf(smaller.building.outline, bigger.building.outline) };
+  }
+}
+// Put back in the order the downloads had, so the map files stay comparable from one build to the next.
+const tidiedRealBuildingById = new Map(keptRealBuildings.map((kept) => [kept.building.id, kept.building]));
+const realBuildings = realBuildingsLeftByZones.flatMap((building) => tidiedRealBuildingById.get(building.id) ?? []);
 
 /** The road surface of a way as one rectangle per segment (convex, so overlaps can be measured exactly). */
 function roadSurfaceRectangles(way: OsmWay): WorldPoint[][] {
@@ -471,7 +735,14 @@ for (const building of realBuildings) rememberOutline(building.outline);
 // Buildings: real ones first, then generated houses on the free plots
 // ---------------------------------------------------------------------------
 
-function pickLooks(random: SeededRandom) {
+/** The tallest a building standing on this much ground may be (generation-rules.json → buildings → mostFloorsByFootprint). */
+function mostFloorsOn(footprintSquareMetres: number): number {
+  const limits = rules.buildings.mostFloorsByFootprint;
+  // The list runs from small to big; the last entry that starts at or below this size is the one that holds.
+  return limits.filter((limit) => limit.fromSquareMetres <= footprintSquareMetres).at(-1)!.mostFloors;
+}
+
+function pickLooks(random: SeededRandom, outline: WorldPoint[]) {
   const { floors, wallColours, roofColours } = rules.buildings;
   const pick = <Value>(options: Array<{ value: Value; weight: number }>) =>
     random.pickWeighted(
@@ -479,7 +750,7 @@ function pickLooks(random: SeededRandom) {
       options.map((option) => option.weight),
     );
   const wall = random.pickWeighted(wallColours, wallColours.map((option) => option.weight));
-  return { floors: pick(floors), wallColour: wall.value, wallFinish: wall.finish, roofColour: pick(roofColours) };
+  return { floors: Math.min(pick(floors), mostFloorsOn(polygonArea(outline))), wallColour: wall.value, wallFinish: wall.finish, roofColour: pick(roofColours) };
 }
 
 /**
@@ -530,7 +801,7 @@ const buildings: Building[] = [];
 for (const realBuilding of realBuildings) {
   // Neither OSM nor the satellite outlines say how tall a building is, so looks are still guessed.
   const random = new SeededRandom(realBuilding.id);
-  const looks = pickLooks(random);
+  const looks = pickLooks(random, realBuilding.outline);
   buildings.push({
     id: realBuilding.id,
     source: realBuilding.source,
@@ -573,6 +844,8 @@ function fillPlotsAlongSegment(way: OsmWay, segmentIndex: number, start: WorldPo
       const rectangle = plotCorners(plotStart, frontage, depth);
       let overlap = 0;
       for (const outline of outlinesNear(rectangle)) overlap += overlapArea(outline, rectangle);
+      // Parks and water too: the grid keeps a plot out of them only to the nearest cell, which can leave a corner inside.
+      for (const area of areas) overlap += overlapArea(area.points, rectangle);
       if (overlap <= plots.maxOverlapSquareMetres) return depth;
     }
     return 0;
@@ -607,7 +880,7 @@ function fillPlotsAlongSegment(way: OsmWay, segmentIndex: number, start: WorldPo
       const corners = plotCorners(plotStart, frontage, depth);
       taken.takePolygon(corners, CellContents.GeneratedHouse);
       rememberOutline(corners);
-      const looks = pickLooks(random);
+      const looks = pickLooks(random, corners);
       const FRONT_EDGE_OF_A_PLOT = 0; // A plot's first two corners are on the road side.
       buildings.push({
         id: `generated-${way.id}-${segmentIndex}-${side}-${plotStart.toFixed(1)}`,
@@ -839,6 +1112,117 @@ const pickInt = (random: SeededRandom, range: { min: number; max: number }) => M
 /** Compass heading of a direction: 0 = facing north (-z), 90 = east (+x). */
 const compassHeading = (direction: WorldPoint) => (Math.atan2(direction.x, -direction.z) * 180) / Math.PI;
 
+// ---- The roadside: fences, rows of trees and single things placed by hand (data/reality/roadside.json) ----
+
+interface FencePiece extends WorldPoint {
+  kind: string;
+  headingDegrees: number;
+  lengthMetres: number;
+}
+const fencePieces: FencePiece[] = [];
+for (const fence of fenceLines) {
+  if (!streetStyles.fences.kinds[fence.kind]) throw new Error(`roadside.json → fences "${fence.name}": kind "${fence.kind}" has no look in street-styles.json → fences → kinds`);
+  // A road that crosses the line goes through the fence, the way a real lane has its opening.
+  const isCrossedByRoad = (spot: WorldPoint) =>
+    roadSegmentsNear(spot).some((segment) => distanceToSegment(spot.x, spot.z, segment.start, segment.end) < segment.halfWidth + roadsideRules.fenceOpenBeyondRoadEdgeMetres);
+  for (let cornerNumber = 0; cornerNumber < fence.points.length - 1; cornerNumber++) {
+    const start = fence.points[cornerNumber];
+    const end = fence.points[cornerNumber + 1];
+    const runLength = Math.hypot(end.x - start.x, end.z - start.z);
+    if (runLength === 0) continue;
+    const direction = { x: (end.x - start.x) / runLength, z: (end.z - start.z) / runLength };
+    // Each straight run is cut into equal pieces, so the fence ends exactly on its corners.
+    const pieceCount = Math.max(1, Math.round(runLength / roadsideRules.fencePieceLengthMetres));
+    const pieceLength = runLength / pieceCount;
+    for (let pieceNumber = 0; pieceNumber < pieceCount; pieceNumber++) {
+      const alongAt = (share: number): WorldPoint => ({ x: start.x + direction.x * (pieceNumber + share) * pieceLength, z: start.z + direction.z * (pieceNumber + share) * pieceLength });
+      const middle = alongAt(0.5);
+      if ([alongAt(0), middle, alongAt(1)].some((spot) => !isInsideMapBox(spot) || isCrossedByRoad(spot) || isInWater(spot))) continue;
+      fencePieces.push({
+        kind: fence.kind,
+        x: roundToCentimetre(middle.x),
+        z: roundToCentimetre(middle.z),
+        headingDegrees: roundToDecimetre(compassHeading(direction)),
+        lengthMetres: roundToCentimetre(pieceLength),
+      });
+    }
+  }
+}
+
+let treesInRows = 0;
+for (const treeRow of reality.roadside.treeRows) {
+  const random = new SeededRandom(`tree-row:${treeRow.name}`);
+  const rowLine = treeRow.line.map(({ lat, lon }) => toWorld(lat, lon));
+  walkAlong(rowLine, random.between(0, treeRow.gapMetres.min), () => random.between(treeRow.gapMetres.min, treeRow.gapMetres.max), (position) => {
+    const heightMetres = random.between(rules.trees.heightMetres.min, rules.trees.heightMetres.max);
+    // A park's ground counts as taken, and a row may well run along a park's edge: so only what is solid stops a tree here.
+    const isBlocked =
+      !isInsideMapBox(position) ||
+      isOnABuilding(position) ||
+      isInWater(position) ||
+      roadSegmentsNear(position).some((segment) => distanceToSegment(position.x, position.z, segment.start, segment.end) < segment.halfWidth + rules.trees.clearanceMetres / 2);
+    if (isBlocked || trees.some((tree) => Math.hypot(tree.x - position.x, tree.z - position.z) < rules.trees.clearanceMetres)) return;
+    trees.push({ ...position, heightMetres });
+    taken.takeAlongLine([position, position], rules.trees.clearanceMetres);
+    treesInRows++;
+  });
+}
+
+const roadsideThings = roadsideThingSpots.map((thing) => ({ kind: thing.kind, x: roundToDecimetre(thing.spot.x), z: roundToDecimetre(thing.spot.z), headingDegrees: thing.headingDegrees }));
+
+// ---- People who stay put: those placed by hand, and shopkeepers sitting out front ----
+
+const shopkeeperRules = rules.shopkeepers;
+const stillPeople: ChunkData['stillPeople'] = (reality.roadside.people ?? []).map((person) => {
+  const spot = toWorld(person.at.lat, person.at.lon);
+  return { type: person.type, x: roundToDecimetre(spot.x), z: roundToDecimetre(spot.z), headingDegrees: person.headingDegrees, pose: person.pose };
+});
+const peoplePlacedByHand = stillPeople.length;
+// Someone placed inside a wall shows up in the game as a pair of legs sticking out of it: say so here instead.
+for (const person of reality.roadside.people ?? []) {
+  const spot = toWorld(person.at.lat, person.at.lon);
+  if (isOnABuilding(spot)) console.warn(`roadside.json → people "${person.name}" stands inside a building; move them`);
+}
+for (const building of buildings) {
+  if (!building.shopFront || building.frontEdge === null) continue;
+  const random = new SeededRandom(`shopkeeper:${building.id}`);
+  if (random.next() >= shopkeeperRules.shareOfShopFronts) continue;
+  const outline = pointsFromFlat(building.footprint);
+  const frontStart = outline[building.frontEdge];
+  const frontEnd = outline[(building.frontEdge + 1) % outline.length];
+  const frontLength = Math.hypot(frontEnd.x - frontStart.x, frontEnd.z - frontStart.z);
+  if (frontLength === 0) continue;
+  const shareAlongFront = random.between(shopkeeperRules.alongFrontShare.min, shopkeeperRules.alongFrontShare.max);
+  const onFront = { x: frontStart.x + (frontEnd.x - frontStart.x) * shareAlongFront, z: frontStart.z + (frontEnd.z - frontStart.z) * shareAlongFront };
+  // Out of the shop = square to the front wall, on the side away from the middle of the building.
+  const middle = { x: outline.reduce((sum, corner) => sum + corner.x, 0) / outline.length, z: outline.reduce((sum, corner) => sum + corner.z, 0) / outline.length };
+  const squareToFront = { x: -(frontEnd.z - frontStart.z) / frontLength, z: (frontEnd.x - frontStart.x) / frontLength };
+  const pointsOut = squareToFront.x * (onFront.x - middle.x) + squareToFront.z * (onFront.z - middle.z) > 0;
+  const outOfShop = pointsOut ? squareToFront : { x: -squareToFront.x, z: -squareToFront.z };
+  const spot = { x: roundToDecimetre(onFront.x + outOfShop.x * shopkeeperRules.outFromShopFrontMetres), z: roundToDecimetre(onFront.z + outOfShop.z * shopkeeperRules.outFromShopFrontMetres) };
+  if (!isInsideMapBox(spot) || isOnABuilding(spot) || isInWater(spot)) continue;
+  // Sitting at the edge of the road is how it is done; sitting in the path of the traffic is not.
+  if (roadSegmentsNear(spot).some((segment) => distanceToSegment(spot.x, spot.z, segment.start, segment.end) < segment.halfWidth - shopkeeperRules.mayStandIntoRoadMetres)) continue;
+  if (roadsideThingSpots.some((thing) => Math.hypot(thing.spot.x - spot.x, thing.spot.z - spot.z) < Math.max(thing.look.solidAlongMetres, thing.look.solidAcrossMetres) / 2)) continue;
+  stillPeople.push({
+    type: random.pickWeighted(shopkeeperRules.types, shopkeeperRules.types.map((option) => option.weight)).value,
+    x: spot.x,
+    z: spot.z,
+    // Facing out of the shop, towards the street. 0 = north, which is -z.
+    headingDegrees: Math.round((Math.atan2(outOfShop.x, -outOfShop.z) * 180) / Math.PI),
+    pose: 'sitting',
+  });
+}
+/** A parked vehicle must not stand on someone who stays put, nor on a thing placed by hand (a loaded thela, a transformer). */
+function isTakenByPeopleOrThings(spot: WorldPoint): boolean {
+  return (
+    stillPeople.some((person) => Math.hypot(person.x - spot.x, person.z - spot.z) < shopkeeperRules.keepParkedVehiclesClearMetres) ||
+    roadsideThingSpots.some((thing) => Math.hypot(thing.spot.x - spot.x, thing.spot.z - spot.z) < Math.max(thing.look.solidAlongMetres, thing.look.solidAcrossMetres) / 2 + shopkeeperRules.keepParkedVehiclesClearMetres)
+  );
+}
+
+// ---- Electric poles and overhead wires ----
+
 interface Point3 {
   x: number;
   y: number;
@@ -954,7 +1338,8 @@ for (const way of roadWays) {
   const random = new SeededRandom(`parking:${way.id}`);
   let vehicleNumberOnRoad = 0;
 
-  walkAlong(wayPoints(way), parking.keepClearOfRoadEndsMetres, () => random.between(parkingHere.gapMetres.min, parkingHere.gapMetres.max), (point, direction, distanceAlong, totalLength) => {
+  const gapMetres = roadCorrectionByWayId.get(way.id)?.parkedVehicleGapMetres ?? parkingHere.gapMetres;
+  walkAlong(wayPoints(way), parking.keepClearOfRoadEndsMetres, () => random.between(gapMetres.min, gapMetres.max), (point, direction, distanceAlong, totalLength) => {
     if (distanceAlong > totalLength - parking.keepClearOfRoadEndsMetres) return;
     const { type, model } = pickParkedModel(random, allowedKinds);
     const side = random.next() < 0.5 ? 1 : -1;
@@ -965,6 +1350,7 @@ for (const way of roadWays) {
 
     // All of the vehicle must be parked on open road.
     if ([centre, ...parkedVehicleCorners(centre, direction, model)].some((spot) => !isInsideMapBox(spot) || isOnABuilding(spot) || isInWater(spot))) return;
+    if (isTakenByPeopleOrThings(centre)) return;
     if (poles.some((pole) => Math.hypot(pole.x - centre.x, pole.z - centre.z) < parking.keepClearOfPolesMetres + model.lengthMetres / 2)) return;
 
     const roadHeading = compassHeading(direction);
@@ -1011,7 +1397,8 @@ zoneOutlines.forEach((zone, zoneNumber) => {
   const acrosses = zone.points.map((point) => point.x * acrossRows.x + point.z * acrossRows.z);
   // Open = inside the zone with no road, building, tree or water there.
   const isOpenGround = (spot: WorldPoint) => isInsidePolygon(spot.x, spot.z, zone.points) && taken.isFree(spot.x, spot.z);
-  const { rowGapMetres, bayWidthMetres, sheds: shedRules } = groundParking;
+  const { bayWidthMetres, sheds: shedRules } = groundParking;
+  const rowGapMetres = zone.parkingGround.rowGapMetres ?? groundParking.rowGapMetres;
   let vehicleNumberInZone = 0;
 
   for (let rowAcross = Math.min(...acrosses) + rowGapMetres / 2; rowAcross < Math.max(...acrosses); rowAcross += rowGapMetres) {
@@ -1019,7 +1406,7 @@ zoneOutlines.forEach((zone, zoneNumber) => {
     for (let bayAlong = Math.min(...alongs) + bayWidthMetres / 2; bayAlong < Math.max(...alongs); bayAlong += bayWidthMetres) {
       if (baysLeftUnderShed > 0) {
         baysLeftUnderShed--;
-      } else if (random.next() < shedRules.startShare) {
+      } else if (!zone.parkingGround.withoutSheds && random.next() < shedRules.startShare) {
         const bayCount = pickInt(random, shedRules.baysLong);
         const lengthMetres = bayCount * bayWidthMetres;
         const heightMetres = roundToDecimetre(random.between(shedRules.heightMetres.min, shedRules.heightMetres.max));
@@ -1033,8 +1420,8 @@ zoneOutlines.forEach((zone, zoneNumber) => {
         }
       }
 
-      if (random.next() >= groundParking.filledShare) continue;
-      const { type, model } = pickParkedModel(random, groundParking.types);
+      if (random.next() >= (zone.parkingGround.filledShare ?? groundParking.filledShare)) continue;
+      const { type, model } = pickParkedModel(random, zone.parkingGround.types ?? groundParking.types);
       // Nose to the row, from one side or the other.
       const nosesIn = random.next() < 0.5 ? 1 : -1;
       const facing = { x: acrossRows.x * nosesIn, z: acrossRows.z * nosesIn };
@@ -1305,6 +1692,9 @@ function chunkFor(key: string): ChunkData {
       parkedVehicles: [],
       sheds: [],
       roadDetails: { speedBreakers: [], manholes: [], potholes: [], dividers: [], drains: [] },
+      fences: {},
+      roadsideThings: [],
+      stillPeople: [],
     });
   return chunks.get(key)!;
 }
@@ -1349,6 +1739,17 @@ for (const piece of drainPieces) {
   chunkFor(chunkKeyAt(piece.x, piece.z)).roadDetails.drains.push(piece.x, piece.z, piece.headingDegrees, piece.lengthMetres, piece.covered ? 1 : 0);
 }
 
+for (const piece of fencePieces) {
+  const fencesOfChunk = chunkFor(chunkKeyAt(piece.x, piece.z)).fences;
+  (fencesOfChunk[piece.kind] ??= []).push(piece.x, piece.z, piece.headingDegrees, piece.lengthMetres);
+}
+for (const person of stillPeople) {
+  chunkFor(chunkKeyAt(person.x, person.z)).stillPeople.push(person);
+}
+for (const thing of roadsideThings) {
+  chunkFor(chunkKeyAt(thing.x, thing.z)).roadsideThings.push(thing);
+}
+
 for (const tree of trees) {
   chunkFor(chunkKeyAt(tree.x, tree.z)).trees.push(roundToDecimetre(tree.x), roundToDecimetre(tree.z), roundToDecimetre(tree.heightMetres));
 }
@@ -1381,8 +1782,14 @@ for (const way of roadWays) {
   }
 }
 
-await rm(DATA_FILES.mapOutputFolder, { recursive: true, force: true });
+// The folder itself is kept and only chunk files that are no longer part of the map are removed: deleting the
+// whole folder makes a running dev server lose track of it, and it then answers for every map file with a web page.
 await mkdir(DATA_FILES.mapOutputFolder, { recursive: true });
+for (const fileName of await readdir(DATA_FILES.mapOutputFolder)) {
+  // Chunk files are named column_row.json; the folder's other files are written afresh further down.
+  const isChunkFile = /^-?\d+_-?\d+\.json$/.test(fileName);
+  if (isChunkFile && !chunks.has(fileName.replace('.json', ''))) await rm(`${DATA_FILES.mapOutputFolder}/${fileName}`);
+}
 
 for (const chunk of chunks.values()) {
   await writeFile(`${DATA_FILES.mapOutputFolder}/${chunk.key}.json`, JSON.stringify(chunk));
@@ -1467,9 +1874,13 @@ for (const way of roadWays) {
 await writeFile(`${DATA_FILES.mapOutputFolder}/walking-network.json`, JSON.stringify(walkingNetwork));
 
 const countOf = (source: Building['source']) => buildings.filter((building) => building.source === source).length;
-console.log(`Roads: ${roadWays.length} OSM ways (${reality.roads.length} corrected by hand, ${reality.measuredRoadWidths.length} measured)`);
+console.log(`Roads: ${roadWays.length} OSM ways (${reality.roads.length} corrected by hand, ${reality.measuredRoadWidths.length} measured, ${stretchWidthByWayId.size} stretches of changing width, ${reality.measuredRoadPositions.length} points moved to the middle of their gap)`);
+console.log(`Road surface painted on the satellite picture: ${reality.paintedRoadStrokes.length} strokes; ${roadsFollowingPaint} roads take their width from it, ${pointsMovedOntoPaint} road points moved onto it`);
+console.log(`Widths marked on the satellite picture: ${reality.observedRoadWidthSpots.length} spots (${spotsFarFromEveryRoad} too far from any road to use, ${spotsOnRoadsSetByHand} on roads already set in roads.json)`);
 console.log(`Buildings: ${countOf('osm')} from OSM + ${countOf('satellite')} traced from satellite + ${countOf('generated')} generated`);
-console.log(`Real buildings dropped from cleared roads: ${droppedFromClearedRoads}, and small ones dropped by zones: ${droppedByZones}`);
+console.log(`Roadside set by hand: ${fencePieces.length} pieces of fence (${fenceLines.length} fences), ${treesInRows} trees in ${reality.roadside.treeRows.length} rows, ${roadsideThings.length} single things`);
+console.log(`People who stay put: ${stillPeople.length - peoplePlacedByHand} shopkeepers sitting out front, ${peoplePlacedByHand} placed by hand`);
+console.log(`Real buildings dropped from cleared roads: ${droppedFromClearedRoads}, small ones dropped by zones: ${droppedByZones}, dropped because a bigger real outline covers them: ${droppedAsOverlapping}; corners pulled back out of a neighbour's wall: ${cornersPulledBack}`);
 console.log(`Street: ${poles.length} electric poles, ${wires.length} cables, ${parkedVehicles.length} parked vehicles`);
 console.log(`Road details: ${speedBreakers.length} speed breakers, ${manholes.length} sewer covers, ${potholes.length} potholes, ${drainPieces.length} drain pieces, ${dividerPieces.length} pieces of divider`);
 console.log(`Trees: ${trees.length}${landCover ? '' : ' (no land cover file, so no trees and houses generated everywhere)'}`);

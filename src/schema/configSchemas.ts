@@ -16,6 +16,16 @@ export const mapAreaSchema = z.strictObject({
   focusArea: z
     .strictObject({ south: z.number(), west: z.number(), north: z.number(), east: z.number(), note })
     .meta({ description: 'The part of the map being made accurate first. Surveys and the 2D layout start here.' }),
+  referencePicture: z
+    .strictObject({
+      note,
+      tileUrl: z.string().meta({ description: 'Where the picture comes from, one square tile at a time. {level}, {row} and {column} are filled in by the layout view.' }),
+      credit: z.string().meta({ description: 'Who the picture belongs to. Shown in the corner of the layout view while the picture is on.' }),
+      tilePixels: z.number().int().positive().meta({ description: 'Width and height of one tile of the picture, in pixels.' }),
+      deepestLevel: z.number().int().min(0).max(22).meta({ description: 'The most detailed zoom level the picture has here. Each level is twice as detailed as the one before; asking for a deeper one gives blank tiles.' }),
+      roadEdgePixels: z.number().positive().meta({ description: 'How thick each edge line of a road is drawn over the picture, in screen pixels.' }),
+    })
+    .meta({ description: 'A satellite picture the 2D layout view can show under the map, to check roads against the real ground. Look-only: never copied into the map.' }),
 });
 
 // ---------------------------------------------------------------------------
@@ -101,8 +111,24 @@ export const generationRulesSchema = z.strictObject({
     maxOverlapSquareMetres: metres.meta({ description: 'How much a generated house may overlap buildings already placed. Keep it tiny: this only absorbs rounding.' }),
     note,
   }),
+  realBuildingOverlaps: z.strictObject({
+    note,
+    dropSmallerWhenCoveredShare: share.meta({ description: 'Two real outlines sometimes cover the same ground (the same house traced twice, or a small outline inside a big one). When more than this share of the smaller one lies inside the bigger one, the smaller one is left out.' }),
+    sampleStepMetres: positiveMetres.meta({ description: 'The shared ground is measured by testing points this far apart. Smaller = more exact and slower.' }),
+    pullCornerBackAtMostMetres: positiveMetres.meta({ description: "A corner of one real outline that pokes into its neighbour is pulled back onto the neighbour's wall, but only when that moves it this far at most. Deeper overlaps are left alone and show up in npm run map:check." }),
+    keepAtLeastShareOfGround: share.meta({ description: 'A house keeps its old outline when pulling its corners back would leave it less than this share of its ground.' }),
+  }),
   buildings: z.strictObject({
     floors: z.array(weighted(z.number().int().positive())).min(1),
+    mostFloorsByFootprint: z
+      .array(
+        z.strictObject({
+          fromSquareMetres: z.number().min(0).meta({ description: 'This limit holds for footprints from this size up to the next entry.' }),
+          mostFloors: z.number().int().positive(),
+        }),
+      )
+      .min(1)
+      .meta({ description: 'The tallest a building may be for the ground it stands on, smallest size first (the first entry must start at 0). Stops a room-sized outline from becoming a thin tower. Floors set by hand in data/reality/buildings.json are not limited.' }),
     wallColours: z
       .array(weighted(colourName).extend({ finish: wallFinish }))
       .min(1)
@@ -157,6 +183,21 @@ export const generationRulesSchema = z.strictObject({
       depthMetres: positiveMetres.meta({ description: 'The roof’s size across the row: enough to cover a car nose to tail.' }),
       heightMetres: range,
     }),
+  }),
+  roadside: z.strictObject({
+    note,
+    fencePieceLengthMetres: positiveMetres.meta({ description: 'A fence is stored as straight pieces about this long, so it can follow sloping ground and be cut where a road crosses.' }),
+    fenceOpenBeyondRoadEdgeMetres: metres.meta({ description: 'Where a road crosses a fence line, the gap is the road’s width plus this much on each side.' }),
+    keepClearOfFencesMetres: metres.meta({ description: 'Generated houses, trees and parked vehicles keep this far from a fence line.' }),
+  }),
+  shopkeepers: z.strictObject({
+    note,
+    shareOfShopFronts: share.meta({ description: 'What share of ground-floor shops have their shopkeeper sitting out front.' }),
+    types: z.array(weighted(z.string())).min(1).meta({ description: 'Who sits there: ids from npc-types.json and how common each is.' }),
+    outFromShopFrontMetres: metres.meta({ description: 'How far in front of the shop wall the stool stands.' }),
+    alongFrontShare: range.meta({ description: 'Where along the shop front the stool stands: 0 = one corner of the front, 1 = the other.' }),
+    mayStandIntoRoadMetres: metres.meta({ description: 'The stool may stand this far onto the road surface at most; a shop whose front is further into the road gets no shopkeeper out front.' }),
+    keepParkedVehiclesClearMetres: metres.meta({ description: 'No vehicle is parked closer than this to someone who stays put (a shopkeeper, a vendor).' }),
   }),
   dumpYards: z.strictObject({
     note,
@@ -223,13 +264,47 @@ export const generationRulesSchema = z.strictObject({
   }),
   trees: z.strictObject({ perTreeCell: z.number().int().nonnegative(), heightMetres: range, clearanceMetres: metres, note }),
   takenGridCellMetres: positiveMetres.meta({ description: 'Size of the squares used to track which land is already used.' }),
+  observedRoadWidths: z.strictObject({
+    note,
+    spotBelongsWithinMetres: positiveMetres.meta({ description: 'A marked spot belongs to the nearest road if the road passes within this distance of it.' }),
+  }),
+  paintedRoads: z.strictObject({
+    note,
+    brush: z
+      .strictObject({ startMetres: positiveMetres, stepMetres: positiveMetres, smallestMetres: positiveMetres, widestMetres: positiveMetres })
+      .meta({ description: 'The marker and eraser of the 2D layout view: how wide the brush starts, how much one key press changes it, and its limits. All on the ground, in metres.' }),
+    cellMetres: positiveMetres.meta({ description: 'Size of the squares the paint is laid on when the builder reads it. Smaller is finer and slower.' }),
+    lookEveryMetres: positiveMetres.meta({ description: 'How often along a road the builder looks across it for paint.' }),
+    lookSidewaysUpToMetres: positiveMetres.meta({ description: 'How far to each side of a road the builder looks for paint.' }),
+    stripBelongsWithinMetres: metres.meta({ description: 'A strip of paint counts for a road only if its near edge is this close to the road\'s line. Keeps a road from taking the paint of the next road over.' }),
+    pieceMetres: positiveMetres.meta({ description: 'Looks are taken together in pieces about this long, each giving one width and one middle.' }),
+    looksNeededPerPiece: z.number().int().positive().meta({ description: 'A piece with fewer looks that found paint than this is not used.' }),
+    furthestMoveMetres: positiveMetres.meta({ description: 'The furthest a road point is moved to reach the middle of the paint.' }),
+  }),
   roadWidthMeasurement: z.strictObject({
     note,
     sampleEveryMetres: positiveMetres,
     lookSidewaysUpToMetres: positiveMetres,
     minimumSamples: z.number().int().positive(),
     percentile: share.meta({ description: 'Which of the measured gaps to trust. Low, because gaps from missing houses only make roads look wider.' }),
+    widestGaliBelievedMetres: z
+      .strictObject({ note, metres: positiveMetres })
+      .meta({ description: 'A gali that measures wider than this is not believed: missed roofs in the traced outlines make galis look wide. It gets the guess for its road type instead, until someone confirms it by hand.' }),
     widthMetres: range,
+    stretches: z.strictObject({
+      note,
+      lengthMetres: positiveMetres.meta({ description: 'A road is measured in pieces about this long.' }),
+      newStretchFromDifferenceMetres: positiveMetres.meta({ description: 'A piece this much wider or narrower than the stretch before it begins a new stretch.' }),
+    }),
+    centring: z.strictObject({
+      note,
+      minimumSamples: z.number().int().positive(),
+      ignoreGapsWiderByMetres: metres,
+      turnNeedsLooksOverShare: share.meta({ description: 'A piece of road is turned, not just moved sideways, only if its looks are spread over at least this share of its length.' }),
+      turnJudgedOverMetres: positiveMetres,
+      furthestMoveMetres: positiveMetres,
+      smallestMoveMetres: metres,
+    }),
   }),
 });
 
@@ -408,6 +483,24 @@ export type SurfaceWear = z.infer<typeof surfaceWear>;
 export const surfaceKind = z.enum([...roadKind.options, 'ground']);
 export type SurfaceKind = z.infer<typeof surfaceKind>;
 
+/**
+ * A railing or fence drawn as one flat upright picture that repeats along its length: a post, then thin
+ * upright bars between a top and a bottom rail. Used for the highway divider and for every kind of fence.
+ */
+const railingLook = z.strictObject({
+  note,
+  heightMetres: positiveMetres.meta({ description: 'From its foot to the top rail.' }),
+  postEveryMetres: positiveMetres,
+  postWidthMetres: positiveMetres,
+  postColour: colourName,
+  railThicknessMetres: positiveMetres,
+  railColour: colourName,
+  barEveryMetres: positiveMetres.meta({ description: 'How far apart the thin upright bars stand. The same as postEveryMetres = no bars, only posts and rails.' }),
+  barWidthMetres: positiveMetres,
+  barColour: colourName,
+  fillColour: colourName.optional().meta({ description: 'Given = a solid wall of this colour behind the posts and rails. Left out = see-through between the bars.' }),
+});
+
 export const streetStylesSchema = z.strictObject({
   $schema: schemaPointer,
   note,
@@ -417,6 +510,48 @@ export const streetStylesSchema = z.strictObject({
   groundSizeTimesMap: z.number().positive(),
   surfaceHeightsMetres: z.strictObject({ park: metres, water: metres, road: metres, note }),
   roundJointSides: z.number().int().min(3),
+  fences: z.strictObject({
+    note,
+    solidThicknessMetres: positiveMetres.meta({ description: 'How thick a fence is for bumping into. It is drawn flat.' }),
+    kinds: z.record(z.string(), railingLook).meta({ description: 'Every kind of fence or wall that data/reality/roadside.json may ask for.' }),
+  }),
+  stillPeople: z.strictObject({
+    note,
+    stool: z.strictObject({
+      heightMetres: positiveMetres.meta({ description: 'Seat height. The sitting figure is set down so its hips rest on it.' }),
+      widthMetres: positiveMetres,
+      colour: colourName,
+    }),
+    solidWidthMetres: positiveMetres.meta({ description: 'How wide a square the player and vehicles cannot pass through, round each person who stays put.' }),
+  }),
+  roadsideThings: z.strictObject({
+    note,
+    kinds: z
+      .record(
+        z.string(),
+        z.strictObject({
+          note,
+          solidAlongMetres: positiveMetres.meta({ description: 'The size of the part nobody can walk or drive through, along its long side.' }),
+          solidAcrossMetres: positiveMetres,
+          parts: z
+            .array(
+              z.strictObject({
+                what: z.string().meta({ description: 'Which part this is, for whoever reads the file. Not used by the game.' }),
+                colour: colourName,
+                alongMetres: positiveMetres.meta({ description: 'Its size along the thing’s long side.' }),
+                upMetres: positiveMetres.meta({ description: 'Its height.' }),
+                acrossMetres: positiveMetres,
+                bottomMetres: metres.meta({ description: 'How high its underside is above the ground.' }),
+                offsetAlongMetres: z.number().optional().meta({ description: 'How far its middle is from the thing’s middle, along the long side. Left out = 0.' }),
+                offsetAcrossMetres: z.number().optional(),
+              }),
+            )
+            .min(1)
+            .meta({ description: 'Every thing is built from plain coloured boxes.' }),
+        }),
+      )
+      .meta({ description: 'Every kind of single thing that data/reality/roadside.json may ask for.' }),
+  }),
   sheds: z.strictObject({
     note,
     roofColours: z.array(colourName).min(1).meta({ description: 'Each shed takes one of these.' }),
@@ -505,17 +640,7 @@ export const streetStylesSchema = z.strictObject({
       kerbHeightMetres: positiveMetres,
       kerbBandLengthMetres: positiveMetres.meta({ description: 'The kerb is painted in bands about this long.' }),
       kerbColours: z.array(colourName).min(1).meta({ description: 'The bands of paint take these in turn.' }),
-      railing: z.strictObject({
-        heightMetres: positiveMetres.meta({ description: 'From the top of the kerb to the top rail.' }),
-        postEveryMetres: positiveMetres,
-        postWidthMetres: positiveMetres,
-        postColour: colourName,
-        railThicknessMetres: positiveMetres,
-        railColour: colourName,
-        barEveryMetres: positiveMetres,
-        barWidthMetres: positiveMetres,
-        barColour: colourName,
-      }),
+      railing: railingLook,
     }),
     drains: z.strictObject({
       note,
@@ -693,13 +818,13 @@ export const characterSchema = z.strictObject({
         .meta({ description: 'The swimming pose (front crawl).' }),
       poses: z
         .record(
-          z.enum(['sitting', 'astride', 'pushing']),
+          z.enum(['sitting', 'astride', 'pushing', 'resting']),
           z.strictObject({
             legRadians: z.number().nullable().meta({ description: 'How far the legs turn forward from hanging straight down; null = keep walking.' }),
             armRadians: z.number().meta({ description: 'How far the arms reach forward (to a handlebar or cart handles).' }),
           }),
         )
-        .meta({ description: 'Driving poses. A positive turn swings a hanging limb forward.' }),
+        .meta({ description: 'Driving poses, and resting: someone sitting still on a stool, like a shopkeeper out front. A positive turn swings a hanging limb forward.' }),
       note,
     })
     .meta({ description: 'The shape of the player figure, as shares of its height.' }),

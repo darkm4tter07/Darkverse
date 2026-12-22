@@ -1,0 +1,5 @@
+{
+  "$schema": "./schemas/observed-road-widths.schema.json",
+  "note": "Road widths a person marked on the satellite picture in the 2D layout view (/layout.html, press P, click the two edges of a road, press S). Each spot is the middle of the road there and how wide it is. The map builder gives each spot to the road nearest to it; several spots along one road give it stretches of different width. These win over the survey's measurement; roads.json still wins over these. The layout view saves this file, and it can be edited by hand too.",
+  "spots": []
+}

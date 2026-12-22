@@ -14,7 +14,7 @@
     "tertiary": { "kind": "local", "widthMetres": 7, "housesAlongside": true },
     "tertiary_link": { "kind": "local", "widthMetres": 6, "housesAlongside": false },
     "unclassified": { "kind": "local", "widthMetres": 5, "housesAlongside": true },
-    "residential": { "kind": "gali", "widthMetres": 4.5, "housesAlongside": true, "note": "Guess. Measured widths (data/reality/measured-road-widths.json) replace it where the satellite outlines allow" },
+    "residential": { "kind": "gali", "widthMetres": 3.5, "housesAlongside": true, "note": "Guess. Measured widths (data/reality/measured-road-widths.json) replace it where the satellite outlines allow. Was 4.5 until 22 Dec 2026: of the 99 galis whose measurement can be believed, 81 come out at 3 to 4 m, and the satellite picture shows the same narrow lanes, so 4.5 drew the unmeasured galis wider than their neighbours" },
     "living_street": { "kind": "gali", "widthMetres": 3.5, "housesAlongside": true },
     "service": { "kind": "gali", "widthMetres": 3.5, "housesAlongside": true },
     "track": { "kind": "gali", "widthMetres": 3, "housesAlongside": false },
@@ -81,13 +81,29 @@
     "maxOverlapSquareMetres": 0.05
   },
 
+  "realBuildingOverlaps": {
+    "note": "Cleaning up real outlines (OSM and traced from satellite) that cover the same ground. Hand-corrected buildings (data/reality/buildings.json → buildingIds) are never left out. After changing anything here run npm run map:build",
+    "dropSmallerWhenCoveredShare": 0.3,
+    "sampleStepMetres": 0.5,
+    "pullCornerBackAtMostMetres": 1.5,
+    "keepAtLeastShareOfGround": 0.7
+  },
+
   "buildings": {
     "floors": [
-      { "value": 1, "weight": 0.5 },
-      { "value": 2, "weight": 1.5 },
+      { "value": 1, "weight": 1 },
+      { "value": 2, "weight": 2.5 },
       { "value": 3, "weight": 3.5 },
-      { "value": 4, "weight": 3.5 },
-      { "value": 5, "weight": 1 }
+      { "value": 4, "weight": 2.5 },
+      { "value": 5, "weight": 0.5 }
+    ],
+    "mostFloorsByFootprint": [
+      { "fromSquareMetres": 0, "mostFloors": 1 },
+      { "fromSquareMetres": 12, "mostFloors": 2 },
+      { "fromSquareMetres": 20, "mostFloors": 3 },
+      { "fromSquareMetres": 35, "mostFloors": 4 },
+      { "fromSquareMetres": 60, "mostFloors": 5 },
+      { "fromSquareMetres": 500, "mostFloors": 3 }
     ],
     "wallColours": [
       { "value": "bare-concrete", "weight": 4, "finish": "plaster" },
@@ -204,6 +220,28 @@
     }
   },
 
+  "roadside": {
+    "note": "For the fences, tree rows and single things placed by hand in data/reality/roadside.json. Trees in a row use the sizes in trees below. After changing anything here run npm run map:build",
+    "fencePieceLengthMetres": 4,
+    "fenceOpenBeyondRoadEdgeMetres": 0.5,
+    "keepClearOfFencesMetres": 0.6
+  },
+
+  "shopkeepers": {
+    "note": "Shopkeepers sitting on a stool in front of their open shop, facing the street, as all along the market road (Street View, Apr 2022, look-only). They stay put; how they are drawn is in street-styles.json → stillPeople. After changing anything here run npm run map:build",
+    "shareOfShopFronts": 0.3,
+    "types": [
+      { "value": "uncle", "weight": 5 },
+      { "value": "aunty", "weight": 2 },
+      { "value": "dada", "weight": 2 },
+      { "value": "dadi", "weight": 1 }
+    ],
+    "outFromShopFrontMetres": 0.7,
+    "alongFrontShare": { "min": 0.25, "max": 0.75 },
+    "mayStandIntoRoadMetres": 0.5,
+    "keepParkedVehiclesClearMetres": 1.2
+  },
+
   "dumpYards": {
     "note": "For zones marked dumpYard in data/reality/zones.json: open ground covered in kachra. Each kind must also be in street-styles.json → nala → litter → kinds, which says how it is drawn (the nala's banks use the same kinds, in smaller sizes). After changing anything here run npm run map:build",
     "kinds": {
@@ -282,12 +320,45 @@
   "trees": { "perTreeCell": 2, "heightMetres": { "min": 5, "max": 11 }, "clearanceMetres": 2, "note": "One land cover cell is about 9 m × 10 m here" },
   "takenGridCellMetres": 0.5,
 
+  "observedRoadWidths": {
+    "note": "For the widths a person marks on the satellite picture (data/reality/observed-road-widths.json). A marked spot belongs to the road whose line passes nearest to it, if that is within spotBelongsWithinMetres; a spot further than that from every road is reported by the builder and not used (it is probably on a gali that OSM does not have).",
+    "spotBelongsWithinMetres": 8
+  },
+  "paintedRoads": {
+    "note": "For the road surface a person paints over the satellite picture (data/reality/painted-roads.json). brush: the marker and eraser in the layout view start startMetres wide and change by stepMetres per key press, between smallestMetres and widestMetres. The builder lays the paint on a grid of cellMetres squares, then looks across each OSM road every lookEveryMetres, up to lookSidewaysUpToMetres to each side, for the strip of paint on or nearest to the road's line: its width is the road's width there and its middle is where the road should run. The strip counts for the road only if its near edge is within stripBelongsWithinMetres of the road's line; otherwise it is some other road's paint. A look whose paint runs past the reach (a crossing road) is left out. Looks are taken together in pieces about pieceMetres long (the middle value of at least looksNeededPerPiece looks), so one shaky bit of painting does not show. A road point is moved onto the middle of the paint, but never further than furthestMoveMetres. Roads set in roads.json are left as they are.",
+    "brush": { "startMetres": 3, "stepMetres": 0.5, "smallestMetres": 0.5, "widestMetres": 20 },
+    "cellMetres": 0.25,
+    "lookEveryMetres": 2,
+    "lookSidewaysUpToMetres": 16,
+    "stripBelongsWithinMetres": 4,
+    "pieceMetres": 10,
+    "looksNeededPerPiece": 3,
+    "furthestMoveMetres": 8
+  },
   "roadWidthMeasurement": {
-    "note": "Used by npm run map:survey: the width of a road is the gap between building fronts on its two sides, as traced from satellite images. Tested 20 Dec 2026: a 9 m reach measures the market road at 10.3 and 12.0 m (Street View says about 11 m); 15 m made galis too wide by reaching past houses the tracing missed, 7 m couldn't see across the market road. The satellite outlines are only accurate to 1-2 m, so widths under 3 m are treated as measuring errors",
-    "sampleEveryMetres": 8,
+    "note": "Used by npm run map:survey: the width of a road is the gap between building fronts on its two sides, as traced from satellite images. Tested 20 Dec 2026: a 9 m reach measures the market road at 10.3 and 12.0 m (Street View says about 11 m); 15 m made galis too wide by reaching past houses the tracing missed, 7 m couldn't see across the market road. The satellite outlines are only accurate to 1-2 m, so widths under 3 m are treated as measuring errors. 22 Dec 2026: now looks across each road every 2 m instead of every 8, so more galis have enough looks to be measured. percentile went from 0.3 to 0.1 the same day: at 0.3 a road was wider than the gap at 3 looks in 10, which left 603 real buildings standing partly on a road; at 0.1 it is 459, and the market road still measures 11.3 m",
+    "sampleEveryMetres": 2,
     "lookSidewaysUpToMetres": 9,
-    "minimumSamples": 3,
-    "percentile": 0.3,
-    "widthMetres": { "min": 3, "max": 14 }
+    "minimumSamples": 6,
+    "percentile": 0.1,
+    "widestGaliBelievedMetres": {
+      "note": "Vikas, 22 Dec 2026, looking at the satellite picture under the layout view: the outlines were traced by a program that takes bare roofs and empty plots for road, because they are the same colour as a gali. So a whole row of houses can be traced too small, and the gali beside it measures 7 to 11 m where the real lane is about 3 m. A missed roof can only make a gali look wider, never narrower, so narrow results are kept and wide ones are not believed: a gali measuring wider than this gets no measured width and falls back to the guess for its road type. A gali that really is this wide must be confirmed by hand in roads.json. Bigger roads (kind local or main) are not affected.",
+      "metres": 5.5
+    },
+    "widthMetres": { "min": 3, "max": 14 },
+    "stretches": {
+      "note": "A long gali is not one width all the way. Each road is measured in pieces about lengthMetres long; where a piece differs from the stretch before it by newStretchFromDifferenceMetres or more, a new stretch with its own width begins there. One wide piece on its own between narrower ones is ignored: that is nearly always a house the satellite tracing missed, not a real bulge",
+      "lengthMetres": 30,
+      "newStretchFromDifferenceMetres": 1.5
+    },
+    "centring": {
+      "note": "OSM's line for a gali is often a metre or two off the middle of the real gap between the houses. Each straight piece of a road (from one OSM point to the next) with at least minimumSamples looks across it gets the straight line that best follows the middle of its gap: moved sideways, and turned as well when its looks cover at least turnNeedsLooksOverShare of its length (the turn is judged between looks at least turnJudgedOverMetres apart; closer pairs are noise). The two ends of the piece are moved onto that line. Looks whose gap is more than ignoreGapsWiderByMetres wider than usual on that piece are left out (a missing house on one side would pull the road towards it). No point moves further than furthestMoveMetres, and moves under smallestMoveMetres are not worth making. Points on main roads and on roads corrected by hand in data/reality/roads.json never move",
+      "minimumSamples": 4,
+      "ignoreGapsWiderByMetres": 2,
+      "turnNeedsLooksOverShare": 0.5,
+      "turnJudgedOverMetres": 10,
+      "furthestMoveMetres": 4,
+      "smallestMoveMetres": 0.3
+    }
   }
 }

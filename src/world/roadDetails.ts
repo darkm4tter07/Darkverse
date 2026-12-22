@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { colourHex, streetStyles } from '../config/worldConfig';
 import type { RoadDetails } from '../schema/mapOutputSchemas';
-import { createDividerRailingTexture } from './facadeTextures';
+import { createStreetRailingTexture } from './facadeTextures';
 import type { GroundHeight } from './raisedGround';
 import { breakerPiecesOf } from './roadBumps';
 import { unitBox } from './streetFurniture';
@@ -29,7 +29,7 @@ const humpShape = new THREE.CylinderGeometry(1, 1, 1, breakerStyle.roundSides * 
 const detailMaterial = new THREE.MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 
 // alphaTest makes the gaps between the railing's bars see-through without slow transparency sorting.
-const dividerRailingMaterial = new THREE.MeshLambertMaterial({ map: createDividerRailingTexture(), alphaTest: 0.5, side: THREE.DoubleSide });
+const dividerRailingMaterial = new THREE.MeshLambertMaterial({ map: createStreetRailingTexture(dividerStyle.railing), alphaTest: 0.5, side: THREE.DoubleSide });
 
 const colourCache = new Map<string, THREE.Color>();
 function colourOf(colourName: string): THREE.Color {
@@ -86,34 +86,35 @@ interface RoadSpot {
 }
 
 /** Reads a flat list from the chunk file `groupSize` numbers at a time. */
-function* groupsOf(numbers: number[], groupSize: number): Generator<number[]> {
+export function* groupsOf(numbers: number[], groupSize: number): Generator<number[]> {
   for (let index = 0; index < numbers.length; index += groupSize) yield numbers.slice(index, index + groupSize);
 }
 
 /**
- * The railing along a chunk's pieces of divider: one upright flat picture per piece, standing on the middle of the kerb.
+ * A railing or fence as one mesh: one upright flat picture per straight piece, repeating along the piece by its length.
+ * `pieces` are [middleX, middleZ, headingDegrees, lengthMetres]; `footHeightAt` says how high each end stands.
  * Not a PieceList, because the picture has to repeat along each piece by its own length.
  */
-function buildDividerRailingMesh(dividers: number[], groundHeightAt: GroundHeight): THREE.Mesh | null {
+export function buildUprightPictureMesh(pieces: Iterable<number[]>, footHeightAt: GroundHeight, heightMetres: number, material: THREE.Material): THREE.Mesh | null {
   const positions: number[] = [];
   const pictureSpots: number[] = [];
   const cornerOrder: number[] = [];
   let metresAlongRailing = 0;
-  for (const [x, z, headingDegrees, lengthMetres] of groupsOf(dividers, 5)) {
+  for (const [x, z, headingDegrees, lengthMetres] of pieces) {
     const headingRadians = THREE.MathUtils.degToRad(headingDegrees);
     const halfAlong = { x: (Math.sin(headingRadians) * lengthMetres) / 2, z: (-Math.cos(headingRadians) * lengthMetres) / 2 };
     const firstCorner = positions.length / 3;
     for (const end of [-1, 1]) {
       const endX = x + halfAlong.x * end;
       const endZ = z + halfAlong.z * end;
-      const kerbTop = groundHeightAt(endX, endZ) + roadHeight + dividerStyle.kerbHeightMetres;
-      positions.push(endX, kerbTop, endZ, endX, kerbTop + dividerStyle.railing.heightMetres, endZ);
+      const foot = footHeightAt(endX, endZ);
+      positions.push(endX, foot, endZ, endX, foot + heightMetres, endZ);
       const metresAlong = metresAlongRailing + (end === 1 ? lengthMetres : 0);
-      pictureSpots.push(metresAlong, 0, metresAlong, dividerStyle.railing.heightMetres);
+      pictureSpots.push(metresAlong, 0, metresAlong, heightMetres);
     }
     // Two triangles over the four corners: bottom and top at the near end, then bottom and top at the far end.
     cornerOrder.push(firstCorner, firstCorner + 2, firstCorner + 1, firstCorner + 1, firstCorner + 2, firstCorner + 3);
-    // Carried on from piece to piece so the posts keep their even spacing along the whole divider.
+    // Carried on from piece to piece so the posts keep their even spacing along the whole railing.
     metresAlongRailing += lengthMetres;
   }
   if (positions.length === 0) return null;
@@ -122,7 +123,7 @@ function buildDividerRailingMesh(dividers: number[], groundHeightAt: GroundHeigh
   shape.setAttribute('uv', new THREE.Float32BufferAttribute(pictureSpots, 2));
   shape.setIndex(cornerOrder);
   shape.computeVertexNormals();
-  return new THREE.Mesh(shape, dividerRailingMaterial);
+  return new THREE.Mesh(shape, material);
 }
 
 export function buildRoadDetailsGroup(details: RoadDetails, groundHeightAt: GroundHeight): THREE.Group | null {
@@ -182,7 +183,9 @@ export function buildRoadDetailsGroup(details: RoadDetails, groundHeightAt: Grou
   }
 
   const meshes: THREE.Mesh[] = [boxes, humps, manholeCovers, potholes].map((pieces) => pieces.toMesh()).filter((mesh) => mesh !== null);
-  const dividerRailing = buildDividerRailingMesh(details.dividers, groundHeightAt);
+  // The railing stands on the middle of the kerb.
+  const kerbTopAt: GroundHeight = (x, z) => groundHeightAt(x, z) + roadHeight + dividerStyle.kerbHeightMetres;
+  const dividerRailing = buildUprightPictureMesh(groupsOf(details.dividers, 5), kerbTopAt, dividerStyle.railing.heightMetres, dividerRailingMaterial);
   if (dividerRailing) meshes.push(dividerRailing);
   if (meshes.length === 0) return null;
   const group = new THREE.Group();

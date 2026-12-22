@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "measuredAt": {
+      "type": "string"
+    },
+    "points": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "osmNodeId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "eastMetres": {
+            "type": "number",
+            "description": "How far the point moves east; negative is west."
+          },
+          "southMetres": {
+            "type": "number",
+            "description": "How far the point moves south; negative is north."
+          }
+        },
+        "required": [
+          "osmNodeId",
+          "eastMetres",
+          "southMetres"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "measuredAt",
+    "points"
+  ],
+  "additionalProperties": false
+}

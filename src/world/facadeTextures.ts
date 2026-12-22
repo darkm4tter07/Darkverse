@@ -199,10 +199,13 @@ export function createShopfrontTexture(): THREE.CanvasTexture {
 }
 
 /** Balcony railing: vertical bars with a rail on top and bottom; the gaps are see-through. */
-/** The railing on a highway's divider: one post, then thin upright bars between a top and a bottom rail. Clear between the bars. */
-export function createDividerRailingTexture(): THREE.CanvasTexture {
-  const { railing } = streetStyles.roadDetails.dividers;
+/**
+ * A street railing or fence (the highway divider's, and every kind in street-styles.json → fences): one post, then thin
+ * upright bars between a top and a bottom rail. Clear between the bars, unless the look has a fillColour: then it is a wall.
+ */
+export function createStreetRailingTexture(railing: (typeof streetStyles.roadDetails.dividers)['railing']): THREE.CanvasTexture {
   const { canvas, fillBox } = createFacadeCanvas(railing.postEveryMetres, railing.heightMetres);
+  if (railing.fillColour) fillBox(colourHex(railing.fillColour), 0, 0, railing.postEveryMetres, railing.heightMetres);
   for (let bar = railing.barEveryMetres; bar < railing.postEveryMetres; bar += railing.barEveryMetres) {
     fillBox(colourHex(railing.barColour), bar, 0, railing.barWidthMetres, railing.heightMetres);
   }

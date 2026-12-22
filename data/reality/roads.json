@@ -72,6 +72,18 @@
         "The satellite survey measured only 9.8 m: its 9 m sideways reach can't see across an 18 m road, so it undercounts here. Shop ramps and stalls may also narrow the usable part; to model later",
         "Vikas, 20 Dec 2026: drop the satellite-traced buildings that stand on this road (52 outlines touched it, some within 1-4 m of the centre line)"
       ]
+    },
+    {
+      "name": "Road along the nala (Molarband Extension canal road)",
+      "osmWayIds": [-188607999],
+      "widthMetres": 6.5,
+      "parkedVehicleGapMetres": { "min": 35, "max": 90 },
+      "evidence": [
+        "Satellite picture (Esri World Imagery, look-only), read in nine views along its 780 m on 22 Dec 2026: the grey road surface is 6.3 m wide for most of its length and up to 7 m near the south end",
+        "Street View of Apr 2026 (look-only): two cars pass with a little room; the taxis stand on the dirt verge beside it, not on it",
+        "Parked vehicles: in the picture and in Street View the road itself is nearly clear; cars, taxis and trucks stand on the west verge. So only one every 35 to 90 m on the road, and the taxi stand is a zone of its own (zones.json)",
+        "This is the part of OSM way 188607999 after the cut at the nala corner (splits above), so it cannot take its width from the painted picture; it is set here instead"
+      ]
     }
   ],
   "raised": [

@@ -95,6 +95,241 @@
       "minimum": 3,
       "maximum": 9007199254740991
     },
+    "fences": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "solidThicknessMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How thick a fence is for bumping into. It is drawn flat."
+        },
+        "kinds": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              },
+              "heightMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "From its foot to the top rail."
+              },
+              "postEveryMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "postWidthMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "postColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "railThicknessMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "railColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "barEveryMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "How far apart the thin upright bars stand. The same as postEveryMetres = no bars, only posts and rails."
+              },
+              "barWidthMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "barColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "fillColour": {
+                "description": "Given = a solid wall of this colour behind the posts and rails. Left out = see-through between the bars.",
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "heightMetres",
+              "postEveryMetres",
+              "postWidthMetres",
+              "postColour",
+              "railThicknessMetres",
+              "railColour",
+              "barEveryMetres",
+              "barWidthMetres",
+              "barColour"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Every kind of fence or wall that data/reality/roadside.json may ask for."
+        }
+      },
+      "required": [
+        "solidThicknessMetres",
+        "kinds"
+      ],
+      "additionalProperties": false
+    },
+    "stillPeople": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "stool": {
+          "type": "object",
+          "properties": {
+            "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Seat height. The sitting figure is set down so its hips rest on it."
+            },
+            "widthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "colour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            }
+          },
+          "required": [
+            "heightMetres",
+            "widthMetres",
+            "colour"
+          ],
+          "additionalProperties": false
+        },
+        "solidWidthMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How wide a square the player and vehicles cannot pass through, round each person who stays put."
+        }
+      },
+      "required": [
+        "stool",
+        "solidWidthMetres"
+      ],
+      "additionalProperties": false
+    },
+    "roadsideThings": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "kinds": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              },
+              "solidAlongMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "The size of the part nobody can walk or drive through, along its long side."
+              },
+              "solidAcrossMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "parts": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "what": {
+                      "type": "string",
+                      "description": "Which part this is, for whoever reads the file. Not used by the game."
+                    },
+                    "colour": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    },
+                    "alongMetres": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "description": "Its size along the thing’s long side."
+                    },
+                    "upMetres": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "description": "Its height."
+                    },
+                    "acrossMetres": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "bottomMetres": {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "How high its underside is above the ground."
+                    },
+                    "offsetAlongMetres": {
+                      "description": "How far its middle is from the thing’s middle, along the long side. Left out = 0.",
+                      "type": "number"
+                    },
+                    "offsetAcrossMetres": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "what",
+                    "colour",
+                    "alongMetres",
+                    "upMetres",
+                    "acrossMetres",
+                    "bottomMetres"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Every thing is built from plain coloured boxes."
+              }
+            },
+            "required": [
+              "solidAlongMetres",
+              "solidAcrossMetres",
+              "parts"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Every kind of single thing that data/reality/roadside.json may ask for."
+        }
+      },
+      "required": [
+        "kinds"
+      ],
+      "additionalProperties": false
+    },
     "sheds": {
       "type": "object",
       "properties": {
@@ -942,10 +1177,14 @@
             "railing": {
               "type": "object",
               "properties": {
+                "note": {
+                  "description": "Why this value is what it is. Not used by the game.",
+                  "type": "string"
+                },
                 "heightMetres": {
                   "type": "number",
                   "exclusiveMinimum": 0,
-                  "description": "From the top of the kerb to the top rail."
+                  "description": "From its foot to the top rail."
                 },
                 "postEveryMetres": {
                   "type": "number",
@@ -971,7 +1210,8 @@
                 },
                 "barEveryMetres": {
                   "type": "number",
-                  "exclusiveMinimum": 0
+                  "exclusiveMinimum": 0,
+                  "description": "How far apart the thin upright bars stand. The same as postEveryMetres = no bars, only posts and rails."
                 },
                 "barWidthMetres": {
                   "type": "number",
@@ -981,6 +1221,11 @@
                   "type": "string",
                   "minLength": 1,
                   "description": "A colour name from data/config/palettes.json."
+                },
+                "fillColour": {
+                  "description": "Given = a solid wall of this colour behind the posts and rails. Left out = see-through between the bars.",
+                  "type": "string",
+                  "minLength": 1
                 }
               },
               "required": [
@@ -1840,6 +2085,9 @@
     "groundSizeTimesMap",
     "surfaceHeightsMetres",
     "roundJointSides",
+    "fences",
+    "stillPeople",
+    "roadsideThings",
     "sheds",
     "raisedGround",
     "nala",

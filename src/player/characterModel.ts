@@ -45,6 +45,8 @@ function joinPartsOf(parent: THREE.Group): void {
 }
 
 export type DrivingPose = 'sitting' | 'astride' | 'pushing';
+/** Every pose in character.json → figure.poses: the driving ones, and resting (sitting still on a stool). */
+export type FigurePose = DrivingPose | 'resting';
 
 export interface CharacterFigure {
   group: THREE.Group;
@@ -55,7 +57,7 @@ export interface CharacterFigure {
   /** Moves the arms and legs. `stridePhase` grows as the player walks; `effort` is 0 standing, 1 walking, 2 jogging, 3 sprinting. */
   animate(stridePhase: number, effort: number): void;
   /** A driving pose from character.json → figure.poses, or null to stand and walk normally. */
-  setPose(pose: DrivingPose | null): void;
+  setPose(pose: FigurePose | null): void;
   /** Swimming: the body lies forward along the water, the arms go round and the legs kick. While swimming, the figure's own position is the middle of its body, not its feet. */
   setSwimming(isSwimming: boolean): void;
   /** Holds one arm straight out to the side, palm to the traffic: how people here ask a driver to let them cross. Null puts it down. */
@@ -150,7 +152,7 @@ export function buildCharacterFigure(looks: CharacterLooks): CharacterFigure {
   // A leg, an arm, and everything on the trunk each become one shape: 5 per person.
   for (const movingTogether of [...legs, ...arms, body]) joinPartsOf(movingTogether);
 
-  let pose: DrivingPose | null = null;
+  let pose: FigurePose | null = null;
   let isSwimming = false;
   let shownHand: 'left' | 'right' | null = null;
   return {

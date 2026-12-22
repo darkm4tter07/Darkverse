@@ -433,6 +433,44 @@
       ],
       "additionalProperties": false
     },
+    "realBuildingOverlaps": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "dropSmallerWhenCoveredShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Two real outlines sometimes cover the same ground (the same house traced twice, or a small outline inside a big one). When more than this share of the smaller one lies inside the bigger one, the smaller one is left out."
+        },
+        "sampleStepMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The shared ground is measured by testing points this far apart. Smaller = more exact and slower."
+        },
+        "pullCornerBackAtMostMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A corner of one real outline that pokes into its neighbour is pulled back onto the neighbour's wall, but only when that moves it this far at most. Deeper overlaps are left alone and show up in npm run map:check."
+        },
+        "keepAtLeastShareOfGround": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A house keeps its old outline when pulling its corners back would leave it less than this share of its ground."
+        }
+      },
+      "required": [
+        "dropSmallerWhenCoveredShare",
+        "sampleStepMetres",
+        "pullCornerBackAtMostMetres",
+        "keepAtLeastShareOfGround"
+      ],
+      "additionalProperties": false
+    },
     "buildings": {
       "type": "object",
       "properties": {
@@ -462,6 +500,31 @@
             ],
             "additionalProperties": false
           }
+        },
+        "mostFloorsByFootprint": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "fromSquareMetres": {
+                "type": "number",
+                "minimum": 0,
+                "description": "This limit holds for footprints from this size up to the next entry."
+              },
+              "mostFloors": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "fromSquareMetres",
+              "mostFloors"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The tallest a building may be for the ground it stands on, smallest size first (the first entry must start at 0). Stops a room-sized outline from becoming a thin tower. Floors set by hand in data/reality/buildings.json are not limited."
         },
         "wallColours": {
           "minItems": 1,
@@ -638,6 +701,7 @@
       },
       "required": [
         "floors",
+        "mostFloorsByFootprint",
         "wallColours",
         "roofColours",
         "waterTanks",
@@ -1064,6 +1128,118 @@
         "filledShare",
         "types",
         "sheds"
+      ],
+      "additionalProperties": false
+    },
+    "roadside": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "fencePieceLengthMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A fence is stored as straight pieces about this long, so it can follow sloping ground and be cut where a road crosses."
+        },
+        "fenceOpenBeyondRoadEdgeMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Where a road crosses a fence line, the gap is the road’s width plus this much on each side."
+        },
+        "keepClearOfFencesMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Generated houses, trees and parked vehicles keep this far from a fence line."
+        }
+      },
+      "required": [
+        "fencePieceLengthMetres",
+        "fenceOpenBeyondRoadEdgeMetres",
+        "keepClearOfFencesMetres"
+      ],
+      "additionalProperties": false
+    },
+    "shopkeepers": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "shareOfShopFronts": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "What share of ground-floor shops have their shopkeeper sitting out front."
+        },
+        "types": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string"
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "weight"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Who sits there: ids from npc-types.json and how common each is."
+        },
+        "outFromShopFrontMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How far in front of the shop wall the stool stands."
+        },
+        "alongFrontShare": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "Where along the shop front the stool stands: 0 = one corner of the front, 1 = the other."
+        },
+        "mayStandIntoRoadMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The stool may stand this far onto the road surface at most; a shop whose front is further into the road gets no shopkeeper out front."
+        },
+        "keepParkedVehiclesClearMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "No vehicle is parked closer than this to someone who stays put (a shopkeeper, a vendor)."
+        }
+      },
+      "required": [
+        "shareOfShopFronts",
+        "types",
+        "outFromShopFrontMetres",
+        "alongFrontShare",
+        "mayStandIntoRoadMetres",
+        "keepParkedVehiclesClearMetres"
       ],
       "additionalProperties": false
     },
@@ -1624,6 +1800,109 @@
       "exclusiveMinimum": 0,
       "description": "Size of the squares used to track which land is already used."
     },
+    "observedRoadWidths": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "spotBelongsWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A marked spot belongs to the nearest road if the road passes within this distance of it."
+        }
+      },
+      "required": [
+        "spotBelongsWithinMetres"
+      ],
+      "additionalProperties": false
+    },
+    "paintedRoads": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "brush": {
+          "type": "object",
+          "properties": {
+            "startMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "stepMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "smallestMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "widestMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "startMetres",
+            "stepMetres",
+            "smallestMetres",
+            "widestMetres"
+          ],
+          "additionalProperties": false,
+          "description": "The marker and eraser of the 2D layout view: how wide the brush starts, how much one key press changes it, and its limits. All on the ground, in metres."
+        },
+        "cellMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Size of the squares the paint is laid on when the builder reads it. Smaller is finer and slower."
+        },
+        "lookEveryMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How often along a road the builder looks across it for paint."
+        },
+        "lookSidewaysUpToMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How far to each side of a road the builder looks for paint."
+        },
+        "stripBelongsWithinMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A strip of paint counts for a road only if its near edge is this close to the road's line. Keeps a road from taking the paint of the next road over."
+        },
+        "pieceMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Looks are taken together in pieces about this long, each giving one width and one middle."
+        },
+        "looksNeededPerPiece": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "A piece with fewer looks that found paint than this is not used."
+        },
+        "furthestMoveMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The furthest a road point is moved to reach the middle of the paint."
+        }
+      },
+      "required": [
+        "brush",
+        "cellMetres",
+        "lookEveryMetres",
+        "lookSidewaysUpToMetres",
+        "stripBelongsWithinMetres",
+        "pieceMetres",
+        "looksNeededPerPiece",
+        "furthestMoveMetres"
+      ],
+      "additionalProperties": false
+    },
     "roadWidthMeasurement": {
       "type": "object",
       "properties": {
@@ -1650,6 +1929,24 @@
           "maximum": 1,
           "description": "Which of the measured gaps to trust. Low, because gaps from missing houses only make roads look wider."
         },
+        "widestGaliBelievedMetres": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "metres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "metres"
+          ],
+          "additionalProperties": false,
+          "description": "A gali that measures wider than this is not believed: missed roofs in the traced outlines make galis look wide. It gets the guess for its road type instead, until someone confirms it by hand."
+        },
         "widthMetres": {
           "type": "object",
           "properties": {
@@ -1665,6 +1962,75 @@
             "max"
           ],
           "additionalProperties": false
+        },
+        "stretches": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "lengthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A road is measured in pieces about this long."
+            },
+            "newStretchFromDifferenceMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A piece this much wider or narrower than the stretch before it begins a new stretch."
+            }
+          },
+          "required": [
+            "lengthMetres",
+            "newStretchFromDifferenceMetres"
+          ],
+          "additionalProperties": false
+        },
+        "centring": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "minimumSamples": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "ignoreGapsWiderByMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "turnNeedsLooksOverShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A piece of road is turned, not just moved sideways, only if its looks are spread over at least this share of its length."
+            },
+            "turnJudgedOverMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "furthestMoveMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "smallestMoveMetres": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "minimumSamples",
+            "ignoreGapsWiderByMetres",
+            "turnNeedsLooksOverShare",
+            "turnJudgedOverMetres",
+            "furthestMoveMetres",
+            "smallestMoveMetres"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -1672,7 +2038,10 @@
         "lookSidewaysUpToMetres",
         "minimumSamples",
         "percentile",
-        "widthMetres"
+        "widestGaliBelievedMetres",
+        "widthMetres",
+        "stretches",
+        "centring"
       ],
       "additionalProperties": false
     }
@@ -1687,6 +2056,7 @@
     "nala",
     "areaTags",
     "plots",
+    "realBuildingOverlaps",
     "buildings",
     "poles",
     "pedestrianRoadKinds",
@@ -1694,12 +2064,16 @@
     "roadClearance",
     "parkedVehicles",
     "parkingGrounds",
+    "roadside",
+    "shopkeepers",
     "dumpYards",
     "raisedRoads",
     "roadDetails",
     "landCover",
     "trees",
     "takenGridCellMetres",
+    "observedRoadWidths",
+    "paintedRoads",
     "roadWidthMeasurement"
   ],
   "additionalProperties": false

@@ -2,7 +2,7 @@
   "$schema": "./schemas/map-area.schema.json",
   "note": "The real place the game is set in: Molarband Extension, South East Delhi, between Faridabad Road and the Agra Canal. Changing the box needs fresh downloads and a map rebuild.",
   "centre": { "lat": 28.4872621, "lon": 77.3139597 },
-  "box": { "south": 28.482, "west": 77.309, "north": 28.491, "east": 77.319 },
+  "box": { "south": 28.482, "west": 77.302, "north": 28.4955, "east": 77.319 },
   "chunkSizeMetres": 128,
   "focusArea": {
     "note": "The area being made accurate first: the wedge between the highway and the canal, from Street Number 73 down to the MCD toll. Estimated from the 20 Dec 2026 reference screenshot, so the edges are approximate.",
@@ -10,5 +10,13 @@
     "west": 77.3102,
     "north": 28.4871,
     "east": 77.3179
+  },
+  "referencePicture": {
+    "note": "A satellite picture that the 2D layout view (/layout.html, only while developing) can show instead of our drawn map: press P there. Our roads are then drawn as their two edges only, so their width and place can be judged against the real ground. It is for looking and measuring against only. It is never saved into the map files and the game never loads it. Esri World Imagery, the same picture OpenStreetMap mappers trace from. Added 22 Dec 2026.",
+    "tileUrl": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{level}/{row}/{column}",
+    "credit": "Satellite picture © Esri and its imagery providers (World Imagery)",
+    "tilePixels": 256,
+    "deepestLevel": 19,
+    "roadEdgePixels": 2
   }
 }

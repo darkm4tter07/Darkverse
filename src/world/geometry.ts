@@ -14,12 +14,18 @@ export function isInsidePolygon(x: number, z: number, polygon: WorldPoint[]): bo
   return inside;
 }
 
-export function distanceToSegment(x: number, z: number, start: WorldPoint, end: WorldPoint): number {
+/** The point of the segment that lies closest to (x, z). */
+export function nearestPointOnSegment(x: number, z: number, start: WorldPoint, end: WorldPoint): WorldPoint {
   const segmentX = end.x - start.x;
   const segmentZ = end.z - start.z;
   const lengthSquared = segmentX * segmentX + segmentZ * segmentZ;
   const along = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((x - start.x) * segmentX + (z - start.z) * segmentZ) / lengthSquared));
-  return Math.hypot(x - (start.x + along * segmentX), z - (start.z + along * segmentZ));
+  return { x: start.x + along * segmentX, z: start.z + along * segmentZ };
+}
+
+export function distanceToSegment(x: number, z: number, start: WorldPoint, end: WorldPoint): number {
+  const nearest = nearestPointOnSegment(x, z, start, end);
+  return Math.hypot(x - nearest.x, z - nearest.z);
 }
 
 export function centreOf(points: WorldPoint[]): WorldPoint {

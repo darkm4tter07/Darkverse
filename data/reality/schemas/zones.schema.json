@@ -62,6 +62,47 @@
               "rowsHeadingDegrees": {
                 "type": "number",
                 "description": "Compass direction the rows of vehicles (and the sheds over them) run in: 0 = north, 90 = east."
+              },
+              "rowGapMetres": {
+                "description": "From the middle of one row to the middle of the next, here. The first row stands half of this in from the zone’s edge, so on a narrow verge set it to the verge’s width for one row down its middle. Left out = the usual gap (generation-rules.json → parkingGrounds → rowGapMetres).",
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "types": {
+                "description": "The kinds of vehicle that stand here (a kind from street-styles.json → vehicles), in place of the usual mix (generation-rules.json → parkingGrounds → types).",
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "weight": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "note": {
+                      "description": "Why this value is what it is. Not used by the game.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "weight"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "withoutSheds": {
+                "description": "true = vehicles only, no tin sheds (a taxi stand on a road verge). Left out = sheds as usual.",
+                "type": "boolean"
+              },
+              "filledShare": {
+                "description": "How many of the bays have a vehicle in them here. Left out = the usual share (generation-rules.json → parkingGrounds → filledShare).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
               }
             },
             "required": [

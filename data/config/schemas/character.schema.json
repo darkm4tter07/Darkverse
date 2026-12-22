@@ -264,7 +264,8 @@
             "enum": [
               "sitting",
               "astride",
-              "pushing"
+              "pushing",
+              "resting"
             ]
           },
           "additionalProperties": {
@@ -291,9 +292,10 @@
           "required": [
             "sitting",
             "astride",
-            "pushing"
+            "pushing",
+            "resting"
           ],
-          "description": "Driving poses. A positive turn swings a hanging limb forward."
+          "description": "Driving poses, and resting: someone sitting still on a stool, like a shopkeeper out front. A positive turn swings a hanging limb forward."
         },
         "note": {
           "description": "Why this value is what it is. Not used by the game.",

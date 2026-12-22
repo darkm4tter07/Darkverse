@@ -49,7 +49,8 @@
     "poses": {
       "sitting": { "legRadians": 1.45, "armRadians": 1.1 },
       "astride": { "legRadians": 0.75, "armRadians": 1.0 },
-      "pushing": { "legRadians": null, "armRadians": 1.25 }
+      "pushing": { "legRadians": null, "armRadians": 1.25 },
+      "resting": { "legRadians": 1.2, "armRadians": 0.35 }
     }
   },
 

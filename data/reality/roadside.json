@@ -1,0 +1,794 @@
+{
+  "$schema": "./schemas/roadside.schema.json",
+  "note": "What stands beside particular roads, placed by hand: fences and walls (how each kind looks is in data/config/street-styles.json → fences), rows of trees, and single things like a flagpole (street-styles.json → roadsideThings). Lines are lat/lon points; a road crossing a fence line gets its own gap. So far only the road along the nala is done. After changing anything here run npm run map:build",
+  "fences": [
+    {
+      "name": "Picket fence round the fenced ground: along the high-mast lane, the road and the flagpole lane",
+      "kind": "white-picket",
+      "line": [
+        { "lat": 28.489768, "lon": 77.315107 },
+        { "lat": 28.48977, "lon": 77.315384 },
+        { "lat": 28.489418, "lon": 77.315422 },
+        { "lat": 28.488877, "lon": 77.315446 },
+        { "lat": 28.488864, "lon": 77.314999 }
+      ],
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "Street View from the lane corner at 28.48977, 77.31550 shows waist-high white concrete pickets behind the parked taxis"
+      ]
+    },
+    {
+      "name": "Curved wall on the west side of the wooded ground",
+      "kind": "boundary-wall",
+      "line": [
+        { "lat": 28.490636, "lon": 77.314919 },
+        { "lat": 28.490478, "lon": 77.314912 },
+        { "lat": 28.490267, "lon": 77.314956 }
+      ],
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "A pale curved line in the picture between the houses and the trees; its height is a guess"
+      ]
+    },
+    {
+      "name": "Wall along the south side of the flagpole lane",
+      "kind": "boundary-wall",
+      "line": [
+        { "lat": 28.488778, "lon": 77.314988 },
+        { "lat": 28.488795, "lon": 77.315524 }
+      ],
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "Street View looking west down the lane from the road shows a wall with pillars and trees behind it on the left"
+      ]
+    },
+    {
+      "name": "Picket fence along the road side of the green field and the hoarding lane",
+      "kind": "white-picket",
+      "line": [
+        { "lat": 28.488781, "lon": 77.315527 },
+        { "lat": 28.48848, "lon": 77.315556 },
+        { "lat": 28.488179, "lon": 77.315585 },
+        { "lat": 28.487877, "lon": 77.315613 },
+        { "lat": 28.487576, "lon": 77.315642 },
+        { "lat": 28.487544, "lon": 77.315204 }
+      ],
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "Street View at 28.48754, 77.31570 looking west shows white pickets with trees inside at the lane corner; along the road it is hidden by the trees and carried through by guess"
+      ]
+    },
+    {
+      "name": "Wall round the shrine plot in the green field",
+      "kind": "boundary-wall",
+      "line": [
+        { "lat": 28.488447, "lon": 77.315295 },
+        { "lat": 28.488447, "lon": 77.315489 },
+        { "lat": 28.488305, "lon": 77.315489 },
+        { "lat": 28.488305, "lon": 77.315295 },
+        { "lat": 28.488447, "lon": 77.315295 }
+      ],
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "A small walled square in the picture with a white roof and a red-roofed corner. Not seen from the road"
+      ]
+    },
+    {
+      "name": "Low wall round the sandy ground: along the hoarding lane and the road",
+      "kind": "boundary-wall",
+      "line": [
+        { "lat": 28.487468, "lon": 77.315204 },
+        { "lat": 28.487489, "lon": 77.315604 }
+      ],
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "Street View at 28.48754, 77.31570 looking south shows a low wall with pillars round the open ground"
+      ]
+    },
+    {
+      "name": "Low wall along the road side of the sandy ground",
+      "kind": "boundary-wall",
+      "line": [
+        { "lat": 28.487389, "lon": 77.315654 },
+        { "lat": 28.487087, "lon": 77.31569 },
+        { "lat": 28.48638, "lon": 77.315762 }
+      ],
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "The same low wall with pillars, seen in Street View from 28.48754, 77.31570; it starts south of the brick cabin"
+      ]
+    },
+    {
+      "name": "Green wire mesh round the plot with the tent",
+      "kind": "green-mesh",
+      "line": [
+        { "lat": 28.486284, "lon": 77.315442 },
+        { "lat": 28.48629, "lon": 77.315766 },
+        { "lat": 28.486155, "lon": 77.315779 },
+        { "lat": 28.48602, "lon": 77.315792 },
+        { "lat": 28.485885, "lon": 77.315805 },
+        { "lat": 28.48575, "lon": 77.315818 }
+      ],
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "Street View at 28.48632, 77.31582 looking south shows green wire mesh on the right with young trees behind it"
+      ]
+    },
+    {
+      "name": "Concrete posts along the tree-lined open ground",
+      "kind": "concrete-posts",
+      "line": [
+        { "lat": 28.485703, "lon": 77.315809 },
+        { "lat": 28.485524, "lon": 77.315826 },
+        { "lat": 28.485345, "lon": 77.315843 },
+        { "lat": 28.485165, "lon": 77.31586 },
+        { "lat": 28.484986, "lon": 77.315877 }
+      ],
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "Street View at 28.48545, 77.31590 looking south and west shows a line of concrete posts under the trees, the wire mostly gone"
+      ]
+    },
+    {
+      "name": "Landmark: Gali 56: painted wall in front of the school",
+      "kind": "school-mural-wall",
+      "line": [
+        { "lat": 28.489804, "lon": 77.312999 },
+        { "lat": 28.489804, "lon": 77.313236 }
+      ],
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Street View looking south from 28.48983, 77.31300: a wall about 2 m high painted with a bright sky-and-grass picture, east of the gate"
+      ]
+    },
+    {
+      "name": "Landmark: Gali 56: high wall of the temple garden along the lane",
+      "kind": "high-garden-wall",
+      "line": [
+        { "lat": 28.489857, "lon": 77.312253 },
+        { "lat": 28.489857, "lon": 77.312605 }
+      ],
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Street View looking north from 28.48984, 77.31258: a red-brown wall taller than the camera, big trees and a temple spire with a flag just behind it. How far west it runs was not seen; drawn to the end of the trees"
+      ]
+    },
+    {
+      "name": "Landmark: Gali 56: wall beside the park gate",
+      "kind": "boundary-wall",
+      "line": [
+        { "lat": 28.489804, "lon": 77.312322 },
+        { "lat": 28.489804, "lon": 77.312498 }
+      ],
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Street View looking south-east from 28.48984, 77.31258: a plain plastered wall west of the iron gate. Its length is a guess from the picture (the bare red-earth plot behind it)"
+      ]
+    },
+    {
+      "name": "Landmark: Municipal school by the highway: stone-faced wall along the highway",
+      "kind": "stone-clad-wall",
+      "line": [
+        { "lat": 28.486249, "lon": 77.31098 },
+        { "lat": 28.486115, "lon": 77.311098 },
+        { "lat": 28.485968, "lon": 77.311227 },
+        { "lat": 28.485847, "lon": 77.311357 },
+        { "lat": 28.485739, "lon": 77.311472 },
+        { "lat": 28.485675, "lon": 77.311551 }
+      ],
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2026 from the highway at 28.48602, 77.31102 and 28.48575, 77.31150, both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Street View: a grey stone-faced wall taller than the parked cars, with the trees and the school building behind it"
+      ]
+    },
+    {
+      "name": "Landmark: Municipal school by the highway: yellow railing in front of the wall",
+      "kind": "yellow-guard-rail",
+      "line": [
+        { "lat": 28.486153, "lon": 77.311039 },
+        { "lat": 28.48598, "lon": 77.311191 }
+      ],
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2026 from the highway at 28.48602, 77.31102 and 28.48575, 77.31150, both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Street View: a yellow steel railing about 30 m long on the verge, a couple of metres in front of the wall"
+      ]
+    }
+  ],
+  "treeRows": [
+    {
+      "name": "Trees between the houses and the nala road, north end",
+      "line": [
+        { "lat": 28.49107, "lon": 77.315265 },
+        { "lat": 28.490669, "lon": 77.315301 }
+      ],
+      "gapMetres": { "min": 6, "max": 10 },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m"
+      ]
+    },
+    {
+      "name": "Wooded ground, row 1",
+      "line": [
+        { "lat": 28.490544, "lon": 77.314988 },
+        { "lat": 28.490552, "lon": 77.315338 }
+      ],
+      "gapMetres": { "min": 6, "max": 9 },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "The land cover data (10 m squares) misses most of this wood, so the trees are put back in rows across it"
+      ]
+    },
+    {
+      "name": "Wooded ground, row 2",
+      "line": [
+        { "lat": 28.490468, "lon": 77.31528 },
+        { "lat": 28.490219, "lon": 77.315366 },
+        { "lat": 28.489875, "lon": 77.315399 }
+      ],
+      "gapMetres": { "min": 6, "max": 9 },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m"
+      ]
+    },
+    {
+      "name": "Wooded ground, row 3",
+      "line": [
+        { "lat": 28.490219, "lon": 77.315021 },
+        { "lat": 28.4902, "lon": 77.315334 }
+      ],
+      "gapMetres": { "min": 6, "max": 9 },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m"
+      ]
+    },
+    {
+      "name": "Wooded ground, row 4",
+      "line": [
+        { "lat": 28.490047, "lon": 77.315107 },
+        { "lat": 28.490038, "lon": 77.315377 }
+      ],
+      "gapMetres": { "min": 6, "max": 9 },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m"
+      ]
+    },
+    {
+      "name": "Wooded ground, row 5",
+      "line": [
+        { "lat": 28.489894, "lon": 77.315118 },
+        { "lat": 28.489885, "lon": 77.315399 }
+      ],
+      "gapMetres": { "min": 6, "max": 9 },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m"
+      ]
+    },
+    {
+      "name": "Thick row of trees along the road side of the green field",
+      "line": [
+        { "lat": 28.488768, "lon": 77.315495 },
+        { "lat": 28.488474, "lon": 77.315523 },
+        { "lat": 28.48818, "lon": 77.315551 },
+        { "lat": 28.487886, "lon": 77.315579 },
+        { "lat": 28.487592, "lon": 77.315607 }
+      ],
+      "gapMetres": { "min": 5, "max": 8 },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "A continuous band of tree tops about 10 m wide in the picture, 180 m long"
+      ]
+    },
+    {
+      "name": "Trees along the north side of the hoarding lane",
+      "line": [
+        { "lat": 28.487599, "lon": 77.315215 },
+        { "lat": 28.487619, "lon": 77.315593 }
+      ],
+      "gapMetres": { "min": 6, "max": 9 },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m"
+      ]
+    },
+    {
+      "name": "Young trees behind the green mesh",
+      "line": [
+        { "lat": 28.486261, "lon": 77.315752 },
+        { "lat": 28.486137, "lon": 77.315764 },
+        { "lat": 28.486013, "lon": 77.315776 },
+        { "lat": 28.48589, "lon": 77.315788 },
+        { "lat": 28.485766, "lon": 77.3158 }
+      ],
+      "gapMetres": { "min": 6, "max": 9 },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m"
+      ]
+    },
+    {
+      "name": "Big shade trees along the open ground",
+      "line": [
+        { "lat": 28.485689, "lon": 77.31583 },
+        { "lat": 28.485516, "lon": 77.315846 },
+        { "lat": 28.485342, "lon": 77.315863 },
+        { "lat": 28.485169, "lon": 77.315879 },
+        { "lat": 28.484995, "lon": 77.315896 }
+      ],
+      "gapMetres": { "min": 7, "max": 11 },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "Street View at 28.48545, 77.31590: a row of large trees with benches under them"
+      ]
+    },
+    {
+      "name": "Landmark: Gali 56: temple garden, north row",
+      "line": [
+        { "lat": 28.490067, "lon": 77.312419 },
+        { "lat": 28.490055, "lon": 77.312793 }
+      ],
+      "gapMetres": { "min": 6, "max": 9 },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Unbroken tree cover over the garden in the picture"
+      ]
+    },
+    {
+      "name": "Landmark: Gali 56: temple garden, middle row",
+      "line": [
+        { "lat": 28.489991, "lon": 77.312412 },
+        { "lat": 28.489978, "lon": 77.312786 }
+      ],
+      "gapMetres": { "min": 6, "max": 9 },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Unbroken tree cover over the garden in the picture"
+      ]
+    },
+    {
+      "name": "Landmark: Gali 56: temple garden, behind the wall",
+      "line": [
+        { "lat": 28.489902, "lon": 77.312412 },
+        { "lat": 28.489902, "lon": 77.31252 }
+      ],
+      "gapMetres": { "min": 6, "max": 9 },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Big trunks lean over the wall in Street View"
+      ]
+    },
+    {
+      "name": "Landmark: Gali 56: park, west side",
+      "line": [
+        { "lat": 28.489634, "lon": 77.312602 },
+        { "lat": 28.489392, "lon": 77.31262 }
+      ],
+      "gapMetres": { "min": 7, "max": 10 },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "A clump of big trees where the market road ends at the park"
+      ]
+    },
+    {
+      "name": "Landmark: Gali 56: park, along the school wing",
+      "line": [
+        { "lat": 28.489755, "lon": 77.312887 },
+        { "lat": 28.489392, "lon": 77.312898 }
+      ],
+      "gapMetres": { "min": 7, "max": 10 },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "A line of tree tops along the east side of the park"
+      ]
+    },
+    {
+      "name": "Landmark: Gali 56: park, across the grass",
+      "line": [
+        { "lat": 28.489717, "lon": 77.3127 },
+        { "lat": 28.489691, "lon": 77.312851 }
+      ],
+      "gapMetres": { "min": 9, "max": 13 },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "A few single trees on the grass"
+      ]
+    },
+    {
+      "name": "Landmark: Gali 56: school front yard",
+      "line": [
+        { "lat": 28.489761, "lon": 77.313019 },
+        { "lat": 28.489761, "lon": 77.313218 }
+      ],
+      "gapMetres": { "min": 8, "max": 12 },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Trees and one tall palm behind the painted wall; our trees are all the same broad-leaved kind, so the palm is not shown as a palm"
+      ]
+    },
+    {
+      "name": "Landmark: Municipal school by the highway: trees behind the wall",
+      "line": [
+        { "lat": 28.486255, "lon": 77.311026 },
+        { "lat": 28.486096, "lon": 77.31117 },
+        { "lat": 28.485937, "lon": 77.311343 },
+        { "lat": 28.485784, "lon": 77.311489 }
+      ],
+      "gapMetres": { "min": 5, "max": 8 },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2026 from the highway at 28.48602, 77.31102 and 28.48575, 77.31150, both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "An unbroken band of big trees behind the wall, in the picture and in Street View"
+      ]
+    }
+  ],
+  "things": [
+    {
+      "name": "Flagpole at the corner of the flagpole lane",
+      "kind": "flagpole",
+      "at": { "lat": 28.488787, "lon": 77.315334 },
+      "headingDegrees": 90,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "Street View from 28.48884, 77.31558 looking west: a flagpole far taller than the houses, on the left of the lane about 20 m in. Its height (18 m) is judged by eye"
+      ]
+    },
+    {
+      "name": "High-mast light beside the high-mast lane",
+      "kind": "high-mast-light",
+      "at": { "lat": 28.489762, "lon": 77.315198 },
+      "headingDegrees": 0,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "Street View from 28.48977, 77.31550 looking west: a tall mast with a ring of floodlights, behind the picket fence about 25 m from the road"
+      ]
+    },
+    {
+      "name": "Hoarding at the corner of the hoarding lane",
+      "kind": "hoarding",
+      "at": { "lat": 28.487584, "lon": 77.315621 },
+      "headingDegrees": 0,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "Street View at 28.48754, 77.31570 looking west: a banner board on a pole inside the picket fence, facing the road. What is printed on it is not copied"
+      ]
+    },
+    {
+      "name": "Brick cabin beside the road south of the hoarding lane",
+      "kind": "brick-cabin",
+      "at": { "lat": 28.487431, "lon": 77.315641 },
+      "headingDegrees": 0,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "Street View at 28.48754, 77.31570 looking south: a small red-brown cabin on the right, in front of the low wall"
+      ]
+    },
+    {
+      "name": "Long white shed near the south end of the nala road",
+      "kind": "long-white-shed",
+      "at": { "lat": 28.484804, "lon": 77.315852 },
+      "headingDegrees": 5,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "A blue-grey roof about 12 m by 15 m in the picture; Street View from 28.48469, 77.31597 looking north shows a white single-storey room with a tin roof, a green box-bodied vehicle or generator in front of it and a utility pole. Neither OSM nor the traced outlines have it"
+      ]
+    },
+    {
+      "name": "Tent in the green-mesh plot",
+      "kind": "shamiana-tent",
+      "at": { "lat": 28.486093, "lon": 77.315697 },
+      "headingDegrees": 5,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "A roof about 12 m by 21 m in two colours, pink and yellow, in the picture. Not seen from the road; a tent is a guess from its colours, and it may not stand there every day"
+      ]
+    },
+    {
+      "name": "Shrine-like building in the walled plot of the green field",
+      "kind": "small-shrine",
+      "at": { "lat": 28.488366, "lon": 77.315431 },
+      "headingDegrees": 0,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "A white roof about 6 m by 11 m with a red-roofed corner on its east side, inside a small walled square. Not seen from the road"
+      ]
+    },
+    {
+      "name": "Hoarding at the corner of the green-mesh plot",
+      "kind": "hoarding",
+      "at": { "lat": 28.486273, "lon": 77.315762 },
+      "headingDegrees": 0,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view and Street View of Apr 2026, both look-only, 22 Dec 2026; drawn by eye, good to about 2 m",
+        "Street View at 28.48632, 77.31582 looking south: a pole with a banner at the corner of the mesh fence. The real one is a single pole with a three-cornered board; the two-legged board stands in for it"
+      ]
+    },
+    {
+      "name": "Landmark: Gali 56: gate of the school",
+      "kind": "school-gate",
+      "at": { "lat": 28.489804, "lon": 77.312968 },
+      "headingDegrees": 90,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Street View: a dark maroon gate between tiled pillars, with a long board above it, just west of the painted wall. The board carries the school's name (Babu Khemchand Advocate Memorial Public School, read off the board itself); ours is blank"
+      ]
+    },
+    {
+      "name": "Landmark: Gali 56: temple in the garden",
+      "kind": "small-temple",
+      "at": { "lat": 28.489911, "lon": 77.312567 },
+      "headingDegrees": 90,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Street View: a small spire with a red flag on a mast, a few metres behind the high wall. Its real size and colours were only half seen over the wall"
+      ]
+    },
+    {
+      "name": "Landmark: Gali 56: iron gate of the park",
+      "kind": "iron-gate",
+      "at": { "lat": 28.489804, "lon": 77.312525 },
+      "headingDegrees": 90,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Street View looking south-east from 28.48984, 77.31258: a black mesh double gate between the plastered wall and a row of shuttered shops"
+      ]
+    },
+    {
+      "name": "Landmark: Market road: transformer at the gali corner",
+      "kind": "pole-transformer",
+      "at": { "lat": 28.48803, "lon": 77.31234 },
+      "headingDegrees": 0,
+      "evidence": [
+        "Street View of Apr 2022 from 28.48796, 77.31247 looking west (look-only, 22 Dec 2026): a transformer carried on poles at the north corner of the gali mouth, above the shop boards",
+        "It stands at the edge of our road, which is drawn wider here than the real one (18.3 m, set by hand), so it is about 3 m west of where the real one stands"
+      ]
+    },
+    {
+      "name": "Landmark: Municipal school by the highway: north half of the school building",
+      "kind": "long-school-block",
+      "at": { "lat": 28.486262, "lon": 77.311246 },
+      "headingDegrees": 141,
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2026 from the highway at 28.48602, 77.31102 and 28.48575, 77.31150, both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "The open map data has an outline for the south half of this building only. The north half, about 39 m by 9.5 m in the picture, stands here as one thing"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: sabzi-thela 1",
+      "kind": "sabzi-thela",
+      "at": { "lat": 28.4876, "lon": 77.312364 },
+      "headingDegrees": 0,
+      "evidence": [
+        "Street View of Apr 2022 on the market road at 28.48796, 77.31247 and 28.48824, 77.31247 (look-only, 22 Dec 2026): shops with boards and shutters on both sides, a man sitting at the road edge selling bananas off a sheet on the ground",
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: fruit-thela 2",
+      "kind": "fruit-thela",
+      "at": { "lat": 28.48776, "lon": 77.312364 },
+      "headingDegrees": 0,
+      "evidence": [
+        "Street View of Apr 2022 on the market road at 28.48796, 77.31247 and 28.48824, 77.31247 (look-only, 22 Dec 2026): shops with boards and shutters on both sides, a man sitting at the road edge selling bananas off a sheet on the ground",
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: sabzi-thela 3",
+      "kind": "sabzi-thela",
+      "at": { "lat": 28.48791, "lon": 77.312364 },
+      "headingDegrees": 0,
+      "evidence": [
+        "Street View of Apr 2022 on the market road at 28.48796, 77.31247 and 28.48824, 77.31247 (look-only, 22 Dec 2026): shops with boards and shutters on both sides, a man sitting at the road edge selling bananas off a sheet on the ground",
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: sabzi-thela 4",
+      "kind": "sabzi-thela",
+      "at": { "lat": 28.48814, "lon": 77.312364 },
+      "headingDegrees": 0,
+      "evidence": [
+        "Street View of Apr 2022 on the market road at 28.48796, 77.31247 and 28.48824, 77.31247 (look-only, 22 Dec 2026): shops with boards and shutters on both sides, a man sitting at the road edge selling bananas off a sheet on the ground",
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: fruit-thela 5",
+      "kind": "fruit-thela",
+      "at": { "lat": 28.4884, "lon": 77.312364 },
+      "headingDegrees": 0,
+      "evidence": [
+        "Street View of Apr 2022 on the market road at 28.48796, 77.31247 and 28.48824, 77.31247 (look-only, 22 Dec 2026): shops with boards and shutters on both sides, a man sitting at the road edge selling bananas off a sheet on the ground",
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: sabzi-thela 6",
+      "kind": "sabzi-thela",
+      "at": { "lat": 28.48861, "lon": 77.312364 },
+      "headingDegrees": 0,
+      "evidence": [
+        "Street View of Apr 2022 on the market road at 28.48796, 77.31247 and 28.48824, 77.31247 (look-only, 22 Dec 2026): shops with boards and shutters on both sides, a man sitting at the road edge selling bananas off a sheet on the ground",
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: sabzi-thela 7",
+      "kind": "sabzi-thela",
+      "at": { "lat": 28.4877, "lon": 77.312502 },
+      "headingDegrees": 0,
+      "evidence": [
+        "Street View of Apr 2022 on the market road at 28.48796, 77.31247 and 28.48824, 77.31247 (look-only, 22 Dec 2026): shops with boards and shutters on both sides, a man sitting at the road edge selling bananas off a sheet on the ground",
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: sabzi-thela 8",
+      "kind": "sabzi-thela",
+      "at": { "lat": 28.48794, "lon": 77.312502 },
+      "headingDegrees": 0,
+      "evidence": [
+        "Street View of Apr 2022 on the market road at 28.48796, 77.31247 and 28.48824, 77.31247 (look-only, 22 Dec 2026): shops with boards and shutters on both sides, a man sitting at the road edge selling bananas off a sheet on the ground",
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: fruit-thela 9",
+      "kind": "fruit-thela",
+      "at": { "lat": 28.48815, "lon": 77.312502 },
+      "headingDegrees": 0,
+      "evidence": [
+        "Street View of Apr 2022 on the market road at 28.48796, 77.31247 and 28.48824, 77.31247 (look-only, 22 Dec 2026): shops with boards and shutters on both sides, a man sitting at the road edge selling bananas off a sheet on the ground",
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: sabzi-thela 10",
+      "kind": "sabzi-thela",
+      "at": { "lat": 28.48832, "lon": 77.312502 },
+      "headingDegrees": 0,
+      "evidence": [
+        "Street View of Apr 2022 on the market road at 28.48796, 77.31247 and 28.48824, 77.31247 (look-only, 22 Dec 2026): shops with boards and shutters on both sides, a man sitting at the road edge selling bananas off a sheet on the ground",
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: sabzi-thela 11",
+      "kind": "sabzi-thela",
+      "at": { "lat": 28.4885, "lon": 77.312502 },
+      "headingDegrees": 0,
+      "evidence": [
+        "Street View of Apr 2022 on the market road at 28.48796, 77.31247 and 28.48824, 77.31247 (look-only, 22 Dec 2026): shops with boards and shutters on both sides, a man sitting at the road edge selling bananas off a sheet on the ground",
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: spread on the ground",
+      "kind": "ground-stall",
+      "at": { "lat": 28.48801, "lon": 77.312502 },
+      "headingDegrees": 0,
+      "evidence": [
+        "Street View of Apr 2022 on the market road at 28.48796, 77.31247 and 28.48824, 77.31247 (look-only, 22 Dec 2026): shops with boards and shutters on both sides, a man sitting at the road edge selling bananas off a sheet on the ground"
+      ]
+    }
+  ],
+  "people": [
+    {
+      "name": "Landmark: Market road sellers: vendor of sabzi-thela 1",
+      "type": "uncle",
+      "at": { "lat": 28.4876, "lon": 77.312352 },
+      "headingDegrees": 90,
+      "pose": "standing",
+      "evidence": [
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: vendor of fruit-thela 2",
+      "type": "dada",
+      "at": { "lat": 28.48776, "lon": 77.312352 },
+      "headingDegrees": 90,
+      "pose": "standing",
+      "evidence": [
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: vendor of sabzi-thela 3",
+      "type": "aunty",
+      "at": { "lat": 28.48791, "lon": 77.312352 },
+      "headingDegrees": 90,
+      "pose": "standing",
+      "evidence": [
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: vendor of sabzi-thela 4",
+      "type": "uncle",
+      "at": { "lat": 28.48814, "lon": 77.312352 },
+      "headingDegrees": 90,
+      "pose": "standing",
+      "evidence": [
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: vendor of fruit-thela 5",
+      "type": "uncle",
+      "at": { "lat": 28.4884, "lon": 77.312352 },
+      "headingDegrees": 90,
+      "pose": "standing",
+      "evidence": [
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: vendor of sabzi-thela 6",
+      "type": "dada",
+      "at": { "lat": 28.48861, "lon": 77.312352 },
+      "headingDegrees": 90,
+      "pose": "standing",
+      "evidence": [
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: vendor of sabzi-thela 7",
+      "type": "uncle",
+      "at": { "lat": 28.4877, "lon": 77.312514 },
+      "headingDegrees": 270,
+      "pose": "standing",
+      "evidence": [
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: vendor of sabzi-thela 8",
+      "type": "dadi",
+      "at": { "lat": 28.48794, "lon": 77.312514 },
+      "headingDegrees": 270,
+      "pose": "standing",
+      "evidence": [
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: vendor of fruit-thela 9",
+      "type": "uncle",
+      "at": { "lat": 28.48815, "lon": 77.312514 },
+      "headingDegrees": 270,
+      "pose": "standing",
+      "evidence": [
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: vendor of sabzi-thela 10",
+      "type": "aunty",
+      "at": { "lat": 28.48832, "lon": 77.312514 },
+      "headingDegrees": 270,
+      "pose": "standing",
+      "evidence": [
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: vendor of sabzi-thela 11",
+      "type": "uncle",
+      "at": { "lat": 28.4885, "lon": 77.312514 },
+      "headingDegrees": 270,
+      "pose": "standing",
+      "evidence": [
+        "Vikas, 22 Dec 2026: wants thela walas as in the sabzi mandi. Where the sabzi mandi really is was not found on any map, so these stand along the market road, spread by hand between the gali mouths; each spot is a guess. They stand about 3 m in from the edge of our road because the shop buildings here reach about 1 m over that edge"
+      ]
+    },
+    {
+      "name": "Landmark: Market road sellers: seller sitting by the spread on the ground",
+      "type": "uncle",
+      "at": { "lat": 28.48801, "lon": 77.312513 },
+      "headingDegrees": 270,
+      "pose": "sitting",
+      "evidence": [
+        "Street View of Apr 2022 on the market road at 28.48796, 77.31247 and 28.48824, 77.31247 (look-only, 22 Dec 2026): shops with boards and shutters on both sides, a man sitting at the road edge selling bananas off a sheet on the ground",
+        "He sits on the ground in the picture; ours sits on a stool"
+      ]
+    }
+  ]
+}

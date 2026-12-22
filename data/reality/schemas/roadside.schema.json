@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "fences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A kind from data/config/street-styles.json → fences → kinds, which says how it looks."
+          },
+          "line": {
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "lat": {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                },
+                "lon": {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                }
+              },
+              "required": [
+                "lat",
+                "lon"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The fence runs from point to point. Leave a gate out by ending one fence and starting another. Where a road crosses the line the builder leaves a gap by itself."
+          },
+          "evidence": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What this correction is based on: a photo, a measurement, local knowledge. Where and when."
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "line",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "treeRows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "line": {
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "lat": {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                },
+                "lon": {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                }
+              },
+              "required": [
+                "lat",
+                "lon"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "gapMetres": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "additionalProperties": false,
+            "description": "How far apart the trees stand along the line."
+          },
+          "evidence": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What this correction is based on: a photo, a measurement, local knowledge. Where and when."
+          }
+        },
+        "required": [
+          "name",
+          "line",
+          "gapMetres",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "things": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A kind from data/config/street-styles.json → roadsideThings → kinds, which says what it is made of."
+          },
+          "at": {
+            "type": "object",
+            "properties": {
+              "lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lon": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "additionalProperties": false
+          },
+          "headingDegrees": {
+            "type": "number",
+            "description": "Compass direction its long side runs in (for a hoarding: the way its board runs): 0 = north, 90 = east."
+          },
+          "evidence": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What this correction is based on: a photo, a measurement, local knowledge. Where and when."
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "at",
+          "headingDegrees",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "people": {
+      "description": "People who stay where they are, placed by hand: a vendor standing by a thela, someone sitting at a stall. They do not walk.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Who it is: an id from data/config/npc-types.json (uncle, aunty, …)."
+          },
+          "at": {
+            "type": "object",
+            "properties": {
+              "lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lon": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "additionalProperties": false
+          },
+          "headingDegrees": {
+            "type": "number",
+            "description": "Compass direction the person faces: 0 = north, 90 = east."
+          },
+          "pose": {
+            "type": "string",
+            "enum": [
+              "standing",
+              "sitting"
+            ],
+            "description": "sitting = on a stool (street-styles.json → stillPeople)."
+          },
+          "evidence": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What this correction is based on: a photo, a measurement, local knowledge. Where and when."
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "at",
+          "headingDegrees",
+          "pose",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "fences",
+    "treeRows",
+    "things"
+  ],
+  "additionalProperties": false
+}

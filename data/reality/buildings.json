@@ -10,6 +10,51 @@
         "Vikas, 22 Dec 2026: no buildings on the right side of the entry road, just parking and sheds",
         "Satellite reference screenshot, 22 Dec 2026, look-only: two large flat roofs set back from the road inside a compound wall. Their height is not known; one storey is a guess that makes them read as godowns, not houses"
       ]
+    },
+    {
+      "name": "Landmark: Gali 56: the school building",
+      "where": { "buildingIds": ["overture-7dd1162a-2527-42f6-b0e0-8f12b0c782ce"] },
+      "set": { "floors": 3, "wallColour": "off-white-plaster", "shopFront": false },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Street View: three storeys, white with a few dark red upright stripes and a name board on the roof. The stripes and the board are not shown"
+      ]
+    },
+    {
+      "name": "Landmark: Gali 56: row of shuttered shops beside the park gate",
+      "where": { "buildingIds": ["overture-9047673d-7155-47a4-9582-9a9f63b3e727"] },
+      "set": { "floors": 1, "wallColour": "cream-plaster", "shopFront": true },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Street View: a single-storey row of shops with rolling shutters under a tin awning, along the south side of the lane. The builder had made it five storeys"
+      ]
+    },
+    {
+      "name": "Landmark: Gali 56: long single-storey row north of the lane",
+      "where": { "buildingIds": ["overture-a644559e-ec86-460c-b876-90eb12cc2f6b"] },
+      "set": { "floors": 1, "wallColour": "yellow-plaster", "shopFront": false },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Street View looking west along the lane from 28.48983, 77.31300: a long yellow single-storey row of rooms with doors onto the lane. The builder had made it five storeys"
+      ]
+    },
+    {
+      "name": "Landmark: Gali 56: small rooms inside the park",
+      "where": { "buildingIds": ["overture-419b8d1e-d780-4f6b-9450-20d96b9ca5f8", "overture-0e4485cc-50d1-4c63-8731-efb850b4f653"] },
+      "set": { "floors": 1, "shopFront": false },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2022 from two spots on Gali No. 56 (28.48984, 77.31258 and 28.48983, 77.31300), both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Two small roofs among the trees in the picture; the builder had made them three and five storeys. One storey is a guess: they were not seen from the lane"
+      ]
+    },
+    {
+      "name": "Landmark: Municipal school by the highway: south half of the school building",
+      "where": { "buildingIds": ["overture-72069026-8779-472f-9b40-14d60eacacac"] },
+      "set": { "floors": 2, "wallColour": "cream-plaster", "shopFront": false },
+      "evidence": [
+        "Satellite picture (Esri World Imagery) in the layout view, and Street View of Apr 2026 from the highway at 28.48602, 77.31102 and 28.48575, 77.31150, both look-only, 22 Dec 2026; placed by eye, good to about 3 m",
+        "Street View: two storeys, cream, with open verandahs. The builder had made it three storeys and pink"
+      ]
     }
   ]
 }

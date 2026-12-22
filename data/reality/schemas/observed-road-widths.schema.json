@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "spots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lon": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "widthMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "How wide the road is at this spot, edge to edge."
+          }
+        },
+        "required": [
+          "lat",
+          "lon",
+          "widthMetres"
+        ],
+        "additionalProperties": false,
+        "description": "One place where a road was marked: lat and lon are the middle of the road there."
+      }
+    }
+  },
+  "required": [
+    "spots"
+  ],
+  "additionalProperties": false
+}

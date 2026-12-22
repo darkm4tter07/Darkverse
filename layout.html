@@ -14,6 +14,11 @@
         --wetland: #c9d3a8;
         --road-reality: #2f9e44;
         --road-osm: #0c8599;
+        --road-observed: #fcc419;
+        --spot: #ffffff;
+        --paint: #ff2ec4;
+        --paint-see-through: 0.5;
+        --brush-ring: #ffffff;
         --road-measured: #3b6fd1;
         --road-rule: #e8590c;
         --building-osm: #5c7cfa;
@@ -21,6 +26,8 @@
         --building-generated: #adb5bd;
         --building-edge: #495057;
         --tree: #2b8a3e;
+        --fence: #e8590c;
+        --roadside-thing: #c2255c;
         --focus: #d6336c;
         --zone: #7048e8;
         --measure: #e03131;
@@ -39,6 +46,7 @@
       #panel h1 { margin: 0 0 4px; font-size: 14px; }
       #panel .hint { color: #adb5bd; }
       #panel .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
+      #tool { margin-top: 6px; font-weight: 600; }
       #inspector, #measurement, #survey { margin-top: 8px; padding-top: 8px; border-top: 1px solid #495057; white-space: pre-line; }
       #attribution { position: fixed; right: 0; bottom: 0; padding: 2px 8px; background: rgba(255, 255, 255, 0.8); font-size: 11px; }
     </style>
@@ -47,7 +55,8 @@
     <canvas id="layout"></canvas>
     <div id="panel">
       <h1>Map layout (2D, to scale, north up)</h1>
-      <div class="hint">Drag to move · scroll to zoom · click two points to measure · Esc clears</div>
+      <div class="hint">Drag to move · scroll to zoom · click two points to measure · Esc clears<br>P shows the satellite picture · H hides this panel<br>To mark a road's real width: click its two edges, then S saves it · Z takes back the last one<br>To paint the road surface: M marker · E eraser · [ and ] make the brush smaller and bigger · Z takes back the last stroke · hold Space and drag to move the map · V hides or shows the paint · Esc puts the brush down</div>
+      <div id="tool"></div>
       <div id="legend"></div>
       <div id="cursor"></div>
       <div id="inspector">Hover a road or building for details.</div>

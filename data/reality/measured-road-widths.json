@@ -1,522 +1,1286 @@
 {
  "$schema": "./schemas/measured-road-widths.schema.json",
  "note": "Written by npm run map:survey; do not edit by hand. To correct a road, add it to roads.json instead, which wins over this file.",
- "measuredAt": "2026-12-20T08:02:14.678Z",
+ "measuredAt": "2026-12-21T23:04:49.474Z",
  "roads": [
   {
-   "osmWayId": 188600085,
-   "widthMetres": 12.1,
-   "samples": 3
+   "osmWayId": 172338157,
+   "widthMetres": 8.4,
+   "samples": 13
   },
   {
-   "osmWayId": 188600210,
-   "widthMetres": 7.7,
-   "samples": 5
+   "osmWayId": 188600113,
+   "widthMetres": 5.1,
+   "samples": 13
   },
   {
-   "osmWayId": 188600252,
-   "widthMetres": 8.5,
-   "samples": 8
+   "osmWayId": 188600143,
+   "widthMetres": 3.9,
+   "samples": 9
   },
   {
-   "osmWayId": 188600268,
-   "widthMetres": 8.9,
-   "samples": 4
+   "osmWayId": 188600148,
+   "widthMetres": 3.3,
+   "samples": 18
   },
   {
-   "osmWayId": 188607949,
-   "widthMetres": 12,
-   "samples": 3
+   "osmWayId": 188600258,
+   "widthMetres": 4.3,
+   "samples": 20
+  },
+  {
+   "osmWayId": 188600262,
+   "widthMetres": 3,
+   "samples": 20
+  },
+  {
+   "osmWayId": 188607950,
+   "widthMetres": 5.4,
+   "samples": 42
   },
   {
    "osmWayId": 188607953,
    "widthMetres": 3,
-   "samples": 6
+   "samples": 25,
+   "stretches": [
+    {
+     "fromMetres": 0,
+     "widthMetres": 3
+    },
+    {
+     "fromMetres": 32.9,
+     "widthMetres": 5.1
+    }
+   ]
+  },
+  {
+   "osmWayId": 188607954,
+   "widthMetres": 4,
+   "samples": 13
   },
   {
    "osmWayId": 188607955,
-   "widthMetres": 9.1,
-   "samples": 4
+   "widthMetres": 3.6,
+   "samples": 15
   },
   {
    "osmWayId": 188607956,
-   "widthMetres": 3.5,
-   "samples": 16
+   "widthMetres": 3,
+   "samples": 66
   },
   {
    "osmWayId": 188607957,
-   "widthMetres": 5,
-   "samples": 3
+   "widthMetres": 3.7,
+   "samples": 15
   },
   {
    "osmWayId": 188607958,
    "widthMetres": 3,
-   "samples": 3
+   "samples": 22
   },
   {
    "osmWayId": 188607959,
    "widthMetres": 3,
-   "samples": 11
+   "samples": 38
   },
   {
    "osmWayId": 188607960,
    "widthMetres": 3,
-   "samples": 4
+   "samples": 11
   },
   {
-   "osmWayId": 188607962,
-   "widthMetres": 3.2,
+   "osmWayId": 188607961,
+   "widthMetres": 3,
    "samples": 8
   },
   {
-   "osmWayId": 188607963,
-   "widthMetres": 9.6,
-   "samples": 6
+   "osmWayId": 188607962,
+   "widthMetres": 3,
+   "samples": 33
   },
   {
    "osmWayId": 188607964,
    "widthMetres": 3,
-   "samples": 5
+   "samples": 13
   },
   {
    "osmWayId": 188607965,
-   "widthMetres": 3.6,
-   "samples": 5
+   "widthMetres": 3,
+   "samples": 20
   },
   {
    "osmWayId": 188607966,
    "widthMetres": 3,
-   "samples": 3
+   "samples": 10
+  },
+  {
+   "osmWayId": 188607967,
+   "widthMetres": 7.1,
+   "samples": 13
   },
   {
    "osmWayId": 188607968,
-   "widthMetres": 5.5,
-   "samples": 5
+   "widthMetres": 3.3,
+   "samples": 23
   },
   {
    "osmWayId": 188607969,
-   "widthMetres": 3.4,
-   "samples": 8
+   "widthMetres": 3,
+   "samples": 35,
+   "stretches": [
+    {
+     "fromMetres": 0,
+     "widthMetres": 4.5
+    },
+    {
+     "fromMetres": 177.8,
+     "widthMetres": 3
+    }
+   ]
   },
   {
    "osmWayId": 188607970,
-   "widthMetres": 3.2,
-   "samples": 4
+   "widthMetres": 3,
+   "samples": 17
   },
   {
    "osmWayId": 188607971,
-   "widthMetres": 4.2,
-   "samples": 4
+   "widthMetres": 3,
+   "samples": 17
   },
   {
    "osmWayId": 188607973,
    "widthMetres": 5.2,
-   "samples": 3
+   "samples": 13
   },
   {
    "osmWayId": 188607974,
-   "widthMetres": 3.4,
-   "samples": 6
+   "widthMetres": 3,
+   "samples": 30
   },
   {
    "osmWayId": 188607975,
-   "widthMetres": 4.2,
-   "samples": 4
+   "widthMetres": 3,
+   "samples": 14
   },
   {
    "osmWayId": 188607976,
    "widthMetres": 3,
-   "samples": 15
+   "samples": 55
   },
   {
    "osmWayId": 188607977,
-   "widthMetres": 7.2,
-   "samples": 5
-  },
-  {
-   "osmWayId": 188607978,
-   "widthMetres": 7.2,
-   "samples": 3
+   "widthMetres": 3,
+   "samples": 15
   },
   {
    "osmWayId": 188607979,
-   "widthMetres": 3.8,
-   "samples": 6
+   "widthMetres": 3,
+   "samples": 20
+  },
+  {
+   "osmWayId": 188607980,
+   "widthMetres": 8.4,
+   "samples": 7
   },
   {
    "osmWayId": 188607982,
-   "widthMetres": 11.2,
-   "samples": 5
+   "widthMetres": 8.3,
+   "samples": 34
   },
   {
    "osmWayId": 188607983,
    "widthMetres": 3,
-   "samples": 8
+   "samples": 29
   },
   {
    "osmWayId": 188607984,
    "widthMetres": 3,
-   "samples": 3
+   "samples": 16
+  },
+  {
+   "osmWayId": 188607986,
+   "widthMetres": 5.5,
+   "samples": 8
   },
   {
    "osmWayId": 188607987,
    "widthMetres": 3,
-   "samples": 13
+   "samples": 62
   },
   {
    "osmWayId": 188607988,
    "widthMetres": 3,
-   "samples": 12
+   "samples": 41
   },
   {
-   "osmWayId": 188607989,
-   "widthMetres": 10.3,
-   "samples": 3
+   "osmWayId": 188607990,
+   "widthMetres": 3,
+   "samples": 6
   },
   {
-   "osmWayId": 188607991,
-   "widthMetres": 11.7,
-   "samples": 7
-  },
-  {
-   "osmWayId": 188607993,
-   "widthMetres": 9.5,
-   "samples": 3
+   "osmWayId": 188607992,
+   "widthMetres": 5,
+   "samples": 9
   },
   {
    "osmWayId": 188607994,
    "widthMetres": 3,
-   "samples": 10
+   "samples": 40
   },
   {
    "osmWayId": 188607996,
    "widthMetres": 3,
-   "samples": 5
+   "samples": 23
   },
   {
    "osmWayId": 188607997,
    "widthMetres": 3,
-   "samples": 26
+   "samples": 100
   },
   {
    "osmWayId": 188607998,
-   "widthMetres": 3.2,
-   "samples": 6
+   "widthMetres": 3.3,
+   "samples": 85
   },
   {
    "osmWayId": 188608000,
-   "widthMetres": 8.1,
-   "samples": 5
+   "widthMetres": 8,
+   "samples": 32
   },
   {
-   "osmWayId": 188610225,
-   "widthMetres": 9,
-   "samples": 4
+   "osmWayId": 188610215,
+   "widthMetres": 3,
+   "samples": 11
+  },
+  {
+   "osmWayId": 188610220,
+   "widthMetres": 3,
+   "samples": 9
+  },
+  {
+   "osmWayId": 188610228,
+   "widthMetres": 6.5,
+   "samples": 9
   },
   {
    "osmWayId": 188610230,
    "widthMetres": 3,
-   "samples": 3
-  },
-  {
-   "osmWayId": 188610242,
-   "widthMetres": 8.1,
-   "samples": 6
+   "samples": 12
   },
   {
    "osmWayId": 188610244,
    "widthMetres": 3,
-   "samples": 4
-  },
-  {
-   "osmWayId": 188610245,
-   "widthMetres": 5.7,
-   "samples": 3
+   "samples": 11
   },
   {
    "osmWayId": 188610254,
    "widthMetres": 3,
-   "samples": 3
+   "samples": 15
   },
   {
-   "osmWayId": 188610267,
-   "widthMetres": 5.9,
-   "samples": 8
-  },
-  {
-   "osmWayId": 188610278,
-   "widthMetres": 4.8,
-   "samples": 3
-  },
-  {
-   "osmWayId": 188610281,
-   "widthMetres": 5.9,
-   "samples": 3
-  },
-  {
-   "osmWayId": 191221685,
-   "widthMetres": 5.8,
-   "samples": 4
-  },
-  {
-   "osmWayId": 191221694,
-   "widthMetres": 3,
-   "samples": 3
-  },
-  {
-   "osmWayId": 191221695,
-   "widthMetres": 3,
-   "samples": 6
-  },
-  {
-   "osmWayId": 191221702,
-   "widthMetres": 4.4,
-   "samples": 3
-  },
-  {
-   "osmWayId": 191221738,
-   "widthMetres": 3,
-   "samples": 4
-  },
-  {
-   "osmWayId": 191221750,
-   "widthMetres": 10.8,
-   "samples": 3
-  },
-  {
-   "osmWayId": 191221756,
-   "widthMetres": 5.2,
-   "samples": 3
-  },
-  {
-   "osmWayId": 191221758,
-   "widthMetres": 4.6,
-   "samples": 4
-  },
-  {
-   "osmWayId": 191221768,
-   "widthMetres": 3,
-   "samples": 5
-  },
-  {
-   "osmWayId": 191221791,
-   "widthMetres": 3,
-   "samples": 4
-  },
-  {
-   "osmWayId": 191221801,
-   "widthMetres": 7.1,
-   "samples": 5
-  },
-  {
-   "osmWayId": 191221826,
-   "widthMetres": 4.9,
-   "samples": 3
-  },
-  {
-   "osmWayId": 191221846,
-   "widthMetres": 10.7,
-   "samples": 4
-  },
-  {
-   "osmWayId": 191221849,
-   "widthMetres": 3.5,
-   "samples": 10
-  },
-  {
-   "osmWayId": 191221851,
-   "widthMetres": 7.8,
-   "samples": 6
-  },
-  {
-   "osmWayId": 191221853,
+   "osmWayId": 188610255,
    "widthMetres": 3,
    "samples": 13
   },
   {
-   "osmWayId": 191221875,
+   "osmWayId": 188610258,
    "widthMetres": 3,
-   "samples": 16
+   "samples": 28
   },
   {
-   "osmWayId": 191221877,
-   "widthMetres": 4.5,
-   "samples": 3
+   "osmWayId": 188610261,
+   "widthMetres": 3,
+   "samples": 51
   },
   {
-   "osmWayId": 191221883,
+   "osmWayId": 188610262,
+   "widthMetres": 3,
+   "samples": 46
+  },
+  {
+   "osmWayId": 188610267,
+   "widthMetres": 3.2,
+   "samples": 25
+  },
+  {
+   "osmWayId": 188610269,
+   "widthMetres": 3,
+   "samples": 28
+  },
+  {
+   "osmWayId": 188610278,
+   "widthMetres": 4.8,
+   "samples": 15
+  },
+  {
+   "osmWayId": 188610286,
+   "widthMetres": 3.2,
+   "samples": 26
+  },
+  {
+   "osmWayId": 188610292,
+   "widthMetres": 5,
+   "samples": 57,
+   "stretches": [
+    {
+     "fromMetres": 0,
+     "widthMetres": 5.1
+    },
+    {
+     "fromMetres": 400.5,
+     "widthMetres": 3.3
+    }
+   ]
+  },
+  {
+   "osmWayId": 191221673,
+   "widthMetres": 4,
+   "samples": 18
+  },
+  {
+   "osmWayId": 191221674,
+   "widthMetres": 3.7,
+   "samples": 25
+  },
+  {
+   "osmWayId": 191221675,
+   "widthMetres": 4.2,
+   "samples": 23
+  },
+  {
+   "osmWayId": 191221681,
+   "widthMetres": 3,
+   "samples": 8
+  },
+  {
+   "osmWayId": 191221685,
    "widthMetres": 3,
    "samples": 15
   },
   {
-   "osmWayId": 191222003,
-   "widthMetres": 9.8,
+   "osmWayId": 191221694,
+   "widthMetres": 3,
+   "samples": 9
+  },
+  {
+   "osmWayId": 191221695,
+   "widthMetres": 3,
+   "samples": 25
+  },
+  {
+   "osmWayId": 191221702,
+   "widthMetres": 3.5,
+   "samples": 16
+  },
+  {
+   "osmWayId": 191221707,
+   "widthMetres": 3,
+   "samples": 19
+  },
+  {
+   "osmWayId": 191221714,
+   "widthMetres": 3,
    "samples": 11
   },
   {
-   "osmWayId": 403599387,
-   "widthMetres": 5.4,
+   "osmWayId": 191221718,
+   "widthMetres": 3.3,
    "samples": 12
   },
   {
+   "osmWayId": 191221724,
+   "widthMetres": 3,
+   "samples": 30
+  },
+  {
+   "osmWayId": 191221728,
+   "widthMetres": 3,
+   "samples": 15
+  },
+  {
+   "osmWayId": 191221738,
+   "widthMetres": 3,
+   "samples": 14
+  },
+  {
+   "osmWayId": 191221756,
+   "widthMetres": 3,
+   "samples": 14
+  },
+  {
+   "osmWayId": 191221758,
+   "widthMetres": 3,
+   "samples": 19
+  },
+  {
+   "osmWayId": 191221760,
+   "widthMetres": 3,
+   "samples": 31,
+   "stretches": [
+    {
+     "fromMetres": 0,
+     "widthMetres": 3
+    },
+    {
+     "fromMetres": 57,
+     "widthMetres": 5.4
+    }
+   ]
+  },
+  {
+   "osmWayId": 191221768,
+   "widthMetres": 3,
+   "samples": 14
+  },
+  {
+   "osmWayId": 191221770,
+   "widthMetres": 4.1,
+   "samples": 17
+  },
+  {
+   "osmWayId": 191221776,
+   "widthMetres": 4,
+   "samples": 14
+  },
+  {
+   "osmWayId": 191221780,
+   "widthMetres": 4.6,
+   "samples": 23
+  },
+  {
+   "osmWayId": 191221783,
+   "widthMetres": 3,
+   "samples": 15
+  },
+  {
+   "osmWayId": 191221787,
+   "widthMetres": 3,
+   "samples": 26
+  },
+  {
+   "osmWayId": 191221790,
+   "widthMetres": 3,
+   "samples": 7
+  },
+  {
+   "osmWayId": 191221791,
+   "widthMetres": 3,
+   "samples": 18
+  },
+  {
+   "osmWayId": 191221793,
+   "widthMetres": 3,
+   "samples": 61
+  },
+  {
+   "osmWayId": 191221797,
+   "widthMetres": 3,
+   "samples": 25
+  },
+  {
+   "osmWayId": 191221799,
+   "widthMetres": 3.4,
+   "samples": 25
+  },
+  {
+   "osmWayId": 191221801,
+   "widthMetres": 4,
+   "samples": 19
+  },
+  {
+   "osmWayId": 191221807,
+   "widthMetres": 3,
+   "samples": 18
+  },
+  {
+   "osmWayId": 191221810,
+   "widthMetres": 3,
+   "samples": 29
+  },
+  {
+   "osmWayId": 191221811,
+   "widthMetres": 3,
+   "samples": 15
+  },
+  {
+   "osmWayId": 191221814,
+   "widthMetres": 3,
+   "samples": 36,
+   "stretches": [
+    {
+     "fromMetres": 0,
+     "widthMetres": 5.2
+    },
+    {
+     "fromMetres": 58.9,
+     "widthMetres": 3
+    }
+   ]
+  },
+  {
+   "osmWayId": 191221816,
+   "widthMetres": 3,
+   "samples": 39
+  },
+  {
+   "osmWayId": 191221825,
+   "widthMetres": 3,
+   "samples": 10
+  },
+  {
+   "osmWayId": 191221826,
+   "widthMetres": 4.8,
+   "samples": 14
+  },
+  {
+   "osmWayId": 191221833,
+   "widthMetres": 3,
+   "samples": 22
+  },
+  {
+   "osmWayId": 191221834,
+   "widthMetres": 3.7,
+   "samples": 41,
+   "stretches": [
+    {
+     "fromMetres": 0,
+     "widthMetres": 5
+    },
+    {
+     "fromMetres": 86.9,
+     "widthMetres": 3
+    },
+    {
+     "fromMetres": 144.8,
+     "widthMetres": 5
+    }
+   ]
+  },
+  {
+   "osmWayId": 191221835,
+   "widthMetres": 3,
+   "samples": 20
+  },
+  {
+   "osmWayId": 191221836,
+   "widthMetres": 5,
+   "samples": 14
+  },
+  {
+   "osmWayId": 191221837,
+   "widthMetres": 3,
+   "samples": 17
+  },
+  {
+   "osmWayId": 191221838,
+   "widthMetres": 3.8,
+   "samples": 10
+  },
+  {
+   "osmWayId": 191221839,
+   "widthMetres": 3,
+   "samples": 32
+  },
+  {
+   "osmWayId": 191221840,
+   "widthMetres": 3,
+   "samples": 9
+  },
+  {
+   "osmWayId": 191221841,
+   "widthMetres": 3.7,
+   "samples": 7
+  },
+  {
+   "osmWayId": 191221842,
+   "widthMetres": 3,
+   "samples": 26
+  },
+  {
+   "osmWayId": 191221843,
+   "widthMetres": 3.1,
+   "samples": 21
+  },
+  {
+   "osmWayId": 191221844,
+   "widthMetres": 3,
+   "samples": 24
+  },
+  {
+   "osmWayId": 191221846,
+   "widthMetres": 4.7,
+   "samples": 17
+  },
+  {
+   "osmWayId": 191221848,
+   "widthMetres": 3,
+   "samples": 37
+  },
+  {
+   "osmWayId": 191221849,
+   "widthMetres": 3,
+   "samples": 45
+  },
+  {
+   "osmWayId": 191221852,
+   "widthMetres": 5,
+   "samples": 27
+  },
+  {
+   "osmWayId": 191221853,
+   "widthMetres": 3,
+   "samples": 44
+  },
+  {
+   "osmWayId": 191221854,
+   "widthMetres": 3,
+   "samples": 29
+  },
+  {
+   "osmWayId": 191221858,
+   "widthMetres": 3,
+   "samples": 16
+  },
+  {
+   "osmWayId": 191221868,
+   "widthMetres": 3,
+   "samples": 14
+  },
+  {
+   "osmWayId": 191221875,
+   "widthMetres": 3,
+   "samples": 64
+  },
+  {
+   "osmWayId": 191221877,
+   "widthMetres": 4.6,
+   "samples": 19
+  },
+  {
+   "osmWayId": 191221883,
+   "widthMetres": 3,
+   "samples": 61
+  },
+  {
+   "osmWayId": 403599382,
+   "widthMetres": 4.7,
+   "samples": 10
+  },
+  {
+   "osmWayId": 403599387,
+   "widthMetres": 4.5,
+   "samples": 76,
+   "stretches": [
+    {
+     "fromMetres": 0,
+     "widthMetres": 4.1
+    },
+    {
+     "fromMetres": 604.4,
+     "widthMetres": 5.7
+    }
+   ]
+  },
+  {
    "osmWayId": 405314935,
-   "widthMetres": 3.9,
-   "samples": 3
+   "widthMetres": 3.4,
+   "samples": 15
   },
   {
    "osmWayId": 421774663,
    "widthMetres": 3,
-   "samples": 3
+   "samples": 10
   },
   {
-   "osmWayId": 421791337,
-   "widthMetres": 6.7,
-   "samples": 3
+   "osmWayId": 421791348,
+   "widthMetres": 5.3,
+   "samples": 8
   },
   {
-   "osmWayId": 421791349,
-   "widthMetres": 6.7,
-   "samples": 3
-  },
-  {
-   "osmWayId": 421791355,
-   "widthMetres": 8.8,
-   "samples": 5
-  },
-  {
-   "osmWayId": 421791393,
-   "widthMetres": 7.1,
-   "samples": 4
+   "osmWayId": 421791376,
+   "widthMetres": 3.4,
+   "samples": 9
   },
   {
    "osmWayId": 421791399,
-   "widthMetres": 4.4,
-   "samples": 4
+   "widthMetres": 3.9,
+   "samples": 11
   },
   {
    "osmWayId": 421791405,
-   "widthMetres": 6,
-   "samples": 3
+   "widthMetres": 3.9,
+   "samples": 16
   },
   {
    "osmWayId": 421791416,
-   "widthMetres": 5.3,
-   "samples": 3
+   "widthMetres": 3.1,
+   "samples": 14
+  },
+  {
+   "osmWayId": 421937306,
+   "widthMetres": 3,
+   "samples": 38
+  },
+  {
+   "osmWayId": 421937315,
+   "widthMetres": 3.7,
+   "samples": 17
+  },
+  {
+   "osmWayId": 421937354,
+   "widthMetres": 3,
+   "samples": 32
+  },
+  {
+   "osmWayId": 421937378,
+   "widthMetres": 3,
+   "samples": 11
+  },
+  {
+   "osmWayId": 421937390,
+   "widthMetres": 3,
+   "samples": 20
   },
   {
    "osmWayId": 421943297,
    "widthMetres": 3,
+   "samples": 23
+  },
+  {
+   "osmWayId": 421943307,
+   "widthMetres": 3,
+   "samples": 26
+  },
+  {
+   "osmWayId": 421943322,
+   "widthMetres": 4.2,
    "samples": 7
+  },
+  {
+   "osmWayId": 421943323,
+   "widthMetres": 3,
+   "samples": 26
+  },
+  {
+   "osmWayId": 421943325,
+   "widthMetres": 4.2,
+   "samples": 6
   },
   {
    "osmWayId": 421943334,
    "widthMetres": 3,
-   "samples": 7
+   "samples": 26
+  },
+  {
+   "osmWayId": 421943337,
+   "widthMetres": 4.7,
+   "samples": 12
+  },
+  {
+   "osmWayId": 421943342,
+   "widthMetres": 3.1,
+   "samples": 8
+  },
+  {
+   "osmWayId": 421943348,
+   "widthMetres": 3,
+   "samples": 18
+  },
+  {
+   "osmWayId": 421943350,
+   "widthMetres": 3,
+   "samples": 14
+  },
+  {
+   "osmWayId": 421943356,
+   "widthMetres": 3,
+   "samples": 26
   },
   {
    "osmWayId": 421943358,
-   "widthMetres": 4.7,
-   "samples": 5
+   "widthMetres": 4.2,
+   "samples": 22
   },
   {
    "osmWayId": 421943361,
-   "widthMetres": 4.4,
-   "samples": 5
+   "widthMetres": 3.8,
+   "samples": 23
+  },
+  {
+   "osmWayId": 421943362,
+   "widthMetres": 5.4,
+   "samples": 21
   },
   {
    "osmWayId": 421943366,
-   "widthMetres": 5.4,
-   "samples": 5
+   "widthMetres": 4.1,
+   "samples": 17
+  },
+  {
+   "osmWayId": 421943371,
+   "widthMetres": 3.2,
+   "samples": 15
+  },
+  {
+   "osmWayId": 421943383,
+   "widthMetres": 3,
+   "samples": 14
+  },
+  {
+   "osmWayId": 421943384,
+   "widthMetres": 3,
+   "samples": 13
   },
   {
    "osmWayId": 421943392,
-   "widthMetres": 3.1,
-   "samples": 4
+   "widthMetres": 3,
+   "samples": 19
+  },
+  {
+   "osmWayId": 421949640,
+   "widthMetres": 4,
+   "samples": 48
+  },
+  {
+   "osmWayId": 421949652,
+   "widthMetres": 3,
+   "samples": 7
   },
   {
    "osmWayId": 421949656,
    "widthMetres": 3,
-   "samples": 4
+   "samples": 12
+  },
+  {
+   "osmWayId": 421949662,
+   "widthMetres": 3.4,
+   "samples": 9
+  },
+  {
+   "osmWayId": 421949669,
+   "widthMetres": 3,
+   "samples": 14
+  },
+  {
+   "osmWayId": 421949677,
+   "widthMetres": 3,
+   "samples": 26
+  },
+  {
+   "osmWayId": 421949679,
+   "widthMetres": 3,
+   "samples": 8
+  },
+  {
+   "osmWayId": 421949681,
+   "widthMetres": 4.1,
+   "samples": 12
+  },
+  {
+   "osmWayId": 421949682,
+   "widthMetres": 3,
+   "samples": 20
+  },
+  {
+   "osmWayId": 421949686,
+   "widthMetres": 5.1,
+   "samples": 19
+  },
+  {
+   "osmWayId": 421949687,
+   "widthMetres": 4.9,
+   "samples": 6
+  },
+  {
+   "osmWayId": 421949698,
+   "widthMetres": 3.5,
+   "samples": 10
+  },
+  {
+   "osmWayId": 421949709,
+   "widthMetres": 4.3,
+   "samples": 9
+  },
+  {
+   "osmWayId": 421949710,
+   "widthMetres": 3,
+   "samples": 7
+  },
+  {
+   "osmWayId": 421949719,
+   "widthMetres": 5,
+   "samples": 16
+  },
+  {
+   "osmWayId": 421949725,
+   "widthMetres": 5.1,
+   "samples": 18
+  },
+  {
+   "osmWayId": 421949726,
+   "widthMetres": 3,
+   "samples": 28
+  },
+  {
+   "osmWayId": 421949741,
+   "widthMetres": 3,
+   "samples": 24
+  },
+  {
+   "osmWayId": 421949745,
+   "widthMetres": 3.3,
+   "samples": 7
   },
   {
    "osmWayId": 421967723,
+   "widthMetres": 4.7,
+   "samples": 34
+  },
+  {
+   "osmWayId": 421967725,
    "widthMetres": 3,
-   "samples": 3
+   "samples": 11
+  },
+  {
+   "osmWayId": 421967726,
+   "widthMetres": 5,
+   "samples": 7
+  },
+  {
+   "osmWayId": 421967728,
+   "widthMetres": 3,
+   "samples": 19
+  },
+  {
+   "osmWayId": 421967729,
+   "widthMetres": 3,
+   "samples": 30
+  },
+  {
+   "osmWayId": 421967735,
+   "widthMetres": 3,
+   "samples": 18
+  },
+  {
+   "osmWayId": 421967737,
+   "widthMetres": 3.4,
+   "samples": 19
+  },
+  {
+   "osmWayId": 421967738,
+   "widthMetres": 3,
+   "samples": 14
+  },
+  {
+   "osmWayId": 421967740,
+   "widthMetres": 3.4,
+   "samples": 24
+  },
+  {
+   "osmWayId": 421967743,
+   "widthMetres": 3.3,
+   "samples": 10
   },
   {
    "osmWayId": 421967746,
-   "widthMetres": 6,
-   "samples": 4
+   "widthMetres": 3,
+   "samples": 10
   },
   {
    "osmWayId": 421967750,
    "widthMetres": 3.2,
-   "samples": 3
+   "samples": 20
+  },
+  {
+   "osmWayId": 421967751,
+   "widthMetres": 3.8,
+   "samples": 9
+  },
+  {
+   "osmWayId": 421967752,
+   "widthMetres": 3,
+   "samples": 18
+  },
+  {
+   "osmWayId": 421967753,
+   "widthMetres": 3.4,
+   "samples": 13
+  },
+  {
+   "osmWayId": 421967754,
+   "widthMetres": 3.8,
+   "samples": 18
+  },
+  {
+   "osmWayId": 421967755,
+   "widthMetres": 3,
+   "samples": 11
+  },
+  {
+   "osmWayId": 421967756,
+   "widthMetres": 3,
+   "samples": 26
   },
   {
    "osmWayId": 421967757,
-   "widthMetres": 6.4,
-   "samples": 7
+   "widthMetres": 3,
+   "samples": 28
   },
   {
    "osmWayId": 421967761,
    "widthMetres": 3,
-   "samples": 5
+   "samples": 23
   },
   {
-   "osmWayId": 661418777,
-   "widthMetres": 5.4,
-   "samples": 3
-  },
-  {
-   "osmWayId": 1072186018,
-   "widthMetres": 8.6,
-   "samples": 4
-  },
-  {
-   "osmWayId": 1072186030,
-   "widthMetres": 8.2,
+   "osmWayId": 421967762,
+   "widthMetres": 3,
    "samples": 6
   },
   {
+   "osmWayId": 421967763,
+   "widthMetres": 3,
+   "samples": 27
+  },
+  {
+   "osmWayId": 421967767,
+   "widthMetres": 3.9,
+   "samples": 12
+  },
+  {
+   "osmWayId": 421967770,
+   "widthMetres": 4.5,
+   "samples": 11
+  },
+  {
+   "osmWayId": 421967772,
+   "widthMetres": 3,
+   "samples": 11
+  },
+  {
+   "osmWayId": 421967775,
+   "widthMetres": 3,
+   "samples": 11
+  },
+  {
+   "osmWayId": 421967777,
+   "widthMetres": 3,
+   "samples": 12
+  },
+  {
+   "osmWayId": 421967788,
+   "widthMetres": 3,
+   "samples": 12
+  },
+  {
+   "osmWayId": 421967790,
+   "widthMetres": 3,
+   "samples": 18
+  },
+  {
+   "osmWayId": 421967795,
+   "widthMetres": 3,
+   "samples": 18
+  },
+  {
+   "osmWayId": 661418777,
+   "widthMetres": 5,
+   "samples": 21
+  },
+  {
+   "osmWayId": 661418779,
+   "widthMetres": 3.7,
+   "samples": 25
+  },
+  {
+   "osmWayId": 1063494766,
+   "widthMetres": 3,
+   "samples": 17
+  },
+  {
+   "osmWayId": 1066358564,
+   "widthMetres": 4.2,
+   "samples": 14
+  },
+  {
+   "osmWayId": 1072185984,
+   "widthMetres": 4.8,
+   "samples": 11
+  },
+  {
+   "osmWayId": 1072185985,
+   "widthMetres": 3,
+   "samples": 17
+  },
+  {
+   "osmWayId": 1072185989,
+   "widthMetres": 4.3,
+   "samples": 11
+  },
+  {
+   "osmWayId": 1072185993,
+   "widthMetres": 3.1,
+   "samples": 6
+  },
+  {
+   "osmWayId": 1072186001,
+   "widthMetres": 4.6,
+   "samples": 6
+  },
+  {
+   "osmWayId": 1072186003,
+   "widthMetres": 3,
+   "samples": 15
+  },
+  {
+   "osmWayId": 1072186012,
+   "widthMetres": 3,
+   "samples": 11
+  },
+  {
+   "osmWayId": 1072186014,
+   "widthMetres": 3,
+   "samples": 11
+  },
+  {
+   "osmWayId": 1072186016,
+   "widthMetres": 4,
+   "samples": 6
+  },
+  {
+   "osmWayId": 1072186030,
+   "widthMetres": 3.2,
+   "samples": 25
+  },
+  {
    "osmWayId": 1072188501,
-   "widthMetres": 4.9,
-   "samples": 4
+   "widthMetres": 4.6,
+   "samples": 10
+  },
+  {
+   "osmWayId": 1072188508,
+   "widthMetres": 3,
+   "samples": 26
   },
   {
    "osmWayId": 1072188511,
    "widthMetres": 3,
-   "samples": 5
+   "samples": 15
+  },
+  {
+   "osmWayId": 1072216435,
+   "widthMetres": 5.1,
+   "samples": 6
+  },
+  {
+   "osmWayId": 1072216438,
+   "widthMetres": 3.4,
+   "samples": 16
+  },
+  {
+   "osmWayId": 1072216439,
+   "widthMetres": 3.5,
+   "samples": 14
+  },
+  {
+   "osmWayId": 1075994245,
+   "widthMetres": 3.5,
+   "samples": 25
   },
   {
    "osmWayId": 1076002381,
-   "widthMetres": 4.2,
-   "samples": 4
+   "widthMetres": 3,
+   "samples": 17
   },
   {
    "osmWayId": 1076004376,
-   "widthMetres": 5.7,
-   "samples": 3
+   "widthMetres": 4.8,
+   "samples": 12
   },
   {
    "osmWayId": 1076004377,
    "widthMetres": 3,
-   "samples": 4
+   "samples": 17
   },
   {
    "osmWayId": 1076009683,
    "widthMetres": 3,
-   "samples": 4
+   "samples": 17
   },
   {
-   "osmWayId": 1248002623,
-   "widthMetres": 10.9,
+   "osmWayId": 1076016891,
+   "widthMetres": 3,
+   "samples": 29
+  },
+  {
+   "osmWayId": 1076024913,
+   "widthMetres": 5.5,
+   "samples": 10
+  },
+  {
+   "osmWayId": 1076029924,
+   "widthMetres": 3,
+   "samples": 20
+  },
+  {
+   "osmWayId": 1076248786,
+   "widthMetres": 5.3,
+   "samples": 7
+  },
+  {
+   "osmWayId": 1171070970,
+   "widthMetres": 3.4,
    "samples": 6
+  },
+  {
+   "osmWayId": 1224006041,
+   "widthMetres": 3.9,
+   "samples": 32
+  },
+  {
+   "osmWayId": 1224006042,
+   "widthMetres": 3,
+   "samples": 10
+  },
+  {
+   "osmWayId": 1247551825,
+   "widthMetres": 3.2,
+   "samples": 9
+  },
+  {
+   "osmWayId": 1247552537,
+   "widthMetres": 4.4,
+   "samples": 15
+  },
+  {
+   "osmWayId": 1248006301,
+   "widthMetres": 3,
+   "samples": 9
+  },
+  {
+   "osmWayId": 1307182063,
+   "widthMetres": 3.3,
+   "samples": 13
+  },
+  {
+   "osmWayId": 1307182064,
+   "widthMetres": 3.5,
+   "samples": 7
+  },
+  {
+   "osmWayId": 1534259444,
+   "widthMetres": 5.3,
+   "samples": 8
+  },
+  {
+   "osmWayId": 1582277068,
+   "widthMetres": 3.6,
+   "samples": 22
   },
   {
    "osmWayId": 1582298625,
    "widthMetres": 3,
-   "samples": 7
+   "samples": 35
   }
  ]
 }

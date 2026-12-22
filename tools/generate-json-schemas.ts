@@ -18,7 +18,7 @@ import {
   streetStylesSchema,
   validationRulesSchema,
 } from '../src/schema/configSchemas';
-import { areaSurveySchema, measuredRoadWidthsSchema, realityBuildingsSchema, realityRoadsSchema, realityZonesSchema } from '../src/schema/realitySchemas';
+import { areaSurveySchema, measuredRoadPositionsSchema, measuredRoadWidthsSchema, observedRoadWidthsSchema, paintedRoadsSchema, realityBuildingsSchema, realityRoadsSchema, realityRoadsideSchema, realityZonesSchema } from '../src/schema/realitySchemas';
 import { screensSchema } from '../src/schema/screenSchemas';
 import { skySchema } from '../src/schema/skySchemas';
 import { itemsSchema, npcSpawnsSchema, npcTypesSchema, progressionSchema, questSchema } from '../src/schema/storySchemas';
@@ -46,7 +46,11 @@ const SCHEMAS_FOR_FOLDER: Record<string, Record<string, z.ZodType>> = {
     roads: realityRoadsSchema,
     buildings: realityBuildingsSchema,
     zones: realityZonesSchema,
+    roadside: realityRoadsideSchema,
     'measured-road-widths': measuredRoadWidthsSchema,
+    'measured-road-positions': measuredRoadPositionsSchema,
+    'observed-road-widths': observedRoadWidthsSchema,
+    'painted-roads': paintedRoadsSchema,
     'area-survey': areaSurveySchema,
   },
   'data/story/schemas': {

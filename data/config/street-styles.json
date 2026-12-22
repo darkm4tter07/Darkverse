@@ -147,6 +147,319 @@
     }
   },
   "roundJointSides": 10,
+  "fences": {
+    "note": "Fences and walls placed by hand in data/reality/roadside.json. Each is one flat upright picture that repeats along its length: a post every postEveryMetres, thin upright bars between a top and a bottom rail. barEveryMetres the same as postEveryMetres means no bars. fillColour makes it a solid wall. Drawn flat, with no thickness",
+    "solidThicknessMetres": 0.25,
+    "kinds": {
+      "white-picket": {
+        "note": "Whitewashed precast concrete pickets about waist high, as round the grounds beside the road along the nala (Street View, Apr 2026, look-only)",
+        "heightMetres": 1,
+        "postEveryMetres": 2.4,
+        "postWidthMetres": 0.16,
+        "postColour": "fence-white",
+        "railThicknessMetres": 0.1,
+        "railColour": "fence-white",
+        "barEveryMetres": 0.2,
+        "barWidthMetres": 0.1,
+        "barColour": "fence-white"
+      },
+      "green-mesh": {
+        "note": "Green wire mesh on thin posts, head high",
+        "heightMetres": 1.6,
+        "postEveryMetres": 2.5,
+        "postWidthMetres": 0.07,
+        "postColour": "fence-mesh-green",
+        "railThicknessMetres": 0.04,
+        "railColour": "fence-mesh-green",
+        "barEveryMetres": 0.1,
+        "barWidthMetres": 0.03,
+        "barColour": "fence-mesh-green"
+      },
+      "boundary-wall": {
+        "note": "A plastered compound wall with a pillar every few metres and a coping on top",
+        "heightMetres": 1.5,
+        "postEveryMetres": 3,
+        "postWidthMetres": 0.3,
+        "postColour": "boundary-wall-pillar",
+        "railThicknessMetres": 0.08,
+        "railColour": "boundary-wall-pillar",
+        "barEveryMetres": 3,
+        "barWidthMetres": 0.01,
+        "barColour": "boundary-wall-pillar",
+        "fillColour": "boundary-wall-plaster"
+      },
+      "concrete-posts": {
+        "note": "Concrete posts with a strand of wire at the top and bottom: what is left of a fence round open ground",
+        "heightMetres": 1.4,
+        "postEveryMetres": 3,
+        "postWidthMetres": 0.14,
+        "postColour": "concrete-pole",
+        "railThicknessMetres": 0.03,
+        "railColour": "fence-wire",
+        "barEveryMetres": 3,
+        "barWidthMetres": 0.01,
+        "barColour": "fence-wire"
+      },
+      "school-mural-wall": {
+        "note": "A school's boundary wall painted as a sky over green ground. The real wall also carries painted pictures of children; those are left out",
+        "heightMetres": 2.2,
+        "postEveryMetres": 3.5,
+        "postWidthMetres": 0.4,
+        "postColour": "gate-tile-brown",
+        "railThicknessMetres": 0.3,
+        "railColour": "dusty-leaf-green",
+        "barEveryMetres": 3.5,
+        "barWidthMetres": 0.01,
+        "barColour": "dusty-leaf-green",
+        "fillColour": "mural-sky-blue"
+      },
+      "high-garden-wall": {
+        "note": "A plain wall taller than a person, painted red-brown: round a temple garden",
+        "heightMetres": 2.4,
+        "postEveryMetres": 4,
+        "postWidthMetres": 0.35,
+        "postColour": "terracotta-plaster",
+        "railThicknessMetres": 0.1,
+        "railColour": "boundary-wall-pillar",
+        "barEveryMetres": 4,
+        "barWidthMetres": 0.01,
+        "barColour": "terracotta-plaster",
+        "fillColour": "garden-wall-brown"
+      },
+      "stone-clad-wall": {
+        "note": "A compound wall taller than a person, faced with grey stone, with a plastered band along the top: round the municipal school beside the highway (Street View, Apr 2026, look-only)",
+        "heightMetres": 2.2,
+        "postEveryMetres": 6,
+        "postWidthMetres": 0.35,
+        "postColour": "boundary-wall-pillar",
+        "railThicknessMetres": 0.25,
+        "railColour": "boundary-wall-plaster",
+        "barEveryMetres": 6,
+        "barWidthMetres": 0.01,
+        "barColour": "boundary-wall-pillar",
+        "fillColour": "stone-wall-grey"
+      },
+      "yellow-guard-rail": {
+        "note": "A waist-high yellow steel railing on a road verge, to keep vehicles off a wall",
+        "heightMetres": 1.1,
+        "postEveryMetres": 2,
+        "postWidthMetres": 0.08,
+        "postColour": "railing-yellow",
+        "railThicknessMetres": 0.06,
+        "railColour": "railing-yellow",
+        "barEveryMetres": 0.18,
+        "barWidthMetres": 0.03,
+        "barColour": "railing-yellow"
+      }
+    }
+  },
+  "stillPeople": {
+    "note": "People who stay where they are (chunk files → stillPeople): shopkeepers out front and vendors placed by hand. Someone sitting gets this stool under them",
+    "stool": { "heightMetres": 0.45, "widthMetres": 0.38, "colour": "plastic-blue" },
+    "solidWidthMetres": 0.6
+  },
+  "roadsideThings": {
+    "note": "Single things placed by hand in data/reality/roadside.json. Each is built from plain coloured boxes; sizes are judged by eye from Street View (look-only), not measured. solidAlongMetres and solidAcrossMetres are the foot nobody can walk or drive through",
+    "kinds": {
+      "flagpole": {
+        "note": "A tall steel flagpole on a plinth with the national flag: three plain bands, the wheel in the middle is left out",
+        "solidAlongMetres": 1.2,
+        "solidAcrossMetres": 1.2,
+        "parts": [
+          { "what": "plinth", "colour": "boundary-wall-plaster", "alongMetres": 1.2, "upMetres": 0.5, "acrossMetres": 1.2, "bottomMetres": 0 },
+          { "what": "pole", "colour": "mast-steel", "alongMetres": 0.2, "upMetres": 18, "acrossMetres": 0.2, "bottomMetres": 0.5 },
+          { "what": "flag, green band", "colour": "flag-green", "alongMetres": 3, "upMetres": 0.67, "acrossMetres": 0.05, "bottomMetres": 16.3, "offsetAlongMetres": 1.6 },
+          { "what": "flag, white band", "colour": "flag-white", "alongMetres": 3, "upMetres": 0.67, "acrossMetres": 0.05, "bottomMetres": 16.97, "offsetAlongMetres": 1.6 },
+          { "what": "flag, saffron band", "colour": "flag-saffron", "alongMetres": 3, "upMetres": 0.67, "acrossMetres": 0.05, "bottomMetres": 17.64, "offsetAlongMetres": 1.6 }
+        ]
+      },
+      "high-mast-light": {
+        "note": "A tall mast with a ring of floodlights on top, as at the lane corners along the nala road. It does not light up at night yet",
+        "solidAlongMetres": 0.6,
+        "solidAcrossMetres": 0.6,
+        "parts": [
+          { "what": "mast", "colour": "mast-steel", "alongMetres": 0.32, "upMetres": 16, "acrossMetres": 0.32, "bottomMetres": 0 },
+          { "what": "ring the lights hang on", "colour": "mast-steel", "alongMetres": 1.8, "upMetres": 0.12, "acrossMetres": 1.8, "bottomMetres": 15.6 },
+          { "what": "floodlights, one pair", "colour": "shed-post", "alongMetres": 2.3, "upMetres": 0.3, "acrossMetres": 0.4, "bottomMetres": 15.25 },
+          { "what": "floodlights, the other pair", "colour": "shed-post", "alongMetres": 0.4, "upMetres": 0.3, "acrossMetres": 2.3, "bottomMetres": 15.25 }
+        ]
+      },
+      "hoarding": {
+        "note": "A faded banner board on two iron legs. Blank on purpose",
+        "solidAlongMetres": 3.6,
+        "solidAcrossMetres": 0.2,
+        "parts": [
+          { "what": "left leg", "colour": "hoarding-frame", "alongMetres": 0.12, "upMetres": 5.2, "acrossMetres": 0.12, "bottomMetres": 0, "offsetAlongMetres": -1.7 },
+          { "what": "right leg", "colour": "hoarding-frame", "alongMetres": 0.12, "upMetres": 5.2, "acrossMetres": 0.12, "bottomMetres": 0, "offsetAlongMetres": 1.7 },
+          { "what": "board", "colour": "hoarding-board", "alongMetres": 3.8, "upMetres": 2.2, "acrossMetres": 0.08, "bottomMetres": 3 }
+        ]
+      },
+      "long-white-shed": {
+        "note": "A long single-storey whitewashed room under a blue tin roof, as near the south end of the nala road. Its real outline is not in the open map data, so it stands here as one thing; sizes read off the satellite picture (look-only)",
+        "solidAlongMetres": 14,
+        "solidAcrossMetres": 11,
+        "parts": [
+          { "what": "walls", "colour": "off-white-plaster", "alongMetres": 14, "upMetres": 3.2, "acrossMetres": 11, "bottomMetres": 0 },
+          { "what": "tin roof, sticking out over the walls", "colour": "shed-tin-blue", "alongMetres": 15, "upMetres": 0.12, "acrossMetres": 12.4, "bottomMetres": 3.2 },
+          { "what": "door facing the road", "colour": "shed-post", "alongMetres": 1.4, "upMetres": 2.2, "acrossMetres": 0.06, "bottomMetres": 0, "offsetAcrossMetres": -5.5 }
+        ]
+      },
+      "shamiana-tent": {
+        "note": "A big cloth tent roof in two colours on poles, open at the sides. Only the middle pole is solid, so it can be walked under",
+        "solidAlongMetres": 0.3,
+        "solidAcrossMetres": 0.3,
+        "parts": [
+          { "what": "pink half of the roof", "colour": "tent-pink", "alongMetres": 10.5, "upMetres": 0.12, "acrossMetres": 11.6, "bottomMetres": 3.6, "offsetAlongMetres": -5.25 },
+          { "what": "yellow half of the roof", "colour": "tent-yellow", "alongMetres": 10.5, "upMetres": 0.12, "acrossMetres": 11.6, "bottomMetres": 3.6, "offsetAlongMetres": 5.25 },
+          { "what": "middle pole", "colour": "mast-steel", "alongMetres": 0.14, "upMetres": 3.6, "acrossMetres": 0.14, "bottomMetres": 0 },
+          { "what": "corner pole", "colour": "mast-steel", "alongMetres": 0.1, "upMetres": 3.6, "acrossMetres": 0.1, "bottomMetres": 0, "offsetAlongMetres": -10.3, "offsetAcrossMetres": -5.6 },
+          { "what": "corner pole", "colour": "mast-steel", "alongMetres": 0.1, "upMetres": 3.6, "acrossMetres": 0.1, "bottomMetres": 0, "offsetAlongMetres": -10.3, "offsetAcrossMetres": 5.6 },
+          { "what": "corner pole", "colour": "mast-steel", "alongMetres": 0.1, "upMetres": 3.6, "acrossMetres": 0.1, "bottomMetres": 0, "offsetAlongMetres": 10.3, "offsetAcrossMetres": -5.6 },
+          { "what": "corner pole", "colour": "mast-steel", "alongMetres": 0.1, "upMetres": 3.6, "acrossMetres": 0.1, "bottomMetres": 0, "offsetAlongMetres": 10.3, "offsetAcrossMetres": 5.6 },
+          { "what": "side pole", "colour": "mast-steel", "alongMetres": 0.1, "upMetres": 3.6, "acrossMetres": 0.1, "bottomMetres": 0, "offsetAcrossMetres": -5.6 },
+          { "what": "side pole", "colour": "mast-steel", "alongMetres": 0.1, "upMetres": 3.6, "acrossMetres": 0.1, "bottomMetres": 0, "offsetAcrossMetres": 5.6 }
+        ]
+      },
+      "small-shrine": {
+        "note": "A whitewashed room with a red-roofed corner and a short spire: the walled plot in the green field beside the nala road, as far as the satellite picture shows it. What it really is was not seen from the road",
+        "solidAlongMetres": 10.6,
+        "solidAcrossMetres": 6.3,
+        "parts": [
+          { "what": "white room", "colour": "off-white-plaster", "alongMetres": 10.6, "upMetres": 3, "acrossMetres": 6.3, "bottomMetres": 0 },
+          { "what": "red-roofed corner", "colour": "shrine-red", "alongMetres": 3, "upMetres": 0.5, "acrossMetres": 3, "bottomMetres": 3, "offsetAlongMetres": 0.5, "offsetAcrossMetres": 1.65 },
+          { "what": "spire", "colour": "shrine-red", "alongMetres": 1.2, "upMetres": 1.6, "acrossMetres": 1.2, "bottomMetres": 3.5, "offsetAlongMetres": 0.5, "offsetAcrossMetres": 1.65 }
+        ]
+      },
+      "brick-cabin": {
+        "note": "A one-room brick cabin with a flat slab roof, as a guard or pump room beside the road",
+        "solidAlongMetres": 2.4,
+        "solidAcrossMetres": 2.4,
+        "parts": [
+          { "what": "walls", "colour": "exposed-brick", "alongMetres": 2.4, "upMetres": 2.5, "acrossMetres": 2.4, "bottomMetres": 0 },
+          { "what": "roof slab", "colour": "roof-concrete", "alongMetres": 2.8, "upMetres": 0.14, "acrossMetres": 2.8, "bottomMetres": 2.5 },
+          { "what": "door", "colour": "shed-post", "alongMetres": 0.9, "upMetres": 2, "acrossMetres": 0.06, "bottomMetres": 0, "offsetAcrossMetres": 1.2 }
+        ]
+      },
+      "school-gate": {
+        "note": "A school's gate: two tiled pillars, a closed maroon gate and a board across the top. The board is blank; the school's name is not written on it",
+        "solidAlongMetres": 5.2,
+        "solidAcrossMetres": 0.6,
+        "parts": [
+          { "what": "left pillar", "colour": "gate-tile-brown", "alongMetres": 0.6, "upMetres": 3.2, "acrossMetres": 0.6, "bottomMetres": 0, "offsetAlongMetres": -2.3 },
+          { "what": "right pillar", "colour": "gate-tile-brown", "alongMetres": 0.6, "upMetres": 3.2, "acrossMetres": 0.6, "bottomMetres": 0, "offsetAlongMetres": 2.3 },
+          { "what": "gate leaves", "colour": "gate-maroon", "alongMetres": 4, "upMetres": 2.2, "acrossMetres": 0.08, "bottomMetres": 0 },
+          { "what": "board across the top", "colour": "gate-maroon", "alongMetres": 5.2, "upMetres": 0.7, "acrossMetres": 0.1, "bottomMetres": 3 }
+        ]
+      },
+      "iron-gate": {
+        "note": "A black iron mesh gate between two plastered posts: the way into a park",
+        "solidAlongMetres": 3.4,
+        "solidAcrossMetres": 0.35,
+        "parts": [
+          { "what": "left post", "colour": "boundary-wall-pillar", "alongMetres": 0.35, "upMetres": 2.2, "acrossMetres": 0.35, "bottomMetres": 0, "offsetAlongMetres": -1.6 },
+          { "what": "right post", "colour": "boundary-wall-pillar", "alongMetres": 0.35, "upMetres": 2.2, "acrossMetres": 0.35, "bottomMetres": 0, "offsetAlongMetres": 1.6 },
+          { "what": "gate leaves", "colour": "iron-black", "alongMetres": 2.9, "upMetres": 1.9, "acrossMetres": 0.05, "bottomMetres": 0.05 }
+        ]
+      },
+      "small-temple": {
+        "note": "A small mandir: a square room on a plinth under a stepped spire, with a flag on a mast",
+        "solidAlongMetres": 4.4,
+        "solidAcrossMetres": 4.4,
+        "parts": [
+          { "what": "plinth", "colour": "boundary-wall-plaster", "alongMetres": 4.4, "upMetres": 0.5, "acrossMetres": 4.4, "bottomMetres": 0 },
+          { "what": "room", "colour": "cream-plaster", "alongMetres": 3.2, "upMetres": 2.8, "acrossMetres": 3.2, "bottomMetres": 0.5 },
+          { "what": "doorway", "colour": "door-opening", "alongMetres": 1, "upMetres": 1.9, "acrossMetres": 0.06, "bottomMetres": 0.5, "offsetAcrossMetres": 1.6 },
+          { "what": "spire, lowest step", "colour": "terracotta-plaster", "alongMetres": 2.6, "upMetres": 1, "acrossMetres": 2.6, "bottomMetres": 3.3 },
+          { "what": "spire, middle step", "colour": "terracotta-plaster", "alongMetres": 1.8, "upMetres": 1, "acrossMetres": 1.8, "bottomMetres": 4.3 },
+          { "what": "spire, top step", "colour": "terracotta-plaster", "alongMetres": 1, "upMetres": 0.9, "acrossMetres": 1, "bottomMetres": 5.3 },
+          { "what": "kalash on top", "colour": "flag-saffron", "alongMetres": 0.3, "upMetres": 0.5, "acrossMetres": 0.3, "bottomMetres": 6.2 },
+          { "what": "flag mast", "colour": "mast-steel", "alongMetres": 0.08, "upMetres": 4.2, "acrossMetres": 0.08, "bottomMetres": 3.3, "offsetAlongMetres": 1.4, "offsetAcrossMetres": 1.4 },
+          { "what": "flag", "colour": "shrine-red", "alongMetres": 0.9, "upMetres": 0.5, "acrossMetres": 0.04, "bottomMetres": 7, "offsetAlongMetres": 1.9, "offsetAcrossMetres": 1.4 }
+        ]
+      },
+      "pole-transformer": {
+        "note": "An electricity transformer carried between two poles above head height, with a fuse box lower down: as at a gali corner on the market road (Street View, Apr 2022, look-only)",
+        "solidAlongMetres": 2.5,
+        "solidAcrossMetres": 0.4,
+        "parts": [
+          { "what": "left pole", "colour": "concrete-pole", "alongMetres": 0.25, "upMetres": 8, "acrossMetres": 0.25, "bottomMetres": 0, "offsetAlongMetres": -1.1 },
+          { "what": "right pole", "colour": "concrete-pole", "alongMetres": 0.25, "upMetres": 8, "acrossMetres": 0.25, "bottomMetres": 0, "offsetAlongMetres": 1.1 },
+          { "what": "beam the transformer sits on", "colour": "hoarding-frame", "alongMetres": 2.6, "upMetres": 0.15, "acrossMetres": 0.35, "bottomMetres": 3.6 },
+          { "what": "transformer tank", "colour": "transformer-grey", "alongMetres": 1.3, "upMetres": 1.5, "acrossMetres": 0.9, "bottomMetres": 3.75 },
+          { "what": "cooling fins, front", "colour": "hoarding-frame", "alongMetres": 1.1, "upMetres": 1, "acrossMetres": 0.12, "bottomMetres": 3.95, "offsetAcrossMetres": 0.5 },
+          { "what": "cooling fins, back", "colour": "hoarding-frame", "alongMetres": 1.1, "upMetres": 1, "acrossMetres": 0.12, "bottomMetres": 3.95, "offsetAcrossMetres": -0.5 },
+          { "what": "cross arm for the wires", "colour": "hoarding-frame", "alongMetres": 2.8, "upMetres": 0.12, "acrossMetres": 0.12, "bottomMetres": 7.2 },
+          { "what": "insulator, left", "colour": "off-white-plaster", "alongMetres": 0.12, "upMetres": 0.3, "acrossMetres": 0.12, "bottomMetres": 7.32, "offsetAlongMetres": -0.8 },
+          { "what": "insulator, middle", "colour": "off-white-plaster", "alongMetres": 0.12, "upMetres": 0.3, "acrossMetres": 0.12, "bottomMetres": 7.32 },
+          { "what": "insulator, right", "colour": "off-white-plaster", "alongMetres": 0.12, "upMetres": 0.3, "acrossMetres": 0.12, "bottomMetres": 7.32, "offsetAlongMetres": 0.8 },
+          { "what": "fuse box", "colour": "shutter-grey", "alongMetres": 0.5, "upMetres": 0.7, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": -1.1, "offsetAcrossMetres": 0.3 }
+        ]
+      },
+      "long-school-block": {
+        "note": "A long two-storey school block, cream with a green band at the floor line and open verandahs along both long sides. Stands in where a school building's outline is missing from the open map data",
+        "solidAlongMetres": 39,
+        "solidAcrossMetres": 9.5,
+        "parts": [
+          { "what": "walls", "colour": "cream-plaster", "alongMetres": 39, "upMetres": 7, "acrossMetres": 9.5, "bottomMetres": 0 },
+          { "what": "green band at the floor line", "colour": "signboard-green", "alongMetres": 39.1, "upMetres": 0.4, "acrossMetres": 9.6, "bottomMetres": 3.3 },
+          { "what": "roof edge", "colour": "roof-concrete", "alongMetres": 39.4, "upMetres": 0.3, "acrossMetres": 9.9, "bottomMetres": 7 },
+          { "what": "ground-floor verandah, one side", "colour": "window-glass", "alongMetres": 36, "upMetres": 1.7, "acrossMetres": 0.06, "bottomMetres": 0.9, "offsetAcrossMetres": 4.76 },
+          { "what": "upper verandah, one side", "colour": "window-glass", "alongMetres": 36, "upMetres": 1.7, "acrossMetres": 0.06, "bottomMetres": 4.4, "offsetAcrossMetres": 4.76 },
+          { "what": "ground-floor verandah, other side", "colour": "window-glass", "alongMetres": 36, "upMetres": 1.7, "acrossMetres": 0.06, "bottomMetres": 0.9, "offsetAcrossMetres": -4.76 },
+          { "what": "upper verandah, other side", "colour": "window-glass", "alongMetres": 36, "upMetres": 1.7, "acrossMetres": 0.06, "bottomMetres": 4.4, "offsetAcrossMetres": -4.76 }
+        ]
+      },
+      "sabzi-thela": {
+        "note": "A vendor's handcart loaded with heaps of vegetables under an umbrella. It stays where it is; the empty thelas that can be pushed are vehicles (vehicles → handcart)",
+        "solidAlongMetres": 2.1,
+        "solidAcrossMetres": 1.2,
+        "parts": [
+          { "what": "cart bed", "colour": "cart-wood", "alongMetres": 2, "upMetres": 0.1, "acrossMetres": 1.1, "bottomMetres": 0.8 },
+          { "what": "wheel, one side", "colour": "tyre-black", "alongMetres": 0.7, "upMetres": 0.7, "acrossMetres": 0.08, "bottomMetres": 0.05, "offsetAcrossMetres": 0.6 },
+          { "what": "wheel, other side", "colour": "tyre-black", "alongMetres": 0.7, "upMetres": 0.7, "acrossMetres": 0.08, "bottomMetres": 0.05, "offsetAcrossMetres": -0.6 },
+          { "what": "prop leg", "colour": "cart-wood", "alongMetres": 0.06, "upMetres": 0.8, "acrossMetres": 0.06, "bottomMetres": 0, "offsetAlongMetres": -0.9 },
+          { "what": "tomatoes", "colour": "sabzi-red", "alongMetres": 0.6, "upMetres": 0.22, "acrossMetres": 0.48, "bottomMetres": 0.9, "offsetAlongMetres": -0.66, "offsetAcrossMetres": -0.27 },
+          { "what": "leafy greens", "colour": "sabzi-green", "alongMetres": 0.6, "upMetres": 0.26, "acrossMetres": 0.48, "bottomMetres": 0.9, "offsetAlongMetres": 0, "offsetAcrossMetres": -0.27 },
+          { "what": "potatoes", "colour": "sabzi-brown", "alongMetres": 0.6, "upMetres": 0.2, "acrossMetres": 0.48, "bottomMetres": 0.9, "offsetAlongMetres": 0.66, "offsetAcrossMetres": -0.27 },
+          { "what": "onions", "colour": "sabzi-onion", "alongMetres": 0.6, "upMetres": 0.2, "acrossMetres": 0.48, "bottomMetres": 0.9, "offsetAlongMetres": -0.66, "offsetAcrossMetres": 0.27 },
+          { "what": "cauliflower", "colour": "off-white-plaster", "alongMetres": 0.6, "upMetres": 0.26, "acrossMetres": 0.48, "bottomMetres": 0.9, "offsetAlongMetres": 0, "offsetAcrossMetres": 0.27 },
+          { "what": "brinjal", "colour": "sabzi-purple", "alongMetres": 0.6, "upMetres": 0.18, "acrossMetres": 0.48, "bottomMetres": 0.9, "offsetAlongMetres": 0.66, "offsetAcrossMetres": 0.27 },
+          { "what": "umbrella pole", "colour": "mast-steel", "alongMetres": 0.04, "upMetres": 1.5, "acrossMetres": 0.04, "bottomMetres": 0.9, "offsetAlongMetres": 0.98 },
+          { "what": "umbrella", "colour": "tent-yellow", "alongMetres": 1.9, "upMetres": 0.06, "acrossMetres": 1.9, "bottomMetres": 2.4, "offsetAlongMetres": 0.4 }
+        ]
+      },
+      "fruit-thela": {
+        "note": "A vendor's handcart loaded with fruit under an umbrella",
+        "solidAlongMetres": 2.1,
+        "solidAcrossMetres": 1.2,
+        "parts": [
+          { "what": "cart bed", "colour": "cart-wood", "alongMetres": 2, "upMetres": 0.1, "acrossMetres": 1.1, "bottomMetres": 0.8 },
+          { "what": "wheel, one side", "colour": "tyre-black", "alongMetres": 0.7, "upMetres": 0.7, "acrossMetres": 0.08, "bottomMetres": 0.05, "offsetAcrossMetres": 0.6 },
+          { "what": "wheel, other side", "colour": "tyre-black", "alongMetres": 0.7, "upMetres": 0.7, "acrossMetres": 0.08, "bottomMetres": 0.05, "offsetAcrossMetres": -0.6 },
+          { "what": "prop leg", "colour": "cart-wood", "alongMetres": 0.06, "upMetres": 0.8, "acrossMetres": 0.06, "bottomMetres": 0, "offsetAlongMetres": -0.9 },
+          { "what": "bananas", "colour": "plastic-yellow", "alongMetres": 0.6, "upMetres": 0.2, "acrossMetres": 0.48, "bottomMetres": 0.9, "offsetAlongMetres": -0.66, "offsetAcrossMetres": -0.27 },
+          { "what": "oranges", "colour": "fruit-orange", "alongMetres": 0.6, "upMetres": 0.24, "acrossMetres": 0.48, "bottomMetres": 0.9, "offsetAlongMetres": 0, "offsetAcrossMetres": -0.27 },
+          { "what": "apples", "colour": "sabzi-red", "alongMetres": 0.6, "upMetres": 0.22, "acrossMetres": 0.48, "bottomMetres": 0.9, "offsetAlongMetres": 0.66, "offsetAcrossMetres": -0.27 },
+          { "what": "grapes", "colour": "sabzi-green", "alongMetres": 0.6, "upMetres": 0.16, "acrossMetres": 0.48, "bottomMetres": 0.9, "offsetAlongMetres": -0.66, "offsetAcrossMetres": 0.27 },
+          { "what": "papaya", "colour": "tent-yellow", "alongMetres": 0.6, "upMetres": 0.24, "acrossMetres": 0.48, "bottomMetres": 0.9, "offsetAlongMetres": 0, "offsetAcrossMetres": 0.27 },
+          { "what": "more oranges", "colour": "fruit-orange", "alongMetres": 0.6, "upMetres": 0.2, "acrossMetres": 0.48, "bottomMetres": 0.9, "offsetAlongMetres": 0.66, "offsetAcrossMetres": 0.27 },
+          { "what": "umbrella pole", "colour": "mast-steel", "alongMetres": 0.04, "upMetres": 1.5, "acrossMetres": 0.04, "bottomMetres": 0.9, "offsetAlongMetres": 0.98 },
+          { "what": "umbrella", "colour": "tent-pink", "alongMetres": 1.9, "upMetres": 0.06, "acrossMetres": 1.9, "bottomMetres": 2.4, "offsetAlongMetres": 0.4 }
+        ]
+      },
+      "ground-stall": {
+        "note": "A seller's spread on the ground at the edge of the road: a tarpaulin with a few heaps on it. Only its middle is solid, so people can step round it",
+        "solidAlongMetres": 1.2,
+        "solidAcrossMetres": 0.8,
+        "parts": [
+          { "what": "tarpaulin", "colour": "fence-mesh-green", "alongMetres": 2.2, "upMetres": 0.02, "acrossMetres": 1.5, "bottomMetres": 0 },
+          { "what": "bananas", "colour": "plastic-yellow", "alongMetres": 0.6, "upMetres": 0.18, "acrossMetres": 0.5, "bottomMetres": 0.02, "offsetAlongMetres": -0.6 },
+          { "what": "greens", "colour": "sabzi-green", "alongMetres": 0.6, "upMetres": 0.16, "acrossMetres": 0.5, "bottomMetres": 0.02 },
+          { "what": "tomatoes", "colour": "sabzi-red", "alongMetres": 0.6, "upMetres": 0.14, "acrossMetres": 0.5, "bottomMetres": 0.02, "offsetAlongMetres": 0.6 }
+        ]
+      }
+    }
+  },
   "sheds": {
     "note": "Parking sheds: a tin roof on steel posts, open on all sides. Where they stand comes from the map builder (generation-rules.json → parkingGrounds)",
     "roofColours": ["shed-tin-blue", "shed-tin-grey", "shed-tin-blue", "shed-tin-rust"],
