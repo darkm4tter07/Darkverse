@@ -1,7 +1,7 @@
 // Schemas for the hand-edited files in data/config/. One schema per file.
 
 import * as z from 'zod';
-import { areaKind, colourName, latLon, metres, note, positiveMetres, range, roadKind, schemaPointer, share, wallFinish, weighted } from './common';
+import { areaKind, colourName, latLon, metres, note, positiveMetres, range, roadKind, schemaPointer, share, sharesByHour, wallFinish, weighted } from './common';
 
 // ---------------------------------------------------------------------------
 // map-area.json: which real place the game covers
@@ -1046,6 +1046,11 @@ export const trafficSchema = z.strictObject({
   $schema: schemaPointer,
   note,
   seed: z.string().min(1).meta({ description: 'Change it for a different, but again repeatable, set of vehicles.' }),
+  dayRhythm: z.strictObject({
+    note,
+    changeOnlyBeyondMetres: metres.meta({ description: 'A vehicle leaves or joins the traffic only while further than this from the player.' }),
+    shareOutByHour: sharesByHour.meta({ description: 'What share of the fleet is on the road at each hour.' }),
+  }),
   drawing: z.strictObject({
     note,
     activeWithinMetres: positiveMetres,
@@ -1068,6 +1073,8 @@ export const trafficSchema = z.strictObject({
           })
           .optional()
           .meta({ description: 'Leave out for vehicles that are at home on every road they use.' }),
+        ownLaneShare: range.meta({ description: 'Each one gets its own favourite spot across the road from this range (0 = the middle, 1 = the left edge), tried before lanes → tryInOrder.' }),
+        filtersPastSlowerTraffic: z.boolean().meta({ description: 'True for kinds that change lane to slip past slower traffic, as two-wheelers do; false for those that just follow it.' }),
         cruiseMetresPerSecond: range.meta({ description: 'Each one gets its own usual speed from this range. 5 m/s = 18 km/h.' }),
         driverTypes: npcTypeIds,
         note,
@@ -1077,6 +1084,7 @@ export const trafficSchema = z.strictObject({
   lanes: z.strictObject({
     note,
     tryInOrder: z.array(laneShare).min(1),
+    passWhenSlowerByMetresPerSecond: z.number().nonnegative().meta({ description: 'A vehicle that filters changes lane for traffic going this much slower than its own usual speed.' }),
     edgeGapMetres: metres.meta({ description: 'Kept free between the vehicle and the edge of the road.' }),
     lookAheadMetres: positiveMetres,
     sideGapMetres: metres,
@@ -1131,6 +1139,12 @@ export const trafficSchema = z.strictObject({
     honkWithinMetres: positiveMetres,
     againAfterSeconds: range,
     heardWithinMetres: positiveMetres,
+  }),
+  roadsideHalts: z.strictObject({
+    note,
+    kinds: z.array(vehicleKind).meta({ description: 'The kinds of vehicle that pull over at the roadside now and then (not the taxi kind, which has its own round).' }),
+    runSeconds: range.meta({ description: 'How long they drive between two halts.' }),
+    waitSeconds: range.meta({ description: 'How long a halt lasts.' }),
   }),
   taxi: z.strictObject({
     note,

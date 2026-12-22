@@ -3,7 +3,7 @@
 // stillPeople); this only builds their figures. They use the same figure and looks as the walking crowd.
 
 import * as THREE from 'three';
-import { colourHex, npcSpawns, streetStyles } from '../config/worldConfig';
+import { colourHex, npcSpawns, npcTypes, streetStyles } from '../config/worldConfig';
 import { buildCharacterFigure } from '../player/characterModel';
 import type { ChunkData } from '../schema/mapOutputSchemas';
 import type { GroundHeight } from '../world/raisedGround';
@@ -25,7 +25,7 @@ export function buildStillPeopleGroup(people: ChunkData['stillPeople'], groundHe
   const stoolPlace = new THREE.Object3D();
   for (const person of people) {
     // The same place always gets the same face and clothes.
-    const figure = buildCharacterFigure(randomLooksOf(person.type, '', `${npcSpawns.seed}:still:${person.type}:${person.x}:${person.z}`));
+    const figure = buildCharacterFigure(randomLooksOf(person.type, '', `${npcSpawns.seed}:still:${person.type}:${person.x}:${person.z}`), npcTypes.types[person.type]?.heightShare);
     const groundHeight = groundHeightAt(person.x, person.z);
     const isSitting = person.pose === 'sitting';
     if (isSitting) figure.setPose('resting');

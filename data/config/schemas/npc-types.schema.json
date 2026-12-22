@@ -110,6 +110,37 @@
             ],
             "additionalProperties": false
           },
+          "heightShare": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "How tall this kind of person is against the body types in character.json, which are sized for a grown man: 1 = the same, 0.93 = an aunty (women in India average about 1.53 m against 1.65 m for men)."
+          },
+          "shareOutByHour": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "hour": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 24
+                },
+                "share": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "A share from 0 (never) to 1 (always)."
+                }
+              },
+              "required": [
+                "hour",
+                "share"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The day of this kind of person: what share of them is out on the street at each hour."
+          },
           "pauseSeconds": {
             "type": "object",
             "properties": {
@@ -151,6 +182,8 @@
           "names",
           "looks",
           "walkMetresPerSecond",
+          "heightShare",
+          "shareOutByHour",
           "pauseSeconds",
           "pauseChance",
           "smallTalk"

@@ -16,6 +16,7 @@ import progressionFile from '../../data/config/progression.json';
 import sceneFile from '../../data/config/scene.json';
 import skyFile from '../../data/config/sky.json';
 import screensFile from '../../data/config/screens.json';
+import streetAnimalsFile from '../../data/config/street-animals.json';
 import streetStylesFile from '../../data/config/street-styles.json';
 import trafficFile from '../../data/config/traffic.json';
 import validationRulesFile from '../../data/config/validation-rules.json';
@@ -33,7 +34,7 @@ import {
 } from '../schema/configSchemas';
 import { screensSchema } from '../schema/screenSchemas';
 import { skySchema } from '../schema/skySchemas';
-import { itemsSchema, npcSpawnsSchema, npcTypesSchema, progressionSchema } from '../schema/storySchemas';
+import { itemsSchema, npcSpawnsSchema, npcTypesSchema, progressionSchema, streetAnimalsSchema } from '../schema/storySchemas';
 
 /** Checks a data file against its schema; a mistake stops everything with a readable message. */
 export function parseDataFile<Schema extends z.ZodType>(fileName: string, schema: Schema, contents: unknown): z.infer<Schema> {
@@ -54,6 +55,7 @@ export const character = parseDataFile('data/config/character.json', characterSc
 export const driving = parseDataFile('data/config/driving.json', drivingSchema, drivingFile);
 export const npcTypes = parseDataFile('data/config/npc-types.json', npcTypesSchema, npcTypesFile);
 export const npcSpawns = parseDataFile('data/config/npc-spawns.json', npcSpawnsSchema, npcSpawnsFile);
+export const streetAnimals = parseDataFile('data/config/street-animals.json', streetAnimalsSchema, streetAnimalsFile);
 export const items = parseDataFile('data/config/items.json', itemsSchema, itemsFile);
 export const progression = parseDataFile('data/config/progression.json', progressionSchema, progressionFile);
 export const traffic = parseDataFile('data/config/traffic.json', trafficSchema, trafficFile);

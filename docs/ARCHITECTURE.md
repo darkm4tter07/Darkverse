@@ -66,6 +66,11 @@ the same map.
 | Camera drag speed, walking speed, character options | `data/config/character.json` | Refresh |
 | Kinds of people in the crowd: names, looks, pace, small talk | `data/config/npc-types.json` | Refresh |
 | How many people, where, the crowd's seed, how they walk | `data/config/npc-spawns.json` | Refresh |
+| How tall each kind of person is, and at which hours they are out on the street | `data/config/npc-types.json` → `heightShare`, `shareOutByHour` | Refresh |
+| People stopping to buy from a seller or to chat, giving each other room, how boldly they cross | `data/config/npc-spawns.json` → `crowd` → `stops`, `personalSpace`, `crossing` → `impatience` / `hurry` | Refresh |
+| How many vehicles of each kind, how strongly they keep to main roads, where across the road they ride, who slips past slower traffic | `data/config/traffic.json` → `fleet` (`count`, `mostlyOn`, `ownLaneShare`, `filtersPastSlowerTraffic`) | Refresh |
+| How much traffic is out at each hour; scooters and autos pulling over at the roadside | `data/config/traffic.json` → `dayRhythm`, `roadsideHalts` | Refresh |
+| Cows and street dogs: how many, sizes, colours, when they wander | `data/config/street-animals.json` | Refresh |
 | Things that can go in the jhola | `data/config/items.json` | Refresh |
 | Starting money, XP per level, talking reach, autosave, quest marker, all RPG on-screen text | `data/config/progression.json` | Refresh |
 | A quest: who's in it, where they stand, what they say, what each choice does | `data/story/<quest-id>.json` (a new file = a new quest; it points at `./schemas/quest.schema.json`) | Refresh, then `npm run map:check` |

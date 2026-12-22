@@ -1,0 +1,337 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "seed": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Change it for a different, but again repeatable, set of animals."
+    },
+    "drawing": {
+      "type": "object",
+      "properties": {
+        "activeWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Only animals this close to the player are drawn and move."
+        },
+        "drawnAtMostAnimals": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "At most this many, the nearest ones, are drawn at a time."
+        },
+        "recheckEverySeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How often the nearest animals are picked again."
+        }
+      },
+      "required": [
+        "activeWithinMetres",
+        "drawnAtMostAnimals",
+        "recheckEverySeconds"
+      ],
+      "additionalProperties": false
+    },
+    "keepClearOfPlayerMetres": {
+      "type": "number",
+      "minimum": 0,
+      "description": "A walking animal waits rather than step this close to the player."
+    },
+    "arriveWithinMetres": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "This close to the spot it was walking to counts as being there."
+    },
+    "turnDegreesPerSecond": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "How fast an animal turns to face the way it walks."
+    },
+    "legSwingDegrees": {
+      "type": "number",
+      "minimum": 0,
+      "description": "How far the legs swing each way from straight down while walking."
+    },
+    "kinds": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many of this kind live on the map."
+          },
+          "roadKinds": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "main",
+                "local",
+                "gali",
+                "footpath"
+              ]
+            },
+            "description": "The kinds of road they are found on."
+          },
+          "minRoadHalfWidthMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Only on roads at least this wide from the middle to the edge, so traffic can get round them."
+          },
+          "sideShare": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "additionalProperties": false,
+            "description": "Where across the road they keep, as a share of half its width: 0 = the middle, 1 = the very edge."
+          },
+          "roamMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "A walk takes them at most this far along their road."
+          },
+          "walkMetresPerSecond": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "additionalProperties": false
+          },
+          "strideMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Ground covered in one swing of the legs."
+          },
+          "restSeconds": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "additionalProperties": false,
+            "description": "How long they stay put between walks."
+          },
+          "liesDownChance": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "The chance a rest is spent lying down rather than standing."
+          },
+          "walkChanceByHour": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "hour": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 24
+                },
+                "share": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "A share from 0 (never) to 1 (always)."
+                }
+              },
+              "required": [
+                "hour",
+                "share"
+              ],
+              "additionalProperties": false
+            },
+            "description": "When a rest ends, the chance they go for a walk rather than rest again, by hour of the game clock."
+          },
+          "solidRadiusMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "The round space traffic and people keep out of."
+          },
+          "coatColours": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "description": "Each animal gets one, picked by the seed; list a colour twice to make it more common."
+          },
+          "extrasColour": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Horns, ears and the tip of the tail."
+          },
+          "shape": {
+            "type": "object",
+            "properties": {
+              "bodyLengthMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "bodyHeightMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "bodyWidthMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "legLengthMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Ground to belly; the back is this plus bodyHeightMetres above the ground."
+              },
+              "legThicknessMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "neckLengthMetres": {
+                "type": "number",
+                "minimum": 0
+              },
+              "headLengthMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "headHeightMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "headWidthMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "headDropMetres": {
+                "type": "number",
+                "description": "How far the top of the head sits below the line of the back; negative carries it above, as a dog does."
+              },
+              "earMetres": {
+                "type": "number",
+                "minimum": 0
+              },
+              "hornLengthMetres": {
+                "type": "number",
+                "minimum": 0,
+                "description": "0 for no horns."
+              },
+              "humpHeightMetres": {
+                "type": "number",
+                "minimum": 0,
+                "description": "The hump over the shoulders of an Indian cow; 0 for none."
+              },
+              "tailLengthMetres": {
+                "type": "number",
+                "minimum": 0
+              },
+              "tailThicknessMetres": {
+                "type": "number",
+                "minimum": 0
+              },
+              "tailRaisedDegrees": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 180,
+                "description": "0 = hanging straight down, 90 = straight out behind, more = carried up."
+              }
+            },
+            "required": [
+              "bodyLengthMetres",
+              "bodyHeightMetres",
+              "bodyWidthMetres",
+              "legLengthMetres",
+              "legThicknessMetres",
+              "neckLengthMetres",
+              "headLengthMetres",
+              "headHeightMetres",
+              "headWidthMetres",
+              "headDropMetres",
+              "earMetres",
+              "hornLengthMetres",
+              "humpHeightMetres",
+              "tailLengthMetres",
+              "tailThicknessMetres",
+              "tailRaisedDegrees"
+            ],
+            "additionalProperties": false,
+            "description": "The animal as boxes, in real sizes."
+          }
+        },
+        "required": [
+          "count",
+          "roadKinds",
+          "minRoadHalfWidthMetres",
+          "sideShare",
+          "roamMetres",
+          "walkMetresPerSecond",
+          "strideMetres",
+          "restSeconds",
+          "liesDownChance",
+          "walkChanceByHour",
+          "solidRadiusMetres",
+          "coatColours",
+          "extrasColour",
+          "shape"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Each kind of street animal, by id."
+    }
+  },
+  "required": [
+    "seed",
+    "drawing",
+    "keepClearOfPlayerMetres",
+    "arriveWithinMetres",
+    "turnDegreesPerSecond",
+    "legSwingDegrees",
+    "kinds"
+  ],
+  "additionalProperties": false
+}

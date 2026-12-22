@@ -64,11 +64,12 @@ function metresUntilLine(vehicle: VehicleOnTheMove, from: WorldPoint, to: WorldP
 /**
  * The first vehicle that would get to the line someone is about to walk (`from` → `to`) before
  * they're safely across, or null if the road is clear. A vehicle that has slowed right down or
- * stopped doesn't count: that's a driver letting them go.
+ * stopped doesn't count: that's a driver letting them go. `safetyMarginSeconds` is the spare time
+ * they want on top; someone who has waited long settles for less than the usual.
  */
-export function vehicleComingAt(from: WorldPoint, to: WorldPoint, secondsToWalkAcross: number, vehicles: VehicleOnTheMove[]): VehicleOnTheMove | null {
+export function vehicleComingAt(from: WorldPoint, to: WorldPoint, secondsToWalkAcross: number, vehicles: VehicleOnTheMove[], safetyMarginSeconds = crossingRules.safetyMarginSeconds): VehicleOnTheMove | null {
   let soonest: VehicleOnTheMove | null = null;
-  let soonestSeconds = secondsToWalkAcross + crossingRules.safetyMarginSeconds;
+  let soonestSeconds = secondsToWalkAcross + safetyMarginSeconds;
   for (const vehicle of vehicles) {
     if (vehicle.metresPerSecond < crossingRules.ignoreVehiclesSlowerThanMetresPerSecond) continue;
     const aheadMetres = metresUntilLine(vehicle, from, to);

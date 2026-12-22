@@ -66,10 +66,11 @@ export interface CharacterFigure {
 }
 
 
-export function buildCharacterFigure(looks: CharacterLooks): CharacterFigure {
+/** `heightShare` makes the figure shorter or taller than its body type says (npc-types.json → heightShare); the player's own is 1. */
+export function buildCharacterFigure(looks: CharacterLooks, heightShare = 1): CharacterFigure {
   const bodyType = character.options.bodyTypes.find((option) => option.id === looks.bodyType) ?? character.options.bodyTypes[0];
   const hairStyle = character.options.hairStyles.find((option) => option.id === looks.hairStyle) ?? character.options.hairStyles[0];
-  const height = bodyType.heightMetres;
+  const height = bodyType.heightMetres * heightShare;
   const width = bodyType.widthScale;
 
   const group = new THREE.Group();

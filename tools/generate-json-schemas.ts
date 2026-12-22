@@ -21,7 +21,7 @@ import {
 import { areaSurveySchema, measuredRoadPositionsSchema, measuredRoadWidthsSchema, observedRoadWidthsSchema, paintedRoadsSchema, realityBuildingsSchema, realityRoadsSchema, realityRoadsideSchema, realityZonesSchema } from '../src/schema/realitySchemas';
 import { screensSchema } from '../src/schema/screenSchemas';
 import { skySchema } from '../src/schema/skySchemas';
-import { itemsSchema, npcSpawnsSchema, npcTypesSchema, progressionSchema, questSchema } from '../src/schema/storySchemas';
+import { itemsSchema, npcSpawnsSchema, npcTypesSchema, progressionSchema, questSchema, streetAnimalsSchema } from '../src/schema/storySchemas';
 
 const SCHEMAS_FOR_FOLDER: Record<string, Record<string, z.ZodType>> = {
   'data/config/schemas': {
@@ -38,6 +38,7 @@ const SCHEMAS_FOR_FOLDER: Record<string, Record<string, z.ZodType>> = {
     traffic: trafficSchema,
     'npc-types': npcTypesSchema,
     'npc-spawns': npcSpawnsSchema,
+    'street-animals': streetAnimalsSchema,
     items: itemsSchema,
     progression: progressionSchema,
     screens: screensSchema,

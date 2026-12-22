@@ -19,6 +19,12 @@ export const range = z
   .strictObject({ min: z.number(), max: z.number() })
   .refine((value) => value.min <= value.max, { message: 'min must not be bigger than max' });
 
+export const sharesByHour = z
+  .array(z.strictObject({ hour: z.number().min(0).max(24), share }))
+  .min(1)
+  .refine((entries) => entries.every((entry, index) => index === 0 || entry.hour > entries[index - 1].hour), { message: 'the hours must go up' })
+  .meta({ description: 'A share for each listed hour of the 24-hour game clock, hours going up; between two listed hours the share moves in a straight line, round midnight.' });
+
 export const latLon = z.strictObject({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) });
 
 /** One option in a random pick. Weights don't need to add up to anything. */

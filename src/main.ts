@@ -14,6 +14,7 @@ import { GameState } from './game/gameState';
 import { graphicsLevel, pickNextGraphicsLevel, shadowsAreOn, smoothEdgesAtPageLoad, toggleShadows } from './game/graphicsPreferences';
 import { Crowd, type Person } from './npcs/crowd';
 import { readRoadNetwork } from './npcs/roadNetwork';
+import { StreetAnimals } from './npcs/streetAnimals';
 import { Traffic } from './npcs/traffic';
 import { buildCharacterFigure, type CharacterFigure } from './player/characterModel';
 import { openCharacterCreator } from './player/characterCreator';
@@ -129,6 +130,7 @@ const walkingNetwork = walkingNetworkSchema.parse(await (await fetch(`${import.m
 // People keep off the main roads; traffic keeps off the footpaths (generation-rules.json).
 const crowd = new Crowd(scene, readRoadNetwork(walkingNetwork, generationRules.pedestrianRoadKinds), manifest.buildingCount, raisedGround.heightAt);
 const traffic = new Traffic(scene, readRoadNetwork(walkingNetwork, generationRules.drivableRoadKinds), takenVehicleIds, raisedGround.heightAt);
+const animals = new StreetAnimals(scene, readRoadNetwork(walkingNetwork, generationRules.pedestrianRoadKinds), raisedGround.heightAt);
 const questCast = new QuestCast(scene, quests, raisedGround.heightAt);
 const gameState = new GameState(quests);
 gameState.loadFromBrowser();
@@ -221,7 +223,7 @@ function putPlayerAt(spot: { x: number; z: number }): void {
 
 /** Outlines of everyone standing or walking nearby, the quest props and the traffic, for bumping into. */
 function peopleOutlines() {
-  return [...crowd.outlines(), ...questCast.outlines(), ...traffic.outlines()];
+  return [...crowd.outlines(), ...questCast.outlines(), ...traffic.outlines(), ...animals.outlines()];
 }
 const followCamera = new FollowCamera(camera, player.headingDegrees);
 
@@ -962,8 +964,8 @@ window.addEventListener('resize', resizeToWindow);
 resizeToWindow();
 
 const clock = new THREE.Clock();
-// Only while developing: lets the browser console read how much is being drawn (renderer.info).
-if (import.meta.env.DEV) Object.assign(window, { darkverseRenderer: renderer });
+// Only while developing: lets the browser console read how much is being drawn (renderer.info), and what the people and the traffic are up to.
+if (import.meta.env.DEV) Object.assign(window, { darkverseRenderer: renderer, darkverseCrowd: crowd, darkverseTraffic: traffic, darkverseAnimals: animals, darkverseCamera: camera });
 // Only while developing: every few seconds the device tells the dev server how it is doing (see vite.config.ts).
 if (import.meta.env.DEV) {
   // How long a fixed amount of plain arithmetic takes: compares this device's raw speed with another's.
@@ -1091,20 +1093,19 @@ renderer.setAnimationLoop(() => {
   // The colony stands still while the pause menu is up.
   if (mode !== 'paused') {
     const playerCircles = currentVehicle ? currentVehicle.circles : [{ x: player.position.x, z: player.position.z, radius: movement.collisionRadiusMetres }];
-    const standingCircles = [...freeVehicles.filter((vehicle) => vehicle !== currentVehicle).flatMap((vehicle) => vehicle.circles), ...questCast.outlines().map(circleAround)];
+    const standingCircles = [...freeVehicles.filter((vehicle) => vehicle !== currentVehicle).flatMap((vehicle) => vehicle.circles), ...questCast.outlines().map(circleAround), ...animals.circles()];
     const loadedChunks = [...chunkStreamer.loadedChunksData];
     const trafficStartedAt = performance.now();
-    traffic.update(secondsPassed, { player: player.position, playerCircles, peopleCircles: crowd.circles(), shownHands: crowd.shownHands(), standingCircles, chunks: loadedChunks, canHonk: isPlaying() });
+    traffic.update(secondsPassed, { player: player.position, hourOfDay: skyAbove.hour, playerCircles, peopleCircles: crowd.circles(), shownHands: crowd.shownHands(), standingCircles, chunks: loadedChunks, canHonk: isPlaying() });
     const peopleStartedAt = performance.now();
     millisecondsSpent.traffic += peopleStartedAt - trafficStartedAt;
     // People step aside for traffic and for the player's vehicle, and can't walk through any vehicle.
     const playerVehicleCircles = currentVehicle ? playerCircles : [];
     // People look at the player's vehicle before crossing too; whether to stop for a held-out hand is up to the player.
     const vehiclesOnTheMove = [...traffic.vehiclesOnTheMove(), ...(currentVehicle ? [currentVehicle.onTheMove()] : [])];
-    crowd.update(secondsPassed, player.position, [...traffic.drivingVehicleCircles(), ...playerVehicleCircles], vehiclesOnTheMove, {
-      fixed: () => traffic.parkedCircles(loadedChunks),
-      moving: [...traffic.vehicleCircles(), ...standingCircles, ...playerVehicleCircles],
-    });
+    const solidForPeople = { fixed: () => traffic.parkedCircles(loadedChunks), moving: [...traffic.vehicleCircles(), ...standingCircles, ...playerVehicleCircles] };
+    crowd.update(secondsPassed, player.position, skyAbove.hour, [...traffic.drivingVehicleCircles(), ...playerVehicleCircles], vehiclesOnTheMove, solidForPeople, () => loadedChunks.flatMap((chunk) => chunk.stillPeople));
+    animals.update(secondsPassed, player.position, skyAbove.hour);
     millisecondsSpent.people += performance.now() - peopleStartedAt;
     questCast.update(player.position, clock.elapsedTime);
   }

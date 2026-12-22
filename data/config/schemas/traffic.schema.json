@@ -15,6 +15,51 @@
       "minLength": 1,
       "description": "Change it for a different, but again repeatable, set of vehicles."
     },
+    "dayRhythm": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "changeOnlyBeyondMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A vehicle leaves or joins the traffic only while further than this from the player."
+        },
+        "shareOutByHour": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "hour": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 24
+              },
+              "share": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "A share from 0 (never) to 1 (always)."
+              }
+            },
+            "required": [
+              "hour",
+              "share"
+            ],
+            "additionalProperties": false
+          },
+          "description": "What share of the fleet is on the road at each hour."
+        }
+      },
+      "required": [
+        "changeOnlyBeyondMetres",
+        "shareOutByHour"
+      ],
+      "additionalProperties": false
+    },
     "drawing": {
       "type": "object",
       "properties": {
@@ -125,6 +170,27 @@
             ],
             "additionalProperties": false
           },
+          "ownLaneShare": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "min",
+              "max"
+            ],
+            "additionalProperties": false,
+            "description": "Each one gets its own favourite spot across the road from this range (0 = the middle, 1 = the left edge), tried before lanes → tryInOrder."
+          },
+          "filtersPastSlowerTraffic": {
+            "type": "boolean",
+            "description": "True for kinds that change lane to slip past slower traffic, as two-wheelers do; false for those that just follow it."
+          },
           "cruiseMetresPerSecond": {
             "type": "object",
             "properties": {
@@ -161,6 +227,8 @@
           "count",
           "minRoadHalfWidthMetres",
           "roadKinds",
+          "ownLaneShare",
+          "filtersPastSlowerTraffic",
           "cruiseMetresPerSecond",
           "driverTypes"
         ],
@@ -183,6 +251,11 @@
             "maximum": 1,
             "description": "0 = middle of the road, 1 = as far left as the vehicle fits, negative = the wrong side."
           }
+        },
+        "passWhenSlowerByMetresPerSecond": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A vehicle that filters changes lane for traffic going this much slower than its own usual speed."
         },
         "edgeGapMetres": {
           "type": "number",
@@ -213,6 +286,7 @@
       },
       "required": [
         "tryInOrder",
+        "passWhenSlowerByMetresPerSecond",
         "edgeGapMetres",
         "lookAheadMetres",
         "sideGapMetres",
@@ -495,6 +569,64 @@
       ],
       "additionalProperties": false
     },
+    "roadsideHalts": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A kind of vehicle: a key of driving.json → vehicles."
+          },
+          "description": "The kinds of vehicle that pull over at the roadside now and then (not the taxi kind, which has its own round)."
+        },
+        "runSeconds": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "How long they drive between two halts."
+        },
+        "waitSeconds": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "How long a halt lasts."
+        }
+      },
+      "required": [
+        "kinds",
+        "runSeconds",
+        "waitSeconds"
+      ],
+      "additionalProperties": false
+    },
     "taxi": {
       "type": "object",
       "properties": {
@@ -600,6 +732,7 @@
   },
   "required": [
     "seed",
+    "dayRhythm",
     "drawing",
     "fleet",
     "lanes",
@@ -609,6 +742,7 @@
     "reversing",
     "givingWay",
     "honking",
+    "roadsideHalts",
     "taxi"
   ],
   "additionalProperties": false

@@ -2,6 +2,11 @@
   "$schema": "./schemas/traffic.schema.json",
   "note": "NPC vehicles driving around the colony: how many of each kind, how they keep to their lane, how they avoid hitting anything, when they honk, and the e-rickshaw taxis. India drives on the left, so lanes are measured from the middle of the road towards the left edge. How each kind looks comes from street-styles.json → vehicles, its horn and seats from driving.json → vehicles. Refresh the game to see changes.",
   "seed": "molarband-traffic-1",
+  "dayRhythm": {
+    "note": "How much of the fleet is on the road at each hour of the game clock (a straight line between the listed hours, round midnight): rush at 9 and 6, quiet at night. A vehicle only leaves or joins the traffic while further than changeOnlyBeyondMetres from the player. The shares are a guess, not measured",
+    "changeOnlyBeyondMetres": 45,
+    "shareOutByHour": [{ "hour": 0, "share": 0.08 }, { "hour": 5, "share": 0.15 }, { "hour": 7, "share": 0.6 }, { "hour": 9, "share": 1 }, { "hour": 12, "share": 0.6 }, { "hour": 16, "share": 0.75 }, { "hour": 18, "share": 1 }, { "hour": 21, "share": 0.6 }, { "hour": 23, "share": 0.2 }]
+  },
   "drawing": {
     "note": "Like the people (npc-spawns.json → drawing): every vehicle exists, but only the nearest drawnAtMostVehicles within activeWithinMetres of the player are drawn and drive; the rest wait, unseen, where they are. Raise drawnAtMostVehicles on a fast computer",
     "activeWithinMetres": 130,
@@ -10,15 +15,16 @@
     "newVehiclesPerFrame": 2
   },
   "fleet": [
-    { "kind": "scooter", "count": 60, "minRoadHalfWidthMetres": 1.2, "roadKinds": ["main", "local", "gali"], "cruiseMetresPerSecond": { "min": 4, "max": 6.5 }, "driverTypes": ["uncle", "aunty", "college-student", "delivery-rider"], "note": "Scooters go everywhere, galis included" },
-    { "kind": "motorbike", "count": 60, "minRoadHalfWidthMetres": 1.2, "roadKinds": ["main", "local", "gali"], "cruiseMetresPerSecond": { "min": 4.5, "max": 7 }, "driverTypes": ["uncle", "college-student", "delivery-rider"] },
-    { "kind": "car", "count": 25, "minRoadHalfWidthMetres": 3, "roadKinds": ["main", "local"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.8, "stayShare": 0.9 }, "cruiseMetresPerSecond": { "min": 4, "max": 6.5 }, "driverTypes": ["uncle", "aunty", "college-student"], "note": "Cars keep to the main roads and the wider colony roads (local) and never turn into a gali, however wide" },
-    { "kind": "auto-rickshaw", "count": 30, "minRoadHalfWidthMetres": 2, "roadKinds": ["main", "local", "gali"], "cruiseMetresPerSecond": { "min": 4, "max": 6 }, "driverTypes": ["uncle"] },
-    { "kind": "e-rickshaw", "count": 24, "minRoadHalfWidthMetres": 2, "roadKinds": ["local", "gali"], "cruiseMetresPerSecond": { "min": 3, "max": 4.5 }, "driverTypes": ["uncle"], "note": "The taxis: see taxi below. Too slow for the main road" }
+    { "kind": "scooter", "count": 260, "ownLaneShare": { "min": 0.2, "max": 0.95 }, "filtersPastSlowerTraffic": true, "minRoadHalfWidthMetres": 1.2, "roadKinds": ["main", "local", "gali"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.6, "stayShare": 0.7 }, "cruiseMetresPerSecond": { "min": 4, "max": 6.5 }, "driverTypes": ["uncle", "aunty", "college-student", "delivery-rider"], "note": "Scooters can go everywhere, galis included, but most of them keep to the main roads; the rest are spread over every road they fit on, so only a few are found inside the colony (the owner, 22 Dec 2026: fewer vehicles on the inner roads)" },
+    { "kind": "motorbike", "count": 280, "ownLaneShare": { "min": 0.15, "max": 0.95 }, "filtersPastSlowerTraffic": true, "minRoadHalfWidthMetres": 1.2, "roadKinds": ["main", "local", "gali"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.65, "stayShare": 0.75 }, "cruiseMetresPerSecond": { "min": 4.5, "max": 7 }, "driverTypes": ["uncle", "college-student", "delivery-rider"], "note": "As the scooters: mostly on the main roads, some inside" },
+    { "kind": "car", "count": 150, "ownLaneShare": { "min": 0.35, "max": 0.75 }, "filtersPastSlowerTraffic": false, "minRoadHalfWidthMetres": 3, "roadKinds": ["main", "local"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.85, "stayShare": 0.9 }, "cruiseMetresPerSecond": { "min": 4, "max": 6.5 }, "driverTypes": ["uncle", "aunty", "college-student"], "note": "Cars keep to the main roads and the wider colony roads (local) and never turn into a gali, however wide" },
+    { "kind": "auto-rickshaw", "count": 110, "ownLaneShare": { "min": 0.45, "max": 0.9 }, "filtersPastSlowerTraffic": true, "minRoadHalfWidthMetres": 2, "roadKinds": ["main", "local", "gali"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.75, "stayShare": 0.8 }, "cruiseMetresPerSecond": { "min": 4, "max": 6 }, "driverTypes": ["uncle"], "note": "Autos run on the main roads and only now and then take a fare inside" },
+    { "kind": "e-rickshaw", "count": 80, "ownLaneShare": { "min": 0.6, "max": 0.95 }, "filtersPastSlowerTraffic": false, "minRoadHalfWidthMetres": 2, "roadKinds": ["local", "gali"], "mostlyOn": { "roadKinds": ["local"], "startShare": 0.6, "stayShare": 0.6 }, "cruiseMetresPerSecond": { "min": 3, "max": 4.5 }, "driverTypes": ["uncle"], "note": "The taxis: see taxi below. Too slow for the main road; they ply the colony roads and go into the wider galis more often than anything else does. Counts of all kinds were raised on 22 Dec 2026: the map grew to about three times its area, and a main road with a vehicle every 250 m looked empty. About 550 of the 880 are on the 13 km of main road at rush hour, one every 25 m" }
   ],
   "lanes": {
-    "note": "A lane is a share of the way from the middle of the road (0) to as far left as the vehicle fits (1); negative is the wrong side of the road, used only to get round something. Vehicles take the first lane in tryInOrder that is clear for lookAheadMetres, and keep it for holdSeconds; with something standing in the way they think again after rethinkWhenBlockedSeconds",
+    "note": "A lane is a share of the way from the middle of the road (0) to as far left as the vehicle fits (1); negative is the wrong side of the road, used only to get round something. There is no lane discipline here: every vehicle has its own favourite spot across the road (fleet → ownLaneShare, picked by the seed), tried before the lanes in tryInOrder. Kinds with fleet → filtersPastSlowerTraffic (two-wheelers, autos) also change lane for traffic going at least passWhenSlowerByMetresPerSecond slower than they would like, and slip past it; the others just follow. Vehicles take the first lane that is clear for lookAheadMetres, and keep it for holdSeconds; with something standing in the way they think again after rethinkWhenBlockedSeconds",
     "tryInOrder": [0.75, 0.3, -0.2, -0.75],
+    "passWhenSlowerByMetresPerSecond": 0.8,
     "edgeGapMetres": 0.25,
     "lookAheadMetres": 14,
     "sideGapMetres": 0.2,
@@ -73,6 +79,12 @@
     "honkWithinMetres": 6,
     "againAfterSeconds": { "min": 4, "max": 8 },
     "heardWithinMetres": 45
+  },
+  "roadsideHalts": {
+    "note": "Vehicles of these kinds pull over to the left edge now and then, the rider staying on (a stop at a shop, a phone call), the way e-rickshaws do between fares: they drive for runSeconds, halt for waitSeconds, and set off again. The pull-over itself uses taxi → waitAtLaneShare and pullOverMetresPerSecond. The timings are a guess, not measured",
+    "kinds": ["scooter", "motorbike", "auto-rickshaw"],
+    "runSeconds": { "min": 90, "max": 300 },
+    "waitSeconds": { "min": 10, "max": 40 }
   },
   "taxi": {
     "note": "E-rickshaws work as shared taxis. Each one runs for runSeconds with a random number of passengers (min to max, driver not counted; max can't be more than the seats in driving.json → vehicles → e-rickshaw → passengerSeats), then pulls over to waitAtLaneShare (1 = the left edge), drops everyone and waits for waitSeconds with only the driver, then sets off with new passengers. startWaitingShare of them start out waiting",

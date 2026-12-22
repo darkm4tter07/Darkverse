@@ -18,6 +18,24 @@
       "exclusiveMinimum": 0,
       "description": "People further than this from the player are paused and hidden, to keep the game fast."
     },
+    "dayRhythm": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "changeOnlyBeyondMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A person goes in or comes out only while further than this from the player."
+        }
+      },
+      "required": [
+        "changeOnlyBeyondMetres"
+      ],
+      "additionalProperties": false
+    },
     "drawing": {
       "type": "object",
       "properties": {
@@ -196,6 +214,168 @@
           "exclusiveMinimum": 0,
           "description": "A person only checks parked vehicles and poles this close to them for walking into."
         },
+        "personalSpace": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "metres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A walker closer than this to someone else (middle to middle) gives way."
+            },
+            "giveWayShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "How much of the overlap they move straight away from the other person each frame."
+            },
+            "sidestepShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "How much of the overlap they move to their own left, so two people meeting head-on pass each other."
+            }
+          },
+          "required": [
+            "metres",
+            "giveWayShare",
+            "sidestepShare"
+          ],
+          "additionalProperties": false,
+          "description": "How walkers keep from walking through other people."
+        },
+        "stops": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "notAgainForSeconds": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false,
+              "description": "After a stop, a person walks at least this long before stopping anywhere again."
+            },
+            "makeWayOnRoadsNarrowerThanMetres": {
+              "type": "number",
+              "minimum": 0,
+              "description": "On a road narrower than this (edge to edge), a vehicle coming through ends the stop and they walk on at the edge."
+            },
+            "arriveWithinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "This close to the spot they chose to stand on counts as being there."
+            },
+            "atSellers": {
+              "type": "object",
+              "properties": {
+                "noticeWithinMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "A walker passing this close to a shopkeeper or thela vendor may stop to buy."
+                },
+                "stopChance": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "The chance they do, asked once each time they pass a seller."
+                },
+                "standAwayMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "How far from the seller the customer stands, on the side they came from."
+                },
+                "seconds": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number"
+                    },
+                    "max": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "max"
+                  ],
+                  "additionalProperties": false,
+                  "description": "How long buying takes, the walk over included."
+                }
+              },
+              "required": [
+                "noticeWithinMetres",
+                "stopChance",
+                "standAwayMetres",
+                "seconds"
+              ],
+              "additionalProperties": false
+            },
+            "toChat": {
+              "type": "object",
+              "properties": {
+                "meetWithinMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "Two walkers this close to each other may stop and talk."
+                },
+                "stopChance": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "The chance they do, asked once each time the two meet."
+                },
+                "seconds": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number"
+                    },
+                    "max": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "max"
+                  ],
+                  "additionalProperties": false,
+                  "description": "How long they stand talking."
+                }
+              },
+              "required": [
+                "meetWithinMetres",
+                "stopChance",
+                "seconds"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "notAgainForSeconds",
+            "makeWayOnRoadsNarrowerThanMetres",
+            "arriveWithinMetres",
+            "atSellers",
+            "toChat"
+          ],
+          "additionalProperties": false,
+          "description": "Stops people make on purpose: buying from a seller, chatting with someone they meet."
+        },
         "stepAsideForVehiclesMetres": {
           "type": "number",
           "exclusiveMinimum": 0,
@@ -293,6 +473,54 @@
               "type": "number",
               "exclusiveMinimum": 0,
               "description": "A crossing that takes longer than this (held up half-way) is called off."
+            },
+            "impatience": {
+              "type": "object",
+              "properties": {
+                "note": {
+                  "description": "Why this value is what it is. Not used by the game.",
+                  "type": "string"
+                },
+                "marginShrinksPerSecondWaited": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Each second spent waiting at the edge takes this many seconds off safetyMarginSeconds: the longer the wait, the smaller the gap they take."
+                },
+                "leastMarginSeconds": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "The safety margin never shrinks below this."
+                }
+              },
+              "required": [
+                "marginShrinksPerSecondWaited",
+                "leastMarginSeconds"
+              ],
+              "additionalProperties": false
+            },
+            "hurry": {
+              "type": "object",
+              "properties": {
+                "note": {
+                  "description": "Why this value is what it is. Not used by the game.",
+                  "type": "string"
+                },
+                "whenVehicleWithinSeconds": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "While crossing, a vehicle due at their line within this long (plus the safety margin) makes them walk faster."
+                },
+                "paceShare": {
+                  "type": "number",
+                  "minimum": 1,
+                  "description": "How many times their usual pace they walk while hurrying across."
+                }
+              },
+              "required": [
+                "whenVehicleWithinSeconds",
+                "paceShare"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -309,7 +537,9 @@
             "showHandAfterWaitingSeconds",
             "showHandOnlyToVehiclesBeyondMetres",
             "doneWithinMetres",
-            "walkAcrossAtMostSeconds"
+            "walkAcrossAtMostSeconds",
+            "impatience",
+            "hurry"
           ],
           "additionalProperties": false,
           "description": "How people cross a road: look, wait for a gap, show a hand."
@@ -331,6 +561,8 @@
         "blocked",
         "catchUpSpeedShare",
         "noticeSolidThingsWithinMetres",
+        "personalSpace",
+        "stops",
         "stepAsideForVehiclesMetres",
         "crossing"
       ],
@@ -392,6 +624,7 @@
   "required": [
     "seed",
     "activeWithinMetres",
+    "dayRhythm",
     "drawing",
     "residents",
     "crowd",
