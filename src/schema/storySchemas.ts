@@ -14,6 +14,11 @@ const looks = z.strictObject({
   hairColour: colourName,
   shirtColour: colourName,
   trouserColour: colourName,
+  outfit: z.string().meta({ description: 'One of character.json → options → outfits.' }),
+  accentColour: colourName.optional().meta({ description: 'Dupatta, blouse or collar.' }),
+  hasMoustache: z.boolean().optional(),
+  gamchhaColour: colourName.optional().meta({ description: 'Left out = no gamchha round the neck.' }),
+  bagColour: colourName.optional().meta({ description: 'Left out = no bag.' }),
 });
 
 // ---------------------------------------------------------------------------
@@ -36,6 +41,11 @@ export const npcTypesSchema = z.strictObject({
           hairColours: z.array(colourName).min(1),
           shirtColours: z.array(colourName).min(1),
           trouserColours: z.array(colourName).min(1),
+          outfits: z.array(weighted(z.string())).min(1),
+          accentColours: z.array(colourName).min(1).meta({ description: 'Dupatta, blouse or collar.' }),
+          moustacheChance: share,
+          gamchha: z.strictObject({ chance: share, colours: z.array(colourName).min(1) }).optional().meta({ description: 'A thin cotton towel round the neck. Only on shirts and kurtas.' }),
+          bag: z.strictObject({ chance: share, colours: z.array(colourName).min(1) }).optional().meta({ description: 'A school or delivery bag on the back. Only with a shirt.' }),
         })
         .meta({ description: 'Each person gets one of each, picked by the seed.' }),
       walkMetresPerSecond: range,
@@ -48,6 +58,8 @@ export const npcTypesSchema = z.strictObject({
     }),
   ),
 });
+
+const tripChoices = z.array(weighted(z.enum(['seller', 'meetingPlace', 'doorstep']))).min(1);
 
 export const npcSpawnsSchema = z.strictObject({
   $schema: z.string().optional(),
@@ -69,6 +81,46 @@ export const npcSpawnsSchema = z.strictObject({
     mix: z.array(weighted(id)).min(1).meta({ description: 'Which kinds of people, and how common each is.' }),
   }),
   crowd: z.strictObject({
+    trips: z.strictObject({
+      note,
+      metres: range.meta({ description: 'How far off the next place to go may be, as the crow flies.' }),
+      turnBackCostMetres: metres.meta({ description: 'People take a way this much longer rather than turn straight round.' }),
+      alreadyThereShare: share.meta({ description: 'The share of people who are standing about somewhere when first seen.' }),
+      standClearOfJunctionMetres: metres.meta({ description: 'How far from the roads meeting at a junction people stand.' }),
+      goesTo: z
+        .object({ everyoneElse: tripChoices })
+        .catchall(tripChoices)
+        .meta({ description: 'Where each kind of person (ids from npc-types.json) goes, by weight; everyoneElse for kinds not listed.' }),
+      doorstepRoadKinds: z.array(roadKind).min(1).meta({ description: 'The kinds of road people live on.' }),
+      doorstepSeconds: range,
+      meetingPlaces: z.strictObject({
+        everySoManiethJunction: z.number().int().positive().meta({ description: 'One junction in this many is a place where people stand and talk.' }),
+        seconds: range,
+        atMostPeople: z.number().int().min(2).meta({ description: 'More than this do not fit in one ring; the next one stands apart.' }),
+        standApartMetres: positiveMetres.meta({ description: 'How wide the ring they stand in is.' }),
+        joinWithinMetres: metres,
+        joinChance: share,
+        startWithinMetres: metres,
+      }),
+    }),
+    pace: z.strictObject({
+      note,
+      walkMetresPerSecond: z.number().positive(),
+      secondsToFullPace: z.number().positive(),
+      slowDownWithinMetres: positiveMetres,
+      arriveAtShare: share,
+      settleSeconds: z.number().positive(),
+      standingBelowEffort: z.number().nonnegative(),
+      mostEffort: z.number().positive(),
+    }),
+    makeWayForPlayer: z.strictObject({ note, withinMetres: positiveMetres, metresPerSecond: z.number().positive() }),
+    dodge: z.strictObject({
+      note,
+      fasterThanMetresPerSecond: z.number().positive(),
+      withinSeconds: z.number().positive(),
+      clearByMetres: metres,
+      metresPerSecond: range,
+    }),
     stopForPlayerMetres: positiveMetres.meta({ description: 'People stop when the player is this close in front of them, to let them pass or talk.' }),
     bodyWidthMetres: positiveMetres.meta({ description: 'How wide a person is, for bumping into.' }),
     strideMetres: positiveMetres,
@@ -84,7 +136,10 @@ export const npcSpawnsSchema = z.strictObject({
     }),
     blocked: z.strictObject({
       belowShareOfPace: share.meta({ description: 'Walking but covering less than this share of a normal step counts as being blocked.' }),
-      turnBackAfterSeconds: z.number().positive().meta({ description: 'Blocked for this long, they turn and walk back the way they came.' }),
+      giveUpAfterSeconds: z.number().positive().meta({ description: 'Blocked for this long, they try the other side of the road.' }),
+      trySidesTimes: z.number().int().nonnegative().meta({ description: 'After this many tries on one stretch of road they turn back and go somewhere else.' }),
+      squeezeSeconds: z.number().nonnegative().meta({ description: 'On the last try they squeeze between the parked vehicles for this long.' }),
+      squeezeSizeShare: share.meta({ description: 'How big parked things count while squeezing past them.' }),
     }),
     catchUpSpeedShare: z
       .number()
@@ -105,10 +160,12 @@ export const npcSpawnsSchema = z.strictObject({
         notAgainForSeconds: range.meta({ description: 'After a stop, a person walks at least this long before stopping anywhere again.' }),
         makeWayOnRoadsNarrowerThanMetres: metres.meta({ description: 'On a road narrower than this (edge to edge), a vehicle coming through ends the stop and they walk on at the edge.' }),
         arriveWithinMetres: positiveMetres.meta({ description: 'This close to the spot they chose to stand on counts as being there.' }),
+        standHereAfterBlockedSeconds: z.number().positive().meta({ description: 'A customer kept from their spot by something solid for this long stands where they got to. Keep it below blocked.giveUpAfterSeconds.' }),
         atSellers: z.strictObject({
           noticeWithinMetres: positiveMetres.meta({ description: 'A walker passing this close to a shopkeeper or thela vendor may stop to buy.' }),
           stopChance: share.meta({ description: 'The chance they do, asked once each time they pass a seller.' }),
           standAwayMetres: positiveMetres.meta({ description: 'How far from the seller the customer stands, on the side they came from.' }),
+          inFrontOfShopsMetres: positiveMetres.meta({ description: 'The same for a shopkeeper inside a shop, straight out to the front: far enough to be outside the shop.' }),
           seconds: range.meta({ description: 'How long buying takes, the walk over included.' }),
         }),
         toChat: z.strictObject({
@@ -310,13 +367,13 @@ export const streetAnimalsSchema = z.strictObject({
   keepClearOfPlayerMetres: metres.meta({ description: 'A walking animal waits rather than step this close to the player.' }),
   arriveWithinMetres: positiveMetres.meta({ description: 'This close to the spot it was walking to counts as being there.' }),
   turnDegreesPerSecond: z.number().positive().meta({ description: 'How fast an animal turns to face the way it walks.' }),
-  legSwingDegrees: z.number().nonnegative().meta({ description: 'How far the legs swing each way from straight down while walking.' }),
   kinds: z
     .record(
       id,
       z.strictObject({
         count: z.number().int().nonnegative().meta({ description: 'How many of this kind live on the map.' }),
         roadKinds: z.array(roadKind).min(1).meta({ description: 'The kinds of road they are found on.' }),
+        timesAsManyOn: z.partialRecord(roadKind, z.number().positive()).optional().meta({ description: 'Kinds of road where they stand closer together than elsewhere, and how many times so. The count on the whole map stays the same.' }),
         minRoadHalfWidthMetres: positiveMetres.meta({ description: 'Only on roads at least this wide from the middle to the edge, so traffic can get round them.' }),
         sideShare: range.meta({ description: 'Where across the road they keep, as a share of half its width: 0 = the middle, 1 = the very edge.' }),
         roamMetres: positiveMetres.meta({ description: 'A walk takes them at most this far along their road.' }),
@@ -326,28 +383,34 @@ export const streetAnimalsSchema = z.strictObject({
         liesDownChance: share.meta({ description: 'The chance a rest is spent lying down rather than standing.' }),
         walkChanceByHour: sharesByHour.meta({ description: 'When a rest ends, the chance they go for a walk rather than rest again, by hour of the game clock.' }),
         solidRadiusMetres: positiveMetres.meta({ description: 'The round space traffic and people keep out of.' }),
-        coatColours: z.array(colourName).min(1).meta({ description: 'Each animal gets one, picked by the seed; list a colour twice to make it more common.' }),
-        extrasColour: colourName.meta({ description: 'Horns, ears and the tip of the tail.' }),
-        shape: z
+        coats: z
+          .array(
+            z.strictObject({
+              main: colourName,
+              patches: colourName.meta({ description: 'The blotches on a cow, the darker back of a dog; the same as main for a plain coat.' }),
+              underside: colourName.meta({ description: "Belly and muzzle; also a dog's chest and socks." }),
+            }),
+          )
+          .min(1)
+          .meta({ description: 'Each animal gets one, picked by the seed; list a coat twice to make it more common.' }),
+        hornColour: colourName,
+        hoofAndNoseColour: colourName.meta({ description: 'Hooves, nose, eyes and the tuft of the tail.' }),
+        bodyLengthMetres: positiveMetres.meta({ description: 'How long the solid body is that the player bumps into. The drawn shape is in public/models/animals.glb.' }),
+        bodyWidthMetres: positiveMetres,
+        headReachMetres: positiveMetres.meta({ description: 'From the middle of the body to the tip of the nose; solid too.' }),
+        lyingSinkMetres: z.number().nonnegative().meta({ description: 'How much lower the lying shape is drawn, so that the belly touches the road.' }),
+        legTimings: z
+          .strictObject({ frontLeft: share, frontRight: share, backLeft: share, backRight: share })
+          .meta({ description: 'When each leg starts its step, as a share of one full stride. A cow walks one leg at a time; a dog trots on two opposite legs.' }),
+        kneeBendDegrees: z.number().nonnegative().meta({ description: 'How far the knees fold while a leg comes forward.' }),
+        idle: z
           .strictObject({
-            bodyLengthMetres: positiveMetres,
-            bodyHeightMetres: positiveMetres,
-            bodyWidthMetres: positiveMetres,
-            legLengthMetres: positiveMetres.meta({ description: 'Ground to belly; the back is this plus bodyHeightMetres above the ground.' }),
-            legThicknessMetres: positiveMetres,
-            neckLengthMetres: metres,
-            headLengthMetres: positiveMetres,
-            headHeightMetres: positiveMetres,
-            headWidthMetres: positiveMetres,
-            headDropMetres: z.number().meta({ description: 'How far the top of the head sits below the line of the back; negative carries it above, as a dog does.' }),
-            earMetres: metres,
-            hornLengthMetres: metres.meta({ description: '0 for no horns.' }),
-            humpHeightMetres: metres.meta({ description: 'The hump over the shoulders of an Indian cow; 0 for none.' }),
-            tailLengthMetres: metres,
-            tailThicknessMetres: metres,
-            tailRaisedDegrees: z.number().min(0).max(180).meta({ description: '0 = hanging straight down, 90 = straight out behind, more = carried up.' }),
+            headTurnDegrees: z.number().nonnegative(),
+            headTurnSeconds: z.number().positive(),
+            tailSwingDegrees: z.number().nonnegative(),
+            tailSwingSeconds: z.number().positive(),
           })
-          .meta({ description: 'The animal as boxes, in real sizes.' }),
+          .meta({ description: 'The small movements while standing or lying about: how far, and how long one swing there and back takes.' }),
       }),
     )
     .meta({ description: 'Each kind of street animal, by id.' }),

@@ -4,21 +4,44 @@
 import * as THREE from 'three';
 import { chunkSchema, type Building, type ChunkData, type MapManifest } from '../schema/mapOutputSchemas';
 import { buildBuildingsGroup, doorBulbSpots } from './buildingMeshes';
-import { buildRoadsMesh, buildTreesGroup, buildWaterTanksMesh } from './meshBuilders';
-import { buildRoadDetailsGroup } from './roadDetails';
+import { buildCloseUpDetailsMesh } from './closeUpDetails';
+import { buildRoadsMesh, buildTreesGroup, buildWaterTanksMesh, shapeCanopiesFor, shapeWaterTanksFor } from './meshBuilders';
+import { buildLitterGroup } from './nalaMeshes';
+import { buildRoadDetails } from './roadDetails';
+import { buildRoadDustMesh, type RoadSurface } from './roadDust';
 import { buildFencesGroup, buildRoadsideThingsMesh } from './roadside';
 import { buildStillPeopleGroup } from '../npcs/stillPeople';
+import { buildSignsMesh, disposeSigns } from './signs';
 import { buildDoorBulbLightMesh, buildParkedVehiclesGroup, buildPolesMesh, buildShedsMesh, buildStreetLampsGroup, buildWiresLines } from './streetFurniture';
 import type { RaisedGround } from './raisedGround';
-import { chunkGridPosition, chunkKeyAt } from './projection';
+import { distanceToSegment, pointsFromFlat } from './geometry';
+import { buildPavementsMesh } from './pavements';
+import { chunkGridPosition, chunkKeyAt, type WorldPoint } from './projection';
+import { buildingStyles, scene as sceneSettings, streetStyles } from '../config/worldConfig';
+
+/** Whether a spot lies on one of a chunk's roads: what lies there lies on the road's surface, a few centimetres above the ground. */
+function isOnARoad(chunk: ChunkData, x: number, z: number): boolean {
+  return chunk.roads.some((road) => {
+    const line = pointsFromFlat(road.points);
+    return line.some((start, index) => index + 1 < line.length && distanceToSegment(x, z, start, line[index + 1]) <= road.widthMetres / 2);
+  });
+}
 
 export class ChunkStreamer {
   private readonly existingKeys: Set<string>;
+  private readonly paving: WorldPoint[][];
   private readonly loadedChunks = new Map<string, THREE.Group>();
   // The map data of each loaded chunk, e.g. for the player to bump into buildings.
   private readonly loadedChunkData = new Map<string, ChunkData>();
   private readonly parkedVehicleGroups = new Map<string, THREE.Group>();
+  // Ledges, pipes, awnings and the like: too small to see from far off, so only shown on the nearest chunks.
+  private readonly closeUpDetails = new Map<string, THREE.Group>();
+  private readonly treeCanopies = new Map<string, THREE.InstancedMesh>();
+  private readonly waterTanks = new Map<string, THREE.InstancedMesh>();
+  private readonly signs = new Map<string, THREE.Mesh>();
   private readonly chunksBeingFetched = new Set<string>();
+  // Chunks that failed to load, with the clock time (ms) before which they are not asked for again.
+  private readonly failedChunksRetryAt = new Map<string, number>();
   private wantedKeys = new Set<string>();
 
   /** `takenVehicleIds`: parked vehicles the player has taken, which no longer belong in their chunk. */
@@ -27,8 +50,10 @@ export class ChunkStreamer {
     manifest: MapManifest,
     private readonly takenVehicleIds: ReadonlySet<string>,
     private readonly raisedGround: RaisedGround,
+    private readonly roadSurfaces: RoadSurface[],
   ) {
     this.existingKeys = new Set(manifest.chunkKeys);
+    this.paving = manifest.areas.filter((area) => area.kind === 'paved').map((area) => pointsFromFlat(area.outline));
   }
 
   get loadedCount(): number {
@@ -39,7 +64,8 @@ export class ChunkStreamer {
   get loadedShare(): number {
     if (this.wantedKeys.size === 0) return 0;
     let loadedWantedCount = 0;
-    for (const key of this.wantedKeys) if (this.loadedChunks.has(key)) loadedWantedCount += 1;
+    // A chunk that failed counts as done: one broken file must not hold the player on the loading screen.
+    for (const key of this.wantedKeys) if (this.loadedChunks.has(key) || this.failedChunksRetryAt.has(key)) loadedWantedCount += 1;
     return loadedWantedCount / this.wantedKeys.size;
   }
 
@@ -98,17 +124,28 @@ export class ChunkStreamer {
     this.wantedKeys = wanted;
 
     for (const key of wanted) {
-      if (!this.loadedChunks.has(key) && !this.chunksBeingFetched.has(key)) void this.load(key);
+      if (this.loadedChunks.has(key) || this.chunksBeingFetched.has(key)) continue;
+      // Without this wait a chunk that cannot load (no signal, a broken file) would be asked for again every frame.
+      if ((this.failedChunksRetryAt.get(key) ?? 0) > performance.now()) continue;
+      void this.load(key);
     }
     for (const key of [...this.loadedChunks.keys()]) {
       if (!wanted.has(key)) this.unload(key);
     }
+    const chunksAway = (key: string) => {
+      const { column, row } = chunkGridPosition(key);
+      return Math.max(Math.abs(column - centreColumn), Math.abs(row - centreRow));
+    };
+    for (const [key, details] of this.closeUpDetails) details.visible = chunksAway(key) <= buildingStyles.closeUpDetails.visibleWithinChunks;
+    for (const [key, canopies] of this.treeCanopies) shapeCanopiesFor(canopies, chunksAway(key) > streetStyles.trees.farBeyondChunks);
+    for (const [key, tanks] of this.waterTanks) shapeWaterTanksFor(tanks, chunksAway(key) > buildingStyles.waterTank.farBeyondChunks);
   }
 
   private async load(key: string): Promise<void> {
     this.chunksBeingFetched.add(key);
     try {
       const response = await fetch(`${import.meta.env.BASE_URL}chunks/${key}.json`);
+      if (!response.ok) throw new Error(`The server answered ${response.status}`);
       // Checked against the schema so a broken map file fails loudly here, not as odd drawing later.
       const chunk = chunkSchema.parse(await response.json());
       // The camera may have moved on while this was downloading.
@@ -118,15 +155,32 @@ export class ChunkStreamer {
       group.name = `chunk ${key}`;
       // Everything stands on the ground, which is not level on the banks of the raised roads.
       const groundHeightAt = this.raisedGround.heightAt;
-      group.add(buildRoadsMesh(chunk.roads, this.raisedGround));
-      const roadDetails = buildRoadDetailsGroup(chunk.roadDetails, groundHeightAt);
-      if (roadDetails) group.add(roadDetails);
+      group.add(buildRoadsMesh(chunk.roads, this.roadSurfaces, this.raisedGround));
+      const roadDetails = buildRoadDetails(chunk.roadDetails, groundHeightAt);
+      for (const mesh of roadDetails.standing) group.add(mesh);
+      const pavements = buildPavementsMesh(chunk, groundHeightAt);
+      if (pavements) group.add(pavements);
       const buildings = buildBuildingsGroup(chunk.buildings, groundHeightAt);
       if (buildings) group.add(buildings);
+      // Shown only near the player: what sticks out of the walls, dust, rubble, bumps and holes on the roads, and people in their shops.
+      const closeUpDetails = buildLitterGroup(chunk.streetMess, (x, z) => groundHeightAt(x, z) + (isOnARoad(chunk, x, z) ? streetStyles.surfaceHeightsMetres.road : 0));
+      const houseDetails = buildCloseUpDetailsMesh(chunk.buildings, groundHeightAt);
+      if (houseDetails) closeUpDetails.add(houseDetails);
+      const roadDust = buildRoadDustMesh(chunk.roads, this.roadSurfaces, this.paving, this.raisedGround);
+      if (roadDust) closeUpDetails.add(roadDust);
+      for (const mesh of roadDetails.flat) closeUpDetails.add(mesh);
+      group.add(closeUpDetails);
+      this.closeUpDetails.set(key, closeUpDetails);
       const waterTanks = buildWaterTanksMesh(chunk.buildings, groundHeightAt);
-      if (waterTanks) group.add(waterTanks);
+      if (waterTanks) {
+        group.add(waterTanks);
+        this.waterTanks.set(key, waterTanks);
+      }
       const trees = buildTreesGroup(chunk.trees, groundHeightAt);
-      if (trees) group.add(trees);
+      if (trees) {
+        group.add(trees.group);
+        this.treeCanopies.set(key, trees.canopies);
+      }
       const poles = buildPolesMesh(chunk.poles, groundHeightAt);
       if (poles) group.add(poles);
       const streetLamps = buildStreetLampsGroup(chunk.poles, groundHeightAt);
@@ -141,15 +195,22 @@ export class ChunkStreamer {
       if (fences) group.add(fences);
       const roadsideThings = buildRoadsideThingsMesh(chunk.roadsideThings, groundHeightAt);
       if (roadsideThings) group.add(roadsideThings);
+      const signs = buildSignsMesh(chunk.signs, groundHeightAt);
+      if (signs) {
+        group.add(signs);
+        this.signs.set(key, signs);
+      }
       const stillPeople = buildStillPeopleGroup(chunk.stillPeople, groundHeightAt);
-      if (stillPeople) group.add(stillPeople);
+      if (stillPeople) closeUpDetails.add(stillPeople);
       this.addParkedVehicles(key, group, chunk);
 
       this.scene.add(group);
       this.loadedChunks.set(key, group);
       this.loadedChunkData.set(key, chunk);
+      this.failedChunksRetryAt.delete(key);
     } catch (error) {
       console.error(`Chunk ${key} failed to load`, error);
+      this.failedChunksRetryAt.set(key, performance.now() + sceneSettings.chunkLoading.retryFailedAfterSeconds * 1000);
     } finally {
       this.chunksBeingFetched.delete(key);
     }
@@ -166,5 +227,12 @@ export class ChunkStreamer {
     this.loadedChunks.delete(key);
     this.loadedChunkData.delete(key);
     this.parkedVehicleGroups.delete(key);
+    this.closeUpDetails.delete(key);
+    this.treeCanopies.delete(key);
+    this.waterTanks.delete(key);
+    // The one thing with a material of its own: the picture with this chunk's writing.
+    const signs = this.signs.get(key);
+    if (signs) disposeSigns(signs);
+    this.signs.delete(key);
   }
 }

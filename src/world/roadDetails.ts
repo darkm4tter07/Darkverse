@@ -12,6 +12,8 @@ import { createStreetRailingTexture } from './facadeTextures';
 import type { GroundHeight } from './raisedGround';
 import { breakerPiecesOf } from './roadBumps';
 import { unitBox } from './streetFurniture';
+import { directionOfHeading } from './viewAngles';
+import { SeededRandom } from './seededRandom';
 
 const { speedBreakers: breakerStyle, manholes: manholeStyle, potholes: potholeStyle, dividers: dividerStyle, drains: drainStyle } = streetStyles.roadDetails;
 const roadHeight = streetStyles.surfaceHeightsMetres.road;
@@ -52,9 +54,8 @@ class PieceList {
    * spot along and across the road; the sizes are along the road, upwards and across it.
    */
   add(spot: RoadSpot, alongOffset: number, acrossOffset: number, sizeAlong: number, sizeUp: number, sizeAcross: number, colourName: string): void {
-    // Compass heading (0 = north = -z, 90 = east = +x) to the road's direction on the ground.
-    const headingRadians = THREE.MathUtils.degToRad(spot.headingDegrees);
-    const along = new THREE.Vector3(Math.sin(headingRadians), 0, -Math.cos(headingRadians));
+    const roadDirection = directionOfHeading(spot.headingDegrees);
+    const along = new THREE.Vector3(roadDirection.x, 0, roadDirection.z);
     const up = new THREE.Vector3(0, 1, 0);
     const across = new THREE.Vector3().crossVectors(along, up);
     const pieceX = spot.x + along.x * alongOffset + across.x * acrossOffset;
@@ -101,8 +102,8 @@ export function buildUprightPictureMesh(pieces: Iterable<number[]>, footHeightAt
   const cornerOrder: number[] = [];
   let metresAlongRailing = 0;
   for (const [x, z, headingDegrees, lengthMetres] of pieces) {
-    const headingRadians = THREE.MathUtils.degToRad(headingDegrees);
-    const halfAlong = { x: (Math.sin(headingRadians) * lengthMetres) / 2, z: (-Math.cos(headingRadians) * lengthMetres) / 2 };
+    const pieceDirection = directionOfHeading(headingDegrees);
+    const halfAlong = { x: (pieceDirection.x * lengthMetres) / 2, z: (pieceDirection.z * lengthMetres) / 2 };
     const firstCorner = positions.length / 3;
     for (const end of [-1, 1]) {
       const endX = x + halfAlong.x * end;
@@ -126,8 +127,10 @@ export function buildUprightPictureMesh(pieces: Iterable<number[]>, footHeightAt
   return new THREE.Mesh(shape, material);
 }
 
-export function buildRoadDetailsGroup(details: RoadDetails, groundHeightAt: GroundHeight): THREE.Group | null {
+/** `standing`: dividers and drains, seen from afar. `flat`: speed breakers, sewer covers, potholes and the bits in a divider's dirt, which from further off nobody can make out. */
+export function buildRoadDetails(details: RoadDetails, groundHeightAt: GroundHeight): { standing: THREE.Mesh[]; flat: THREE.Mesh[] } {
   const boxes = new PieceList(boxShape, groundHeightAt);
+  const bitsInDirt = new PieceList(boxShape, groundHeightAt);
   const humps = new PieceList(humpShape, groundHeightAt);
   const manholeCovers = new PieceList(manholeCoverShape, groundHeightAt);
   const potholes = new PieceList(potholeShape, groundHeightAt);
@@ -150,14 +153,34 @@ export function buildRoadDetailsGroup(details: RoadDetails, groundHeightAt: Grou
   }
 
   let kerbBandNumber = 0;
-  for (const [x, z, headingDegrees, lengthMetres, widthMetres] of groupsOf(details.dividers, 5)) {
-    const bandCount = Math.max(1, Math.round(lengthMetres / dividerStyle.kerbBandLengthMetres));
-    const bandLength = lengthMetres / bandCount;
-    for (let band = 0; band < bandCount; band++) {
-      const colourName = dividerStyle.kerbColours[kerbBandNumber++ % dividerStyle.kerbColours.length];
-      boxes.add({ x, z, headingDegrees }, -lengthMetres / 2 + (band + 0.5) * bandLength, 0, bandLength, dividerStyle.kerbHeightMetres, widthMetres, colourName);
+  /** A strip between two roads: a painted kerbstone along both edges, and dirt with a little grass and litter between them. */
+  const addKerbedStrip = (pieces: number[], heightMetres: number) => {
+    const { kerbstoneMetres, dirt } = dividerStyle;
+    for (const [x, z, headingDegrees, lengthMetres, widthMetres] of groupsOf(pieces, 5)) {
+      const spot = { x, z, headingDegrees };
+      const bandCount = Math.max(1, Math.round(lengthMetres / dividerStyle.kerbBandLengthMetres));
+      const bandLength = lengthMetres / bandCount;
+      const stoneMetres = Math.min(kerbstoneMetres, widthMetres / 2);
+      for (let band = 0; band < bandCount; band++) {
+        const colourName = dividerStyle.kerbColours[kerbBandNumber++ % dividerStyle.kerbColours.length];
+        for (const side of [1, -1]) boxes.add(spot, -lengthMetres / 2 + (band + 0.5) * bandLength, (side * (widthMetres - stoneMetres)) / 2, bandLength, heightMetres, stoneMetres, colourName);
+      }
+      const dirtMetres = widthMetres - stoneMetres * 2;
+      if (dirtMetres < dirt.minWidthMetres) continue;
+      const dirtHeight = heightMetres - dirt.belowKerbMetres;
+      const random = new SeededRandom(`divider-dirt:${x}:${z}`);
+      boxes.add(spot, 0, 0, lengthMetres, dirtHeight, dirtMetres, dirt.colours[Math.floor(random.next() * dirt.colours.length)]);
+      for (const { colours, perPiece, sizeMetres, heightMetres: thickMetres } of dirt.scattered) {
+        for (let left = Math.round(random.between(perPiece.min, perPiece.max)); left > 0; left--) {
+          const size = random.between(sizeMetres.min, sizeMetres.max);
+          const across = Math.min(size * 0.6, dirtMetres);
+          bitsInDirt.add(spot, random.between(-0.5, 0.5) * (lengthMetres - size), random.between(-0.5, 0.5) * (dirtMetres - across), size, dirtHeight + thickMetres, across, colours[Math.floor(random.next() * colours.length)]);
+        }
+      }
     }
-  }
+  };
+  addKerbedStrip(details.dividers, dividerStyle.kerbHeightMetres);
+  addKerbedStrip(details.lowKerbs, streetStyles.roadDetails.pavements.heightMetres);
 
   const edgeOffset = (drainStyle.channelWidthMetres + drainStyle.edgeWidthMetres) / 2;
   const widthWithEdges = drainStyle.channelWidthMetres + drainStyle.edgeWidthMetres * 2;
@@ -182,13 +205,11 @@ export function buildRoadDetailsGroup(details: RoadDetails, groundHeightAt: Grou
     }
   }
 
-  const meshes: THREE.Mesh[] = [boxes, humps, manholeCovers, potholes].map((pieces) => pieces.toMesh()).filter((mesh) => mesh !== null);
-  // The railing stands on the middle of the kerb.
-  const kerbTopAt: GroundHeight = (x, z) => groundHeightAt(x, z) + roadHeight + dividerStyle.kerbHeightMetres;
+  const standing: THREE.Mesh[] = [boxes.toMesh()].filter((mesh) => mesh !== null);
+  const flat: THREE.Mesh[] = [bitsInDirt, humps, manholeCovers, potholes].map((pieces) => pieces.toMesh()).filter((mesh) => mesh !== null);
+  // The railing stands in the dirt, midway between the two kerbs.
+  const kerbTopAt: GroundHeight = (x, z) => groundHeightAt(x, z) + roadHeight + dividerStyle.kerbHeightMetres - dividerStyle.dirt.belowKerbMetres;
   const dividerRailing = buildUprightPictureMesh(groupsOf(details.dividers, 5), kerbTopAt, dividerStyle.railing.heightMetres, dividerRailingMaterial);
-  if (dividerRailing) meshes.push(dividerRailing);
-  if (meshes.length === 0) return null;
-  const group = new THREE.Group();
-  group.add(...meshes);
-  return group;
+  if (dividerRailing) standing.push(dividerRailing);
+  return { standing, flat };
 }

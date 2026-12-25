@@ -57,11 +57,6 @@
       "exclusiveMinimum": 0,
       "description": "How fast an animal turns to face the way it walks."
     },
-    "legSwingDegrees": {
-      "type": "number",
-      "minimum": 0,
-      "description": "How far the legs swing each way from straight down while walking."
-    },
     "kinds": {
       "type": "object",
       "propertyNames": {
@@ -86,10 +81,29 @@
                 "main",
                 "local",
                 "gali",
-                "footpath"
+                "footpath",
+                "dirt"
               ]
             },
             "description": "The kinds of road they are found on."
+          },
+          "timesAsManyOn": {
+            "description": "Kinds of road where they stand closer together than elsewhere, and how many times so. The count on the whole map stays the same.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "main",
+                "local",
+                "gali",
+                "footpath",
+                "dirt"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
           },
           "minRoadHalfWidthMetres": {
             "type": "number",
@@ -193,114 +207,136 @@
             "exclusiveMinimum": 0,
             "description": "The round space traffic and people keep out of."
           },
-          "coatColours": {
+          "coats": {
             "minItems": 1,
             "type": "array",
             "items": {
-              "type": "string",
-              "minLength": 1,
-              "description": "A colour name from data/config/palettes.json."
+              "type": "object",
+              "properties": {
+                "main": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A colour name from data/config/palettes.json."
+                },
+                "patches": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The blotches on a cow, the darker back of a dog; the same as main for a plain coat."
+                },
+                "underside": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Belly and muzzle; also a dog's chest and socks."
+                }
+              },
+              "required": [
+                "main",
+                "patches",
+                "underside"
+              ],
+              "additionalProperties": false
             },
-            "description": "Each animal gets one, picked by the seed; list a colour twice to make it more common."
+            "description": "Each animal gets one, picked by the seed; list a coat twice to make it more common."
           },
-          "extrasColour": {
+          "hornColour": {
             "type": "string",
             "minLength": 1,
-            "description": "Horns, ears and the tip of the tail."
+            "description": "A colour name from data/config/palettes.json."
           },
-          "shape": {
+          "hoofAndNoseColour": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Hooves, nose, eyes and the tuft of the tail."
+          },
+          "bodyLengthMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "How long the solid body is that the player bumps into. The drawn shape is in public/models/animals.glb."
+          },
+          "bodyWidthMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "headReachMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "From the middle of the body to the tip of the nose; solid too."
+          },
+          "lyingSinkMetres": {
+            "type": "number",
+            "minimum": 0,
+            "description": "How much lower the lying shape is drawn, so that the belly touches the road."
+          },
+          "legTimings": {
             "type": "object",
             "properties": {
-              "bodyLengthMetres": {
-                "type": "number",
-                "exclusiveMinimum": 0
-              },
-              "bodyHeightMetres": {
-                "type": "number",
-                "exclusiveMinimum": 0
-              },
-              "bodyWidthMetres": {
-                "type": "number",
-                "exclusiveMinimum": 0
-              },
-              "legLengthMetres": {
-                "type": "number",
-                "exclusiveMinimum": 0,
-                "description": "Ground to belly; the back is this plus bodyHeightMetres above the ground."
-              },
-              "legThicknessMetres": {
-                "type": "number",
-                "exclusiveMinimum": 0
-              },
-              "neckLengthMetres": {
-                "type": "number",
-                "minimum": 0
-              },
-              "headLengthMetres": {
-                "type": "number",
-                "exclusiveMinimum": 0
-              },
-              "headHeightMetres": {
-                "type": "number",
-                "exclusiveMinimum": 0
-              },
-              "headWidthMetres": {
-                "type": "number",
-                "exclusiveMinimum": 0
-              },
-              "headDropMetres": {
-                "type": "number",
-                "description": "How far the top of the head sits below the line of the back; negative carries it above, as a dog does."
-              },
-              "earMetres": {
-                "type": "number",
-                "minimum": 0
-              },
-              "hornLengthMetres": {
+              "frontLeft": {
                 "type": "number",
                 "minimum": 0,
-                "description": "0 for no horns."
+                "maximum": 1,
+                "description": "A share from 0 (never) to 1 (always)."
               },
-              "humpHeightMetres": {
+              "frontRight": {
                 "type": "number",
                 "minimum": 0,
-                "description": "The hump over the shoulders of an Indian cow; 0 for none."
+                "maximum": 1,
+                "description": "A share from 0 (never) to 1 (always)."
               },
-              "tailLengthMetres": {
-                "type": "number",
-                "minimum": 0
-              },
-              "tailThicknessMetres": {
-                "type": "number",
-                "minimum": 0
-              },
-              "tailRaisedDegrees": {
+              "backLeft": {
                 "type": "number",
                 "minimum": 0,
-                "maximum": 180,
-                "description": "0 = hanging straight down, 90 = straight out behind, more = carried up."
+                "maximum": 1,
+                "description": "A share from 0 (never) to 1 (always)."
+              },
+              "backRight": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "A share from 0 (never) to 1 (always)."
               }
             },
             "required": [
-              "bodyLengthMetres",
-              "bodyHeightMetres",
-              "bodyWidthMetres",
-              "legLengthMetres",
-              "legThicknessMetres",
-              "neckLengthMetres",
-              "headLengthMetres",
-              "headHeightMetres",
-              "headWidthMetres",
-              "headDropMetres",
-              "earMetres",
-              "hornLengthMetres",
-              "humpHeightMetres",
-              "tailLengthMetres",
-              "tailThicknessMetres",
-              "tailRaisedDegrees"
+              "frontLeft",
+              "frontRight",
+              "backLeft",
+              "backRight"
             ],
             "additionalProperties": false,
-            "description": "The animal as boxes, in real sizes."
+            "description": "When each leg starts its step, as a share of one full stride. A cow walks one leg at a time; a dog trots on two opposite legs."
+          },
+          "kneeBendDegrees": {
+            "type": "number",
+            "minimum": 0,
+            "description": "How far the knees fold while a leg comes forward."
+          },
+          "idle": {
+            "type": "object",
+            "properties": {
+              "headTurnDegrees": {
+                "type": "number",
+                "minimum": 0
+              },
+              "headTurnSeconds": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "tailSwingDegrees": {
+                "type": "number",
+                "minimum": 0
+              },
+              "tailSwingSeconds": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "headTurnDegrees",
+              "headTurnSeconds",
+              "tailSwingDegrees",
+              "tailSwingSeconds"
+            ],
+            "additionalProperties": false,
+            "description": "The small movements while standing or lying about: how far, and how long one swing there and back takes."
           }
         },
         "required": [
@@ -315,9 +351,16 @@
           "liesDownChance",
           "walkChanceByHour",
           "solidRadiusMetres",
-          "coatColours",
-          "extrasColour",
-          "shape"
+          "coats",
+          "hornColour",
+          "hoofAndNoseColour",
+          "bodyLengthMetres",
+          "bodyWidthMetres",
+          "headReachMetres",
+          "lyingSinkMetres",
+          "legTimings",
+          "kneeBendDegrees",
+          "idle"
         ],
         "additionalProperties": false
       },
@@ -330,7 +373,6 @@
     "keepClearOfPlayerMetres",
     "arriveWithinMetres",
     "turnDegreesPerSecond",
-    "legSwingDegrees",
     "kinds"
   ],
   "additionalProperties": false

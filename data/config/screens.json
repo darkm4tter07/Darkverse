@@ -51,6 +51,8 @@
           "Streets, buildings and parks come from the real map of Molarband Extension.",
           "Map data © OpenStreetMap contributors and Overture Maps.",
           "Land cover © ESA WorldCover 2021 (Copernicus Sentinel data).",
+          "Slope of the land: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.",
+          "Bodies of the people: made with MakeHuman (CC0).",
           "Built with three.js."
         ],
         "rows": [{ "id": "back", "label": "Back" }]
@@ -80,6 +82,8 @@
     "note": "minimumSeconds keeps the screen up long enough to read the tip, even when the map is already loaded",
     "tips": [
       "Hold Shift to sprint. The white bar at the bottom is your stamina.",
+      "Press Space to jump. Run at a railing and you clear it.",
+      "Press C to crouch, and C again to stand up.",
       "Stand next to any parked vehicle and press F to drive it.",
       "The amber dot on the mini-map is where your quest wants you to go.",
       "Walk up to anyone and press E to talk. People here speak Hindi.",

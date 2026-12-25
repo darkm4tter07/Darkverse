@@ -205,7 +205,8 @@ export function buildShedsMesh(sheds: number[], groundHeightAt: GroundHeight): T
     const dropAtEdgeMetres = (depthMetres / 2) * Math.tan(tiltRadians);
     const roofSize = new THREE.Vector3(lengthMetres + shedStyle.roofOverhangMetres * 2, shedStyle.roofThicknessMetres, (depthMetres + shedStyle.roofOverhangMetres * 2) / Math.cos(tiltRadians));
     // The shed's length is already random, so it doubles as a cheap way to pick the roof's colour.
-    addBox(0, heightMetres, 0, roofSize, tiltRadians, shedRoofColours[Math.round(lengthMetres * 10 + middleX) % shedRoofColours.length]);
+    // Math.abs: west of the map's middle x is negative, and a negative % gives a negative index (no colour).
+    addBox(0, heightMetres, 0, roofSize, tiltRadians, shedRoofColours[Math.abs(Math.round(lengthMetres * 10 + middleX)) % shedRoofColours.length]);
 
     const postGaps = Math.max(1, Math.round(lengthMetres / shedStyle.postEveryMetres));
     for (const side of [1, -1]) {

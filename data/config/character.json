@@ -3,6 +3,12 @@
   "note": "What the player can look like, how they move, the camera that follows them, and the character creator's text (English). Refresh the game to see changes.",
 
   "options": {
+    "outfits": [
+      { "id": "shirt", "label": "Shirt" },
+      { "id": "kurta", "label": "Kurta" },
+      { "id": "salwar", "label": "Salwar suit" },
+      { "id": "saree", "label": "Saree" }
+    ],
     "bodyTypes": [
       { "id": "slim", "label": "Slim", "heightMetres": 1.67, "widthScale": 0.88 },
       { "id": "medium", "label": "Average", "heightMetres": 1.65, "widthScale": 1 },
@@ -23,6 +29,7 @@
   },
 
   "defaults": {
+    "outfit": "shirt",
     "bodyType": "medium",
     "skinColour": "skin-wheat",
     "hairStyle": "short",
@@ -34,23 +41,50 @@
   "creatorViewShiftShare": 0.24,
 
   "figure": {
-    "note": "The figure's shape, as shares of its height (roughly an adult's proportions)",
-    "legShareOfHeight": 0.47,
-    "torsoShareOfHeight": 0.3,
-    "armShareOfHeight": 0.36,
-    "headRadiusShareOfHeight": 0.065,
-    "hipWidthShareOfHeight": 0.09,
-    "shoulderWidthShareOfHeight": 0.2,
+    "note": "How a person's body (public/models/people.glb) is painted, sized and moved. headSizeFollowsHeight: 0 = every head the same size, 1 = heads shrink as much as bodies. seatSinkMetres: how far someone settles into a seat. feetAboveGroundMetres: roads are drawn a little above the bare ground (street-styles.json → surfaceHeightsMetres), so someone standing is lifted most of that, or their shoes would be under the road",
     "shoeColour": "shoe-dark",
     "eyeColour": "hair-black",
-    "swingRadians": 0.45,
-    "raisedHandRadians": 1.9,
+    "eyeWhiteColour": "shirt-white",
+    "lipsColour": "lips",
+    "capColour": "trouser-jeans",
+    "accentColour": "shirt-white",
+    "headSizeFollowsHeight": 0.4,
+    "seatSinkMetres": 0.06,
+    "feetAboveGroundMetres": 0.055,
+    "raisedHandRadians": 1.6,
+    "drawing": {
+      "note": "Nearer people are drawn from a finer model. Each level is used up to upToMetres from the camera; nobody is drawn beyond unseenBeyondMetres, where they are a few dots tall. The smallest ones cast no shadow",
+      "levels": [
+        { "model": "near", "upToMetres": 5, "castsShadow": true },
+        { "model": "mid", "upToMetres": 12, "castsShadow": true },
+        { "model": "far", "upToMetres": 45, "castsShadow": true },
+        { "model": "tiny", "upToMetres": 220, "castsShadow": false }
+      ],
+      "unseenBeyondMetres": 220
+    },
+    "standing": { "note": "Someone standing about: the body sways from leg to leg (swayRadians over swaySeconds), the head looks around (lookRadians, lookSeconds), and in company one forearm at a time comes up to talk with (gestureRadians) while the head nods (nodRadians)", "swayRadians": 0.03, "swaySeconds": 5.5, "lookRadians": 0.55, "lookSeconds": 7, "gestureRadians": 1.25, "gestureSeconds": 1.6, "nodRadians": 0.06 },
+    "walk": {
+      "note": "effort is 1 walking, 2 jogging, 3 sprinting. swingRadians: how far a leg swings each way at a walk; it grows by swingGrowsPerEffort of that for each step of effort. The knee bends kneeShareOfSwing as far as the leg swings, the arms swing armShareOfSwing as far",
+      "swingRadians": 0.42,
+      "swingGrowsPerEffort": 0.45,
+      "kneeShareOfSwing": 1.35,
+      "armShareOfSwing": 0.8,
+      "elbowRadians": 0.22,
+      "elbowGrowsPerEffort": 2.2,
+      "armsOutRadians": 0.06,
+      "twistRadians": 0.06,
+      "leanIntoRadians": 0.04,
+      "leanPerEffortRadians": 0.09,
+      "bobMetres": 0.018
+    },
     "swimming": { "leanRadians": 1.4, "kickRadians": 0.3, "note": "Swimming front crawl: the body leans forward by leanRadians (1.57 would be flat on the water), the arms go round one after the other and the legs kick kickRadians each way" },
+    "jumping": { "frontThighRadians": 0.95, "frontKneeRadians": 1.25, "backThighRadians": 0.1, "backKneeRadians": 1, "armRadians": 0.7, "armsOutRadians": 0.45, "note": "In the air: one knee up in front, the other foot tucked behind, the arms up and out" },
+    "crouching": { "thighRadians": 1.1, "kneeRadians": 1.5, "leanRadians": 0.5, "swingShare": 0.45, "note": "Crouched: the thighs come forward, the knees bend and the back leans. The hips sink by as much as the bent legs are shorter. swingShare: how far the legs swing while walking like this, against an ordinary walk" },
     "poses": {
-      "sitting": { "legRadians": 1.45, "armRadians": 1.1 },
-      "astride": { "legRadians": 0.75, "armRadians": 1.0 },
-      "pushing": { "legRadians": null, "armRadians": 1.25 },
-      "resting": { "legRadians": 1.2, "armRadians": 0.35 }
+      "sitting": { "legRadians": 1.45, "kneeRadians": 1.35, "armRadians": 0.75, "elbowRadians": 0.65 },
+      "astride": { "legRadians": 1.0, "kneeRadians": 1.25, "armRadians": 0.8, "elbowRadians": 0.45 },
+      "pushing": { "legRadians": null, "kneeRadians": 0, "armRadians": 0.75, "elbowRadians": 0.8 },
+      "resting": { "legRadians": 1.35, "kneeRadians": 1.3, "armRadians": 0.4, "elbowRadians": 0.75 }
     }
   },
 
@@ -64,6 +98,21 @@
     "turnDegreesPerSecond": 720,
     "collisionRadiusMetres": 0.3,
     "strideMetres": 0.7,
+    "speedUpMetresPerSecondSquared": 10,
+    "limbsSettleSeconds": 0.18,
+    "joystickReachPixels": 50,
+    "jump": {
+      "note": "Space, on foot only. heightMetres is how high the feet get; higher than a real person's, as in GTA. gravityMetresPerSecondSquared is more than the real 9.81, or the jump would seem to float. With the legs pulled up the player clears anything up to legsUpMetres above the feet: run at the divider's railing or a grill and jump over it. Taller walls, houses and vehicles stay solid",
+      "heightMetres": 1,
+      "gravityMetresPerSecondSquared": 13,
+      "legsUpMetres": 0.45
+    },
+    "crouch": {
+      "note": "C bends the knees and C again stands up; so do Shift (nobody sprints bent down), Space and stepping into the nala. Crouched, the player walks at speedShare of the walking pace. secondsToBend: how long going down or up takes. The camera comes down by cameraDownMetres",
+      "speedShare": 0.6,
+      "secondsToBend": 0.18,
+      "cameraDownMetres": 0.4
+    },
     "slopes": {
       "note": "On a raised road's ramp or bank, after Tobler's hiking function (the usual rule of thumb for walking pace on a slope): pace = flat pace × e^(−steepnessCost × |slope − easiestSlope|), measured against flat ground. Slope is rise over distance, uphill positive: 0.1 = 1 m up in 10 m. So the player is quickest on a gentle downhill (easiestSlope) and slower the steeper it gets either way, but never below slowestShare of the flat pace. Sprinting uphill empties stamina faster: × (1 + slope × sprintDrainPerSlope). The slope is measured over lookAheadMetres in the direction walked",
       "lookAheadMetres": 0.5,
@@ -96,6 +145,7 @@
     "lookAtHeightMetres": 1.6,
     "followSharpness": 8,
     "dragDegreesPerPixel": { "turn": 0.15, "tilt": 0.1 },
+    "wheelZoomPerPixel": 0.001,
     "closestToWallMetres": 0.6,
     "chunkRadius": 2
   },
@@ -118,6 +168,7 @@
     "nameMissing": "Type a name first",
     "bodyTypeLabel": "Build",
     "skinColourLabel": "Skin",
+    "outfitLabel": "Clothes",
     "hairStyleLabel": "Hair",
     "hairColourLabel": "Hair colour",
     "shirtColourLabel": "Shirt",
@@ -126,6 +177,8 @@
     "saveButton": "Save",
     "backButton": "Back",
     "randomiseButton": "Randomise",
-    "runButton": "Run"
+    "runButton": "Run",
+    "jumpButton": "Jump",
+    "crouchButton": "Crouch"
   }
 }

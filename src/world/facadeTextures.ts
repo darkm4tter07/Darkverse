@@ -16,8 +16,7 @@ const WALL_SHOWS_BUILDING_COLOUR = '#ffffff';
 type FillBox = (colour: string, left: number, bottom: number, width: number, height: number) => void;
 
 /** A canvas (one floor tall unless told otherwise), with a helper that takes metres measured from the bottom-left. */
-function createFacadeCanvas(widthMetres: number, heightMetres = buildingStyles.floorHeightMetres) {
-  const pixelsPerMetre = buildingStyles.texturePixelsPerMetre;
+function createFacadeCanvas(widthMetres: number, heightMetres = buildingStyles.floorHeightMetres, pixelsPerMetre = buildingStyles.texturePixelsPerMetre) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(widthMetres * pixelsPerMetre);
   canvas.height = Math.round(heightMetres * pixelsPerMetre);
@@ -28,7 +27,7 @@ function createFacadeCanvas(widthMetres: number, heightMetres = buildingStyles.f
     context.fillStyle = colour;
     context.fillRect(left * pixelsPerMetre, canvas.height - (bottom + height) * pixelsPerMetre, width * pixelsPerMetre, height * pixelsPerMetre);
   };
-  return { canvas, fillBox };
+  return { canvas, context, fillBox };
 }
 
 function toRepeatingTexture(canvas: HTMLCanvasElement, widthMetres: number, heightMetres = buildingStyles.floorHeightMetres): THREE.CanvasTexture {
@@ -50,8 +49,7 @@ function shade(darkness: number): string {
  * The bare wall behind windows and doors. Plaster and tiles are drawn white so the
  * building's wall colour shows through; brick draws its own bricks and mortar.
  */
-function drawWallSurface(fillBox: FillBox, finish: WallFinish, widthMetres: number): void {
-  const heightMetres = buildingStyles.floorHeightMetres;
+function drawWallSurface(fillBox: FillBox, finish: WallFinish, widthMetres: number, heightMetres = buildingStyles.floorHeightMetres): void {
   fillBox(WALL_SHOWS_BUILDING_COLOUR, 0, 0, widthMetres, heightMetres);
   if (finish === 'tiles') {
     const { tileSizeMetres, groutMetres, groutDarkness } = buildingStyles.finishes.tiles;
@@ -81,38 +79,107 @@ function drawGrill(fillBox: FillBox, left: number, bottom: number, width: number
   fillBox(colour, left, bottom + height / 2, width, barWidthMetres);
 }
 
-/** A window with a grill, a concrete ledge (chajja) above it and the floor slab line below. */
+type WindowKind = (typeof buildingStyles.upperFloor.windowKinds)[number];
+
+// Which kind of window stands where in the upper floors' repeating pattern: [floor][bay].
+const windowPlan: WindowKind[][] = (() => {
+  const { windowKinds } = buildingStyles.upperFloor;
+  const { patternBays, patternFloors } = buildingStyles.nightLights.windows;
+  const random = new SeededRandom('window-plan');
+  const weights = windowKinds.map((kind) => kind.weight);
+  return Array.from({ length: patternFloors }, () => Array.from({ length: patternBays }, () => random.pickWeighted(windowKinds, weights)));
+})();
+
+/** The window at a place in the pattern; counts past its end start again, as the picture does. */
+export function windowKindAt(bay: number, floor: number): WindowKind {
+  const rowOfWindows = windowPlan[floor % windowPlan.length];
+  return rowOfWindows[bay % rowOfWindows.length];
+}
+
+/** Calls `draw` for every window of the upper floors' pattern, with the bottom-left corner of its opening. */
+function forEachWindow(draw: (kind: WindowKind, left: number, bottom: number) => void): void {
+  const { bayWidthMetres, floorHeightMetres } = buildingStyles;
+  windowPlan.forEach((rowOfWindows, floor) =>
+    rowOfWindows.forEach((kind, bay) => draw(kind, bay * bayWidthMetres + (bayWidthMetres - kind.widthMetres) / 2, floor * floorHeightMetres + kind.sillHeightMetres)),
+  );
+}
+
+/** Dark streaks where rain has run down the wall from under something. */
+function drawRainStreaks(fillBox: FillBox, random: SeededRandom, left: number, top: number, width: number, wallBottom: number): void {
+  const { streaksPerWindow, streakWidthMetres, streakLengthMetres, streakDarkness } = buildingStyles.grime;
+  const streakCount = Math.round(random.between(streaksPerWindow.min, streaksPerWindow.max));
+  for (let streak = 0; streak < streakCount; streak++) {
+    const streakLeft = left + random.next() * width;
+    const streakWidth = random.between(streakWidthMetres.min, streakWidthMetres.max);
+    const length = Math.min(top - wallBottom, random.between(streakLengthMetres.min, streakLengthMetres.max));
+    const darkness = random.between(streakDarkness.min, streakDarkness.max);
+    // Two lengths on top of each other: the streak fades as it runs down.
+    fillBox(shade(darkness), streakLeft, top - length, streakWidth, length);
+    fillBox(shade(darkness), streakLeft, top - length / 2, streakWidth, length / 2);
+  }
+}
+
+/** Mud splashed up the foot of a wall, thinning out upwards. */
+function drawSplash(fillBox: FillBox, widthMetres: number): void {
+  const { splashHeightMetres, splashDarkness } = buildingStyles.grime;
+  const LAYERS = 8;
+  for (let layer = 1; layer <= LAYERS; layer++) fillBox(shade(splashDarkness / LAYERS), 0, 0, widthMetres, (splashHeightMetres * layer) / LAYERS);
+}
+
+/** The glass of a window: dark inside, lighter where the top mirrors the sky, with curtains drawn part way if it has any. */
+function drawPanes(fillBox: FillBox, random: SeededRandom, kind: WindowKind, left: number, bottom: number): void {
+  const { frameMetres, glassColour, skyGlassColour, skyShareOfPane, frameColour } = buildingStyles.upperFloor.windowFrame;
+  const { widthMetres, heightMetres, panes, curtainColours } = kind;
+  fillBox(colourHex(frameColour), left - frameMetres, bottom - frameMetres, widthMetres + frameMetres * 2, heightMetres + frameMetres * 2);
+  fillBox(colourHex(glassColour), left, bottom, widthMetres, heightMetres);
+  if (curtainColours.length > 0) {
+    const curtain = colourHex(curtainColours[Math.floor(random.next() * curtainColours.length)]);
+    const curtainWidth = widthMetres * random.between(0.15, 0.4);
+    for (const curtainLeft of [left, left + widthMetres - curtainWidth]) {
+      fillBox(curtain, curtainLeft, bottom, curtainWidth, heightMetres);
+      // Folds.
+      for (let fold = 0.06; fold < curtainWidth; fold += 0.12) fillBox(shade(0.22), curtainLeft + fold, bottom, 0.04, heightMetres);
+    }
+  }
+  const skyHeight = heightMetres * skyShareOfPane;
+  fillBox(`${colourHex(skyGlassColour)}99`, left, bottom + heightMetres - skyHeight, widthMetres, skyHeight);
+  for (let pane = 1; pane < panes; pane++) fillBox(colourHex(frameColour), left + (widthMetres * pane) / panes - frameMetres / 4, bottom, frameMetres / 2, heightMetres);
+}
+
+/** The upper floors: a mix of windows and balcony doors, each with its concrete ledge (chajja), the floor slab lines and years of rain. */
 export function createUpperFloorTexture(finish: WallFinish): THREE.CanvasTexture {
-  const { bayWidthMetres, upperFloor } = buildingStyles;
-  const { slabEdge, window, grill, ledge } = upperFloor;
-  const { canvas, fillBox } = createFacadeCanvas(bayWidthMetres);
+  const { bayWidthMetres, floorHeightMetres, upperFloor, nightLights } = buildingStyles;
+  const { slabEdge, grill, ledge, windowFrame } = upperFloor;
+  const widthMetres = bayWidthMetres * nightLights.windows.patternBays;
+  const heightMetres = floorHeightMetres * nightLights.windows.patternFloors;
+  const { canvas, fillBox } = createFacadeCanvas(widthMetres, heightMetres);
+  // Seeded so curtains and stains are the same every time the game loads.
+  const random = new SeededRandom('upper-floor');
 
-  drawWallSurface(fillBox, finish, bayWidthMetres);
-  fillBox(colourHex(slabEdge.colour), 0, 0, bayWidthMetres, slabEdge.heightMetres);
+  drawWallSurface(fillBox, finish, widthMetres, heightMetres);
+  for (let floor = 0; floor < nightLights.windows.patternFloors; floor++) fillBox(colourHex(slabEdge.colour), 0, floor * floorHeightMetres, widthMetres, slabEdge.heightMetres);
 
-  const windowLeft = (bayWidthMetres - window.widthMetres) / 2;
-  const frame = window.frameMetres;
-  fillBox(colourHex(window.frameColour), windowLeft - frame, window.sillHeightMetres - frame, window.widthMetres + frame * 2, window.heightMetres + frame * 2);
-  fillBox(colourHex(window.glassColour), windowLeft, window.sillHeightMetres, window.widthMetres, window.heightMetres);
-  drawGrill(fillBox, windowLeft, window.sillHeightMetres, window.widthMetres, window.heightMetres, colourHex(grill.colour));
+  forEachWindow((kind, left, bottom) => {
+    const wallBottom = bottom - kind.sillHeightMetres;
+    drawRainStreaks(fillBox, random, left - ledge.overhangMetres, bottom - windowFrame.frameMetres, kind.widthMetres + ledge.overhangMetres * 2, wallBottom);
+    drawPanes(fillBox, random, kind, left, bottom);
+    if (kind.hasGrill) drawGrill(fillBox, left, bottom, kind.widthMetres, kind.heightMetres, colourHex(grill.colour));
 
-  const ledgeBottom = window.sillHeightMetres + window.heightMetres + ledge.gapAboveWindowMetres;
-  const ledgeLeft = windowLeft - ledge.overhangMetres;
-  const ledgeWidth = window.widthMetres + ledge.overhangMetres * 2;
-  fillBox(colourHex(ledge.shadowColour), ledgeLeft, ledgeBottom - ledge.shadowMetres, ledgeWidth, ledge.shadowMetres);
-  fillBox(colourHex(ledge.colour), ledgeLeft, ledgeBottom, ledgeWidth, ledge.thicknessMetres);
-
-  return toRepeatingTexture(canvas, bayWidthMetres);
+    const ledgeBottom = bottom + kind.heightMetres + ledge.gapAboveWindowMetres;
+    const ledgeLeft = left - ledge.overhangMetres;
+    const ledgeWidth = kind.widthMetres + ledge.overhangMetres * 2;
+    fillBox(colourHex(ledge.shadowColour), ledgeLeft, ledgeBottom - ledge.shadowMetres, ledgeWidth, ledge.shadowMetres);
+    fillBox(colourHex(ledge.colour), ledgeLeft, ledgeBottom, ledgeWidth, ledge.thicknessMetres);
+  });
+  return toRepeatingTexture(canvas, widthMetres, heightMetres);
 }
 
 /**
  * Which upper-floor windows have a light on at night: black everywhere except the lit panes.
- * The wall material adds this on top of the wall after dark, so it must line up with
- * createUpperFloorTexture's windows; it is several windows wide and tall so the lit ones don't form a neat pattern.
+ * The wall material adds this on top of the wall after dark, so it follows the same window plan as createUpperFloorTexture.
  */
 export function createLitWindowsTexture(): THREE.CanvasTexture {
-  const { bayWidthMetres, floorHeightMetres, upperFloor, nightLights } = buildingStyles;
-  const { window, grill } = upperFloor;
+  const { bayWidthMetres, floorHeightMetres, nightLights } = buildingStyles;
   const { litShare, colours, patternBays, patternFloors } = nightLights.windows;
   const widthMetres = bayWidthMetres * patternBays;
   const heightMetres = floorHeightMetres * patternFloors;
@@ -122,104 +189,229 @@ export function createLitWindowsTexture(): THREE.CanvasTexture {
 
   // Seeded so the same windows are lit every time the game loads.
   const random = new SeededRandom('lit-windows');
-  const windowLeft = (bayWidthMetres - window.widthMetres) / 2;
-  for (let floor = 0; floor < patternFloors; floor++) {
-    for (let bay = 0; bay < patternBays; bay++) {
-      if (random.next() >= litShare) continue;
-      const lightColour = random.pickWeighted(colours, colours.map((colour) => colour.weight)).value;
-      const left = bay * bayWidthMetres + windowLeft;
-      const bottom = floor * floorHeightMetres + window.sillHeightMetres;
-      fillBox(colourHex(lightColour), left, bottom, window.widthMetres, window.heightMetres);
-      // The grill stands in front of the light, so its bars stay dark.
-      drawGrill(fillBox, left, bottom, window.widthMetres, window.heightMetres, NO_LIGHT);
-    }
-  }
+  forEachWindow((kind, left, bottom) => {
+    if (random.next() >= litShare) return;
+    const lightColour = random.pickWeighted(colours, colours.map((colour) => colour.weight)).value;
+    fillBox(colourHex(lightColour), left, bottom, kind.widthMetres, kind.heightMetres);
+    // The grill stands in front of the light, so its bars stay dark.
+    if (kind.hasGrill) drawGrill(fillBox, left, bottom, kind.widthMetres, kind.heightMetres, NO_LIGHT);
+  });
   return toRepeatingTexture(canvas, widthMetres, heightMetres);
 }
 
-/** Ground floor of a house: a raised plinth, a metal door and a small window. */
+/** Ground floor of a house: a raised plinth, and a row of doors, iron gates and small windows. */
 export function createHomeGroundFloorTexture(finish: WallFinish): THREE.CanvasTexture {
   const { bayWidthMetres, homeGroundFloor } = buildingStyles;
-  const { plinth, door, window, ledge } = homeGroundFloor;
-  const { canvas, fillBox } = createFacadeCanvas(bayWidthMetres);
+  const { bays, plinth, door, gate, window, ledge } = homeGroundFloor;
+  const widthMetres = bayWidthMetres * bays.length;
+  const { canvas, fillBox } = createFacadeCanvas(widthMetres);
+  const random = new SeededRandom('home-ground-floor');
 
-  drawWallSurface(fillBox, finish, bayWidthMetres);
-  fillBox(colourHex(plinth.colour), 0, 0, bayWidthMetres, plinth.heightMetres);
+  drawWallSurface(fillBox, finish, widthMetres);
+  fillBox(colourHex(plinth.colour), 0, 0, widthMetres, plinth.heightMetres);
 
-  fillBox(colourHex(door.openingColour), door.leftMetres, door.bottomMetres, door.widthMetres, door.heightMetres);
-  const frame = door.frameMetres;
-  fillBox(colourHex(door.paintColour), door.leftMetres + frame, door.bottomMetres + frame, door.widthMetres - frame * 2, door.heightMetres - frame * 2);
-
-  fillBox(colourHex(window.glassColour), window.leftMetres, window.bottomMetres, window.widthMetres, window.heightMetres);
-  drawGrill(fillBox, window.leftMetres, window.bottomMetres, window.widthMetres, window.heightMetres, colourHex(window.grillColour));
-  fillBox(colourHex(ledge.colour), ledge.leftMetres, ledge.bottomMetres, ledge.widthMetres, ledge.heightMetres);
-
-  return toRepeatingTexture(canvas, bayWidthMetres);
-}
-
-/** How many shop bays sit side by side in the shopfront texture: one per shutter colour. */
-export function shopfrontBayCount(): number {
-  return buildingStyles.shopGroundFloor.shutter.colours.length;
-}
-
-/** Ground-floor shops: rolling shutters with a painted signboard above each. */
-export function createShopfrontTexture(): THREE.CanvasTexture {
-  const { bayWidthMetres, floorHeightMetres, shopGroundFloor } = buildingStyles;
-  const { wallColour, step, shutter, signboard } = shopGroundFloor;
-  const textureWidth = bayWidthMetres * shopfrontBayCount();
-  const { canvas, fillBox } = createFacadeCanvas(textureWidth);
-  fillBox(colourHex(wallColour), 0, 0, textureWidth, floorHeightMetres);
-
-  for (let bay = 0; bay < shopfrontBayCount(); bay++) {
+  let doorsDrawn = 0;
+  bays.forEach((kind, bay) => {
     const bayLeft = bay * bayWidthMetres;
-    const shutterLeft = bayLeft + shutter.sideGapMetres;
-    const shutterWidth = bayWidthMetres - shutter.sideGapMetres * 2;
-
-    fillBox(colourHex(step.colour), bayLeft, 0, bayWidthMetres, step.heightMetres);
-    fillBox(colourHex(shutter.colours[bay]), shutterLeft, step.heightMetres, shutterWidth, shutter.heightMetres);
-    // Rolling shutters are ribbed; thin dark lines read as ribs from a distance.
-    for (let rib = step.heightMetres + shutter.ribEveryMetres; rib < step.heightMetres + shutter.heightMetres; rib += shutter.ribEveryMetres) {
-      fillBox(shade(shutter.ribDarkness), shutterLeft, rib, shutterWidth, 0.015);
+    if (kind === 'gate') {
+      const gateLeft = bayLeft + gate.leftMetres;
+      fillBox(colourHex(gate.colour), gateLeft, gate.bottomMetres, gate.widthMetres, gate.heightMetres);
+      for (let bar = 0; bar <= gate.widthMetres; bar += gate.barEveryMetres) fillBox(colourHex(gate.barColour), gateLeft + bar - 0.015, gate.bottomMetres, 0.03, gate.heightMetres);
+      for (const share of [0.02, 0.5, 0.96]) fillBox(colourHex(gate.barColour), gateLeft, gate.bottomMetres + gate.heightMetres * share, gate.widthMetres, 0.05);
+      // The gap between its two halves.
+      fillBox(shade(0.7), gateLeft + gate.widthMetres / 2 - 0.02, gate.bottomMetres, 0.04, gate.heightMetres);
+      return;
     }
-    const boxHeight = shutter.ribEveryMetres * 1.5;
-    fillBox(shade(shutter.boxDarkness), shutterLeft, step.heightMetres + shutter.heightMetres - boxHeight, shutterWidth, boxHeight);
-
-    const boardLeft = bayLeft + signboard.sideGapMetres;
-    const boardBottom = step.heightMetres + shutter.heightMetres + signboard.gapAboveShutterMetres;
-    const boardColour = signboard.colours[bay % signboard.colours.length];
-    fillBox(colourHex(boardColour), boardLeft, boardBottom, bayWidthMetres - signboard.sideGapMetres * 2, signboard.heightMetres);
-    // Blocks that read as writing without being any real shop's name.
-    const lettering = new THREE.Color(colourHex(signboard.letteringColour));
-    for (const block of signboard.lettering) {
-      const colour = `rgba(${Math.round(lettering.r * 255)}, ${Math.round(lettering.g * 255)}, ${Math.round(lettering.b * 255)}, ${block.opacity})`;
-      fillBox(colour, boardLeft + block.leftMetres, boardBottom + block.bottomMetres, block.widthMetres, block.heightMetres);
+    if (kind === 'door') {
+      const frame = door.frameMetres;
+      fillBox(colourHex(door.openingColour), bayLeft + door.leftMetres, door.bottomMetres, door.widthMetres, door.heightMetres);
+      fillBox(colourHex(door.paintColours[doorsDrawn % door.paintColours.length]), bayLeft + door.leftMetres + frame, door.bottomMetres + frame, door.widthMetres - frame * 2, door.heightMetres - frame * 2);
+      // Two sunk panels.
+      for (const share of [0.12, 0.55]) fillBox(shade(0.2), bayLeft + door.leftMetres + door.widthMetres * 0.22, door.bottomMetres + door.heightMetres * share, door.widthMetres * 0.56, door.heightMetres * 0.32);
+      // The step up to it, over the plinth.
+      fillBox(shade(0.25), bayLeft + door.leftMetres - 0.1, 0, door.widthMetres + 0.2, door.bottomMetres / 2);
+      doorsDrawn++;
     }
-  }
-  return toRepeatingTexture(canvas, textureWidth);
+    // Beside a door, or alone in its bay, where it sits in the middle.
+    const windowLeft = bayLeft + (kind === 'door' ? window.leftMetres : (bayWidthMetres - window.widthMetres) / 2);
+    drawRainStreaks(fillBox, random, windowLeft, window.bottomMetres, window.widthMetres, 0);
+    fillBox(colourHex(window.glassColour), windowLeft, window.bottomMetres, window.widthMetres, window.heightMetres);
+    drawGrill(fillBox, windowLeft, window.bottomMetres, window.widthMetres, window.heightMetres, colourHex(window.grillColour));
+    fillBox(colourHex(ledge.colour), windowLeft + window.widthMetres / 2 - ledge.widthMetres / 2, ledge.bottomMetres, ledge.widthMetres, ledge.heightMetres);
+  });
+  drawSplash(fillBox, widthMetres);
+  return toRepeatingTexture(canvas, widthMetres);
 }
 
-/** Balcony railing: vertical bars with a rail on top and bottom; the gaps are see-through. */
+/** Where the parts of one shop bay are, in metres from its bottom-left; the picture and the open shop's own shape both use it. */
+export function shopfrontLayout() {
+  const { bayWidthMetres, shopGroundFloor } = buildingStyles;
+  const { step, shutter, signboard } = shopGroundFloor;
+  const shutterTop = step.heightMetres + shutter.heightMetres;
+  const boardBottom = shutterTop + signboard.gapAboveShutterMetres;
+  return {
+    opening: { left: shutter.sideGapMetres, right: bayWidthMetres - shutter.sideGapMetres, bottom: step.heightMetres, top: shutterTop },
+    board: { left: signboard.sideGapMetres, right: bayWidthMetres - signboard.sideGapMetres, bottom: boardBottom, top: boardBottom + signboard.heightMetres },
+  };
+}
+
+/**
+ * The shops, side by side, in two rows. The lower row is the shopfront with its shutter down;
+ * the upper row (one floor higher) is the back wall of the same shop, seen when it is open.
+ * `picture` is what is painted, `glow` which parts of it are lamps or lit by them (black = none).
+ */
+export function createShopTextures(): { picture: THREE.CanvasTexture; glow: THREE.CanvasTexture } {
+  const { bayWidthMetres, floorHeightMetres, shopGroundFloor } = buildingStyles;
+  const { wallColour, step, shutter, signboard, inside, shops, texturePixelsPerMetre } = shopGroundFloor;
+  const textureWidth = bayWidthMetres * shops.length;
+  const { opening, board } = shopfrontLayout();
+  const painted = createFacadeCanvas(textureWidth, floorHeightMetres * 2, texturePixelsPerMetre);
+  const lit = createFacadeCanvas(textureWidth, floorHeightMetres * 2, texturePixelsPerMetre);
+  const picture = toRepeatingTexture(painted.canvas, textureWidth, floorHeightMetres * 2);
+  const glow = toRepeatingTexture(lit.canvas, textureWidth, floorHeightMetres * 2);
+
+  const draw = () => {
+    const { context, fillBox } = painted;
+    /** One line of writing round a middle point, shrunk until it fits. Sizes in metres. */
+    const paintLettering = (words: string, middleAcross: number, middleUp: number, widestMetres: number, letterMetres: number, colour: string) => {
+      let letterPixels = letterMetres * texturePixelsPerMetre;
+      context.font = `600 ${letterPixels}px ${signboard.font}`;
+      const tooWideTimes = context.measureText(words).width / (widestMetres * texturePixelsPerMetre);
+      if (tooWideTimes > 1) {
+        letterPixels /= tooWideTimes;
+        context.font = `600 ${letterPixels}px ${signboard.font}`;
+      }
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillStyle = colourHex(colour);
+      context.fillText(words, middleAcross * texturePixelsPerMetre, painted.canvas.height - middleUp * texturePixelsPerMetre);
+    };
+    // Seeded so every shop keeps the same stock on every visit.
+    const random = new SeededRandom('shop-stock');
+    fillBox(colourHex(wallColour), 0, 0, textureWidth, floorHeightMetres);
+
+    shops.forEach((shop, bay) => {
+      const bayLeft = bay * bayWidthMetres;
+      const shutterLeft = bayLeft + opening.left;
+      const shutterWidth = opening.right - opening.left;
+      fillBox(colourHex(step.colour), bayLeft, 0, bayWidthMetres, step.heightMetres);
+      fillBox(colourHex(shop.shutterColour), shutterLeft, opening.bottom, shutterWidth, shutter.heightMetres);
+      // Rolling shutters are ribbed; thin dark lines read as ribs from a distance.
+      for (let rib = opening.bottom + shutter.ribEveryMetres; rib < opening.top; rib += shutter.ribEveryMetres) fillBox(shade(shutter.ribDarkness), shutterLeft, rib, shutterWidth, 0.015);
+      if (shop.shutterAdvert) {
+        const { lines, colour } = shop.shutterAdvert;
+        const lineHeight = shutter.heightMetres / (lines.length + 1);
+        lines.forEach((line, lineIndex) => {
+          const middle = opening.top - lineHeight * (lineIndex + 1);
+          paintLettering(line, bayLeft + bayWidthMetres / 2, middle, shutterWidth * 0.88, lineHeight * 0.95, colour);
+        });
+      }
+      const boxHeight = shutter.ribEveryMetres * 1.5;
+      fillBox(shade(shutter.boxDarkness), shutterLeft, opening.top - boxHeight, shutterWidth, boxHeight);
+
+      fillBox(colourHex(shop.boardColour), bayLeft + board.left, board.bottom, board.right - board.left, board.top - board.bottom);
+      const boardHeight = board.top - board.bottom;
+      const boardWidth = board.right - board.left;
+      paintLettering(shop.name, bayLeft + bayWidthMetres / 2, board.bottom + boardHeight / 2, boardWidth * 0.92, boardHeight * signboard.nameHeightShare * 1.3, shop.letteringColour);
+
+      // The back wall inside: shelves full of stock.
+      const floorLevel = floorHeightMetres;
+      fillBox(colourHex(shop.wallColour), bayLeft, floorLevel, bayWidthMetres, floorHeightMetres);
+      const shelfGap = shutter.heightMetres / (shop.shelves + 0.5);
+      for (let shelf = 0; shelf < shop.shelves; shelf++) {
+        const shelfLevel = floorLevel + shelfGap * (shelf + 0.35);
+        fillBox(shade(0.35), shutterLeft, shelfLevel, shutterWidth, shelfGap * 0.9);
+        for (let itemLeft = shutterLeft + 0.03; itemLeft < shutterLeft + shutterWidth - 0.05; ) {
+          const itemWidth = Math.min(random.between(shop.itemWidthMetres.min, shop.itemWidthMetres.max), shutterLeft + shutterWidth - itemLeft - 0.03);
+          const itemHeight = shelfGap * random.between(0.45, 0.82);
+          fillBox(colourHex(shop.goodsColours[Math.floor(random.next() * shop.goodsColours.length)]), itemLeft, shelfLevel, itemWidth * 0.92, itemHeight);
+          // A pale label across the middle, as packets have.
+          fillBox('rgba(255, 255, 255, 0.35)', itemLeft + itemWidth * 0.15, shelfLevel + itemHeight * 0.4, itemWidth * 0.6, itemHeight * 0.18);
+          itemLeft += itemWidth;
+        }
+        fillBox(colourHex(inside.shelfColour), shutterLeft, shelfLevel - 0.03, shutterWidth, 0.03);
+      }
+    });
+
+    lit.fillBox('#000000', 0, 0, textureWidth, floorHeightMetres * 2);
+    // Everything inside a shop is in its light. The canvas starts at the top, so that is its upper half.
+    const { width, height } = painted.canvas;
+    lit.context.drawImage(painted.canvas, 0, 0, width, height / 2, 0, 0, width, height / 2);
+    lit.context.globalAlpha = inside.signGlowShare;
+    const boardTopPixels = height - board.top * texturePixelsPerMetre;
+    const boardPixels = (board.top - board.bottom) * texturePixelsPerMetre;
+    lit.context.drawImage(painted.canvas, 0, boardTopPixels, width, boardPixels, 0, boardTopPixels, width, boardPixels);
+    lit.context.globalAlpha = 1;
+    picture.needsUpdate = true;
+    glow.needsUpdate = true;
+  };
+  draw();
+  // The lettering's font comes from the web; until it has arrived the names are painted in whatever the device has.
+  void document.fonts.load(`600 40px ${signboard.font}`).then(draw, () => undefined);
+  return { picture, glow };
+}
+
 /**
  * A street railing or fence (the highway divider's, and every kind in street-styles.json → fences): one post, then thin
  * upright bars between a top and a bottom rail. Clear between the bars, unless the look has a fillColour: then it is a wall.
  */
 export function createStreetRailingTexture(railing: (typeof streetStyles.roadDetails.dividers)['railing']): THREE.CanvasTexture {
-  const { canvas, fillBox } = createFacadeCanvas(railing.postEveryMetres, railing.heightMetres);
-  if (railing.fillColour) fillBox(colourHex(railing.fillColour), 0, 0, railing.postEveryMetres, railing.heightMetres);
-  for (let bar = railing.barEveryMetres; bar < railing.postEveryMetres; bar += railing.barEveryMetres) {
-    fillBox(colourHex(railing.barColour), bar, 0, railing.barWidthMetres, railing.heightMetres);
+  const { postEveryMetres, heightMetres, triangles } = railing;
+  // A hanging triangle is two panels wide: its point is at the post in the middle.
+  const widthMetres = triangles ? postEveryMetres * 2 : postEveryMetres;
+  const { canvas, fillBox } = createFacadeCanvas(widthMetres, heightMetres);
+  if (railing.fillFinish) drawWallSurface(fillBox, railing.fillFinish, widthMetres, heightMetres);
+  else if (railing.fillColour) fillBox(colourHex(railing.fillColour), 0, 0, widthMetres, heightMetres);
+  for (let bar = railing.barEveryMetres; bar < widthMetres; bar += railing.barEveryMetres) {
+    fillBox(colourHex(railing.barColour), bar, 0, railing.barWidthMetres, heightMetres);
+    if (!triangles) continue;
+    const paintedMetres = (1 - Math.abs(bar / postEveryMetres - 1)) * heightMetres;
+    fillBox(colourHex(triangles.colour), bar, heightMetres - paintedMetres, railing.barWidthMetres, paintedMetres);
   }
-  fillBox(colourHex(railing.railColour), 0, railing.heightMetres - railing.railThicknessMetres, railing.postEveryMetres, railing.railThicknessMetres);
-  fillBox(colourHex(railing.railColour), 0, railing.railThicknessMetres, railing.postEveryMetres, railing.railThicknessMetres);
-  fillBox(colourHex(railing.postColour), 0, 0, railing.postWidthMetres, railing.heightMetres);
-  return toRepeatingTexture(canvas, railing.postEveryMetres, railing.heightMetres);
+  fillBox(colourHex(triangles?.colour ?? railing.railColour), 0, heightMetres - railing.railThicknessMetres, widthMetres, railing.railThicknessMetres);
+  fillBox(colourHex(railing.railColour), 0, railing.railThicknessMetres, widthMetres, railing.railThicknessMetres);
+  fillBox(colourHex(railing.postColour), 0, 0, railing.postWidthMetres, heightMetres);
+  if (triangles) fillBox(colourHex(triangles.postColour), postEveryMetres, 0, railing.postWidthMetres, heightMetres);
+  return toRepeatingTexture(canvas, widthMetres, heightMetres);
 }
 
+/** A balcony wall of cement blocks with gaps between them: staggered rows of holes to see through, the rest white so the house's colour shows. */
+export function createBlockWallTexture(): THREE.CanvasTexture {
+  const { heightMetres, holeEveryMetres, holeWidthMetres, holeHeightMetres, rowEveryMetres, holesFromBottomMetres, rowsOfHoles } = buildingStyles.balcony.blockWall;
+  // Two holes wide, so the shifted row can wrap round the edge of the picture.
+  const widthMetres = holeEveryMetres * 2;
+  const { canvas, context, fillBox } = createFacadeCanvas(widthMetres, heightMetres);
+  fillBox(WALL_SHOWS_BUILDING_COLOUR, 0, 0, widthMetres, heightMetres);
+  drawSplash(fillBox, widthMetres);
+  const pixelsPerMetre = buildingStyles.texturePixelsPerMetre;
+  for (let row = 0; row < rowsOfHoles; row++) {
+    const bottom = holesFromBottomMetres + row * rowEveryMetres;
+    for (let hole = -1; hole <= 2; hole++) {
+      const left = (hole + (row % 2 === 0 ? 0.25 : 0.75)) * holeEveryMetres;
+      // The thickness of the block, seen in shadow along the top of the hole.
+      fillBox(shade(0.35), left, bottom + holeHeightMetres, holeWidthMetres, 0.03);
+      context.clearRect(left * pixelsPerMetre, canvas.height - (bottom + holeHeightMetres) * pixelsPerMetre, holeWidthMetres * pixelsPerMetre, holeHeightMetres * pixelsPerMetre);
+    }
+  }
+  return toRepeatingTexture(canvas, widthMetres, heightMetres);
+}
+
+/** Nothing but bare brick, for walls without windows. */
+export function createBareBrickTexture(): THREE.CanvasTexture {
+  const { brickLengthMetres, mortarMetres } = buildingStyles.finishes.brick;
+  // A whole number of bricks, so the picture repeats without a seam.
+  const widthMetres = (brickLengthMetres + mortarMetres) * 12;
+  const { canvas, fillBox } = createFacadeCanvas(widthMetres);
+  drawWallSurface(fillBox, 'brick', widthMetres);
+  return toRepeatingTexture(canvas, widthMetres);
+}
+
+/** Balcony railing: vertical bars with a rail on top and bottom; the gaps are see-through. Drawn white: the paint is given where it is used. */
 export function createRailingTexture(): THREE.CanvasTexture {
   const { railing } = buildingStyles.balcony;
   const width = railing.barEveryMetres * 8;
   const { canvas, fillBox } = createFacadeCanvas(width, railing.heightMetres);
-  const colour = colourHex(railing.colour);
+  const colour = WALL_SHOWS_BUILDING_COLOUR;
   for (let bar = 0; bar < width; bar += railing.barEveryMetres) fillBox(colour, bar, 0, railing.barWidthMetres, railing.heightMetres);
   const railThickness = railing.barWidthMetres * 2;
   fillBox(colour, 0, railing.heightMetres - railThickness, width, railThickness);

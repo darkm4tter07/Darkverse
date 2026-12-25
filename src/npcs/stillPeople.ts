@@ -1,4 +1,4 @@
-// Draws the people who stay where they are: a shopkeeper on a stool in front of the shop, a vendor
+// Draws the people who stay where they are: a shopkeeper inside the shop, a vendor
 // standing by a loaded thela. The map builder decides who sits or stands where (chunk files →
 // stillPeople); this only builds their figures. They use the same figure and looks as the walking crowd.
 
@@ -26,7 +26,7 @@ export function buildStillPeopleGroup(people: ChunkData['stillPeople'], groundHe
   for (const person of people) {
     // The same place always gets the same face and clothes.
     const figure = buildCharacterFigure(randomLooksOf(person.type, '', `${npcSpawns.seed}:still:${person.type}:${person.x}:${person.z}`), npcTypes.types[person.type]?.heightShare);
-    const groundHeight = groundHeightAt(person.x, person.z);
+    const groundHeight = groundHeightAt(person.x, person.z) + person.upMetres;
     const isSitting = person.pose === 'sitting';
     if (isSitting) figure.setPose('resting');
     figure.animate(0, 0);

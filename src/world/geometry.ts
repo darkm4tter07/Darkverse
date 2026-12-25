@@ -113,8 +113,26 @@ export function isConvex(points: WorldPoint[]): boolean {
   return true;
 }
 
+/** True when the upright boxes around two shapes overlap. */
+function boxesMeet(first: WorldPoint[], second: WorldPoint[]): boolean {
+  const boxOf = (points: WorldPoint[]) => {
+    const box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+    for (const { x, z } of points) {
+      if (x < box.minX) box.minX = x;
+      if (x > box.maxX) box.maxX = x;
+      if (z < box.minZ) box.minZ = z;
+      if (z > box.maxZ) box.maxZ = z;
+    }
+    return box;
+  };
+  const [one, other] = [boxOf(first), boxOf(second)];
+  return one.minX < other.maxX && one.maxX > other.minX && one.minZ < other.maxZ && one.maxZ > other.minZ;
+}
+
 /** How many square metres two polygons share. `window` must be convex. */
 export function overlapArea(polygon: WorldPoint[], window: WorldPoint[]): number {
+  // Most pairs asked about do not even come near each other; cutting shapes up is the slow part.
+  if (!boxesMeet(polygon, window)) return 0;
   const shared = clipToConvexWindow(polygon, window);
   return shared.length < 3 ? 0 : polygonArea(shared);
 }

@@ -145,10 +145,130 @@
       "additionalProperties": false,
       "description": "What happens to a vehicle driven into the nala."
     },
+    "grip": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "sidewaysMetresPerSecondSquared": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pullAtTopSpeedShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        }
+      },
+      "required": [
+        "sidewaysMetresPerSecondSquared",
+        "pullAtTopSpeedShare"
+      ],
+      "additionalProperties": false
+    },
+    "crash": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "headOnFromShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "scrapeSlowdownShare": {
+          "type": "number",
+          "minimum": 0
+        },
+        "deflectDegreesPerSecond": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "headOnFromShare",
+        "scrapeSlowdownShare",
+        "deflectDegreesPerSecond"
+      ],
+      "additionalProperties": false
+    },
+    "gettingOut": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "belowMetresPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "belowMetresPerSecond"
+      ],
+      "additionalProperties": false
+    },
+    "bodyLean": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "twoWheelers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Kinds of vehicle (street-styles.json) that lean into a turn."
+        },
+        "twoWheelerMaxDegrees": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 50
+        },
+        "rollDegreesPerG": {
+          "type": "number",
+          "minimum": 0
+        },
+        "pitchDegreesPerG": {
+          "type": "number",
+          "minimum": 0
+        },
+        "pitchMaxDegrees": {
+          "type": "number",
+          "minimum": 0
+        },
+        "settleSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "twoWheelers",
+        "twoWheelerMaxDegrees",
+        "rollDegreesPerG",
+        "pitchDegreesPerG",
+        "pitchMaxDegrees",
+        "settleSeconds"
+      ],
+      "additionalProperties": false
+    },
     "camera": {
       "type": "object",
       "properties": {
         "distanceMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "timesItsLength": {
           "type": "number",
           "exclusiveMinimum": 0
         },
@@ -172,6 +292,7 @@
       },
       "required": [
         "distanceMetres",
+        "timesItsLength",
         "tiltDegrees",
         "lookAtHeightMetres",
         "swingBehindDegreesPerSecond"
@@ -378,6 +499,10 @@
             "minItems": 3,
             "maxItems": 3,
             "description": "Where the driver’s hips go; up = 0 means standing on the ground (e.g. pushing a thela)."
+          },
+          "ridersAreHidden": {
+            "description": "Nobody can see in through the glass, so whoever sits inside is not drawn.",
+            "type": "boolean"
           },
           "passengerSeats": {
             "description": "Where passengers sit, for vehicles that carry them in traffic (traffic.json → taxi). Left out = no passengers.",
@@ -704,6 +829,10 @@
     "exitGapMetres",
     "slopes",
     "water",
+    "grip",
+    "crash",
+    "gettingOut",
+    "bodyLean",
     "camera",
     "bumps",
     "vehicles",

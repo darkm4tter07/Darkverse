@@ -3,7 +3,7 @@
 // stored as flat [x, z, x, z, ...] lists to keep the files small.
 
 import * as z from 'zod';
-import { areaKind, colourName, positiveMetres, roadKind, wallFinish } from './common';
+import { areaKind, balconyRailing, colourName, factSource, footbridgeDeckKind, positiveMetres, roadKind, wallFinish } from './common';
 
 const flatPoints = z
   .array(z.number())
@@ -14,16 +14,19 @@ export const roadPieceSchema = z.strictObject({
   kind: roadKind,
   widthMetres: positiveMetres,
   widthSource: z
-    .enum(['reality', 'osm', 'observed', 'measured', 'rule'])
+    .enum(['reality', 'osm', 'observed', 'estimated', 'measured', 'rule'])
     .meta({ description: 'reality = hand correction, osm = width tag set by an OSM mapper, observed = marked by a person on the satellite picture, measured = from satellite outlines, rule = guessed from the OSM road type.' }),
   points: flatPoints.refine((numbers) => numbers.length >= 4, { message: 'A road piece needs at least 2 points' }),
+  lanes: z.number().int().positive().optional().meta({ description: 'Painted lanes; such a road is drawn as main-road tar whatever its kind.' }),
+  isFlyover: z.literal(true).optional().meta({ description: 'It stands on pillars (manifest → flyovers draws it there): the maps show it, the ground does not.' }),
 });
 
 export const buildingSchema = z.strictObject({
   id: z.string(),
   // Where the outline came from: an OSM mapper, a machine tracing satellite images
-  // (Google / Microsoft, via Overture), or the map builder filling an empty plot.
-  source: z.enum(['osm', 'satellite', 'generated']),
+  // (Google / Microsoft, via Overture), a person tracing the roof by hand (buildings.json → traced),
+  // or the map builder filling an empty plot.
+  source: z.enum(['osm', 'satellite', 'traced', 'generated']),
   footprint: flatPoints.refine((numbers) => numbers.length >= 6, { message: 'A footprint needs at least 3 corners' }),
   floors: z.number().int().positive(),
   wallColour: colourName,
@@ -37,10 +40,36 @@ export const buildingSchema = z.strictObject({
     .nonnegative()
     .nullable()
     .meta({ description: 'Index of the footprint corner where the wall facing the road starts; null when no road is near.' }),
+  sideFrontEdge: z.number().int().nonnegative().nullable().default(null).meta({ description: 'For a house on a street corner: the corner where its second road-facing wall starts. null for all others.' }),
   stairRoom: z.boolean(),
   balconies: z.boolean(),
+  balconyRailing: balconyRailing.default('bars'),
+  builtOutFromFloor: z
+    .number()
+    .int()
+    .positive()
+    .nullable()
+    .default(null)
+    .meta({ description: 'From this floor up (1 = the first above the shops) the house is built out to the edge of its block-wall balconies in bare brick, leaving a deep opening. null = not at all.' }),
+  corridorWalls: z.array(z.number().int().nonnegative()).default([]).meta({ description: 'Walls with an open corridor along every floor, as in a school, by the corner they start at (building-styles.json → corridor).' }),
+  hiddenWalls: z.array(z.number().int().nonnegative()).default([]).meta({ description: 'Walls right against a neighbour that is at least as tall, by the corner they start at. Nobody can see them, so they are not drawn.' }),
+  bareBrickSides: z.boolean().default(false).meta({ description: 'Painted only where it faces a road; the other walls show their bricks.' }),
   laundry: z.boolean(),
-});
+  // Only for houses somebody has looked at; left out for all others.
+  upperWallColour: colourName.optional().meta({ description: 'The walls from the first floor up, where they are not like the ground floor.' }),
+  upperWallFinish: wallFinish.optional(),
+  floorHeightMetres: z.number().positive().optional().meta({ description: 'From one floor to the next. Left out = building-styles.json → floorHeightMetres.' }),
+  wornShare: z.number().min(0).max(1).optional().meta({ description: 'How much of the plaster has fallen off the front: 0 = none, 1 = everywhere it can.' }),
+  doorColour: colourName.optional().meta({ description: 'The front door.' }),
+  stoneSlabs: z.boolean().optional().meta({ description: 'A stone step and a stone bench in front of the door.' }),
+  // Left out of the map files when guessed, which nearly all still are: it keeps the files small.
+  floorsSource: factSource.default('guessed'),
+  looksSource: factSource.default('guessed').meta({ description: 'Of the wall and roof colours, balconies and laundry.' }),
+  useSource: factSource.default('guessed').meta({ description: 'Of shop or home on the ground floor.' }),
+})
+  // A corner past the last one would put balconies and wires on a wall that isn't there.
+  .refine((building) => building.frontEdge === null || building.frontEdge < building.footprint.length / 2, { message: 'frontEdge is past the last footprint corner' })
+  .refine((building) => building.sideFrontEdge === null || building.sideFrontEdge < building.footprint.length / 2, { message: 'sideFrontEdge is past the last footprint corner' });
 
 export const parkedVehicleSchema = z.strictObject({
   id: z.string().meta({ description: 'Stable name, so the game knows which parked vehicle the player has taken.' }),
@@ -66,6 +95,8 @@ export const roadDetailsSchema = z.strictObject({
   potholes: flatGroupsOf(5, 'Flat [x, z, headingDegrees, lengthMetres, widthMetres, ...] list.'),
   dividers: flatGroupsOf(5, 'Straight pieces of a highway’s divider: a kerb with a railing on it. Flat [middleX, middleZ, headingDegrees, lengthMetres, kerbWidthMetres, ...] list.'),
   drains: flatGroupsOf(5, 'Straight pieces of side drain (nala). Flat [middleX, middleZ, headingDegrees, lengthMetres, covered (1 or 0), ...] list.'),
+  lowKerbs: flatGroupsOf(5, 'Straight pieces of a divider without a railing, low enough for people to step over. Flat [middleX, middleZ, headingDegrees, lengthMetres, widthMetres, ...] list.'),
+  pavements: flatGroupsOf(5, 'Straight pieces of raised pavement. Flat [middleX, middleZ, headingDegrees, lengthMetres, widthMetres, ...] list.'),
 });
 
 export const chunkSchema = z.strictObject({
@@ -87,15 +118,34 @@ export const chunkSchema = z.strictObject({
   parkedVehicles: z.array(parkedVehicleSchema),
   sheds: flatGroupsOf(6, 'Parking sheds: a tin roof on posts. Flat [middleX, middleZ, headingDegrees (the way its long side runs), lengthMetres, depthMetres, heightMetres, ...] list.'),
   roadDetails: roadDetailsSchema,
+  rampWalls: flatGroupsOf(4, 'The solid sides of flyover ramps where they are too low to pass under. Flat [middleX, middleZ, headingDegrees, lengthMetres, ...] list.'),
   fences: z
     .record(z.string(), flatGroupsOf(4, 'Straight pieces of fence. Flat [middleX, middleZ, headingDegrees, lengthMetres, ...] list.'))
     .meta({ description: 'Fences and walls from data/reality/roadside.json, keyed by kind (street-styles.json → fences → kinds says how each looks).' }),
+  streetMess: z
+    .record(z.string(), flatGroupsOf(4, 'Flat [x, z, sizeMetres, turnDegrees, ...] list.'))
+    .meta({ description: 'Rubble, broken bricks and slabs lying beside the roads, keyed by kind (street-styles.json → nala → litter → kinds says how each looks). Not solid.' }),
   roadsideThings: z
     .array(z.strictObject({ kind: z.string(), x: z.number(), z: z.number(), headingDegrees: z.number() }))
     .meta({ description: 'Single things from data/reality/roadside.json: a flagpole, a hoarding, a transformer (street-styles.json → roadsideThings → kinds).' }),
+  signs: z
+    .array(
+      z.strictObject({
+        lines: z.array(z.string()).min(1),
+        x: z.number(),
+        z: z.number(),
+        headingDegrees: z.number(),
+        bottomMetres: z.number(),
+        widthMetres: positiveMetres,
+        heightMetres: positiveMetres,
+        boardColour: z.string(),
+        letteringColour: z.string(),
+      }),
+    )
+    .meta({ description: 'Boards and writing on walls, from data/reality/roadside.json → signs. x and z are the middle of the board, headingDegrees the way the writing faces.' }),
   stillPeople: z
-    .array(z.strictObject({ type: z.string(), x: z.number(), z: z.number(), headingDegrees: z.number(), pose: z.enum(['standing', 'sitting']) }))
-    .meta({ description: 'People who stay where they are: shopkeepers sitting in front of their shops (generation-rules.json → shopkeepers) and people placed by hand (data/reality/roadside.json → people). type is an id from npc-types.json; headingDegrees is the way they face.' }),
+    .array(z.strictObject({ type: z.string(), x: z.number(), z: z.number(), headingDegrees: z.number(), pose: z.enum(['standing', 'sitting']), upMetres: z.number().default(0).meta({ description: 'How far the floor they are on is above the ground: the step of a shop.' }) }))
+    .meta({ description: 'People who stay where they are: shopkeepers inside their shops (generation-rules.json → shopkeepers) and people placed by hand (data/reality/roadside.json → people). type is an id from npc-types.json; headingDegrees is the way they face.' }),
 });
 
 export const areaSchema = z.strictObject({ kind: areaKind, name: z.string().optional(), outline: flatPoints });
@@ -129,7 +179,9 @@ export const nalaSchema = z.strictObject({
   litter: z
     .record(z.string(), flatGroupsOf(4, 'Flat [x, z, sizeMetres, turnDegrees, ...] list.'))
     .meta({ description: 'Garbage, bushes and the rest, keyed by kind (street-styles.json → nala → litter says how each is drawn).' }),
-});
+})
+  // One group of three depths per centre-line point (each point is two numbers), or the depth lookup reads past the list.
+  .refine((nala) => nala.bedDepthsMetres.length === (nala.centreLine.length / 2) * 3, { message: 'bedDepthsMetres needs three depths for every centre-line point' });
 
 /**
  * A road that stands higher than the ground around it, on a bank. The ground is at the line's own
@@ -142,6 +194,49 @@ export const raisedRoadSchema = z.strictObject({
   heightsMetres: z.array(z.number().nonnegative()).meta({ description: 'How high the road stands at each centre-line point; 0 at both ends, where it meets the street.' }),
   flatHalfWidthMetres: positiveMetres,
   slopeWidthMetres: positiveMetres,
+})
+  // One height per centre-line point (each point is two numbers), or the ground height lookup reads past the list.
+  .refine((raisedRoad) => raisedRoad.heightsMetres.length === raisedRoad.centreLine.length / 2, { message: 'heightsMetres needs one height for every centre-line point' });
+
+/**
+ * How high the land lies, as a net of heights over the map. Read between its points by src/world/raisedGround.ts.
+ * Estimated: worked out from radar heights that include the buildings (generation-rules.json → terrain).
+ */
+export const terrainSchema = z
+  .strictObject({
+    west: z.number().meta({ description: 'World x of the first column; the next ones follow every stepMetres going east.' }),
+    north: z.number().meta({ description: 'World z of the first row; the next ones follow every stepMetres going south.' }),
+    stepMetres: positiveMetres,
+    columns: z.number().int().min(2),
+    rows: z.number().int().min(2),
+    heightsMetres: z.array(z.number()).meta({ description: 'Row by row, above or below street level where the player starts, which is 0.' }),
+  })
+  .refine((terrain) => terrain.heightsMetres.length === terrain.columns * terrain.rows, { message: 'heightsMetres needs one height for every point of the net' });
+
+/** A road on pillars. The ground, and whatever drives there, carries on underneath. */
+export const flyoverSchema = z
+  .strictObject({
+    name: z.string(),
+    centreLine: flatPoints.refine((numbers) => numbers.length >= 4, { message: 'A flyover needs at least 2 points' }),
+    heightsMetres: z.array(z.number().nonnegative()).meta({ description: 'How far the road stands above the ground at each centre-line point; 0 where a ramp meets the ground.' }),
+    halfWidthMetres: positiveMetres,
+    pillars: flatGroupsOf(3, 'Flat [x, z, headingDegrees, ...] list; the heading is the road’s, and the crossbeam lies across it.'),
+  })
+  .refine((flyover) => flyover.heightsMetres.length === flyover.centreLine.length / 2, { message: 'heightsMetres needs one height for every centre-line point' });
+
+const footbridgeLine = {
+  centreLine: flatPoints.refine((numbers) => numbers.length >= 4, { message: 'A deck or roof needs at least 2 points' }),
+  heightsMetres: z.array(z.number().nonnegative()).meta({ description: 'How far it is above the land at each centre-line point; the bank of a raised road does not count as land.' }),
+  halfWidthMetres: positiveMetres,
+};
+
+/** A bridge for people over a road: decks to walk on, roofs over them, and the steel that carries them. */
+export const footbridgeSchema = z.strictObject({
+  name: z.string(),
+  decks: z.array(z.strictObject({ kind: footbridgeDeckKind, ...footbridgeLine })),
+  roofs: z.array(z.strictObject({ over: footbridgeDeckKind, ...footbridgeLine })),
+  columns: flatGroupsOf(4, 'Flat [x, z, topAboveGroundMetres, standsOnCementBlock (1 or 0), ...] list.'),
+  crossbeams: flatGroupsOf(5, 'Flat [startX, startZ, endX, endZ, aboveGroundMetres, ...] list: from one column of a pair to the other.'),
 });
 
 export const manifestSchema = z.strictObject({
@@ -155,7 +250,11 @@ export const manifestSchema = z.strictObject({
   areas: z.array(areaSchema),
   waterLines: z.array(waterLineSchema),
   nala: nalaSchema.nullable().meta({ description: 'null = this map has no nala.' }),
+  terrain: terrainSchema,
   raisedRoads: z.array(raisedRoadSchema),
+  flyovers: z.array(flyoverSchema),
+  viaducts: z.array(flyoverSchema).meta({ description: 'Railway lines on pillars, in the same shape as the flyovers. Nothing stands or drives on them.' }),
+  footbridges: z.array(footbridgeSchema),
   groundLitter: z
     .record(z.string(), flatGroupsOf(4, 'Flat [x, z, sizeMetres, turnDegrees, ...] list.'))
     .meta({ description: 'Garbage lying on open ground (the dump yards), keyed by kind; drawn like the nala’s litter (street-styles.json → nala → litter).' }),
@@ -175,6 +274,7 @@ export const walkingNetworkSchema = z.strictObject({
   linkClearHalfWidths: z
     .array(z.number().nonnegative())
     .meta({ description: 'How far the nearest building wall really is from the middle of each link, never more than its half width. Traffic only drives where this is wide enough for it.' }),
+  flyoverLinks: z.array(z.number().int().nonnegative()).meta({ description: 'The numbers of the links that run over a flyover; the rest are on the ground.' }),
   linkKinds: z.array(roadKind).meta({ description: 'What kind of road each link is, in the same order as the links: it decides who walks or drives there.' }),
 });
 
@@ -187,5 +287,8 @@ export type Area = z.infer<typeof areaSchema>;
 export type WaterLine = z.infer<typeof waterLineSchema>;
 export type Nala = z.infer<typeof nalaSchema>;
 export type RaisedRoad = z.infer<typeof raisedRoadSchema>;
+export type Terrain = z.infer<typeof terrainSchema>;
+export type Flyover = z.infer<typeof flyoverSchema>;
+export type Footbridge = z.infer<typeof footbridgeSchema>;
 export type MapManifest = z.infer<typeof manifestSchema>;
 export type WalkingNetwork = z.infer<typeof walkingNetworkSchema>;

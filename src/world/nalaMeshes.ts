@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { colourHex, streetStyles } from '../config/worldConfig';
 import type { Nala } from '../schema/mapOutputSchemas';
 import type { NalaShape } from './nalaShape';
+import type { GroundHeight } from './raisedGround';
 
 const style = streetStyles.nala;
 
@@ -153,11 +154,12 @@ function buildWallsMesh(nala: Nala): THREE.InstancedMesh {
 }
 
 // One simple shape per kind of litter, a metre across, resting on the ground; each bit stretches it to its own size.
+// Made once and shared: chunks come and go, and each would leave its own copy behind.
 const litterShapes = {
   // Part buried, so a heap or a bush sits in the dirt instead of balancing on it.
-  lump: () => new THREE.IcosahedronGeometry(0.5, 0).translate(0, 0.3, 0),
-  scrap: () => new THREE.BoxGeometry(1, 1, 0.7).translate(0, 0.5, 0),
-  disc: () => new THREE.CylinderGeometry(0.5, 0.55, 1, 8).translate(0, 0.5, 0),
+  lump: new THREE.IcosahedronGeometry(0.5, 0).translate(0, 0.3, 0),
+  scrap: new THREE.BoxGeometry(1, 1, 0.7).translate(0, 0.5, 0),
+  disc: new THREE.CylinderGeometry(0.5, 0.55, 1, 8).translate(0, 0.5, 0),
 };
 const litterMaterial = new THREE.MeshLambertMaterial();
 
@@ -168,7 +170,7 @@ const litterMaterial = new THREE.MeshLambertMaterial();
 function buildLitterMesh(kind: string, spots: number[], restsAtHeight: (x: number, z: number) => number): THREE.InstancedMesh {
   const look = style.litter.kinds[kind];
   const spotCount = spots.length / 4;
-  const litter = new THREE.InstancedMesh(litterShapes[look.shape](), litterMaterial, spotCount);
+  const litter = new THREE.InstancedMesh(litterShapes[look.shape], litterMaterial, spotCount);
   const placement = new THREE.Matrix4();
   const turn = new THREE.Quaternion();
   const upwards = new THREE.Vector3(0, 1, 0);
@@ -178,8 +180,8 @@ function buildLitterMesh(kind: string, spots: number[], restsAtHeight: (x: numbe
     turn.setFromAxisAngle(upwards, THREE.MathUtils.degToRad(turnDegrees));
     placement.compose(new THREE.Vector3(x, restsAtHeight(x, z), z), turn, new THREE.Vector3(sizeMetres, sizeMetres * look.heightShareOfSize, sizeMetres));
     litter.setMatrixAt(spot, placement);
-    // The turn is already random, so it doubles as a cheap way to pick the colour.
-    litter.setColorAt(spot, colours[turnDegrees % colours.length]);
+    // The turn is already random, so it doubles as a cheap way to pick the colour. Rounded and made positive, or it is no list index.
+    litter.setColorAt(spot, colours[Math.abs(Math.round(turnDegrees)) % colours.length]);
   }
   litter.receiveShadow = true;
   return litter;
@@ -195,8 +197,25 @@ export function buildLitterGroup(litter: Record<string, number[]>, restsAtHeight
   return group;
 }
 
+/** The nala is shaped as if the land were level. This lifts or lowers every corner, and every thing lying on it, by the slope of the land there. */
+function layOnTheLand(group: THREE.Group, groundHeightAt: GroundHeight): void {
+  const placement = new THREE.Matrix4();
+  group.traverse((part) => {
+    if (part instanceof THREE.InstancedMesh) {
+      for (let index = 0; index < part.count; index++) {
+        part.getMatrixAt(index, placement);
+        placement.elements[13] += groundHeightAt(placement.elements[12], placement.elements[14]);
+        part.setMatrixAt(index, placement);
+      }
+    } else if (part instanceof THREE.Mesh) {
+      const corners = part.geometry.getAttribute('position');
+      for (let corner = 0; corner < corners.count; corner++) corners.setY(corner, corners.getY(corner) + groundHeightAt(corners.getX(corner), corners.getZ(corner)));
+    }
+  });
+}
+
 /** Everything of the nala that is drawn. It is always shown, like the parks and canals: it crosses the whole map. */
-export function buildNalaGroup(shape: NalaShape, nala: Nala): THREE.Group {
+export function buildNalaGroup(shape: NalaShape, nala: Nala, groundHeightAt: GroundHeight): THREE.Group {
   const group = new THREE.Group();
   group.add(buildBedMesh(shape), buildWaterMesh(shape), buildEndWallsMesh(shape, nala), buildWallsMesh(nala));
   // Each bit lies on the bank, or floats if it is over water.
@@ -205,5 +224,6 @@ export function buildNalaGroup(shape: NalaShape, nala: Nala): THREE.Group {
     return ground.heightMetres + ground.waterDepthMetres;
   };
   group.add(buildLitterGroup(nala.litter, floatsAt));
+  layOnTheLand(group, groundHeightAt);
   return group;
 }

@@ -8,15 +8,17 @@
 
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
-import { character, colourHex, driving, drivingProfileOf, fillIn, generationRules, progression, scene as sceneSettings, screens, sky as skySettings, streetStyles, vehicleNameOf } from './config/worldConfig';
+import { character, colourHex, driving, drivingProfileOf, fillIn, generationRules, palettes, progression, scene as sceneSettings, screens, sky as skySettings, streetStyles, vehicleNameOf } from './config/worldConfig';
 import { Conversation, dialogueFor } from './game/conversation';
 import { GameState } from './game/gameState';
 import { graphicsLevel, pickNextGraphicsLevel, shadowsAreOn, smoothEdgesAtPageLoad, toggleShadows } from './game/graphicsPreferences';
 import { Crowd, type Person } from './npcs/crowd';
 import { readRoadNetwork } from './npcs/roadNetwork';
+import { loadAnimals } from './npcs/animalDrawing';
 import { StreetAnimals } from './npcs/streetAnimals';
-import { Traffic } from './npcs/traffic';
+import { isOverhead, isSameLevel, Traffic } from './npcs/traffic';
 import { buildCharacterFigure, type CharacterFigure } from './player/characterModel';
+import { drawPeople, loadPeople } from './player/peopleDrawing';
 import { openCharacterCreator } from './player/characterCreator';
 import { loadCharacterLooks, saveCharacterLooks, type CharacterLooks } from './player/characterLooks';
 import { circleAround, CollisionWorld } from './player/collision';
@@ -39,14 +41,18 @@ import { exportSaveFile, pickSaveFile } from './ui/saveFiles';
 import { handleMenuKey, hideLoadingScreen, hideMenu, hideTitleScreen, showLoadingProgress, showLoadingScreen, showMenu, showTitleScreen, type LastSave } from './ui/startScreens';
 import { announce, hideDialogue, hideQuestComplete, notify, showDialogue, showObjective, showObjectiveDistance, showQuestComplete, showStats } from './ui/storyScreens';
 import { ChunkStreamer } from './world/chunkStreamer';
-import { buildAreasMesh, buildBanksMesh, buildGroundMesh } from './world/meshBuilders';
+import { buildAreasMesh, buildPavedGroundMesh, buildBanksMesh, buildGroundMesh } from './world/meshBuilders';
 import { toWorld, type WorldPoint } from './world/projection';
 import { Aeroplanes } from './world/aeroplanes';
 import { Sky } from './world/sky';
 import { lightTheNight } from './world/nightLights';
 import { buildLitterGroup, buildNalaGroup } from './world/nalaMeshes';
 import { NalaShape, type Ground } from './world/nalaShape';
+import { pavementHeightAt } from './world/pavements';
 import { RaisedGround } from './world/raisedGround';
+import { roadSurfacesOf } from './world/roadDust';
+import { buildFlyoversGroup, showFlyoversNear } from './world/flyovers';
+import { buildFootbridge, FootbridgeWalkways } from './world/footbridges';
 import { directionOfHeading, headingAndTiltBetween, offsetForHeadingAndTilt } from './world/viewAngles';
 
 const { camera: mapCameraSettings, sun: sunSettings, fog: fogSettings, ambientLight, chunkLoading } = sceneSettings;
@@ -80,8 +86,6 @@ scene.add(skyGlow);
 const sun = new THREE.DirectionalLight(colourOf(sunSettings.colour), sunSettings.intensity);
 sun.castShadow = shadowsAreOn();
 sun.shadow.mapSize.set(sunSettings.shadowMapSize, sunSettings.shadowMapSize);
-// Pushes shadow tests slightly off each surface, which stops stripes on flat ground and water.
-sun.shadow.normalBias = sunSettings.shadowNormalBias;
 scene.add(sun, sun.target);
 
 // For testing a moment of the day: ?hour=21 or ?weather=rain in the address (see sky.json).
@@ -100,37 +104,53 @@ showTitleScreen(() => {
   if (isWorldReady) openMenu('main');
 });
 
+// Asked for first and waited for below, so the map downloads at the same time.
+const peopleAndAnimalsAreLoaded = Promise.all([loadPeople(), loadAnimals()]);
+const walkingNetworkAnswer = fetch(`${import.meta.env.BASE_URL}chunks/walking-network.json`);
 const manifest = manifestSchema.parse(await (await fetch(`${import.meta.env.BASE_URL}chunks/manifest.json`)).json());
 // The nala is dug into the ground: the one place in the map that isn't at street level.
 const nalaShape = manifest.nala ? new NalaShape(manifest.nala) : null;
-scene.add(buildGroundMesh(manifest.bounds, nalaShape?.outline() ?? null));
-if (manifest.nala && nalaShape) scene.add(buildNalaGroup(nalaShape, manifest.nala));
 
-// A few roads stand on a bank, higher than the ground around them.
-const raisedGround = new RaisedGround(manifest.raisedRoads);
+// The slope of the land, the banks a few roads stand on, and the flyovers.
+const raisedGround = new RaisedGround(manifest.terrain, manifest.raisedRoads, [...manifest.flyovers, ...manifest.footbridges.flatMap((footbridge) => footbridge.decks)], {
+  onBanksMetres: streetStyles.raisedGround.longestFlatPieceMetres,
+  onTerrainMetres: streetStyles.raisedGround.longestTerrainPieceMetres,
+});
+scene.add(buildGroundMesh(manifest.bounds, nalaShape?.outline() ?? null, raisedGround));
+if (manifest.nala && nalaShape) scene.add(buildNalaGroup(nalaShape, manifest.nala, raisedGround.heightAt));
+const flyoverGroups = [buildFlyoversGroup(manifest.flyovers, raisedGround.heightAt), buildFlyoversGroup(manifest.viaducts, raisedGround.heightAt, 'railway')];
+scene.add(...flyoverGroups);
+const footbridgeWalkways = new FootbridgeWalkways(manifest.footbridges, raisedGround);
+const footbridges = manifest.footbridges.map((footbridge) => buildFootbridge(footbridge, raisedGround));
+for (const { group } of footbridges) scene.add(group);
 const banks = buildBanksMesh(raisedGround);
 if (banks) scene.add(banks);
 // The dump yards' kachra lies on open ground, wherever that ground is.
 scene.add(buildLitterGroup(manifest.groundLitter, raisedGround.heightAt));
 
-/** The ground under a spot: down in the nala, up on a raised road's bank, street level everywhere else. */
-function groundAt(spot: { x: number; z: number }): Ground {
-  if (nalaShape?.isInside(spot.x, spot.z)) return nalaShape.groundAt(spot.x, spot.z);
-  return { heightMetres: raisedGround.heightAt(spot.x, spot.z), waterDepthMetres: 0 };
+/** The ground under a spot: down in the nala, on the land or a raised road, or on a flyover if the spot has a height (y) up there. */
+function groundAt(spot: { x: number; z: number; y?: number }): Ground {
+  if (nalaShape?.isInside(spot.x, spot.z)) {
+    const inNala = nalaShape.groundAt(spot.x, spot.z);
+    return { ...inNala, heightMetres: inNala.heightMetres + raisedGround.heightAt(spot.x, spot.z) };
+  }
+  return { heightMetres: raisedGround.heightAt(spot.x, spot.z, spot.y), waterDepthMetres: 0 };
 }
 // Parks and water are few, so they're always shown.
-scene.add(buildAreasMesh(manifest.areas, manifest.waterLines));
+scene.add(buildAreasMesh(manifest.areas, manifest.waterLines, raisedGround));
+scene.add(buildPavedGroundMesh(manifest.areas, raisedGround));
 // Parked vehicles the player has taken from the map: they're drivable vehicles now, so
 // their chunks stop drawing them (and stop treating their old spot as solid).
 const takenVehicleIds = new Set<string>();
-const chunkStreamer = new ChunkStreamer(scene, manifest, takenVehicleIds, raisedGround);
+const walkingNetwork = walkingNetworkSchema.parse(await (await walkingNetworkAnswer).json());
+const chunkStreamer = new ChunkStreamer(scene, manifest, takenVehicleIds, raisedGround, roadSurfacesOf(walkingNetwork));
 
+await peopleAndAnimalsAreLoaded;
 // The people: the crowd wandering the walking network, and the quest characters standing where their quest files say.
-const walkingNetwork = walkingNetworkSchema.parse(await (await fetch(`${import.meta.env.BASE_URL}chunks/walking-network.json`)).json());
 // People keep off the main roads; traffic keeps off the footpaths (generation-rules.json).
-const crowd = new Crowd(scene, readRoadNetwork(walkingNetwork, generationRules.pedestrianRoadKinds), manifest.buildingCount, raisedGround.heightAt);
+const crowd = new Crowd(scene, readRoadNetwork(walkingNetwork, generationRules.pedestrianRoadKinds), manifest.buildingCount, footingAt);
 const traffic = new Traffic(scene, readRoadNetwork(walkingNetwork, generationRules.drivableRoadKinds), takenVehicleIds, raisedGround.heightAt);
-const animals = new StreetAnimals(scene, readRoadNetwork(walkingNetwork, generationRules.pedestrianRoadKinds), raisedGround.heightAt);
+const animals = new StreetAnimals(scene, readRoadNetwork(walkingNetwork, generationRules.pedestrianRoadKinds), surfaceAt);
 const questCast = new QuestCast(scene, quests, raisedGround.heightAt);
 const gameState = new GameState(quests);
 gameState.loadFromBrowser();
@@ -175,6 +195,15 @@ const player = {
   headingDegrees: gameState.place?.headingDegrees ?? character.spawn.headingDegrees,
   // Grows as the player walks; the figure's arms and legs swing with it.
   stridePhase: 0,
+  /** How fast they are going on foot right now, and how hard arms and legs are swinging for it. */
+  metresPerSecond: 0,
+  effortShown: 0,
+  // A jump: how far the feet are off the ground, and how fast they are going up (negative = coming down).
+  airMetres: 0,
+  upwardMetresPerSecond: 0,
+  /** Whether they want to be crouched, and how far down they are right now (0 to 1). */
+  isCrouching: false,
+  crouchedShare: 0,
   // Sprint stamina: 1 = full, 0 = empty. Out of breath ("winded") means jogging until it refills enough.
   stamina: 1,
   isWinded: false,
@@ -186,7 +215,6 @@ let figure: CharacterFigure | null = null;
 function showFigure(newLooks: CharacterLooks | null): void {
   if (figure) {
     scene.remove(figure.group);
-    figure.dispose();
     figure = null;
   }
   if (!newLooks) return;
@@ -212,18 +240,57 @@ function playerHeightOn(ground: Ground): number {
 /** Moves the player up or down towards where they belong, a little each frame: wading in or starting to swim is a glide, not a jump. */
 function settlePlayerHeight(secondsPassed: number): void {
   const furthestThisFrame = movement.water.settleMetresPerSecond * secondsPassed;
-  const stillToGo = playerHeightOn(groundAt(player.position)) - player.position.y;
+  const ground = groundAt(player.position);
+  // Up onto a pavement in one easy step; wading and swimming know nothing of pavements.
+  const wantedHeight = ground.waterDepthMetres > 0 ? playerHeightOn(ground) : footingAt(player.position.x, player.position.z, player.position.y);
+  const stillToGo = wantedHeight - player.position.y;
   player.position.y += THREE.MathUtils.clamp(stillToGo, -furthestThisFrame, furthestThisFrame);
 }
 
 /** Puts the player somewhere at once (a loaded save, stepping out of a vehicle), already at the right height. */
-function putPlayerAt(spot: { x: number; z: number }): void {
+function putPlayerAt(spot: { x: number; z: number; y?: number }): void {
   player.position.set(spot.x, playerHeightOn(groundAt(spot)), spot.z);
+}
+
+/** How high somebody on foot stands: on the ground, up on a pavement, or on a flyover if they are up there. */
+function footingAt(x: number, z: number, standingAt?: number): number {
+  const heightMetres = raisedGround.heightAt(x, z, standingAt);
+  return isOverhead(heightMetres, raisedGround.heightAt(x, z)) ? heightMetres : heightMetres + pavementHeightAt({ x, z }, chunkStreamer.loadedChunksData);
+}
+
+/** How high what is drawn at a spot is: the pavement there, or else the road, which lies a little above the bare ground. */
+function surfaceAt(x: number, z: number): number {
+  const pavementMetres = pavementHeightAt({ x, z }, chunkStreamer.loadedChunksData);
+  return raisedGround.heightAt(x, z) + (pavementMetres || streetStyles.surfaceHeightsMetres.road);
+}
+
+/** Whether something at a spot and height is up on a flyover, with room for others to pass underneath. */
+const isUpOnFlyover = ({ x, y, z }: { x: number; y: number; z: number }) => isOverhead(y, raisedGround.heightAt(x, z));
+
+/** The columns, stairs and low ramps of a footbridge, for whoever is on the ground beside them. */
+const footbridgeSolidsBeside = (position: { x: number; y: number; z: number }) => (isUpOnFlyover(position) ? [] : footbridgeWalkways.outlinesNear(position));
+
+/** Where the player gets to on foot when they want to stand at a spot: between the railings of a footbridge, or around whatever is solid on the ground. */
+function whereOnFoot(wanted: { x: number; z: number }): { x: number; z: number } {
+  // In steps no longer than the player is wide: at a low frame rate one long sprinting step would land past a railing.
+  const { x, y, z } = player.position;
+  const stepCount = Math.max(1, Math.ceil(Math.hypot(wanted.x - x, wanted.z - z) / movement.collisionRadiusMetres));
+  let onFootbridge: { x: number; z: number } | null = { x, z };
+  for (let step = 0; step < stepCount && onFootbridge; step++) {
+    const nextStep = { x: onFootbridge.x + (wanted.x - x) / stepCount, z: onFootbridge.z + (wanted.z - z) / stepCount };
+    onFootbridge = footbridgeWalkways.walk({ ...onFootbridge, y }, nextStep, movement.collisionRadiusMetres);
+  }
+  if (onFootbridge) return onFootbridge;
+  const inTheWay = [...freeVehicleOutlines(y), ...peopleOutlines(), ...footbridgeSolidsBeside(player.position)];
+  const clearsMetres = player.airMetres > 0 ? player.airMetres + movement.jump.legsUpMetres : 0;
+  return collisionWorld.resolve(wanted, movement.collisionRadiusMetres, chunkStreamer.loadedChunksData, inTheWay, false, clearsMetres);
 }
 
 /** Outlines of everyone standing or walking nearby, the quest props and the traffic, for bumping into. */
 function peopleOutlines() {
-  return [...crowd.outlines(), ...questCast.outlines(), ...traffic.outlines(), ...animals.outlines()];
+  // People, animals and quest characters keep to the ground: up on a flyover the player passes over them.
+  const onTheGround = isUpOnFlyover(player.position) ? [] : [...crowd.outlines(), ...questCast.outlines(), ...animals.outlines()];
+  return [...onTheGround, ...traffic.outlines(player.position.y)];
 }
 const followCamera = new FollowCamera(camera, player.headingDegrees);
 
@@ -237,9 +304,9 @@ for (const vehicle of freeVehicles) scene.add(vehicle.group);
 let currentVehicle: DrivableVehicle | null = null;
 restoreSavedVehicles();
 
-/** Outlines of the free vehicles, except `except`, for things to bump into. */
-function freeVehicleOutlines(except: DrivableVehicle | null = null) {
-  return freeVehicles.filter((vehicle) => vehicle !== except).map((vehicle) => vehicle.outline);
+/** Outlines of the free vehicles, except `except`, for something standing at `heightMetres` to bump into. */
+function freeVehicleOutlines(heightMetres: number, except: DrivableVehicle | null = null) {
+  return freeVehicles.filter((vehicle) => vehicle !== except && isSameLevel(vehicle.position.y, heightMetres)).map((vehicle) => vehicle.outline);
 }
 
 /** A vehicle the player is standing next to: a free one, or one still parked in a loaded chunk. */
@@ -249,8 +316,10 @@ function reachableVehicle(): ReachableVehicle | null {
   // "Next to" = within reach of the vehicle's edge, roughly: its half-length plus the reach.
   const isClose = (spot: { x: number; z: number }, type: string) =>
     Math.hypot(spot.x - player.position.x, spot.z - player.position.z) <= driving.enterReachMetres + streetStyles.vehicles[type].lengthMetres / 2;
-  const free = freeVehicles.find((vehicle) => !vehicle.isSunk && isClose(vehicle.position, vehicle.type));
+  const free = freeVehicles.find((vehicle) => !vehicle.isSunk && isSameLevel(vehicle.position.y, player.position.y) && isClose(vehicle.position, vehicle.type));
   if (free) return { free };
+  // The map parks vehicles on the ground only.
+  if (isUpOnFlyover(player.position)) return null;
   for (const chunk of chunkStreamer.loadedChunksData) {
     const parked = chunk.parkedVehicles.find((vehicle) => !takenVehicleIds.has(vehicle.id) && isClose(vehicle, vehicle.type));
     if (parked) return { parked, chunk };
@@ -285,14 +354,14 @@ function restoreSavedVehicles(): void {
   }
   freeVehicles.length = 1;
   takenVehicleIds.clear();
-  startingVehicle.position.set(startingSpot.x, 0, startingSpot.z);
+  startingVehicle.position.set(startingSpot.x, raisedGround.heightAt(startingSpot.x, startingSpot.z), startingSpot.z);
   startingVehicle.headingDegrees = driving.startingVehicle.parkedAt.headingDegrees;
 
   for (const saved of gameState.vehicles?.leftAt ?? []) {
-    // A kind of vehicle that has since been removed from street-styles.json can't be drawn.
-    if (!streetStyles.vehicles[saved.type]) continue;
+    // A kind of vehicle that has since been removed from street-styles.json, or a colour removed from palettes.json, can't be drawn.
+    if (!streetStyles.vehicles[saved.type] || !palettes.colours[saved.colour]) continue;
     if (saved.id === startingVehicle.id) {
-      startingVehicle.position.set(saved.x, 0, saved.z);
+      startingVehicle.position.set(saved.x, saved.y ?? raisedGround.heightAt(saved.x, saved.z), saved.z);
       startingVehicle.headingDegrees = saved.headingDegrees;
     } else {
       takenVehicleIds.add(saved.id);
@@ -342,6 +411,52 @@ function updateStamina(secondsPassed: number, wantsToSprint: boolean, slopeAhead
   return isSprinting;
 }
 
+/** Swings the player's arms and legs; how hard follows what they do a moment behind, so setting off and stopping are not a snap. */
+function animatePlayer(effort: number, secondsPassed: number): void {
+  const mostChange = (3 * secondsPassed) / movement.limbsSettleSeconds;
+  player.effortShown += THREE.MathUtils.clamp(effort - player.effortShown, -mostChange, mostChange);
+  figure?.animate(player.stridePhase, player.effortShown, { seconds: clock.elapsedTime, isInCompany: mode === 'talk' });
+}
+
+/** Takes off when asked to, and carries a jump on for one frame. Nobody jumps out of the water. */
+function jump(secondsPassed: number, isInWater: boolean): void {
+  const { heightMetres, gravityMetresPerSecondSquared } = movement.jump;
+  const wantsToJump = input.takeJumpPress();
+  if (wantsToJump && !isInWater && player.airMetres === 0) {
+    player.upwardMetresPerSecond = Math.sqrt(2 * gravityMetresPerSecondSquared * heightMetres);
+    player.isCrouching = false;
+  }
+  if (player.airMetres === 0 && player.upwardMetresPerSecond === 0) return;
+  // Exact for steady gravity, so a jump is as high on a slow computer as on a fast one.
+  player.airMetres += player.upwardMetresPerSecond * secondsPassed - (gravityMetresPerSecondSquared * secondsPassed ** 2) / 2;
+  player.upwardMetresPerSecond -= gravityMetresPerSecondSquared * secondsPassed;
+  if (player.airMetres <= 0) land();
+  // Into the pose in the first part of the way up, out of it in the last part of the way down.
+  else figure?.setJumping(Math.min(1, (player.airMetres / heightMetres) * 3));
+}
+
+function land(): void {
+  player.airMetres = 0;
+  player.upwardMetresPerSecond = 0;
+  figure?.setJumping(0);
+}
+
+/** C bends the knees, C again straightens them; so does sprinting, and water. */
+function crouch(secondsPassed: number, mustStandUp: boolean): void {
+  if (input.takeCrouchPress()) player.isCrouching = !player.isCrouching;
+  if (mustStandUp) player.isCrouching = false;
+  const mostChange = secondsPassed / movement.crouch.secondsToBend;
+  player.crouchedShare += THREE.MathUtils.clamp(Number(player.isCrouching) - player.crouchedShare, -mostChange, mostChange);
+  figure?.setCrouching(player.crouchedShare);
+}
+
+/** Upright at once: before sitting down in a vehicle, or when somewhere else starts. */
+function standUp(): void {
+  player.isCrouching = false;
+  player.crouchedShare = 0;
+  figure?.setCrouching(0);
+}
+
 /** Moves the player for one frame; returns the heading they're walking in, or null when standing. */
 function walk(secondsPassed: number): number | null {
   const wish = input.readMovement();
@@ -351,6 +466,8 @@ function walk(secondsPassed: number): number | null {
   const isInWater = groundHere.waterDepthMetres > 0;
   const isSwimming = isDeepEnoughToSwim(groundHere);
   figure?.setSwimming(isSwimming);
+  jump(secondsPassed, isInWater);
+  crouch(secondsPassed, wish.running || isInWater);
 
   // "Forward" is away from the camera, like in third-person games.
   const forward = directionOfHeading(followCamera.headingDegrees);
@@ -363,30 +480,32 @@ function walk(secondsPassed: number): number | null {
   const slopeAhead =
     length === 0 || isInWater
       ? 0
-      : (raisedGround.heightAt(player.position.x + (directionX / length) * lookAhead, player.position.z + (directionZ / length) * lookAhead) - raisedGround.heightAt(player.position.x, player.position.z)) / lookAhead;
+      : (raisedGround.heightAt(player.position.x + (directionX / length) * lookAhead, player.position.z + (directionZ / length) * lookAhead, player.position.y) - raisedGround.heightAt(player.position.x, player.position.z, player.position.y)) / lookAhead;
   // Nobody sprints through water.
   const isSprinting = updateStamina(secondsPassed, wish.running && effort >= 0.05 && !isInWater, slopeAhead);
 
   // Even standing still, stay out of anything solid (e.g. a chunk that just loaded around the player).
   if (effort < 0.05) {
     updateStamina(secondsPassed, false);
-    const settled = collisionWorld.resolve(player.position, movement.collisionRadiusMetres, chunkStreamer.loadedChunksData, [...freeVehicleOutlines(), ...peopleOutlines()]);
+    const settled = whereOnFoot(player.position);
     player.position.set(settled.x, player.position.y, settled.z);
     settlePlayerHeight(secondsPassed);
-    figure?.animate(player.stridePhase, 0);
+    player.metresPerSecond = 0;
+    animatePlayer(0, secondsPassed);
     return null;
   }
 
   const walkingHeading = (Math.atan2(directionX / length, -directionZ / length) * 180) / Math.PI;
 
   // Holding sprint: a full sprint while there's stamina, a jog once winded; otherwise a walk.
-  const speedOnLand = !wish.running ? movement.walkMetresPerSecond : isSprinting ? movement.sprintMetresPerSecond : movement.runMetresPerSecond;
+  const speedOnLand = !wish.running ? movement.walkMetresPerSecond * (player.isCrouching ? movement.crouch.speedShare : 1) : isSprinting ? movement.sprintMetresPerSecond : movement.runMetresPerSecond;
   const fullSpeed = isSwimming ? movement.water.swimMetresPerSecond : isInWater ? speedOnLand * movement.water.wadeSpeedShare : speedOnLand;
-  const speed = fullSpeed * effort * paceShareOnSlope(slopeAhead);
+  const speed = Math.min(fullSpeed * effort * paceShareOnSlope(slopeAhead), player.metresPerSecond + movement.speedUpMetresPerSecondSquared * secondsPassed);
   const wanted = { x: player.position.x + (directionX / length) * speed * secondsPassed, z: player.position.z + (directionZ / length) * speed * secondsPassed };
-  const resolved = collisionWorld.resolve(wanted, movement.collisionRadiusMetres, chunkStreamer.loadedChunksData, [...freeVehicleOutlines(), ...peopleOutlines()]);
+  const resolved = whereOnFoot(wanted);
   const movedMetres = Math.hypot(resolved.x - player.position.x, resolved.z - player.position.z);
   player.position.set(resolved.x, player.position.y, resolved.z);
+  player.metresPerSecond = speed;
   settlePlayerHeight(secondsPassed);
 
   // One stride is half a swing cycle (left leg forward, then right); sprinting strides are longer. A swimmer's arm stroke counts the same way.
@@ -395,14 +514,25 @@ function walk(secondsPassed: number): number | null {
   const turnAllowed = movement.turnDegreesPerSecond * secondsPassed;
   player.headingDegrees = (player.headingDegrees + THREE.MathUtils.clamp(headingDifference(player.headingDegrees, walkingHeading), -turnAllowed, turnAllowed) + 360) % 360;
   // How hard the arms and legs swing: 1 walking, 2 jogging, 3 sprinting.
-  figure?.animate(player.stridePhase, effort * (isSprinting ? 3 : wish.running ? 2 : 1));
+  // Pushing against a wall, the legs do not run on the spot.
+  const gettingAnywhereShare = Math.min(1, movedMetres / Math.max(0.0001, speed * secondsPassed));
+  animatePlayer(effort * (isSprinting ? 3 : wish.running ? 2 : 1) * gettingAnywhereShare, secondsPassed);
   return walkingHeading;
 }
+
+/** Asked to get out while still moving: the driver is braking to a stop first. */
+let isStoppingToGetOut = false;
+// Whether they have let go of the throttle since asking; many press F with it still held down.
+let hasLetGoOfThrottle = false;
 
 /** Drives the current vehicle for one frame; returns the way it's going, or null when (nearly) stopped. */
 function driveVehicle(vehicle: DrivableVehicle, secondsPassed: number): number | null {
   const wish = input.readMovement();
-  const movedMetres = vehicle.drive(secondsPassed, wish, collisionWorld, [...chunkStreamer.loadedChunksData], [...freeVehicleOutlines(vehicle), ...peopleOutlines()], groundAt(vehicle.position));
+  // Pressing on after all means staying in.
+  if (wish.forward <= 0.05) hasLetGoOfThrottle = true;
+  else if (hasLetGoOfThrottle) isStoppingToGetOut = false;
+  if (isStoppingToGetOut) wish.forward = -Math.sign(vehicle.speed);
+  const movedMetres = vehicle.drive(secondsPassed, wish, collisionWorld, [...chunkStreamer.loadedChunksData], [...freeVehicleOutlines(vehicle.position.y, vehicle), ...peopleOutlines()], groundAt(vehicle.position), footbridgeWalkways);
   // The engine note follows speed (either direction) and revs while the throttle is pressed.
   // Climbing with the throttle down, the engine labours: its note rises as if the throttle were pressed harder.
   const climbingStrain = 1 + Math.max(0, vehicle.slopeAhead) * driving.slopes.engineStrainPerSlope;
@@ -421,17 +551,27 @@ function driveVehicle(vehicle: DrivableVehicle, secondsPassed: number): number |
 /** Where the figure stands (or sits) this frame. */
 function placeFigure(): void {
   if (!figure) return;
+  figure.group.visible = !currentVehicle?.profile.ridersAreHidden;
+  let leanRadians = 0;
   if (currentVehicle) {
     const seat = currentVehicle.driverSeat;
     const [, seatUpMetres] = currentVehicle.profile.seat;
     // On a seat the hips rest on it, so the feet are a hip-height below; a seat at ground level means standing (pushing).
     // The seat bounces with the vehicle's body.
     figure.group.position.copy(seat).setY(seatUpMetres > 0 ? seat.y + currentVehicle.rideHeightMetres - figure.hipHeightMetres : currentVehicle.position.y);
+    // In a turn the rider leans with the vehicle, about the line where its wheels touch the road.
+    if (seatUpMetres > 0) {
+      leanRadians = currentVehicle.leanRadians;
+      const forward = directionOfHeading(currentVehicle.headingDegrees);
+      const feetUpMetres = figure.group.position.y - currentVehicle.position.y;
+      figure.group.position.x += -forward.z * Math.sin(leanRadians) * feetUpMetres;
+      figure.group.position.z += forward.x * Math.sin(leanRadians) * feetUpMetres;
+    }
   } else {
-    figure.group.position.copy(player.position);
+    figure.group.position.copy(player.position).setY(player.position.y + player.airMetres);
   }
   // The figure is built facing north; turning it by -heading points it the player's way.
-  figure.group.rotation.y = -THREE.MathUtils.degToRad(player.headingDegrees);
+  figure.group.rotation.set(0, -THREE.MathUtils.degToRad(player.headingDegrees), -leanRadians, 'YXZ');
 }
 
 // ---------------------------------------------------------------------------
@@ -453,6 +593,9 @@ mapControls.enabled = false;
 
 function setMode(newMode: Mode): void {
   mode = newMode;
+  // Getting into a vehicle, talking or pausing in the middle of a jump must not leave the player hanging there.
+  if (newMode !== 'walk') land();
+  if (newMode === 'drive' || newMode === 'loading' || newMode === 'creator') standUp();
   // style.css shows and hides the HUD parts by this.
   document.body.dataset.mode = newMode;
   input.enabled = newMode === 'walk' || newMode === 'drive';
@@ -486,12 +629,13 @@ function getInto(vehicle: DrivableVehicle): void {
   startEngine(vehicle.profile.engine);
   figure?.setPose(vehicle.profile.pose);
   setMode('drive');
-  followCamera.goBehindTheVehicle(vehicle.headingDegrees);
+  followCamera.goBehindTheVehicle(vehicle.headingDegrees, streetStyles.vehicles[vehicle.type].lengthMetres, vehicle.heightMetres);
 }
 
 function getOut(vehicle: DrivableVehicle): void {
-  const spot = vehicle.findExitSpot(collisionWorld, movement.collisionRadiusMetres, [...chunkStreamer.loadedChunksData], [...freeVehicleOutlines(vehicle), ...peopleOutlines()]);
+  const spot = vehicle.findExitSpot(collisionWorld, movement.collisionRadiusMetres, [...chunkStreamer.loadedChunksData], [...freeVehicleOutlines(vehicle.position.y, vehicle), ...peopleOutlines(), ...footbridgeSolidsBeside(vehicle.position)], footbridgeWalkways);
   currentVehicle = null;
+  isStoppingToGetOut = false;
   stopEngine();
   vehicle.speed = 0;
   putPlayerAt(spot);
@@ -513,7 +657,7 @@ function startPlaying(): void {
   }
   startEngine(currentVehicle.profile.engine);
   setMode('drive');
-  followCamera.goBehindTheVehicle(currentVehicle.headingDegrees);
+  followCamera.goBehindTheVehicle(currentVehicle.headingDegrees, streetStyles.vehicles[currentVehicle.type].lengthMetres, currentVehicle.heightMetres);
   followCamera.snapTo(player.position, chunkStreamer.buildingsNear(player.position));
 }
 
@@ -528,6 +672,8 @@ let talkPartner: TalkPartner | null = null;
 let finishedQuest: Quest | null = null;
 
 function nearestTalkPartner(): TalkPartner | null {
+  // Nobody to talk to stands up on a flyover, and those below are out of earshot.
+  if (isUpOnFlyover(player.position)) return null;
   // Quest characters first: they matter more than a passer-by who happens to be closer.
   const questCharacter = questCast.nearestTo(player.position, progression.talkReachMetres);
   if (questCharacter) return { questCharacter };
@@ -621,9 +767,9 @@ function metresFromPlayer(spot: { x: number; z: number }): number {
 
 function saveGame(): void {
   if (!isTestVisit) {
-    gameState.place = { x: player.position.x, z: player.position.z, headingDegrees: player.headingDegrees, hourOfDay: skyAbove.hour };
+    gameState.place = { x: player.position.x, y: player.position.y, z: player.position.z, headingDegrees: player.headingDegrees, hourOfDay: skyAbove.hour };
     gameState.vehicles = {
-      leftAt: freeVehicles.map(({ id, type, colour, position, headingDegrees, isSunk }) => ({ id, type, colour, x: position.x, z: position.z, headingDegrees, sunk: isSunk })),
+      leftAt: freeVehicles.map(({ id, type, colour, position, headingDegrees, isSunk }) => ({ id, type, colour, x: position.x, y: position.y, z: position.z, headingDegrees, sunk: isSunk })),
       drivingId: currentVehicle?.id ?? null,
     };
   }
@@ -633,8 +779,9 @@ function saveGame(): void {
 /** Puts the player, the vehicles and the clock where the save says; a save with no place means the spawn and the starting hour. */
 function goToSavedPlace(): void {
   const place = gameState.place;
+  isStoppingToGetOut = false;
   restoreSavedVehicles();
-  putPlayerAt({ x: place?.x ?? spawn.x, z: place?.z ?? spawn.z });
+  putPlayerAt(place ?? spawn);
   player.headingDegrees = place?.headingDegrees ?? character.spawn.headingDegrees;
   if (!addressOptions.has('hour')) skyAbove.hour = place?.hourOfDay ?? skySettings.dayNight.startHour;
 }
@@ -842,7 +989,7 @@ function stepMapView(): void {
 }
 
 function pointMapAt(target: { x: number; z: number }, distanceMetres: number, headingDegrees: number, tiltDegrees: number): void {
-  mapControls.target.set(target.x, 0, target.z);
+  mapControls.target.set(target.x, raisedGround.heightAt(target.x, target.z), target.z);
   camera.position.copy(mapControls.target).addScaledVector(offsetForHeadingAndTilt(headingDegrees, tiltDegrees), distanceMetres);
   mapControls.update();
 }
@@ -866,7 +1013,7 @@ function stepPauseTab(step: number): void {
 function lookStraightDown(): void {
   const distance = camera.position.distanceTo(mapControls.target);
   // A tiny step south keeps "north up"; exactly overhead, the camera has no idea which way is up.
-  camera.position.set(mapControls.target.x, distance, mapControls.target.z + 0.01);
+  camera.position.set(mapControls.target.x, mapControls.target.y + distance, mapControls.target.z + 0.01);
   mapControls.update();
 }
 
@@ -885,7 +1032,8 @@ miniMapCanvas.addEventListener('click', () => {
 });
 
 window.addEventListener('keydown', (event) => {
-  if (event.target instanceof HTMLInputElement) return;
+  // Typing in a text box must not move the player. A slider keeps the focus after a drag, and must not swallow the game's keys.
+  if (event.target instanceof HTMLInputElement && event.target.type !== 'range') return;
   const key = event.key.toLowerCase();
   if (mode === 'title') {
     if ((key === 'enter' || key === ' ') && isWorldReady) openMenu('main');
@@ -1025,6 +1173,10 @@ renderer.setAnimationLoop(() => {
   let viewDistance: number;
 
   if (mode === 'paused' && pauseTab === 'map') {
+    // Moving the map about, the spot looked at stays on the ground, which rises and falls; the camera goes along.
+    const groundRoseMetres = raisedGround.heightAt(mapControls.target.x, mapControls.target.z) - mapControls.target.y;
+    mapControls.target.y += groundRoseMetres;
+    camera.position.y += groundRoseMetres;
     mapControls.update();
     focus = mapControls.target;
     viewDistance = camera.position.distanceTo(mapControls.target);
@@ -1055,6 +1207,8 @@ renderer.setAnimationLoop(() => {
       const wantsToHonk = input.takeHornPress();
       const wantsToGetOut = input.takeActionPress();
       input.takeTalkPress();
+      input.takeJumpPress();
+      input.takeCrouchPress();
       if (currentVehicle.takeSinkingNews()) {
         notify(fillIn(driving.text.sunkNotice, { name: vehicleNameOf(currentVehicle.type) }));
         stopEngine();
@@ -1068,16 +1222,20 @@ renderer.setAnimationLoop(() => {
       } else {
         showPrompt({ line: driving.text.exitPrompt, button: driving.text.exitButton });
         if (wantsToHonk) soundHorn(currentVehicle.profile.horn);
-        if (wantsToGetOut) getOut(currentVehicle);
+        if (wantsToGetOut) {
+          isStoppingToGetOut = true;
+          hasLetGoOfThrottle = false;
+        }
+        if (isStoppingToGetOut && Math.abs(currentVehicle.speed) < driving.gettingOut.belowMetresPerSecond) getOut(currentVehicle);
       }
     } else {
-      figure?.animate(player.stridePhase, 0);
+      animatePlayer(0, secondsPassed);
     }
     if (mode === 'walk' || mode === 'drive') followCamera.applyChanges(input.takeCameraChanges());
     // Behind the title and the main menu the camera slowly circles the player.
     if (mode === 'title' || mode === 'menu') followCamera.applyChanges({ turnDegrees: screens.title.cameraTurnDegreesPerSecond * secondsPassed, tiltDegrees: 0, zoomFactor: 1 });
     // In a vehicle the camera follows some of the body's bounce, so a breaker taken fast shakes the view.
-    const cameraFocus = mode === 'drive' && currentVehicle ? player.position.clone().setY(player.position.y + currentVehicle.rideHeightMetres * driving.bumps.cameraShakeShare) : player.position;
+    const cameraFocus = mode === 'drive' && currentVehicle ? player.position.clone().setY(player.position.y + currentVehicle.rideHeightMetres * driving.bumps.cameraShakeShare) : player.position.clone().setY(player.position.y + player.airMetres - player.crouchedShare * movement.crouch.cameraDownMetres);
     followCamera.update(secondsPassed, cameraFocus, movingHeading, chunkStreamer.buildingsNear(player.position));
     chunkStreamer.update(player.position, character.camera.chunkRadius);
     focus = player.position;
@@ -1090,48 +1248,59 @@ renderer.setAnimationLoop(() => {
       showObjectiveDistance(questTarget ? metresFromPlayer(questTarget.position) : null);
     }
   }
+  const loadedChunks = [...chunkStreamer.loadedChunksData];
   // The colony stands still while the pause menu is up.
   if (mode !== 'paused') {
     const playerCircles = currentVehicle ? currentVehicle.circles : [{ x: player.position.x, z: player.position.z, radius: movement.collisionRadiusMetres }];
-    const standingCircles = [...freeVehicles.filter((vehicle) => vehicle !== currentVehicle).flatMap((vehicle) => vehicle.circles), ...questCast.outlines().map(circleAround), ...animals.circles()];
-    const loadedChunks = [...chunkStreamer.loadedChunksData];
+    const circlesWithHeight = (vehicle: DrivableVehicle) => vehicle.circles.map((circle) => ({ ...circle, heightMetres: vehicle.position.y }));
+    const othersStanding = [...questCast.outlines().map(circleAround), ...animals.circles()];
+    const vehiclesStanding = freeVehicles.filter((vehicle) => vehicle !== currentVehicle);
+    const standingCircles = [...vehiclesStanding.flatMap(circlesWithHeight), ...othersStanding];
     const trafficStartedAt = performance.now();
-    traffic.update(secondsPassed, { player: player.position, hourOfDay: skyAbove.hour, playerCircles, peopleCircles: crowd.circles(), shownHands: crowd.shownHands(), standingCircles, chunks: loadedChunks, canHonk: isPlaying() });
+    traffic.update(secondsPassed, { player: player.position, playerHeightMetres: player.position.y, hourOfDay: skyAbove.hour, playerCircles, peopleCircles: crowd.circles(), shownHands: crowd.shownHands(), standingCircles, chunks: loadedChunks, canHonk: isPlaying() });
     const peopleStartedAt = performance.now();
     millisecondsSpent.traffic += peopleStartedAt - trafficStartedAt;
     // People step aside for traffic and for the player's vehicle, and can't walk through any vehicle.
-    const playerVehicleCircles = currentVehicle ? playerCircles : [];
+    // People are all on the ground, so what is up on a flyover is nothing to them.
+    const vehicleOnGround = currentVehicle && !isUpOnFlyover(currentVehicle.position) ? currentVehicle : null;
+    const playerVehicleCircles = vehicleOnGround ? playerCircles : [];
     // People look at the player's vehicle before crossing too; whether to stop for a held-out hand is up to the player.
-    const vehiclesOnTheMove = [...traffic.vehiclesOnTheMove(), ...(currentVehicle ? [currentVehicle.onTheMove()] : [])];
-    const solidForPeople = { fixed: () => traffic.parkedCircles(loadedChunks), moving: [...traffic.vehicleCircles(), ...standingCircles, ...playerVehicleCircles] };
+    const vehiclesOnTheMove = [...traffic.vehiclesOnTheMove(), ...(vehicleOnGround ? [vehicleOnGround.onTheMove()] : [])];
+    const standingVehicles = [...traffic.standingVehicleCircles(), ...vehiclesStanding.filter((vehicle) => !isUpOnFlyover(vehicle.position)).flatMap((vehicle) => vehicle.circles)];
+    const solidForPeople = { fixed: () => traffic.parkedCircles(loadedChunks), standingVehicles, moving: [...traffic.vehicleCircles(), ...vehiclesStanding.filter((vehicle) => !isUpOnFlyover(vehicle.position)).flatMap((vehicle) => vehicle.circles), ...othersStanding, ...playerVehicleCircles] };
     crowd.update(secondsPassed, player.position, skyAbove.hour, [...traffic.drivingVehicleCircles(), ...playerVehicleCircles], vehiclesOnTheMove, solidForPeople, () => loadedChunks.flatMap((chunk) => chunk.stillPeople));
-    animals.update(secondsPassed, player.position, skyAbove.hour);
+    animals.update(secondsPassed, player.position, skyAbove.hour, () => traffic.parkedCircles(loadedChunks));
     millisecondsSpent.people += performance.now() - peopleStartedAt;
     questCast.update(player.position, clock.elapsedTime);
   }
   if (isPlaying()) autosave(secondsPassed);
 
   // Free vehicles nobody is driving get nudged clear if a newly loaded chunk overlaps them.
-  const loadedChunks = [...chunkStreamer.loadedChunksData];
   for (const vehicle of freeVehicles) {
     if (vehicle === currentVehicle) continue;
-    vehicle.pushOutOfObstacles(collisionWorld, loadedChunks, freeVehicleOutlines(vehicle));
+    // No chunk reaches up onto a footbridge; there the push would only make a vehicle left askew creep along the railing.
+    if (!footbridgeWalkways.isOn(vehicle.position)) vehicle.pushOutOfObstacles(collisionWorld, loadedChunks, freeVehicleOutlines(vehicle.position.y, vehicle), footbridgeWalkways);
     // One left in the nala goes on sinking after its driver has swum away.
     vehicle.settleOnGround(secondsPassed, groundAt(vehicle.position));
+    vehicle.straightenUp(secondsPassed, loadedChunks);
     vehicle.syncModel();
   }
   placeFigure();
 
   // The shadow area follows what's being looked at; covering the whole map at once would make shadows blurry.
   const shadowReach = THREE.MathUtils.clamp(viewDistance, sunSettings.shadowReachMetres.min, sunSettings.shadowReachMetres.max);
-  skyAbove.update(secondsPassed, camera);
-  lightTheNight(skyAbove.sunDegreesUp);
-  aeroplanes.update(secondsPassed, player.position, skyAbove.sunDegreesUp);
+  // The game clock stands still with the colony while the pause menu is up.
+  const skySecondsPassed = mode === 'paused' ? 0 : secondsPassed;
+  skyAbove.update(skySecondsPassed, camera);
+  lightTheNight(skyAbove.sunDegreesUp, skyAbove.hour);
+  aeroplanes.update(skySecondsPassed, player.position, skyAbove.sunDegreesUp);
   const clockText = fillIn(screens.hud.clock, { time: skyAbove.clockText, weather: skyAbove.weatherName });
   if (clockLine.textContent !== clockText) clockLine.textContent = clockText;
 
   Object.assign(sun.shadow.camera, { left: -shadowReach, right: shadowReach, top: shadowReach, bottom: -shadowReach, far: shadowReach + skyAbove.lightOffset.length() * 2 });
   sun.shadow.camera.updateProjectionMatrix();
+  // In dots, not metres: seen from far away one dot of the shadow picture covers more ground.
+  sun.shadow.normalBias = (sunSettings.shadowNormalBiasDots * shadowReach * 2) / sunSettings.shadowMapSize;
   sun.position.copy(focus).add(skyAbove.lightOffset);
   sun.target.position.copy(focus);
 
@@ -1139,7 +1308,17 @@ renderer.setAnimationLoop(() => {
   const drawStartedAt = performance.now();
   // The 2D map covers the whole screen, so the 3D world behind it isn't drawn at all.
   if (fullMap.visible) fullMap.draw(player.position, player.headingDegrees, questTarget ? [questTarget.position] : []);
-  else renderer.render(scene, camera);
+  else {
+    drawPeople(scene, camera);
+    // Under the tin roof the camera, up behind the player, would see nothing but tin.
+    for (const flyovers of flyoverGroups) showFlyoversNear(flyovers, focus, focus === mapControls.target);
+    const isOnFootbridge = footbridgeWalkways.hasFloorAt(player.position);
+    for (const footbridge of footbridges) {
+      footbridge.group.visible = footbridge.isNear(focus);
+      footbridge.roofs.visible = !isOnFootbridge;
+    }
+    renderer.render(scene, camera);
+  }
   millisecondsSpent.draw += performance.now() - drawStartedAt;
   millisecondsSpent.miniMap += miniMapMillisecondsThisFrame;
   millisecondsSpent.game += drawStartedAt - frameStartedAt - miniMapMillisecondsThisFrame;

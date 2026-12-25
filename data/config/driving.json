@@ -26,8 +26,37 @@
     "engineStrainPerSlope": 5
   },
 
+  "grip": {
+    "note": "What tyres can hold. A turn pulls a vehicle sideways by speed × how fast it turns; beyond sidewaysMetresPerSecondSquared the tyres would let go, so the faster it goes the wider it must turn (a car on dry road manages about 7, 9.81 = 1 g). pullAtTopSpeedShare: an engine pulls hardest from standing and has only this share of its acceleration left near top speed",
+    "sidewaysMetresPerSecondSquared": 7,
+    "pullAtTopSpeedShare": 0.15
+  },
+
+  "crash": {
+    "note": "Hitting something solid, the same at any frame rate. How squarely it hits is a share: 1 = straight into it, 0 = along it. From headOnFromShare up it is a crash: the vehicle stops and bounces back (each vehicle's bounceOnCrash). Less than that is a glancing hit: it loses that share of its speed once, is turned along the wall by up to deflectDegreesPerSecond, and while it scrapes on loses scrapeSlowdownShare of its speed every second, more the harder it presses",
+    "headOnFromShare": 0.6,
+    "scrapeSlowdownShare": 0.6,
+    "deflectDegreesPerSecond": 90
+  },
+
+  "gettingOut": {
+    "note": "Asked to get out while moving, the driver brakes first and gets out once slower than belowMetresPerSecond",
+    "belowMetresPerSecond": 0.6
+  },
+
+  "bodyLean": {
+    "note": "How the body answers to being driven, for the player and for traffic. twoWheelers lean into a turn as far as physics asks (up to twoWheelerMaxDegrees); everything else rolls outwards by rollDegreesPerG. Braking dips the nose and pulling away lifts it, by pitchDegreesPerG up to pitchMaxDegrees. settleSeconds: how soon the body follows",
+    "twoWheelers": ["scooter", "motorbike"],
+    "twoWheelerMaxDegrees": 32,
+    "rollDegreesPerG": 7,
+    "pitchDegreesPerG": 5,
+    "pitchMaxDegrees": 4,
+    "settleSeconds": 0.18
+  },
+
   "camera": {
-    "note": "Further back than when walking, so the road ahead is visible at speed",
+    "note": "Further back than when walking, so the road ahead is visible at speed; behind a long vehicle at least timesItsLength its own length back",
+    "timesItsLength": 1.35,
     "distanceMetres": 7,
     "tiltDegrees": 70,
     "lookAtHeightMetres": 1.4,
@@ -101,6 +130,7 @@
 
     "car": {
       "name": "Car",
+      "ridersAreHidden": true,
       "enterPrompt": "[F] Drive the {name}",
       "seat": [0.1, 0.5, 0.35],
       "pose": "sitting",
@@ -130,6 +160,108 @@
         "smoothingSeconds": 0.15
       },
       "horn": { "note": "One long honk", "frequenciesHz": [380, 480], "waveform": "square", "beepSeconds": 0.35, "gapSeconds": 0.1, "beeps": 1, "volume": 0.15 }
+    },
+
+    "tempo": {
+      "name": "Tempo",
+      "ridersAreHidden": true,
+      "enterPrompt": "[F] Drive the {name}",
+      "seat": [1.0, 0.85, 0.35],
+      "pose": "sitting",
+      "handling": {
+        "note": "A loaded chhota haathi: slow to get going",
+        "topSpeedMetresPerSecond": 12,
+        "topReverseSpeedMetresPerSecond": 3.5,
+        "accelerationMetresPerSecondSquared": 2.6,
+        "brakingMetresPerSecondSquared": 7,
+        "coastingSlowdownMetresPerSecondSquared": 1.2,
+        "maxSteerDegrees": 34,
+        "steerDegreesPerSecond": 48,
+        "maxTurnDegreesPerSecond": 50,
+        "wheelbaseMetres": 2.3,
+        "bounceOnCrash": 0.2
+      },
+      "engine": {
+        "note": "A small rattling diesel",
+        "firesPerSecond": {"idle": 14, "topSpeed": 42},
+        "throttleBoostFiresPerSecond": 4,
+        "rumbleCutoffHz": {"idle": 220, "topSpeed": 800},
+        "rattleHz": 700,
+        "rattleShare": 0.3,
+        "volume": {"idle": 0.06, "topSpeed": 0.2},
+        "startSeconds": 0.5,
+        "stopSeconds": 0.8,
+        "smoothingSeconds": 0.15
+      },
+      "horn": {"note": "A thin double tone", "frequenciesHz": [420, 500], "waveform": "square", "beepSeconds": 0.35, "gapSeconds": 0.1, "beeps": 1, "volume": 0.15}
+    },
+
+    "truck": {
+      "name": "Truck",
+      "ridersAreHidden": true,
+      "enterPrompt": "[F] Drive the {name}",
+      "seat": [2.4, 1.55, 0.6],
+      "pose": "sitting",
+      "handling": {
+        "note": "Heavy: it gathers speed slowly and needs room to turn",
+        "topSpeedMetresPerSecond": 11,
+        "topReverseSpeedMetresPerSecond": 2.5,
+        "accelerationMetresPerSecondSquared": 1.5,
+        "brakingMetresPerSecondSquared": 5.5,
+        "coastingSlowdownMetresPerSecondSquared": 1.2,
+        "maxSteerDegrees": 34,
+        "steerDegreesPerSecond": 32,
+        "maxTurnDegreesPerSecond": 32,
+        "wheelbaseMetres": 4.55,
+        "bounceOnCrash": 0.1
+      },
+      "engine": {
+        "note": "A deep diesel",
+        "firesPerSecond": {"idle": 8, "topSpeed": 26},
+        "throttleBoostFiresPerSecond": 4,
+        "rumbleCutoffHz": {"idle": 160, "topSpeed": 520},
+        "rattleHz": 450,
+        "rattleShare": 0.25,
+        "volume": {"idle": 0.08, "topSpeed": 0.26},
+        "startSeconds": 0.5,
+        "stopSeconds": 0.8,
+        "smoothingSeconds": 0.15
+      },
+      "horn": {"note": "A loud low horn", "frequenciesHz": [220, 277], "waveform": "square", "beepSeconds": 0.35, "gapSeconds": 0.1, "beeps": 1, "volume": 0.15}
+    },
+
+    "bus": {
+      "name": "Bus",
+      "ridersAreHidden": true,
+      "enterPrompt": "[F] Drive the {name}",
+      "seat": [4.5, 1.3, 0.65],
+      "pose": "sitting",
+      "handling": {
+        "note": "Long: it cuts corners unless they are taken wide",
+        "topSpeedMetresPerSecond": 12,
+        "topReverseSpeedMetresPerSecond": 2.5,
+        "accelerationMetresPerSecondSquared": 1.5,
+        "brakingMetresPerSecondSquared": 5.5,
+        "coastingSlowdownMetresPerSecondSquared": 1.2,
+        "maxSteerDegrees": 36,
+        "steerDegreesPerSecond": 32,
+        "maxTurnDegreesPerSecond": 30,
+        "wheelbaseMetres": 6.4,
+        "bounceOnCrash": 0.1
+      },
+      "engine": {
+        "note": "A deep diesel, smoother than the truck",
+        "firesPerSecond": {"idle": 9, "topSpeed": 28},
+        "throttleBoostFiresPerSecond": 4,
+        "rumbleCutoffHz": {"idle": 160, "topSpeed": 520},
+        "rattleHz": 400,
+        "rattleShare": 0.15,
+        "volume": {"idle": 0.07, "topSpeed": 0.24},
+        "startSeconds": 0.5,
+        "stopSeconds": 0.8,
+        "smoothingSeconds": 0.15
+      },
+      "horn": {"note": "A two-tone coach horn", "frequenciesHz": [277, 349], "waveform": "square", "beepSeconds": 0.35, "gapSeconds": 0.1, "beeps": 1, "volume": 0.15}
     },
 
     "scooter": {

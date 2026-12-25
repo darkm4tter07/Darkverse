@@ -11,6 +11,8 @@ import { lightPoolPicture } from './streetFurniture';
 import { vehiclePartsMaterial, vehicleShape, type WheelSet } from './vehicleModels';
 
 const springs = driving.bumps.suspension;
+const leanRules = driving.bodyLean;
+const GRAVITY = 9.81;
 // Roads are drawn a few centimetres above the ground, so a vehicle stands that much higher too, or its tyres would sink in.
 const roadSurfaceMetres = streetStyles.surfaceHeightsMetres.road;
 
@@ -93,6 +95,13 @@ export class MovingVehicleBody {
   readonly group = new THREE.Group();
   // Everything that rides on the springs: bodywork and riders, but not the wheels.
   private readonly sprungParts = new THREE.Group();
+  // The body and the wheels together: a two-wheeler leans with its wheels, about the line where they touch the road.
+  private readonly leaningParts = new THREE.Group();
+  private readonly isTwoWheeler: boolean;
+  private rollRadians = 0;
+  private pitchRadians = 0;
+  private speedBefore: number | null = null;
+  private headingBefore = 0;
   private readonly wheels: Array<{ mesh: THREE.Mesh; wheelSet: WheelSet }> = [];
   private readonly riders: CharacterFigure[] = [];
   private readonly lift = new Sprung();
@@ -103,12 +112,14 @@ export class MovingVehicleBody {
     if (shape.paintedParts) this.sprungParts.add(new THREE.Mesh(shape.paintedParts, paintMaterialOf(colourName)));
     if (shape.bodyParts) this.sprungParts.add(new THREE.Mesh(shape.bodyParts, vehiclePartsMaterial));
     this.sprungParts.position.y = roadSurfaceMetres;
-    this.group.add(this.sprungParts);
+    this.isTwoWheeler = leanRules.twoWheelers.includes(streetStyles.vehicles[type].kind);
+    this.leaningParts.add(this.sprungParts);
+    this.group.add(this.leaningParts);
     for (const wheelSet of shape.wheelSets) {
       const mesh = new THREE.Mesh(wheelSet.geometry, vehiclePartsMaterial);
       mesh.position.set(wheelSet.alongMetres, roadSurfaceMetres + wheelSet.upMetres, 0);
       this.wheels.push({ mesh, wheelSet });
-      this.group.add(mesh);
+      this.leaningParts.add(mesh);
     }
     this.group.traverse((part) => (part.castShadow = true));
     // Added after the line above: light casts no shadow.
@@ -119,6 +130,11 @@ export class MovingVehicleBody {
   /** How high the body rides above the ground: the road's surface, plus its bounce at this moment. */
   get rideHeightMetres(): number {
     return roadSurfaceMetres + this.lift.value;
+  }
+
+  /** How far the seats are leaning to the right right now. */
+  get leanRadians(): number {
+    return this.rollRadians;
   }
 
   /** Turns the wheels for `metres` of road covered; negative when reversing. */
@@ -156,7 +172,36 @@ export class MovingVehicleBody {
     // Springs only stretch so far, however hard the hit.
     this.lift.value = THREE.MathUtils.clamp(this.lift.value, restingLift - springs.maxBodyTravelMetres, restingLift + springs.maxBodyTravelMetres);
     this.sprungParts.position.y = this.rideHeightMetres;
-    this.sprungParts.rotation.z = this.nod.value;
+    this.sprungParts.rotation.z = this.nod.value + this.pitchRadians;
+  }
+
+  /**
+   * How the body answers to the driving, asked once a frame before rideOver: a two-wheeler leans
+   * into a turn, anything else rolls out of it; braking dips the nose, pulling away lifts it.
+   * `metresPerSecond` is along the heading, negative in reverse.
+   */
+  leanWithDriving(secondsPassed: number, metresPerSecond: number, headingDegrees: number): void {
+    if (this.speedBefore === null) {
+      this.speedBefore = metresPerSecond;
+      this.headingBefore = headingDegrees;
+    }
+    if (secondsPassed <= 0) return;
+    const turnedDegrees = ((headingDegrees - this.headingBefore + 540) % 360) - 180;
+    // In shares of gravity: sideways (positive turning right) and along the road (positive speeding up).
+    const sidewaysG = (metresPerSecond * THREE.MathUtils.degToRad(turnedDegrees)) / secondsPassed / GRAVITY;
+    const alongG = (metresPerSecond - this.speedBefore) / secondsPassed / GRAVITY;
+    this.speedBefore = metresPerSecond;
+    this.headingBefore = headingDegrees;
+    const mostLean = THREE.MathUtils.degToRad(leanRules.twoWheelerMaxDegrees);
+    // Turning right, a rider leans right; a car's body is thrown left.
+    const wantedRoll = this.isTwoWheeler ? THREE.MathUtils.clamp(Math.atan(sidewaysG), -mostLean, mostLean) : -THREE.MathUtils.degToRad(THREE.MathUtils.clamp(sidewaysG, -1, 1) * leanRules.rollDegreesPerG);
+    const wantedPitch = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(alongG * leanRules.pitchDegreesPerG, -leanRules.pitchMaxDegrees, leanRules.pitchMaxDegrees));
+    const follow = 1 - Math.exp(-secondsPassed / leanRules.settleSeconds);
+    this.rollRadians += (wantedRoll - this.rollRadians) * follow;
+    this.pitchRadians += (wantedPitch - this.pitchRadians) * follow;
+    // The front is +x and the right is +z: a positive turn about x tips the top to the right.
+    if (this.isTwoWheeler) this.leaningParts.rotation.x = this.rollRadians;
+    else this.sprungParts.rotation.x = this.rollRadians;
   }
 
   /** Throws the body up (or drops it, if negative) at this speed: hitting a bump too fast. */
@@ -170,16 +215,12 @@ export class MovingVehicleBody {
     figure.group.position.set(along, up > 0 ? up - figure.hipHeightMetres : 0, across);
     // Figures are built facing north (-z); the vehicle's front is +x.
     figure.group.rotation.y = facing === 'forward' ? -Math.PI / 2 : Math.PI / 2;
-    figure.group.traverse((part) => (part.castShadow = true));
     this.sprungParts.add(figure.group);
     this.riders.push(figure);
   }
 
   removeRiders(): void {
-    for (const figure of this.riders) {
-      this.sprungParts.remove(figure.group);
-      figure.dispose();
-    }
+    for (const figure of this.riders) this.sprungParts.remove(figure.group);
     this.riders.length = 0;
   }
 

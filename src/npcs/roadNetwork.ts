@@ -15,6 +15,8 @@ export interface RoadLink {
   clearHalfWidth: number;
   /** main, local, gali or footpath. */
   kind: RoadKind;
+  /** It runs over a flyover, not on the ground. */
+  isFlyover: boolean;
 }
 
 export interface RoadNetwork {
@@ -28,14 +30,16 @@ export function readRoadNetwork(network: WalkingNetwork, roadKinds: readonly Roa
   const points: WorldPoint[] = [];
   for (let index = 0; index < network.points.length; index += 2) points.push({ x: network.points[index], z: network.points[index + 1] });
   const neighbours: RoadLink[][] = points.map(() => []);
+  const flyoverLinks = new Set(network.flyoverLinks);
   for (let link = 0; link < network.links.length / 2; link++) {
     const [from, to] = [network.links[link * 2], network.links[link * 2 + 1]];
     const halfWidth = network.linkHalfWidths[link];
     const clearHalfWidth = network.linkClearHalfWidths[link];
     const kind = network.linkKinds[link];
     if (!roadKinds.includes(kind)) continue;
-    neighbours[from].push({ point: to, halfWidth, clearHalfWidth, kind });
-    neighbours[to].push({ point: from, halfWidth, clearHalfWidth, kind });
+    const isFlyover = flyoverLinks.has(link);
+    neighbours[from].push({ point: to, halfWidth, clearHalfWidth, kind, isFlyover });
+    neighbours[to].push({ point: from, halfWidth, clearHalfWidth, kind, isFlyover });
   }
   return { points, neighbours };
 }

@@ -167,9 +167,10 @@
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991
         },
-        "shadowNormalBias": {
+        "shadowNormalBiasDots": {
           "type": "number",
-          "minimum": 0
+          "minimum": 0,
+          "description": "How far shadow tests are pushed off each surface, in dots of the shadow picture."
         },
         "shadowReachMetres": {
           "type": "object",
@@ -196,7 +197,7 @@
         "colour",
         "intensity",
         "shadowMapSize",
-        "shadowNormalBias",
+        "shadowNormalBiasDots",
         "shadowReachMetres"
       ],
       "additionalProperties": false
@@ -224,6 +225,11 @@
           ],
           "additionalProperties": false
         },
+        "retryFailedAfterSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How long to wait before asking again for a chunk that failed to load."
+        },
         "note": {
           "description": "Why this value is what it is. Not used by the game.",
           "type": "string"
@@ -231,7 +237,8 @@
       },
       "required": [
         "radiusPerViewDistance",
-        "radiusChunks"
+        "radiusChunks",
+        "retryFailedAfterSeconds"
       ],
       "additionalProperties": false
     },

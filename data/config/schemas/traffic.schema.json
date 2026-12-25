@@ -86,13 +86,40 @@
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991,
           "description": "At most this many vehicles are built in one frame."
+        },
+        "unseenMovesEverySeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "unseenPaceShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "joinOnlyBeyondMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "staysDrawnMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "joinGapMetres": {
+          "type": "number",
+          "minimum": 0
         }
       },
       "required": [
         "activeWithinMetres",
         "drawnAtMostVehicles",
         "recheckEverySeconds",
-        "newVehiclesPerFrame"
+        "newVehiclesPerFrame",
+        "unseenMovesEverySeconds",
+        "unseenPaceShare",
+        "joinOnlyBeyondMetres",
+        "staysDrawnMetres",
+        "joinGapMetres"
       ],
       "additionalProperties": false
     },
@@ -127,7 +154,8 @@
                 "main",
                 "local",
                 "gali",
-                "footpath"
+                "footpath",
+                "dirt"
               ]
             },
             "description": "The kinds of road they drive on (of generation-rules.json → drivableRoadKinds)."
@@ -145,7 +173,8 @@
                     "main",
                     "local",
                     "gali",
-                    "footpath"
+                    "footpath",
+                    "dirt"
                   ]
                 },
                 "description": "The roads this kind really belongs on, e.g. the main road for cars."
@@ -311,6 +340,11 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "arriveWithinHalfWidths": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "On a narrow road the turn into the next one starts this many half-widths before the corner instead."
+        },
         "turnDegreesPerSecond": {
           "type": "number",
           "exclusiveMinimum": 0
@@ -339,6 +373,7 @@
       "required": [
         "aimAheadMetres",
         "arriveWithinMetres",
+        "arriveWithinHalfWidths",
         "turnDegreesPerSecond",
         "turnShareWhenStopped",
         "fullTurnAtMetresPerSecond",
@@ -394,6 +429,22 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "squeezeNote": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "squeezeAfterSeconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "squeezeSideGapMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "squeezeMetresPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
         "lookAheadMetres": {
           "type": "number",
           "exclusiveMinimum": 0
@@ -423,9 +474,101 @@
       "required": [
         "sideGapMetres",
         "stopGapMetres",
+        "squeezeAfterSeconds",
+        "squeezeSideGapMetres",
+        "squeezeMetresPerSecond",
         "lookAheadMetres",
         "standingStillBelowMetresPerSecond",
         "giveUpAfterSeconds"
+      ],
+      "additionalProperties": false
+    },
+    "crossingTraffic": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "lookAheadMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "reachedWithinSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "stopShortMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "slowestMetresPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "lookAheadMetres",
+        "reachedWithinSeconds",
+        "stopShortMetres",
+        "slowestMetresPerSecond"
+      ],
+      "additionalProperties": false
+    },
+    "trips": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "metres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "How far off the next place to go may be, as the crow flies."
+        },
+        "otherRoadsCostTimes": {
+          "type": "number",
+          "minimum": 1,
+          "description": "How much longer a road of a kind the vehicle does not favour counts as."
+        },
+        "turnBackCostMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "blockedRoadCostMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "blockedRoadSeconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "tries": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "metres",
+        "otherRoadsCostTimes",
+        "turnBackCostMetres",
+        "blockedRoadCostMetres",
+        "blockedRoadSeconds",
+        "tries"
       ],
       "additionalProperties": false
     },
@@ -445,6 +588,19 @@
           "exclusiveMinimum": 0,
           "description": "A road this many times wider than the vehicle is long has room for it to turn round; on anything narrower it reverses out."
         },
+        "longVehiclesTurnRoundIfRoadIsLengthTimes": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A kind of vehicle: a key of driving.json → vehicles."
+          },
+          "additionalProperties": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "description": "The same for the kinds named here, in place of the number for everyone."
+        },
         "driveOffIfTurnUnderDegrees": {
           "type": "number",
           "exclusiveMinimum": 0,
@@ -460,6 +616,7 @@
       "required": [
         "metresPerSecond",
         "turnsRoundIfRoadIsLengthTimes",
+        "longVehiclesTurnRoundIfRoadIsLengthTimes",
         "driveOffIfTurnUnderDegrees",
         "wallWithinMetres"
       ],
@@ -739,6 +896,8 @@
     "steering",
     "speed",
     "noAccidents",
+    "crossingTraffic",
+    "trips",
     "reversing",
     "givingWay",
     "honking",

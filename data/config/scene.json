@@ -17,17 +17,18 @@
   "fog": { "colour": "delhi-haze", "startMetres": 900, "endMetres": 3000, "note": "How far you can see in clear weather; sky.json changes the colours with the hour and shortens the distances in haze, rain and smog" },
   "ambientLight": { "skyColour": "sky-light", "groundColour": "ground-bounce-light", "intensity": 1.4 },
   "sun": {
-    "note": "The one light that casts shadows. intensity is full midday sunlight; where it stands, its colour through the day and the moonlight at night are in sky.json",
+    "note": "The one light that casts shadows. shadowNormalBiasDots: shadow tests are pushed this many dots of the shadow picture off each surface, which stops stripes on flat ground; the more, the more of a shadow is lost next to whatever casts it, and low things such as a lying cow seem to float. intensity is full midday sunlight; where it stands, its colour through the day and the moonlight at night are in sky.json",
     "colour": "sunlight",
     "intensity": 2.2,
     "shadowMapSize": 2048,
-    "shadowNormalBias": 0.4,
+    "shadowNormalBiasDots": 1,
     "shadowReachMetres": { "min": 60, "max": 450 }
   },
   "chunkLoading": {
-    "note": "Further away means more of the map is on screen, so a wider ring of chunks loads",
+    "note": "Further away means more of the map is on screen, so a wider ring of chunks loads. A chunk that fails to load (no signal, a broken file) is asked for again only after retryFailedAfterSeconds, and does not hold up the loading screen",
     "radiusPerViewDistance": 1.3,
-    "radiusChunks": { "min": 1, "max": 8 }
+    "radiusChunks": { "min": 1, "max": 8 },
+    "retryFailedAfterSeconds": 5
   },
   "graphics": {
     "note": "The Graphics choice in Settings: each level is a bundle of the costly drawing settings, cheapest first. The player steps through them in this order; until they choose, a computer starts on startLevel.computers and a phone or tablet on startLevel.touchDevices. maxPixelRatio caps sharpness (a phone screen has 3 pixels per point; drawing all of them is 9 times the work of 1). shadows is only where the separate Shadows switch starts: shadows mean drawing everything a second time (measured: 925 drawing instructions a frame with them, 395 without). smoothEdges can only be set when the page loads, so it changes after a reload. drawnAtMostPeople: only this many people, the nearest ones, are drawn and walk at a time (every person is about 8 separately drawn parts)",

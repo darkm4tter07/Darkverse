@@ -2,12 +2,16 @@
 // How things look comes from data/config/street-styles.json and building-styles.json.
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildingStyles, colourHex, streetStyles } from '../config/worldConfig';
 import type { Area, Building, RoadPiece, WaterLine } from '../schema/mapOutputSchemas';
 import { buildingBaseHeight, buildingHeight } from './buildingMeshes';
 import type { WorldPoint } from './projection';
-import type { GroundHeight, RaisedGround } from './raisedGround';
+import type { GroundHeight, GroundToFollow, RaisedGround } from './raisedGround';
+import { surfacesNear, type RoadSurface } from './roadDust';
 import { createSurfaceMaterial } from './roadTextures';
+import { SeededRandom } from './seededRandom';
+import { distanceToSegment, pointsFromFlat } from './geometry';
 
 const surfaceHeightsMetres = streetStyles.surfaceHeightsMetres;
 const raisedGroundStyle = streetStyles.raisedGround;
@@ -20,18 +24,48 @@ function colourOf(colourName: string): THREE.Color {
 // Shared by every chunk so loading a chunk never creates new materials.
 const flatSurfaceMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
 const waterTankMaterial = new THREE.MeshLambertMaterial();
-const waterTankGeometry = new THREE.CylinderGeometry(
-  buildingStyles.waterTank.radiusMetres,
-  buildingStyles.waterTank.radiusMetres,
-  buildingStyles.waterTank.heightMetres,
-  buildingStyles.waterTank.sides,
-);
+/** A tank stands on its roof, so its bottom is left out: nobody can see it. */
+function buildWaterTankShape(sides: number): THREE.BufferGeometry {
+  const { radiusMetres, heightMetres } = buildingStyles.waterTank;
+  const shape = new THREE.CylinderGeometry(radiusMetres, radiusMetres, heightMetres, sides);
+  // CylinderGeometry lists its triangles as wall, top, bottom.
+  const [wall, top] = shape.groups;
+  shape.setIndex([...shape.getIndex()!.array].slice(0, wall.count + top.count));
+  shape.clearGroups();
+  return shape;
+}
+const waterTankGeometry = buildWaterTankShape(buildingStyles.waterTank.sides);
+const farWaterTankGeometry = buildWaterTankShape(buildingStyles.waterTank.farSides);
 
 // Unit-sized tree parts, scaled per tree. The trunk's base sits at y = 0.
 const treeTrunkGeometry = new THREE.CylinderGeometry(treeStyle.trunkRadiusMetres.top, treeStyle.trunkRadiusMetres.bottom, 1, treeStyle.trunkSides).translate(0, 0.5, 0);
-const treeCanopyGeometry = new THREE.IcosahedronGeometry(1, treeStyle.canopyDetail);
+/** Several uneven balls of leaves in one shape, darker towards the bottom. Every tree shares it, turned its own way. */
+function buildCanopyShape(canopyDetail: number): THREE.BufferGeometry {
+  const { canopyLobes, canopyUnevenness, canopyUndersideBrightness } = treeStyle;
+  const lobes = canopyLobes.map(({ offset, radius }, lobeIndex) => {
+    const lobe = new THREE.IcosahedronGeometry(1, canopyDetail);
+    const corners = lobe.getAttribute('position');
+    const shades: number[] = [];
+    const corner = new THREE.Vector3();
+    for (let index = 0; index < corners.count; index++) {
+      corner.fromBufferAttribute(corners, index);
+      // Seeded by where the corner is, so triangles that share a corner move together and no gap opens.
+      const random = new SeededRandom(`leaves:${lobeIndex}:${corner.toArray().map((part) => part.toFixed(2)).join()}`);
+      corner.multiplyScalar(radius * (1 + random.between(-canopyUnevenness, canopyUnevenness))).add(new THREE.Vector3(...offset));
+      corners.setXYZ(index, corner.x, corner.y, corner.z);
+      const brightness = THREE.MathUtils.lerp(canopyUndersideBrightness, 1, THREE.MathUtils.smoothstep(corner.y, -0.6, 0.6));
+      shades.push(brightness, brightness, brightness);
+    }
+    lobe.setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
+    lobe.computeVertexNormals();
+    return lobe;
+  });
+  return mergeGeometries(lobes);
+}
+const treeCanopyGeometry = buildCanopyShape(treeStyle.canopyDetail);
+const farTreeCanopyGeometry = buildCanopyShape(treeStyle.farCanopyDetail);
 const treeTrunkMaterial = new THREE.MeshLambertMaterial({ color: colourOf(treeStyle.trunkColour) });
-const treeCanopyMaterial = new THREE.MeshLambertMaterial();
+const treeCanopyMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
 
 /** A corner of a flat triangle: where it is, and which spot of the surface picture goes there (in metres). */
 interface SurfaceCorner {
@@ -48,7 +82,7 @@ function halfwayBetween(first: SurfaceCorner, second: SurfaceCorner): SurfaceCor
 
 /**
  * Collects upward-facing triangles with one colour each, then makes one geometry.
- * Everything lies `height` above the ground. Given the map's raised ground, the surface follows its banks.
+ * Everything lies `height` above the ground given, and bends with it.
  */
 class FlatSurfaceBuilder {
   private positions: number[] = [];
@@ -57,41 +91,43 @@ class FlatSurfaceBuilder {
   private normals: number[] = [];
   private materialRuns: Array<{ firstCorner: number; cornerCount: number; materialIndex: number }> = [];
 
-  constructor(private readonly raisedGround: RaisedGround | null = null) {}
+  constructor(private readonly ground: GroundToFollow) {}
 
   private get cornerCount(): number {
     return this.positions.length / 3;
   }
 
   private addCorners(first: SurfaceCorner, second: SurfaceCorner, third: SurfaceCorner, height: number, colour: THREE.Color): void {
-    if (this.raisedGround) {
-      // A big flat triangle would cut straight through a bank's slope. Near a bank it is halved
-      // across its longest side, again and again, until every piece is small enough to bend with the ground.
-      const sides = [
-        { from: first, to: second, opposite: third },
-        { from: second, to: third, opposite: first },
-        { from: third, to: first, opposite: second },
-      ];
-      const lengthOf = (side: (typeof sides)[number]) => Math.hypot(side.to.x - side.from.x, side.to.z - side.from.z);
-      const longest = sides.reduce((longestSoFar, side) => (lengthOf(side) > lengthOf(longestSoFar) ? side : longestSoFar));
-      const middleX = (first.x + second.x + third.x) / 3;
-      const middleZ = (first.z + second.z + third.z) / 3;
-      // No corner is further from the middle than the longest side is long.
-      if (lengthOf(longest) > raisedGroundStyle.longestFlatPieceMetres && !this.raisedGround.isFlatAround(middleX, middleZ, lengthOf(longest))) {
-        const halfway = halfwayBetween(longest.from, longest.to);
-        this.addCorners(longest.from, halfway, longest.opposite, height, colour);
-        this.addCorners(halfway, longest.to, longest.opposite, height, colour);
-        return;
-      }
+    // A big flat triangle would cut straight through a slope. It is halved across its longest side, again and
+    // again, until every piece is small enough to bend with the ground. Each side is judged on its own, so two
+    // triangles that share one always halve it alike and no gap opens between them.
+    const sides = [
+      { from: first, to: second, opposite: third },
+      { from: second, to: third, opposite: first },
+      { from: third, to: first, opposite: second },
+    ];
+    let longest: (typeof sides)[number] | null = null;
+    let longestMetres = 0;
+    for (const side of sides) {
+      const lengthMetres = Math.hypot(side.to.x - side.from.x, side.to.z - side.from.z);
+      if (lengthMetres <= longestMetres || lengthMetres <= this.ground.longestPieceNear((side.from.x + side.to.x) / 2, (side.from.z + side.to.z) / 2, lengthMetres / 2)) continue;
+      longest = side;
+      longestMetres = lengthMetres;
+    }
+    if (longest) {
+      const halfway = halfwayBetween(longest.from, longest.to);
+      this.addCorners(longest.from, halfway, longest.opposite, height, colour);
+      this.addCorners(halfway, longest.to, longest.opposite, height, colour);
+      return;
     }
     // A triangle faces up only if its corners go round in one direction. Flip the
     // ones that don't, or they're lit from underneath and come out almost black.
     const facesUp = (second.z - first.z) * (third.x - first.x) - (second.x - first.x) * (third.z - first.z) > 0;
     for (const corner of facesUp ? [first, second, third] : [first, third, second]) {
-      this.positions.push(corner.x, height + (this.raisedGround?.heightAt(corner.x, corner.z) ?? 0), corner.z);
+      this.positions.push(corner.x, height + this.ground.heightAt(corner.x, corner.z), corner.z);
       // The way the surface faces: straight up on the flat, leaning downhill on a ramp or bank,
       // so the sun lights a slope differently from level ground and the eye can read it.
-      const slope = this.raisedGround?.slopeAt(corner.x, corner.z) ?? { risePerMetreEast: 0, risePerMetreSouth: 0 };
+      const slope = this.ground.slopeAt(corner.x, corner.z);
       const facing = new THREE.Vector3(-slope.risePerMetreEast, 1, -slope.risePerMetreSouth).normalize();
       this.normals.push(facing.x, facing.y, facing.z);
       this.uvs.push(corner.u, corner.v);
@@ -103,11 +139,14 @@ class FlatSurfaceBuilder {
     this.addCorners({ x: ax, z: az, u: ax, v: az }, { x: bx, z: bz, u: bx, v: bz }, { x: cx, z: cz, u: cx, v: cz }, height, colour);
   }
 
-  addPolygon(outline: number[], height: number, colour: THREE.Color): void {
+  addPolygon(outline: number[], height: number, colour: THREE.Color, holes: WorldPoint[][] = []): void {
     const contour: THREE.Vector2[] = [];
     for (let index = 0; index < outline.length; index += 2) contour.push(new THREE.Vector2(outline[index], outline[index + 1]));
-    for (const [first, second, third] of THREE.ShapeUtils.triangulateShape(contour, [])) {
-      this.addTriangle(contour[first].x, contour[first].y, contour[second].x, contour[second].y, contour[third].x, contour[third].y, height, colour);
+    const holeContours = holes.map((hole) => hole.map((point) => new THREE.Vector2(point.x, point.z)));
+    // The triangles number the corners of the outline first, then those of each hole.
+    const corners = [contour, ...holeContours].flat();
+    for (const [first, second, third] of THREE.ShapeUtils.triangulateShape(contour, holeContours)) {
+      this.addTriangle(corners[first].x, corners[first].y, corners[second].x, corners[second].y, corners[third].x, corners[third].y, height, colour);
     }
   }
 
@@ -117,6 +156,12 @@ class FlatSurfaceBuilder {
    * metres travelled, so cracks and slab joints follow the road round every bend.
    * `pictureShift` slides the picture, so two roads don't show the same marks side by side.
    */
+  /** One flat four-cornered piece, its corners going round it. */
+  addFlatPiece([first, second, third, fourth]: [SurfaceCorner, SurfaceCorner, SurfaceCorner, SurfaceCorner], height: number, colour: THREE.Color): void {
+    this.addCorners(first, second, third, height, colour);
+    this.addCorners(first, third, fourth, height, colour);
+  }
+
   addThickLine(points: number[], widthMetres: number, height: number, colour: THREE.Color, pictureShift = { sideways: 0, along: 0 }): void {
     const halfWidth = widthMetres / 2;
     let travelled = pictureShift.along;
@@ -190,13 +235,56 @@ const roadMaterials = [new THREE.MeshLambertMaterial({ vertexColors: true }), ..
 // So roads are painted in a fixed order without recording depth (the later one simply
 // covers the earlier), and then drawn once more, invisibly, only to record their depth
 // for everything else in the scene.
+// White lane paint. Within one mesh the graphics library draws the materials in the order they were made, so this one has to come last.
+const lanePaintMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+const lanePaintIndex = roadMaterials.push(lanePaintMaterial) - 1;
 for (const material of roadMaterials) material.depthWrite = false;
 const roadDepthOnlyMaterial = new THREE.MeshBasicMaterial({ colorWrite: false });
 // Before everything else (the default order is 0): paint first, then record depth.
 const ROADS_PAINT_ORDER = -2;
 const ROADS_DEPTH_ORDER = -1;
+// Over the roads, but before their depth is recorded.
+const PAVED_PAINT_ORDER = -1.5;
 
-export function buildRoadsMesh(roads: RoadPiece[], raisedGround: RaisedGround): THREE.Mesh {
+/** White paint: dashes between the lanes and a line along both edges. Roads record no depth while they are painted, so the lines can lie flat on the tar. */
+function addLaneLines(builder: FlatSurfaceBuilder, road: RoadPiece, lanes: number, widerRoads: RoadSurface[]): void {
+  const { laneLines } = streetStyles.roadSurface;
+  const colour = colourOf(laneLines.colour);
+  const edgeMetres = road.widthMetres / 2 - laneLines.edgeInsetMetres;
+  const line = pointsFromFlat(road.points);
+  // Where it runs into a wider road, its paint stops at that road's edge.
+  const isOnWiderRoad = (spot: WorldPoint) => widerRoads.some(({ start, end, halfWidth }) => distanceToSegment(spot.x, spot.z, start, end) < halfWidth);
+  let travelled = 0;
+  line.slice(1).forEach((end, index) => {
+    const start = line[index];
+    const lengthMetres = Math.hypot(end.x - start.x, end.z - start.z);
+    if (lengthMetres === 0) return;
+    const along = { x: (end.x - start.x) / lengthMetres, z: (end.z - start.z) / lengthMetres };
+    const addPaint = (sideways: number, from: number, to: number) => {
+      const middle = (from + to) / 2;
+      if (isOnWiderRoad({ x: start.x + along.x * middle - along.z * sideways, z: start.z + along.z * middle + along.x * sideways })) return;
+      const spotAt = (metres: number, side: number) => ({ x: start.x + along.x * metres - along.z * (sideways + side * laneLines.widthMetres / 2), z: start.z + along.z * metres + along.x * (sideways + side * laneLines.widthMetres / 2), u: 0, v: 0 });
+      builder.addFlatPiece([spotAt(from, 1), spotAt(to, 1), spotAt(to, -1), spotAt(from, -1)], surfaceHeightsMetres.road, colour);
+    };
+    // In short pieces only where it may have to stop.
+    const pieceCount = widerRoads.length > 0 ? Math.ceil(lengthMetres / laneLines.dashMetres) : 1;
+    for (const side of [edgeMetres, -edgeMetres]) for (let piece = 0; piece < pieceCount; piece++) addPaint(side, (lengthMetres * piece) / pieceCount, (lengthMetres * (piece + 1)) / pieceCount);
+    const everyMetres = laneLines.dashMetres + laneLines.gapMetres;
+    for (let lane = 1; lane < lanes; lane++) {
+      const sideways = -edgeMetres + (2 * edgeMetres * lane) / lanes;
+      // The dashes keep their beat from one straight piece to the next.
+      for (let dash = Math.floor(travelled / everyMetres) * everyMetres - travelled; dash < lengthMetres; dash += everyMetres) {
+        const [from, to] = [Math.max(0, dash), Math.min(lengthMetres, dash + laneLines.dashMetres)];
+        if (to > from) addPaint(sideways, from, to);
+      }
+    }
+    travelled += lengthMetres;
+  });
+}
+
+/** The roads on the ground; those on pillars are drawn by flyovers.ts. `allSurfaces`: see roadSurfacesOf (roadDust.ts). */
+export function buildRoadsMesh(allRoads: RoadPiece[], allSurfaces: RoadSurface[], raisedGround: RaisedGround): THREE.Mesh {
+  const roads = allRoads.filter((road) => !road.isFlyover);
   const builder = new FlatSurfaceBuilder(raisedGround);
   const { shoulder, tileMetres } = streetStyles.roadSurface;
 
@@ -209,7 +297,7 @@ export function buildRoadsMesh(roads: RoadPiece[], raisedGround: RaisedGround): 
   // One kind at a time, in drawOrder, so the bigger road is painted over the smaller one at a junction.
   roadDrawOrder.forEach((kind, orderIndex) => {
     for (const road of roads) {
-      if (road.kind !== kind) continue;
+      if (road.kind !== kind || road.lanes) continue;
       // A different slide of the picture for every OSM road. Roads with a centre line keep it in the middle.
       const sideways = streetStyles.roadSurface.wear[kind].centreLine ? 0 : (road.osmWayId * 0.37) % tileMetres;
       const pictureShift = { sideways, along: (road.osmWayId * 0.61) % tileMetres };
@@ -217,6 +305,12 @@ export function buildRoadsMesh(roads: RoadPiece[], raisedGround: RaisedGround): 
     }
     builder.useMaterialForCornersSoFar(orderIndex + 1);
   });
+  // Roads with painted lanes come last, over every road that joins them: main-road tar, but the picture without the line down its middle.
+  const roadsWithLanes = roads.filter((road) => road.lanes);
+  for (const road of roadsWithLanes) builder.addThickLine(road.points, road.widthMetres, surfaceHeightsMetres.road, colourOf(streetStyles.roadColours.main), { sideways: 0, along: (road.osmWayId * 0.61) % tileMetres });
+  builder.useMaterialForCornersSoFar(roadDrawOrder.indexOf('local') + 1);
+  for (const road of roadsWithLanes) addLaneLines(builder, road, road.lanes!, surfacesNear([road], allSurfaces).filter(({ halfWidth }) => halfWidth > road.widthMetres / 2 + 0.1));
+  builder.useMaterialForCornersSoFar(lanePaintIndex);
   const roadsMesh = builder.toMesh(roadMaterials);
   roadsMesh.renderOrder = ROADS_PAINT_ORDER;
   const depthOnly = new THREE.Mesh(roadsMesh.geometry, roadDepthOnlyMaterial);
@@ -225,10 +319,24 @@ export function buildRoadsMesh(roads: RoadPiece[], raisedGround: RaisedGround): 
   return roadsMesh;
 }
 
-export function buildAreasMesh(areas: Area[], waterLines: WaterLine[]): THREE.Mesh {
-  const builder = new FlatSurfaceBuilder();
+/** Wide tar surfaces such as a toll plaza. They have the main road's colour but not its centre line, which would run across the lanes, and are painted over the roads that cross them, so no seam or dust strip shows between the lanes. */
+export function buildPavedGroundMesh(areas: Area[], raisedGround: RaisedGround): THREE.Mesh {
+  const builder = new FlatSurfaceBuilder(raisedGround);
+  for (const area of areas) if (area.kind === 'paved') builder.addPolygon(area.outline, surfaceHeightsMetres.road, colourOf(streetStyles.roadColours.main));
+  const paved = builder.toMesh(roadMaterials[roadDrawOrder.indexOf('local') + 1]);
+  paved.renderOrder = PAVED_PAINT_ORDER;
+  const depthOnly = new THREE.Mesh(paved.geometry, roadDepthOnlyMaterial);
+  depthOnly.renderOrder = ROADS_DEPTH_ORDER;
+  paved.add(depthOnly);
+  return paved;
+}
+
+export function buildAreasMesh(areas: Area[], waterLines: WaterLine[], raisedGround: RaisedGround): THREE.Mesh {
+  const builder = new FlatSurfaceBuilder(raisedGround);
   for (const area of areas) {
-    const height = area.kind === 'park' ? surfaceHeightsMetres.park : surfaceHeightsMetres.water;
+    // Paved ground is part of the road: buildPavedGroundMesh.
+    if (area.kind === 'paved') continue;
+    const height = area.kind === 'water' || area.kind === 'wetland' ? surfaceHeightsMetres.water : surfaceHeightsMetres.park;
     builder.addPolygon(area.outline, height, colourOf(streetStyles.areaColours[area.kind]));
   }
   for (const waterLine of waterLines) {
@@ -242,27 +350,16 @@ export function buildAreasMesh(areas: Area[], waterLines: WaterLine[]): THREE.Me
 const groundMaterial = createSurfaceMaterial('ground', { color: colourOf(streetStyles.groundColour) });
 
 /** The ground under everything. `dugOut` is the outline of a channel cut into it (the nala), which gets its own ground lower down. */
-export function buildGroundMesh(bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, dugOut: WorldPoint[] | null): THREE.Mesh {
+export function buildGroundMesh(bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, dugOut: WorldPoint[] | null, raisedGround: RaisedGround): THREE.Mesh {
   // Covers the map box and well past it, so the edge of the map doesn't look like a cliff.
   const halfSize = (Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) * streetStyles.groundSizeTimesMap) / 2;
   const middleX = (bounds.minX + bounds.maxX) / 2;
   const middleZ = (bounds.minZ + bounds.maxZ) / 2;
-  // Drawn as a flat shape standing upright (x across, -z up), then laid down: that way south stays +z on the ground.
-  const upright = (point: WorldPoint) => new THREE.Vector2(point.x, -point.z);
-  const square = new THREE.Shape(
-    [
-      { x: middleX - halfSize, z: middleZ - halfSize },
-      { x: middleX + halfSize, z: middleZ - halfSize },
-      { x: middleX + halfSize, z: middleZ + halfSize },
-      { x: middleX - halfSize, z: middleZ + halfSize },
-    ].map(upright),
-  );
-  if (dugOut) square.holes.push(new THREE.Path(dugOut.map(upright)));
-  // A shape's UVs are its own x and y, which are metres already: what the wear picture wants.
-  const ground = new THREE.Mesh(new THREE.ShapeGeometry(square), groundMaterial);
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  return ground;
+  const [west, east, north, south] = [middleX - halfSize, middleX + halfSize, middleZ - halfSize, middleZ + halfSize];
+  // It follows the slope of the land only: the banks of the raised roads are laid on top of it.
+  const builder = new FlatSurfaceBuilder(raisedGround.land);
+  builder.addPolygon([west, north, east, north, east, south, west, south], 0, new THREE.Color(1, 1, 1), dugOut ? [dugOut] : []);
+  return builder.toMesh(groundMaterial);
 }
 
 /**
@@ -277,17 +374,17 @@ export function buildBanksMesh(raisedGround: RaisedGround): THREE.Mesh | null {
   for (const box of raisedGround.boxes) {
     const columns = Math.ceil((box.maxX - box.minX) / squareMetres);
     const rows = Math.ceil((box.maxZ - box.minZ) / squareMetres);
-    const heights: number[] = [];
+    const bankHeights: number[] = [];
     const firstCorner = positions.length / 3;
     for (let row = 0; row <= rows; row++) {
       for (let column = 0; column <= columns; column++) {
         const x = box.minX + column * squareMetres;
         const z = box.minZ + row * squareMetres;
         const heightMetres = raisedGround.heightAt(x, z);
-        heights.push(heightMetres);
+        bankHeights.push(raisedGround.bankHeightAt(x, z));
         positions.push(x, heightMetres - raisedGroundStyle.sinkMetres, z);
         // The same picture spots as the flat ground (see buildGroundMesh), so the wear runs on unbroken.
-        uvs.push(x, -z);
+        uvs.push(x, z);
       }
     }
     const cornerAt = (column: number, row: number) => row * (columns + 1) + column;
@@ -295,7 +392,7 @@ export function buildBanksMesh(raisedGround: RaisedGround): THREE.Mesh | null {
       for (let column = 0; column < columns; column++) {
         const corners = [cornerAt(column, row), cornerAt(column, row + 1), cornerAt(column + 1, row), cornerAt(column + 1, row + 1)];
         // Most squares of the box are flat ground, which is drawn already.
-        if (corners.every((corner) => heights[corner] === 0)) continue;
+        if (corners.every((corner) => bankHeights[corner] === 0)) continue;
         cornerNumbers.push(firstCorner + corners[0], firstCorner + corners[1], firstCorner + corners[2], firstCorner + corners[2], firstCorner + corners[1], firstCorner + corners[3]);
       }
     }
@@ -330,8 +427,13 @@ export function buildWaterTanksMesh(buildings: Building[], groundHeightAt: Groun
   return tanks;
 }
 
+/** Rounder tanks near the player, simple ones far away. */
+export function shapeWaterTanksFor(tanks: THREE.InstancedMesh, isFar: boolean): void {
+  tanks.geometry = isFar ? farWaterTankGeometry : waterTankGeometry;
+}
+
 /** Trunks and canopies for a chunk's trees, as two instanced meshes in a group. */
-export function buildTreesGroup(trees: number[], groundHeightAt: GroundHeight): THREE.Group | null {
+export function buildTreesGroup(trees: number[], groundHeightAt: GroundHeight): { group: THREE.Group; canopies: THREE.InstancedMesh } | null {
   const treeCount = trees.length / 3;
   if (treeCount === 0) return null;
 
@@ -342,12 +444,13 @@ export function buildTreesGroup(trees: number[], groundHeightAt: GroundHeight): 
     const [x, z, height] = [trees[tree * 3], trees[tree * 3 + 1], trees[tree * 3 + 2]];
     const trunkHeight = height * treeStyle.trunkShareOfHeight;
     const groundHeight = groundHeightAt(x, z);
-    placement.makeScale(1, trunkHeight, 1).setPosition(x, groundHeight, z);
+    const canopyRadius = height * treeStyle.canopyRadiusShareOfHeight;
+    // The trunk goes on up into the canopy; ending below it, the leaves would float.
+    placement.makeScale(1, trunkHeight + canopyRadius * 0.5, 1).setPosition(x, groundHeight, z);
     trunks.setMatrixAt(tree, placement);
 
-    const canopyRadius = height * treeStyle.canopyRadiusShareOfHeight;
-    // The canopy's centre sits a little below its top edge so it hides the trunk's end.
-    placement.makeScale(canopyRadius, canopyRadius * treeStyle.canopyFlattening, canopyRadius).setPosition(x, groundHeight + trunkHeight + canopyRadius * 0.7, z);
+    // Where it stands decides which way it is turned, so no two neighbours show the same side.
+    placement.makeRotationY(x * 1.7 + z * 2.3).scale(new THREE.Vector3(canopyRadius, canopyRadius * treeStyle.canopyFlattening, canopyRadius)).setPosition(x, groundHeight + trunkHeight + canopyRadius * 0.7, z);
     canopies.setMatrixAt(tree, placement);
     // Tree height is already random, so it doubles as a cheap way to vary the green.
     const greenName = treeStyle.canopyColours[Math.floor(height * 10) % treeStyle.canopyColours.length];
@@ -358,5 +461,10 @@ export function buildTreesGroup(trees: number[], groundHeightAt: GroundHeight): 
 
   const group = new THREE.Group();
   group.add(trunks, canopies);
-  return group;
+  return { group, canopies };
+}
+
+/** Gives a chunk's trees the full shape near the player and the simple one far away. */
+export function shapeCanopiesFor(canopies: THREE.InstancedMesh, isFar: boolean): void {
+  canopies.geometry = isFar ? farTreeCanopyGeometry : treeCanopyGeometry;
 }

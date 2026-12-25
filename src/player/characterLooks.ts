@@ -4,7 +4,7 @@
 import * as z from 'zod';
 import { character } from '../config/worldConfig';
 
-const { options, defaults } = character;
+const { options } = character;
 const ids = (list: Array<{ id: string }>) => list.map((option) => option.id) as [string, ...string[]];
 
 export const characterLooksSchema = z.strictObject({
@@ -15,6 +15,8 @@ export const characterLooksSchema = z.strictObject({
   hairColour: z.enum(options.hairColours as [string, ...string[]]),
   shirtColour: z.enum(options.shirtColours as [string, ...string[]]),
   trouserColour: z.enum(options.trouserColours as [string, ...string[]]),
+  // Characters saved before there were outfits to choose from get the usual one.
+  outfit: z.enum(ids(options.outfits)).default(character.defaults.outfit),
 });
 export type CharacterLooks = z.infer<typeof characterLooksSchema>;
 
@@ -39,9 +41,4 @@ export function saveCharacterLooks(looks: CharacterLooks): void {
   } catch {
     // Not saved; the player just picks again next visit.
   }
-}
-
-/** A starting point for the creator: the saved character, or the defaults with no name yet. */
-export function startingLooks(): CharacterLooks {
-  return loadCharacterLooks() ?? { name: '', ...defaults };
 }

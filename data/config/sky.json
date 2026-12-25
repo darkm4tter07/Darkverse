@@ -22,8 +22,8 @@
       { "hour": 0, "skyColour": "night-sky", "fogColour": "night-haze", "sunlightColour": "low-sun", "ambientSkyColour": "night-ambient", "ambientIntensity": 0.55 },
       { "hour": 5, "skyColour": "night-sky", "fogColour": "night-haze", "sunlightColour": "low-sun", "ambientSkyColour": "night-ambient", "ambientIntensity": 0.55 },
       { "hour": 6.2, "skyColour": "dawn-sky", "fogColour": "dawn-sky", "sunlightColour": "low-sun", "ambientSkyColour": "sky-light", "ambientIntensity": 0.9, "note": "Sunrise" },
-      { "hour": 8, "skyColour": "delhi-haze", "fogColour": "delhi-haze", "sunlightColour": "sunlight", "ambientSkyColour": "sky-light", "ambientIntensity": 1.4 },
-      { "hour": 16.5, "skyColour": "delhi-haze", "fogColour": "delhi-haze", "sunlightColour": "sunlight", "ambientSkyColour": "sky-light", "ambientIntensity": 1.4 },
+      { "hour": 8, "skyColour": "clear-sky", "fogColour": "delhi-haze", "sunlightColour": "sunlight", "ambientSkyColour": "sky-light", "ambientIntensity": 2.05 },
+      { "hour": 16.5, "skyColour": "clear-sky", "fogColour": "delhi-haze", "sunlightColour": "sunlight", "ambientSkyColour": "sky-light", "ambientIntensity": 2.05 },
       { "hour": 18.3, "skyColour": "dusk-sky", "fogColour": "dusk-sky", "sunlightColour": "low-sun", "ambientSkyColour": "sky-light", "ambientIntensity": 0.9, "note": "Sunset" },
       { "hour": 19.5, "skyColour": "night-sky", "fogColour": "night-haze", "sunlightColour": "low-sun", "ambientSkyColour": "night-ambient", "ambientIntensity": 0.55 }
     ]

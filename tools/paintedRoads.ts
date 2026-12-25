@@ -10,7 +10,11 @@ import { acrossOf } from './roadMoves';
 
 const paintRules = generationRules.paintedRoads;
 
-/** The whole map box as a grid of small squares, each either painted or not. */
+const BARE = 0;
+const PAINTED = 1;
+const PAINTED_BY_ESTIMATE = 2;
+
+/** The whole map box as a grid of small squares: bare, painted, or painted where the road's edges could not be seen. */
 export class PaintSheet {
   readonly cellMetres = paintRules.cellMetres;
   private readonly west: number;
@@ -30,17 +34,25 @@ export class PaintSheet {
     this.cells = new Uint8Array(this.columns * this.rows);
     // In the order they were drawn, so an eraser stroke rubs out only the paint laid before it.
     for (const stroke of strokes) this.replay(stroke);
-    for (const cell of this.cells) this.paintedCells += cell;
+    for (const cell of this.cells) if (cell !== BARE) this.paintedCells++;
   }
 
   get hasPaint(): boolean {
     return this.paintedCells > 0;
   }
 
-  isPainted(x: number, z: number): boolean {
+  private cellAt(x: number, z: number): number {
     const column = Math.floor((x - this.west) / this.cellMetres);
     const row = Math.floor((z - this.north) / this.cellMetres);
-    return column >= 0 && row >= 0 && column < this.columns && row < this.rows && this.cells[row * this.columns + column] === 1;
+    return column >= 0 && row >= 0 && column < this.columns && row < this.rows ? this.cells[row * this.columns + column] : BARE;
+  }
+
+  isPainted(x: number, z: number): boolean {
+    return this.cellAt(x, z) !== BARE;
+  }
+
+  isEstimate(x: number, z: number): boolean {
+    return this.cellAt(x, z) === PAINTED_BY_ESTIMATE;
   }
 
   private replay(stroke: PaintedRoads['strokes'][number]): void {
@@ -49,7 +61,7 @@ export class PaintSheet {
     // A single dab is a stroke that ends where it began.
     if (brushPath.length === 1) brushPath.push(brushPath[0]);
     const radius = stroke.widthMetres / 2;
-    const paintOrBare = stroke.tool === 'marker' ? 1 : 0;
+    const paintOrBare = stroke.tool === 'eraser' ? BARE : stroke.isEstimated ? PAINTED_BY_ESTIMATE : PAINTED;
     for (let index = 0; index < brushPath.length - 1; index++) {
       const start = brushPath[index];
       const end = brushPath[index + 1];
@@ -74,6 +86,8 @@ export interface PaintReading {
   widthMetres: number;
   /** How far the middle of the paint lies from the road's line, towards the road's `acrossOf` side; negative is the other side. */
   middleLiesAcrossMetres: number;
+  /** True where trees or shadow hid the road's edges from whoever painted it. */
+  isEstimated: boolean;
 }
 
 /**
@@ -81,7 +95,7 @@ export interface PaintReading {
  * Null when there is no paint close enough to be this road's, or when the strip runs on past the reach, which is
  * a crossing road and says nothing about this road's width.
  */
-function lookAcrossPaint(sheet: PaintSheet, origin: WorldPoint, across: WorldPoint): { widthMetres: number; middleLiesAcrossMetres: number } | null {
+function lookAcrossPaint(sheet: PaintSheet, origin: WorldPoint, across: WorldPoint): Omit<PaintReading, 'alongMetres'> | null {
   const reach = paintRules.lookSidewaysUpToMetres;
   const step = sheet.cellMetres / 2;
   let nearestStrip: { from: number; to: number; runsPastReach: boolean; distance: number } | null = null;
@@ -99,7 +113,8 @@ function lookAcrossPaint(sheet: PaintSheet, origin: WorldPoint, across: WorldPoi
     }
   }
   if (!nearestStrip || nearestStrip.runsPastReach || nearestStrip.distance > paintRules.stripBelongsWithinMetres) return null;
-  return { widthMetres: nearestStrip.to - nearestStrip.from + step, middleLiesAcrossMetres: (nearestStrip.from + nearestStrip.to) / 2 };
+  const middle = (nearestStrip.from + nearestStrip.to) / 2;
+  return { widthMetres: nearestStrip.to - nearestStrip.from + step, middleLiesAcrossMetres: middle, isEstimated: sheet.isEstimate(origin.x + across.x * middle, origin.z + across.z * middle) };
 }
 
 /** The middle value of a list of numbers. */
@@ -139,6 +154,7 @@ export function paintAlongRoad(sheet: PaintSheet, roadLine: WorldPoint[]): Paint
       alongMetres: middleOf(pieceLooks.map((look) => look.alongMetres)),
       widthMetres: middleOf(pieceLooks.map((look) => look.widthMetres)),
       middleLiesAcrossMetres: middleOf(pieceLooks.map((look) => look.middleLiesAcrossMetres)),
+      isEstimated: pieceLooks.filter((look) => look.isEstimated).length > pieceLooks.length / 2,
     }));
 }
 

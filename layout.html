@@ -12,6 +12,8 @@
         --nala: #5f5a4c;
         --park: #b9d29c;
         --wetland: #c9d3a8;
+        --paved: #8b8b8b;
+        --cement: #c4c1b8;
         --road-reality: #2f9e44;
         --road-osm: #0c8599;
         --road-observed: #fcc419;
@@ -19,11 +21,18 @@
         --paint: #ff2ec4;
         --paint-see-through: 0.5;
         --brush-ring: #ffffff;
+        --road-estimated: #f783ac;
         --road-measured: #3b6fd1;
         --road-rule: #e8590c;
         --building-osm: #5c7cfa;
         --building-satellite: #c08457;
+        --building-traced: #2a9d8f;
         --building-generated: #adb5bd;
+        --fact-owner: #2f9e44;
+        --fact-picture: #1c7ed6;
+        --fact-estimated: #f59f00;
+        --fact-guessed: #adb5bd;
+        --block: #0b7285;
         --building-edge: #495057;
         --tree: #2b8a3e;
         --fence: #e8590c;
@@ -55,7 +64,7 @@
     <canvas id="layout"></canvas>
     <div id="panel">
       <h1>Map layout (2D, to scale, north up)</h1>
-      <div class="hint">Drag to move · scroll to zoom · click two points to measure · Esc clears<br>P shows the satellite picture · H hides this panel<br>To mark a road's real width: click its two edges, then S saves it · Z takes back the last one<br>To paint the road surface: M marker · E eraser · [ and ] make the brush smaller and bigger · Z takes back the last stroke · hold Space and drag to move the map · V hides or shows the paint · Esc puts the brush down</div>
+      <div class="hint">Drag to move · scroll to zoom · click two points to measure · Esc clears<br>P shows the satellite picture · H hides this panel · C colours the buildings by where a fact comes from<br>To mark a road's real width: click its two edges, then S saves it · Z takes back the last one<br>To paint the road surface: M marker · E eraser · [ and ] make the brush smaller and bigger · Z takes back the last stroke · hold Space and drag to move the map · V hides or shows the paint · Esc puts the brush down</div>
       <div id="tool"></div>
       <div id="legend"></div>
       <div id="cursor"></div>

@@ -8,22 +8,63 @@
     "shareOutByHour": [{ "hour": 0, "share": 0.08 }, { "hour": 5, "share": 0.15 }, { "hour": 7, "share": 0.6 }, { "hour": 9, "share": 1 }, { "hour": 12, "share": 0.6 }, { "hour": 16, "share": 0.75 }, { "hour": 18, "share": 1 }, { "hour": 21, "share": 0.6 }, { "hour": 23, "share": 0.2 }]
   },
   "drawing": {
-    "note": "Like the people (npc-spawns.json → drawing): every vehicle exists, but only the nearest drawnAtMostVehicles within activeWithinMetres of the player are drawn and drive; the rest wait, unseen, where they are. Raise drawnAtMostVehicles on a fast computer",
+    "note": "Like the people (npc-spawns.json → drawing): every vehicle exists, but only the nearest drawnAtMostVehicles within activeWithinMetres of the player are drawn and drive. The others carry on along their way unseen, all over the map, each moved on once every unseenMovesEverySeconds at unseenPaceShare of its usual speed, so the road keeps filling and emptying. One joins the drawn ones only further than joinOnlyBeyondMetres from the player and where joinGapMetres are free before and behind it. One that is drawn counts as staysDrawnMetres nearer than it is, so that it does not vanish in plain view because another came a little closer. Raise drawnAtMostVehicles on a fast computer",
     "activeWithinMetres": 130,
-    "drawnAtMostVehicles": 16,
+    "drawnAtMostVehicles": 20,
     "recheckEverySeconds": 0.5,
-    "newVehiclesPerFrame": 2
+    "newVehiclesPerFrame": 2,
+    "unseenMovesEverySeconds": 2,
+    "unseenPaceShare": 0.6,
+    "joinOnlyBeyondMetres": 80,
+    "staysDrawnMetres": 40,
+    "joinGapMetres": 2
   },
   "fleet": [
-    { "kind": "scooter", "count": 260, "ownLaneShare": { "min": 0.2, "max": 0.95 }, "filtersPastSlowerTraffic": true, "minRoadHalfWidthMetres": 1.2, "roadKinds": ["main", "local", "gali"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.6, "stayShare": 0.7 }, "cruiseMetresPerSecond": { "min": 4, "max": 6.5 }, "driverTypes": ["uncle", "aunty", "college-student", "delivery-rider"], "note": "Scooters can go everywhere, galis included, but most of them keep to the main roads; the rest are spread over every road they fit on, so only a few are found inside the colony (the owner, 22 Dec 2026: fewer vehicles on the inner roads)" },
-    { "kind": "motorbike", "count": 280, "ownLaneShare": { "min": 0.15, "max": 0.95 }, "filtersPastSlowerTraffic": true, "minRoadHalfWidthMetres": 1.2, "roadKinds": ["main", "local", "gali"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.65, "stayShare": 0.75 }, "cruiseMetresPerSecond": { "min": 4.5, "max": 7 }, "driverTypes": ["uncle", "college-student", "delivery-rider"], "note": "As the scooters: mostly on the main roads, some inside" },
+    { "kind": "scooter", "count": 260, "ownLaneShare": { "min": 0.2, "max": 0.95 }, "filtersPastSlowerTraffic": true, "minRoadHalfWidthMetres": 1.2, "roadKinds": ["main", "local", "gali", "dirt"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.6, "stayShare": 0.7 }, "cruiseMetresPerSecond": { "min": 4, "max": 6.5 }, "driverTypes": ["uncle", "aunty", "college-student", "delivery-rider"], "note": "Scooters can go everywhere, galis included, but most of them keep to the main roads; the rest are spread over every road they fit on, so only a few are found inside the colony (the owner, 22 Dec 2026: fewer vehicles on the inner roads)" },
+    { "kind": "motorbike", "count": 280, "ownLaneShare": { "min": 0.15, "max": 0.95 }, "filtersPastSlowerTraffic": true, "minRoadHalfWidthMetres": 1.2, "roadKinds": ["main", "local", "gali", "dirt"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.65, "stayShare": 0.75 }, "cruiseMetresPerSecond": { "min": 4.5, "max": 7 }, "driverTypes": ["uncle", "college-student", "delivery-rider"], "note": "As the scooters: mostly on the main roads, some inside" },
     { "kind": "car", "count": 150, "ownLaneShare": { "min": 0.35, "max": 0.75 }, "filtersPastSlowerTraffic": false, "minRoadHalfWidthMetres": 3, "roadKinds": ["main", "local"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.85, "stayShare": 0.9 }, "cruiseMetresPerSecond": { "min": 4, "max": 6.5 }, "driverTypes": ["uncle", "aunty", "college-student"], "note": "Cars keep to the main roads and the wider colony roads (local) and never turn into a gali, however wide" },
-    { "kind": "auto-rickshaw", "count": 110, "ownLaneShare": { "min": 0.45, "max": 0.9 }, "filtersPastSlowerTraffic": true, "minRoadHalfWidthMetres": 2, "roadKinds": ["main", "local", "gali"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.75, "stayShare": 0.8 }, "cruiseMetresPerSecond": { "min": 4, "max": 6 }, "driverTypes": ["uncle"], "note": "Autos run on the main roads and only now and then take a fare inside" },
-    { "kind": "e-rickshaw", "count": 80, "ownLaneShare": { "min": 0.6, "max": 0.95 }, "filtersPastSlowerTraffic": false, "minRoadHalfWidthMetres": 2, "roadKinds": ["local", "gali"], "mostlyOn": { "roadKinds": ["local"], "startShare": 0.6, "stayShare": 0.6 }, "cruiseMetresPerSecond": { "min": 3, "max": 4.5 }, "driverTypes": ["uncle"], "note": "The taxis: see taxi below. Too slow for the main road; they ply the colony roads and go into the wider galis more often than anything else does. Counts of all kinds were raised on 22 Dec 2026: the map grew to about three times its area, and a main road with a vehicle every 250 m looked empty. About 550 of the 880 are on the 13 km of main road at rush hour, one every 25 m" }
+    {
+      "kind": "tempo",
+      "count": 60,
+      "ownLaneShare": { "min": 0.35, "max": 0.7 },
+      "filtersPastSlowerTraffic": false,
+      "minRoadHalfWidthMetres": 3,
+      "roadKinds": ["main", "local"],
+      "mostlyOn": { "roadKinds": ["main"], "startShare": 0.95, "stayShare": 0.97 },
+      "cruiseMetresPerSecond": { "min": 4, "max": 6 },
+      "driverTypes": ["uncle"],
+      "note": "Goods tempos: on the by-pass all day, and now and then into the wider colony roads"
+    },
+    {
+      "kind": "truck",
+      "count": 45,
+      "ownLaneShare": { "min": 0.35, "max": 0.7 },
+      "filtersPastSlowerTraffic": false,
+      "minRoadHalfWidthMetres": 4,
+      "roadKinds": ["main"],
+      "mostlyOn": { "roadKinds": ["main"], "startShare": 0.95, "stayShare": 0.97 },
+      "cruiseMetresPerSecond": { "min": 4, "max": 6 },
+      "driverTypes": ["uncle"],
+      "note": "Trucks never leave the main roads. How many is a guess from Street View of Apr 2026 (look-only): one or two in every picture of the by-pass"
+    },
+    {
+      "kind": "bus",
+      "count": 16,
+      "ownLaneShare": { "min": 0.35, "max": 0.7 },
+      "filtersPastSlowerTraffic": false,
+      "minRoadHalfWidthMetres": 4,
+      "roadKinds": ["main"],
+      "mostlyOn": { "roadKinds": ["main"], "startShare": 0.95, "stayShare": 0.97 },
+      "cruiseMetresPerSecond": { "min": 4, "max": 6 },
+      "driverTypes": ["uncle"],
+      "note": "Coaches of the travel agents by the by-pass; main roads only"
+    },
+    { "kind": "auto-rickshaw", "count": 110, "ownLaneShare": { "min": 0.45, "max": 0.9 }, "filtersPastSlowerTraffic": true, "minRoadHalfWidthMetres": 2, "roadKinds": ["main", "local", "gali", "dirt"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.75, "stayShare": 0.8 }, "cruiseMetresPerSecond": { "min": 4, "max": 6 }, "driverTypes": ["uncle"], "note": "Autos run on the main roads and only now and then take a fare inside" },
+    { "kind": "e-rickshaw", "count": 80, "ownLaneShare": { "min": 0.6, "max": 0.95 }, "filtersPastSlowerTraffic": false, "minRoadHalfWidthMetres": 2, "roadKinds": ["local", "gali", "dirt"], "mostlyOn": { "roadKinds": ["local"], "startShare": 0.6, "stayShare": 0.6 }, "cruiseMetresPerSecond": { "min": 3, "max": 4.5 }, "driverTypes": ["uncle"], "note": "The taxis: see taxi below. Too slow for the main road; they ply the colony roads and go into the wider galis more often than anything else does. Counts of all kinds were raised on 22 Dec 2026: the map grew to about three times its area, and a main road with a vehicle every 250 m looked empty. About 550 of the 880 are on the 13 km of main road at rush hour, one every 25 m" }
   ],
   "lanes": {
     "note": "A lane is a share of the way from the middle of the road (0) to as far left as the vehicle fits (1); negative is the wrong side of the road, used only to get round something. There is no lane discipline here: every vehicle has its own favourite spot across the road (fleet → ownLaneShare, picked by the seed), tried before the lanes in tryInOrder. Kinds with fleet → filtersPastSlowerTraffic (two-wheelers, autos) also change lane for traffic going at least passWhenSlowerByMetresPerSecond slower than they would like, and slip past it; the others just follow. Vehicles take the first lane that is clear for lookAheadMetres, and keep it for holdSeconds; with something standing in the way they think again after rethinkWhenBlockedSeconds",
-    "tryInOrder": [0.75, 0.3, -0.2, -0.75],
+    "tryInOrder": [0.75, 0.3, -0.2, -0.75, 1, -1],
     "passWhenSlowerByMetresPerSecond": 0.8,
     "edgeGapMetres": 0.25,
     "lookAheadMetres": 14,
@@ -36,6 +77,7 @@
     "note": "Vehicles aim at a spot aimAheadMetres further along their lane and turn towards it. A link of road counts as finished arriveWithinMetres before its end. They slow for corners: down to crawlShare of their speed when the turn is slowestAtDegrees or more",
     "aimAheadMetres": 4,
     "arriveWithinMetres": 2.5,
+    "arriveWithinHalfWidths": 0.8,
     "turnDegreesPerSecond": 110,
     "turnShareWhenStopped": 0.3,
     "fullTurnAtMetresPerSecond": 2,
@@ -53,14 +95,19 @@
     "note": "The rule that stops traffic hitting anything: a vehicle looks down the strip of road it is about to cover (its own width plus sideGapMetres each side). It never goes faster than it can brake to a stop stopGapMetres short of the nearest thing in that strip, and stands still once it is that close. Stuck for giveUpAfterSeconds, it turns round and goes back the way it came",
     "sideGapMetres": 0.25,
     "stopGapMetres": 1.2,
+    "squeezeNote": "Held up by something parked for squeezeAfterSeconds, a driver edges past it with only squeezeSideGapMetres to spare, at squeezeMetresPerSecond",
+    "squeezeAfterSeconds": 2,
+    "squeezeSideGapMetres": 0.06,
+    "squeezeMetresPerSecond": 1.2,
     "lookAheadMetres": 18,
     "standingStillBelowMetresPerSecond": 0.3,
     "giveUpAfterSeconds": { "min": 6, "max": 12 }
   },
   "reversing": {
-    "note": "A vehicle that has to go back (dead end, stuck for giveUpAfterSeconds, or a wall in front of its nose) turns round only where the road has room: at least turnsRoundIfRoadIsLengthTimes its own length wide. Anywhere narrower it reverses, at metresPerSecond, back to a junction, and drives off forwards down the first road that needs a turn of driveOffIfTurnUnderDegrees or less",
+    "note": "A vehicle that has to go back (dead end, stuck for giveUpAfterSeconds, or a wall in front of its nose) turns round only where the road has room: at least turnsRoundIfRoadIsLengthTimes its own length wide (longVehiclesTurnRoundIfRoadIsLengthTimes for the kinds named there, which would otherwise back along a main road for minutes). Anywhere narrower it reverses, at metresPerSecond, back to a junction, and drives off forwards down the first road that needs a turn of driveOffIfTurnUnderDegrees or less",
     "metresPerSecond": 2,
     "turnsRoundIfRoadIsLengthTimes": 1.6,
+    "longVehiclesTurnRoundIfRoadIsLengthTimes": { "truck": 0.85, "bus": 0.8 },
     "driveOffIfTurnUnderDegrees": 120,
     "wallWithinMetres": 0.4
   },
@@ -73,6 +120,22 @@
     "chanceForOtherKinds": 0.6,
     "everyoneGivesWayAfterSeconds": 6,
     "waitAtMostSeconds": 12
+  },
+  "crossingTraffic": {
+    "note": "At a junction, two vehicles whose ways cross within lookAheadMetres and who would get there within reachedWithinSeconds of each other: the one who would be there later slows down and stops stopShortMetres short. One slower than slowestMetresPerSecond is taken as waiting",
+    "lookAheadMetres": 14,
+    "reachedWithinSeconds": 1.8,
+    "stopShortMetres": 1,
+    "slowestMetresPerSecond": 0.8
+  },
+  "trips": {
+    "note": "Every vehicle is on the way to somewhere, metres away as the crow flies, along the cheapest way there; at the end it picks the next place. A road of a kind it does not favour (fleet → mostlyOn) costs otherRoadsCostTimes its length, so through traffic keeps to the main roads. mostlyOn → stayShare of the trips end on a favourite road. Turning straight round costs turnBackCostMetres. A stretch where something got stuck behind a parked vehicle costs blockedRoadCostMetres more for blockedRoadSeconds. tries: how many places it tries before it just drives on",
+    "metres": { "min": 150, "max": 700 },
+    "otherRoadsCostTimes": 2.5,
+    "turnBackCostMetres": 400,
+    "blockedRoadCostMetres": 1500,
+    "blockedRoadSeconds": 900,
+    "tries": 4
   },
   "honking": {
     "note": "A vehicle honks (its own horn from driving.json) when the player or a person is in its way closer than honkWithinMetres, then waits a random againAfterSeconds. Horns are quieter the further they are from the player, and silent beyond heardWithinMetres",

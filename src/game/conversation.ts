@@ -30,10 +30,6 @@ export class Conversation {
     this.lineId = quest.dialogues[dialogueId].start;
   }
 
-  get isOver(): boolean {
-    return this.lineId === null;
-  }
-
   /** What to show now, or null when the conversation has ended. */
   current(): LineOnScreen | null {
     if (this.lineId === null) return null;

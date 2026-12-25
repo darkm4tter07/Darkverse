@@ -10,6 +10,7 @@
     "map:download": "NODE_OPTIONS=--use-system-ca tsx tools/download-osm.ts",
     "map:download-buildings": "NODE_OPTIONS=--use-system-ca tsx tools/download-overture.ts",
     "map:download-landcover": "NODE_OPTIONS=--use-system-ca tsx tools/download-landcover.ts",
+    "map:download-terrain": "NODE_OPTIONS=--use-system-ca tsx tools/download-terrain.ts",
     "map:survey": "tsx tools/survey-area.ts",
     "map:build": "tsx tools/build-map.ts && tsx tools/validate-map.ts",
     "map:check": "tsx tools/validate-map.ts",

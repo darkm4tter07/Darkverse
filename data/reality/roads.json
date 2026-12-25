@@ -1,7 +1,78 @@
 {
   "$schema": "./schemas/roads.schema.json",
   "note": "Corrections to OSM roads, from reference photos and local knowledge (docs/PRD.md section 5.4). These win over measured widths and generation rules.",
+  "added": [
+    {
+      "name": "Dirt track along the east edge of the houses",
+      "wayId": 101,
+      "highway": "track",
+      "line": [
+        { "lat": 28.4897718, "lon": 77.3151016 },
+        { "lat": 28.4891651, "lon": 77.3151178 },
+        { "lat": 28.4890026, "lon": 77.3149396 },
+        { "lat": 28.4887210, "lon": 77.3149450 },
+        { "lat": 28.4883194, "lon": 77.3149126 },
+        { "lat": 28.4881664, "lon": 77.3149234 },
+        { "lat": 28.4879613, "lon": 77.3150476 },
+        { "lat": 28.4878466, "lon": 77.3151178 },
+        { "lat": 28.4870931, "lon": 77.3151664 },
+        { "lat": 28.4863177, "lon": 77.3154149 },
+        { "lat": 28.4860404, "lon": 77.3155446 },
+        { "lat": 28.4855738, "lon": 77.3155770 },
+        { "lat": 28.4851086, "lon": 77.3155770 },
+        { "lat": 28.4848141, "lon": 77.3155446 }
+      ],
+      "joinLaneEndsWithinMetres": 17.5,
+      "evidence": [
+        "Painted over the satellite picture (Esri World Imagery) by the owner, Dec 2026: a north-south dirt track of about 550 m where the galis end, which OSM does not have",
+        "Between 28.4871 and 28.4863 there is no paint; the two painted parts are joined by a straight line, so its place there is estimated"
+      ]
+    },
+    { "name": "Track from the plots to the highway, past the footbridge stairs", "wayId": 102, "highway": "track", "line": [{"lat": 28.4836193, "lon": 77.3144738}, {"lat": 28.4835451, "lon": 77.3144094}, {"lat": 28.4834999, "lon": 77.3143787}, {"lat": 28.4833914, "lon": 77.3143328}, {"lat": 28.4832919, "lon": 77.3143174}, {"lat": 28.4832015, "lon": 77.3143276}, {"lat": 28.48314, "lon": 77.3142919}], "joinLaneEndsWithinMetres": 3, "evidence": ["Satellite picture (Esri World Imagery), looked at 25 Dec 2026: a pale track past the end of the stairs roof, good to about 1 m. In place of OSM ways 661548752, 1282810504 and 1282810503"] },
+    {"name": "Side road of the by-pass, colony side, past the footbridge", "wayId": 103, "highway": "tertiary", "line": [{"lat": 28.4835745, "lon": 77.3138268}, {"lat": 28.4834219, "lon": 77.3139912}, {"lat": 28.4832744, "lon": 77.3141426}, {"lat": 28.4832102, "lon": 77.3142079}, {"lat": 28.4830596, "lon": 77.3143865}, {"lat": 28.4828712, "lon": 77.3146083}, {"lat": 28.4826826, "lon": 77.3148316}, {"lat": 28.4824691, "lon": 77.3150619}, {"lat": 28.4822075, "lon": 77.3152895}, {"lat": 28.4820715, "lon": 77.3153222}, {"lat": 28.4819132, "lon": 77.3153499}], "joinLaneEndsWithinMetres": 3, "evidence": ["Vikas, 26 Dec 2026, in chat, with his own look at Street View pictures of Apr and May 2026 (look-only): five lanes on each side, three on the main road, a divider, then two; the side road is the same tar as the main road", "Street View of Apr and May 2026, looked at along the whole by-pass from 14 spots in all directions, 25 Dec 2026 (look-only; Vikas asked for it in chat): it goes on past the wine shop", "Satellite picture (Esri World Imagery), looked at 25 Dec 2026; placed by eye, good to about 2 m. Where it goes back into the main road, at the edge of the map, is a guess"]},
+    {"name": "By-pass, colony side: side road from the gali mouth at Badarpur to the school", "wayId": 106, "highway": "tertiary", "line": [{"lat": 28.4875852, "lon": 77.3077678}, {"lat": 28.4876523, "lon": 77.3078287}, {"lat": 28.4877049, "lon": 77.3079149}, {"lat": 28.4876959, "lon": 77.3080887}, {"lat": 28.4876823, "lon": 77.3083511}, {"lat": 28.4876459, "lon": 77.308623}, {"lat": 28.4875752, "lon": 77.308896}, {"lat": 28.487474, "lon": 77.3091639}, {"lat": 28.4873653, "lon": 77.309421}, {"lat": 28.4872437, "lon": 77.3096889}, {"lat": 28.4870899, "lon": 77.3099576}, {"lat": 28.4868469, "lon": 77.3102308}, {"lat": 28.4866039, "lon": 77.3104878}, {"lat": 28.4863677, "lon": 77.3107471}, {"lat": 28.4861348, "lon": 77.3110048}, {"lat": 28.4860481, "lon": 77.311049}, {"lat": 28.4859447, "lon": 77.3110949}, {"lat": 28.4858349, "lon": 77.3111538}], "joinLaneEndsWithinMetres": 5, "evidence": ["Street View of Apr and May 2026, looked at along the whole by-pass from 14 spots in all directions, 25 Dec 2026 (look-only; Vikas asked for it in chat): a broken kerb, a side road of two lanes, then the green and yellow grill, from before the hospital row to the travel agents. In place of the first part of OSM way 188608000, which wanders off this line", "Where it goes back into the main road, by the school, is a guess", "Satellite picture (Esri World Imagery), looked at 25 Dec 2026; placed by eye, good to about 2 m"]},
+    {"name": "By-pass, colony side: mud strip from the school to the entry road", "wayId": 104, "highway": "residential", "line": [{"lat": 28.4860543, "lon": 77.3111162}, {"lat": 28.48583, "lon": 77.3113738}, {"lat": 28.4856051, "lon": 77.3116321}, {"lat": 28.4853564, "lon": 77.3118931}, {"lat": 28.4851073, "lon": 77.3121502}, {"lat": 28.4848745, "lon": 77.3124055}, {"lat": 28.4846419, "lon": 77.312663}, {"lat": 28.4844092, "lon": 77.3129206}, {"lat": 28.4841765, "lon": 77.3131781}, {"lat": 28.4839438, "lon": 77.3134357}, {"lat": 28.4837111, "lon": 77.3136932}, {"lat": 28.4837305, "lon": 77.313694}, {"lat": 28.4836455, "lon": 77.3137553}], "joinLaneEndsWithinMetres": 4, "evidence": ["Vikas, 25 Dec 2026, in chat: the outermost strip of the by-pass, on the side of the colony, is mostly dirty and has animals", "Street View of Apr and May 2026, looked at along the whole by-pass from 14 spots in all directions, 25 Dec 2026 (look-only; Vikas asked for it in chat): no kerb and no side road along the huts and the red building; past the white edge line about 3 m of dusty tar, then a strip of mud with kachra and cattle up to the wall"]}
+  ],
+  "footbridges": [
+    {
+      "name": "Foot-over-bridge across the highway at the Molarband entry",
+      "heightSource": "estimated",
+      "decks": [
+        { "what": "the span over the highway", "kind": "span", "widthMetres": 3, "path": [{"lat": 28.4833817, "lon": 77.3141931, "heightMetres": 6}, {"lat": 28.4830473, "lon": 77.3138056, "heightMetres": 6}] },
+        { "what": "Molarband side, ramp: first run down, towards the entry road", "kind": "ramp", "widthMetres": 2.02, "path": [{"lat": 28.4833723, "lon": 77.3141617, "heightMetres": 6}, {"lat": 28.4835489, "lon": 77.313986, "heightMetres": 4}] },
+        { "what": "Molarband side, ramp: turn at the entry road end", "kind": "ramp", "widthMetres": 1.9, "path": [{"lat": 28.4835496, "lon": 77.3139723, "heightMetres": 4}, {"lat": 28.4835729, "lon": 77.3140022, "heightMetres": 4}] },
+        { "what": "Molarband side, ramp: second run, back towards the span", "kind": "ramp", "widthMetres": 2.02, "path": [{"lat": 28.4835608, "lon": 77.3140014, "heightMetres": 4}, {"lat": 28.4833992, "lon": 77.3141622, "heightMetres": 2}] },
+        { "what": "Molarband side, ramp: turn under the span", "kind": "ramp", "widthMetres": 1.9, "path": [{"lat": 28.4833984, "lon": 77.3141759, "heightMetres": 2}, {"lat": 28.4833751, "lon": 77.3141459, "heightMetres": 2}] },
+        { "what": "Molarband side, ramp: last run, down to the ground at the entry road", "kind": "ramp", "widthMetres": 2.02, "path": [{"lat": 28.4833872, "lon": 77.3141468, "heightMetres": 2}, {"lat": 28.4835584, "lon": 77.3139766, "heightMetres": 0}] },
+        { "what": "Molarband side, stairs: upper two flights", "kind": "stairs", "widthMetres": 2.02, "path": [{"lat": 28.4833676, "lon": 77.3141936, "heightMetres": 6}, {"lat": 28.4833655, "lon": 77.3141956, "heightMetres": 6}, {"lat": 28.4833465, "lon": 77.3142145, "heightMetres": 4.5}, {"lat": 28.4833384, "lon": 77.3142226, "heightMetres": 4.5}, {"lat": 28.4833194, "lon": 77.3142415, "heightMetres": 3}] },
+        { "what": "Molarband side, stairs: turn", "kind": "stairs", "widthMetres": 1.9, "path": [{"lat": 28.4833186, "lon": 77.3142552, "heightMetres": 3}, {"lat": 28.4832953, "lon": 77.3142253, "heightMetres": 3}] },
+        { "what": "Molarband side, stairs: lower two flights", "kind": "stairs", "widthMetres": 2.02, "path": [{"lat": 28.4833074, "lon": 77.3142262, "heightMetres": 3}, {"lat": 28.4833264, "lon": 77.3142073, "heightMetres": 1.5}, {"lat": 28.4833346, "lon": 77.3141992, "heightMetres": 1.5}, {"lat": 28.4833536, "lon": 77.3141802, "heightMetres": 0}] },
+        { "what": "Faridabad side: the long straight ramp", "kind": "ramp", "widthMetres": 3, "path": [{"lat": 28.4830646, "lon": 77.3138081, "heightMetres": 6}, {"lat": 28.483702, "lon": 77.3131078, "heightMetres": 0}] },
+        { "what": "Faridabad side: the stairs, three flights", "kind": "stairs", "widthMetres": 2.4, "path": [{"lat": 28.483049, "lon": 77.3138252, "heightMetres": 6}, {"lat": 28.483047, "lon": 77.3138273, "heightMetres": 6}, {"lat": 28.4830198, "lon": 77.3138572, "heightMetres": 4}, {"lat": 28.4830075, "lon": 77.3138708, "heightMetres": 4}, {"lat": 28.4829803, "lon": 77.3139007, "heightMetres": 2}, {"lat": 28.4829679, "lon": 77.3139142, "heightMetres": 2}, {"lat": 28.4829407, "lon": 77.3139441, "heightMetres": 0}] }
+      ],
+      "roofs": [
+        { "what": "over the span", "over": "span", "widthMetres": 3.4, "path": [{"lat": 28.4833835, "lon": 77.3141954, "heightMetres": 8.7}, {"lat": 28.4830473, "lon": 77.3138056, "heightMetres": 8.7}] },
+        { "what": "over the folded ramp", "over": "ramp", "widthMetres": 4.4, "path": [{"lat": 28.4833803, "lon": 77.3141673, "heightMetres": 8.6}, {"lat": 28.4835698, "lon": 77.3139788, "heightMetres": 6.5}] },
+        { "what": "over the Molarband stairs", "over": "stairs", "widthMetres": 4.4, "path": [{"lat": 28.4833592, "lon": 77.3141883, "heightMetres": 8.6}, {"lat": 28.4832974, "lon": 77.3142497, "heightMetres": 8.2}] },
+        { "what": "over the long ramp", "over": "ramp", "widthMetres": 3.4, "path": [{"lat": 28.4830665, "lon": 77.3138059, "heightMetres": 8.6}, {"lat": 28.483702, "lon": 77.3131078, "heightMetres": 2.6}] },
+        { "what": "over the Faridabad stairs", "over": "stairs", "widthMetres": 2.8, "path": [{"lat": 28.483047, "lon": 77.3138273, "heightMetres": 8.6}, {"lat": 28.4829407, "lon": 77.3139441, "heightMetres": 2.6}] }
+      ],
+      "evidence": ["Vikas, 25 Dec 2026, in chat, with his own look at Google Earth and Street View pictures of May 2026 (look-only): there is a footover bridge; blue-grey steel with railings and diagonal braces, a tin roof all along, ramp and stairs on both sides", "Satellite picture (Esri World Imagery), looked at 25 Dec 2026: its blue roofs, good to about 1 m. The span, both ramps and both stairs are placed by it", "Heights are estimated: 6 m clears lorries and gives the long ramp a slope of about 1 in 16"]
+    }
+  ],
+  "leftOut": [
+    {"name": "1st 60 Feet Road: its first part, along the by-pass", "osmWayIds": [188608000], "onlyUpTo": {"lat": 28.4875261, "lon": 77.3090345}, "evidence": ["Our own side road (added, 106) is there in its place: Street View of Apr and May 2026, looked at along the whole by-pass from 14 spots in all directions, 25 Dec 2026 (look-only; Vikas asked for it in chat)"]},
+    {"name": "By-pass: crossings and a U-turn through the divider that are fenced off", "osmWayIds": [896891673, 897235409, 1282810502], "evidence": ["Street View of Apr and May 2026, looked at along the whole by-pass from 14 spots in all directions, 25 Dec 2026 (look-only; Vikas asked for it in chat): the railing on the divider runs on without a gap at all three places"]},
+    { "name": "Track from the plots to the highway, by the footbridge", "osmWayIds": [661548752, 1282810504, 1282810503], "evidence": ["OSM draws it right under the footbridge's stairs; the satellite picture (25 Dec 2026) shows it about 12 m further south-east. Way 102 in added runs where it really is"] }
+  ],
   "splits": [
+    {
+      "name": "Mathura Road, northbound ramp: on the ground / climbing",
+      "osmWayId": 678109791,
+      "at": { "lat": 28.4949734, "lon": 77.3027323 },
+      "partAfterGetsWayId": -678109791,
+      "evidence": ["OSM marks the whole way as a bridge, but another road (way 172380604) crosses its first 90 m from one side to the other, so that part must still be on the ground"]
+    },
     {
       "name": "Entry road / nala-side road",
       "osmWayId": 188607999,
@@ -14,62 +85,147 @@
     }
   ],
   "dividers": [
+    { "name": "By-pass, colony side: kerb between the main road and the side road", "betweenOsmWayIds": [106, 1306306858], "withRailing": false, "evidence": ["Vikas, 26 Dec 2026, in chat, with his own look at Street View pictures of Apr and May 2026 (look-only): five lanes on each side, three on the main road, a divider, then two; the side road is the same tar as the main road", "Satellite picture (Esri World Imagery), measured 26 Dec 2026 across the road at six places: median about 3 m, each main road 10 to 10.8 m, a kerb strip of 1 to 2 m, then the side road"] },
+    { "name": "By-pass, colony side past the footbridge: kerb between the main road and the side road", "betweenOsmWayIds": [103, 1306306858], "withRailing": false, "evidence": ["Vikas, 26 Dec 2026, in chat, with his own look at Street View pictures of Apr and May 2026 (look-only): five lanes on each side, three on the main road, a divider, then two; the side road is the same tar as the main road", "Satellite picture (Esri World Imagery), measured 26 Dec 2026 across the road at six places: median about 3 m, each main road 10 to 10.8 m, a kerb strip of 1 to 2 m, then the side road"] },
+    {"name": "By-pass, Faridabad side: kerb between the main road and the side road", "betweenOsmWayIds": [1504444808, 1105780781], "withRailing": false, "openings": [{"at": {"lat": 28.487443, "lon": 77.3078478}, "lengthMetres": 30}], "evidence": ["Vikas, 26 Dec 2026, in chat, with his own look at Street View pictures of Apr and May 2026 (look-only): five lanes on each side, three on the main road, a divider, then two; the side road is the same tar as the main road", "Satellite picture (Esri World Imagery), measured 26 Dec 2026 across the road at six places: median about 3 m, each main road 10 to 10.8 m, a kerb strip of 1 to 2 m, then the side road", "Vikas, 25 Dec 2026, in chat: this place is a broken divider for U-turns. Its length by eye, from Street View of May 2026 (look-only) and the satellite picture"]},
+    {"name": "Highway past the MCD Toll", "betweenOsmWayIds": [1105780781, 1306306858], "openings": [{"at": {"lat": 28.4875515, "lon": 77.307766}, "lengthMetres": 33}], "evidence": ["Vikas, 22 Dec 2026: the highway has a grill partition over its divider", "Street View of May 2026, look-only: a low kerb down the middle with a yellow and green steel railing on it, unbroken as far as the picture shows", "The railing is left open only where OSM has a road or a crossing going through the divider", "Vikas, 25 Dec 2026, in chat: this place is a broken divider for U-turns. Its length by eye, from Street View of May 2026 (look-only) and the satellite picture"]}
+  ],
+  "flyovers": [
     {
-      "name": "Highway past the MCD Toll",
-      "betweenOsmWayIds": [1105780781, 1306306858],
-      "evidence": [
-        "Vikas, 22 Dec 2026: the highway has a grill partition over its divider",
-        "Street View of May 2026, look-only: a low kerb down the middle with a yellow and green steel railing on it, unbroken as far as the picture shows",
-        "The railing is left open only where OSM has a road or a crossing going through the divider"
-      ]
+      "name": "Mathura Road flyover, southbound, north part",
+      "osmWayId": 170455027,
+      "heightMetres": 7,
+      "heightSource": "estimated",
+      "rampUpMetres": 0,
+      "rampDownMetres": 0,
+      "evidence": ["OSM marks it as a bridge but gives no height. 7 m leaves the 5.5 m Indian roads keep clear under a flyover, plus the thickness of the deck", "It comes from outside the map and carries on as way 387683750"]
+    },
+    {
+      "name": "Mathura Road flyover, southbound, south part",
+      "osmWayId": 387683750,
+      "heightMetres": 7,
+      "heightSource": "estimated",
+      "rampUpMetres": 0,
+      "rampDownMetres": 0,
+      "evidence": ["OSM marks it as a bridge but gives no height. 7 m leaves the 5.5 m Indian roads keep clear under a flyover, plus the thickness of the deck", "It carries on from way 170455027 and leaves the map still up on its pillars"]
+    },
+    {
+      "name": "Mathura Road flyover, northbound, south part",
+      "osmWayId": 843178843,
+      "heightMetres": 7,
+      "heightSource": "estimated",
+      "rampUpMetres": 0,
+      "rampDownMetres": 0,
+      "evidence": ["OSM marks it as a bridge but gives no height. 7 m leaves the 5.5 m Indian roads keep clear under a flyover, plus the thickness of the deck", "It comes from outside the map and carries on as way 1184652573"]
+    },
+    {
+      "name": "Mathura Road flyover, northbound, north part",
+      "osmWayId": 1184652573,
+      "heightMetres": 7,
+      "heightSource": "estimated",
+      "rampUpMetres": 0,
+      "rampDownMetres": 0,
+      "evidence": ["OSM marks it as a bridge but gives no height. 7 m leaves the 5.5 m Indian roads keep clear under a flyover, plus the thickness of the deck", "It carries on from way 843178843 and leaves the map still up on its pillars"]
+    },
+    {
+      "name": "Mathura Road, southbound ramp down",
+      "osmWayId": 172380601,
+      "heightMetres": 7,
+      "heightSource": "estimated",
+      "rampUpMetres": 0,
+      "rampDownMetres": 190,
+      "evidence": ["OSM marks it as a bridge but gives no height. 7 m leaves the 5.5 m Indian roads keep clear under a flyover, plus the thickness of the deck", "It leaves the southbound flyover and joins the road on the ground (way 581239045). The length of the ramp is a guess: about 1 in 27"]
+    },
+    {
+      "name": "Mathura Road, northbound ramp up",
+      "osmWayId": -678109791,
+      "heightMetres": 7,
+      "heightSource": "estimated",
+      "rampUpMetres": 110,
+      "rampDownMetres": 0,
+      "evidence": ["OSM marks it as a bridge but gives no height. 7 m leaves the 5.5 m Indian roads keep clear under a flyover, plus the thickness of the deck", "It leaves the road on the ground (way 749961530) and joins the northbound flyover. The length of the ramp is a guess"]
+    },
+    {
+      "name": "DND-KMP Expressway, northbound",
+      "osmWayId": 1342384162,
+      "heightMetres": 8,
+      "heightSource": "estimated",
+      "rampUpMetres": 0,
+      "rampDownMetres": 220,
+      "evidence": ["OSM marks it as a bridge but gives no height. 8 m leaves the 5.5 m Indian roads keep clear under a flyover, plus the thickness of the deck", "It comes from outside the map and is on the ground again where way 1218420942 begins. The length of the ramp is a guess"]
+    },
+    {
+      "name": "DND-KMP Expressway, southbound",
+      "osmWayId": 1342384163,
+      "heightMetres": 8,
+      "heightSource": "estimated",
+      "rampUpMetres": 220,
+      "rampDownMetres": 0,
+      "evidence": ["OSM marks it as a bridge but gives no height. 8 m leaves the 5.5 m Indian roads keep clear under a flyover, plus the thickness of the deck", "It leaves the ground where way 1320128440 ends and goes on outside the map. The length of the ramp is a guess"]
+    }
+  ],
+  "viaducts": [
+    {
+      "name": "Delhi Metro, Violet Line",
+      "osmWayIds": [364909767, 610024716],
+      "heightMetres": 11,
+      "widthMetres": 9.6,
+      "heightSource": "estimated",
+      "evidence": ["OpenStreetMap has both tracks as a bridge, one layer above the road, but gives no height. 11 m clears the toll roof below it", "Satellite picture (Esri World Imagery), 25 Dec 2026: it crosses over the western roof of the toll; about 9 to 10 m wide"]
     }
   ],
   "roads": [
+    {"name": "Service road of the by-pass, Faridabad side", "osmWayIds": [1504444808], "widthMetres": 8, "shiftLeftMetres": 0.5, "lanes": 2, "parkedVehicleGapMetres": {"min": 12, "max": 34}, "pavementOn": "left", "evidence": ["Vikas, 26 Dec 2026, in chat, with his own look at Street View pictures of Apr and May 2026 (look-only): five lanes on each side, three on the main road, a divider, then two; the side road is the same tar as the main road", "Satellite picture (Esri World Imagery), measured 26 Dec 2026 across the road at six places: median about 3 m, each main road 10 to 10.8 m, a kerb strip of 1 to 2 m, then the side road", "Vikas, 26 Dec 2026, in chat, with his own look at Street View pictures of Apr 2026 (look-only): a cement strip with a kerb between the road and the grill", "Street View of Apr and May 2026, looked at along the whole by-pass from 14 spots in all directions, 25 Dec 2026 (look-only; Vikas asked for it in chat): trucks and tempos stand along its outer edge"], "poles": {"on": "left", "pastRoadEdgeMetres": 2.7}, "parkedVehiclesOn": "left", "parkedVehicleTypes": [{"value": "truck", "weight": 4}, {"value": "tempo", "weight": 4}, {"value": "car", "weight": 2}, {"value": "bus", "weight": 0.6}]},
+    {"name": "By-pass, colony side: the mud strip", "osmWayIds": [104], "widthMetres": 6, "kind": "dirt", "evidence": ["Vikas, 25 Dec 2026, in chat: the outermost strip of the by-pass, on the side of the colony, is mostly dirty and has animals", "Street View of Apr and May 2026, looked at along the whole by-pass from 14 spots in all directions, 25 Dec 2026 (look-only; Vikas asked for it in chat): cars, tempos, autos and now and then a truck stand on it; the huts begin a few metres behind it, past a low broken wall"], "yardMetres": 3.4, "parkedVehicleGapMetres": {"min": 9, "max": 26}, "parkedVehicleTypes": [{"value": "auto-rickshaw", "weight": 3}, {"value": "car", "weight": 3}, {"value": "tempo", "weight": 3}, {"value": "truck", "weight": 1.5}, {"value": "e-rickshaw", "weight": 1.5}, {"value": "motorbike", "weight": 1.5}, {"value": "handcart", "weight": 1}]},
+    {"name": "Side road of the by-pass, colony side", "osmWayIds": [103, 106], "widthMetres": 7, "lanes": 2, "parkedVehicleGapMetres": {"min": 7, "max": 20}, "evidence": ["Street View of Apr and May 2026, looked at along the whole by-pass from 14 spots in all directions, 25 Dec 2026 (look-only; Vikas asked for it in chat)", "Satellite picture (Esri World Imagery), looked at 25 Dec 2026; placed by eye, good to about 2 m"], "poles": {"on": "left", "pastRoadEdgeMetres": 1.7}, "parkedVehiclesOn": "left", "parkedVehicleTypes": [{"value": "car", "weight": 5}, {"value": "auto-rickshaw", "weight": 2}, {"value": "tempo", "weight": 1.5}, {"value": "bus", "weight": 1.2}, {"value": "motorbike", "weight": 2}, {"value": "scooter", "weight": 1.5}]},
     {
-      "name": "Highway past the MCD Toll (both carriageways)",
-      "osmWayIds": [1105780781, 1306306858],
-      "widthMetres": 12,
-      "shiftLeftMetres": 1.5,
-      "evidence": [
-        "Vikas, 22 Dec 2026: this highway is broader than the map had it (9 m a side, the builder's guess for an OSM 'secondary' road)",
-        "Street View of May 2026, look-only: three lanes and a shoulder on each side of the divider. 12 m a side is judged by eye, not measured",
-        "OSM draws the two carriageways only 9.6 to 11.3 m apart, so wider roads on those lines would run into each other. Each is one-way and keeps left, so 1.5 m to its left is away from the divider: the inner edges stay where they were and all 3 m of extra width goes to the outside"
-      ]
+      "name": "Dirt track along the east edge of the houses",
+      "osmWayIds": [101], "withPoles": true,
+      "clearBuildingsStandingOnRoad": true,
+      "evidence": ["The track is plain to see in the satellite picture, 25 Dec 2026, so traced outlines lying across it are in the wrong place"]
     },
+    {"name": "By-pass, main road on the colony side", "osmWayIds": [1306306858], "widthMetres": 10.6, "shiftLeftMetres": 3.1, "pavementOn": "none", "evidence": ["Vikas, 26 Dec 2026, in chat, with his own look at Street View pictures of Apr and May 2026 (look-only): five lanes on each side, three on the main road, a divider, then two; the side road is the same tar as the main road", "Satellite picture (Esri World Imagery), measured 26 Dec 2026 across the road at six places: median about 3 m, each main road 10 to 10.8 m, a kerb strip of 1 to 2 m, then the side road", "Satellite picture (Esri World Imagery), measured 25 Dec 2026 beside F Block: from the divider to the edge of the tar is 10.3 to 11 m on each side. It was 12 m here before, judged by eye", "Vikas, 22 Dec 2026: this highway is broader than the map had it (9 m a side, the builder's guess for an OSM 'secondary' road)", "Street View of May 2026, look-only: three lanes and a shoulder on each side of the divider. three lanes", "OSM draws the two carriageways only 9.6 to 11.3 m apart, so wider roads on those lines would run into each other. Each is one-way and keeps left, so 0.9 m to its left is away from the divider: the inner edges stay where they were and all the extra width over 9 m goes to the outside"], "lanes": 3},
+    {"name": "By-pass, main road on the Faridabad side", "osmWayIds": [1105780781], "widthMetres": 10.6, "shiftLeftMetres": -0.7, "pavementOn": "none", "evidence": ["Vikas, 26 Dec 2026, in chat, with his own look at Street View pictures of Apr and May 2026 (look-only): five lanes on each side, three on the main road, a divider, then two; the side road is the same tar as the main road", "Satellite picture (Esri World Imagery), measured 26 Dec 2026 across the road at six places: median about 3 m, each main road 10 to 10.8 m, a kerb strip of 1 to 2 m, then the side road", "Satellite picture (Esri World Imagery), measured 25 Dec 2026 beside F Block: from the divider to the edge of the tar is 10.3 to 11 m on each side. It was 12 m here before, judged by eye", "Vikas, 22 Dec 2026: this highway is broader than the map had it (9 m a side, the builder's guess for an OSM 'secondary' road)", "Street View of May 2026, look-only: three lanes and a shoulder on each side of the divider. three lanes", "OSM draws the two carriageways only 9.6 to 11.3 m apart, so wider roads on those lines would run into each other. Each is one-way and keeps left, so 0.9 m to its left is away from the divider: the inner edges stay where they were and all the extra width over 9 m goes to the outside"], "lanes": 3},
     {
       "name": "Entry road from the highway by the MCD Toll to the nala",
       "osmWayIds": [188607999],
-      "widthMetres": 11,
+      "widthMetres": 7.5,
       "evidence": [
+        "Satellite picture (Esri World Imagery), 25 Dec 2026: the road surface is about 7 to 8 m wide. It was 11 m here before, judged by eye from the road's mouth, which is wider than the rest. The road is cut and raised by hand (splits and raised in this file), so it cannot take its width from the paint; it is set here instead",
         "Vikas, 22 Dec 2026: this entry road is wider than the map had it (7 m, the builder's guess for an OSM 'tertiary' road)",
-        "Reference screenshots, 22 Dec 2026 (satellite view, and Street View of May 2026 from the highway), look-only: the mouth of the road takes two vehicles passing with room to spare. 11 m is judged by eye, not measured",
-        "Five traced houses on its left stand 3.5 to 5 m from OSM's centre line, so part of the 11 m runs under their fronts; they are left standing, and the open right side gets the full width"
+        "Reference screenshots, 22 Dec 2026 (satellite view, and Street View of May 2026 from the highway), look-only: the mouth of the road takes two vehicles passing with room to spare",
+        "Five traced houses on its left stand 3.5 to 5 m from OSM's centre line, so a 7.5 m road just clears most of them"
+      ]
+    },
+    {"name": "Market road past Gali No. 17 and 19 (real name unknown)", "osmWayIds": [188607949, 188607990, 188607995], "kind": "local", "shopChance": 0.9, "clearBuildingsStandingOnRoad": true, "evidence": ["Width: from the paint over the satellite picture (painted-roads.json) since 25 Dec 2026. About 11 m in the middle, 3.5 to 5 m at the north end, 4 m at the south end; it was 11 m all along before", "Google Street View, Apr 2022, at 28.48523, 77.31447, looking north, south and west: shops with rolling shutters on both sides; a truck, a moving car and parked cars fit side by side", "Satellite-traced building fronts (Overture) across this road are 9 to 14 m apart", "OSM tags it as a plain residential street, which the map builder draws 4.5 m wide", "Vikas, 20 Dec 2026: drop the satellite-traced buildings that stand on this road too"]},
+    {
+      "name": "1st 60 Feet Road",
+      "osmWayIds": [188608000, 188607967],
+      "kind": "local",
+      "evidence": [
+        "Vikas, 25 Dec 2026: it is a 60 Feet Road too, runs straight from end to end, and is about as wide as the 3rd one",
+        "Width: 10 m in the paint (painted-roads.json) along its straight part. Satellite picture (Esri World Imagery), 25 Dec 2026: 10 to 14 m between the houses. It was painted 6 to 7.5 m before, only the bare middle of it"
       ]
     },
     {
-      "name": "Market road past Gali No. 17 and 19 (real name unknown)",
-      "osmWayIds": [188607989, 1248002826, 188607949, 188607990, 188607995],
-      "widthMetres": 11,
+      "name": "2nd 60 Feet Road",
+      "osmWayIds": [188607982, 188607972, 1076016890],
       "kind": "local",
-      "shopChance": 0.9,
-      "clearBuildingsStandingOnRoad": true,
       "evidence": [
-        "Google Street View, Apr 2022, at 28.48523, 77.31447, looking north, south and west: shops with rolling shutters on both sides; a truck, a moving car and parked cars fit side by side",
-        "Satellite-traced building fronts (Overture) across this road are 9 to 14 m apart",
-        "OSM tags it as a plain residential street, which the map builder draws 4.5 m wide",
-        "Vikas, 20 Dec 2026: drop the satellite-traced buildings that stand on this road too"
+        "Vikas, 25 Dec 2026: it is a 60 Feet Road too, and about as wide as the 3rd one",
+        "Width: 10 m in the paint (painted-roads.json) north of the wide crossing at 28.4884; south of it, it was painted 10 to 11 m already. Satellite picture (Esri World Imagery), 25 Dec 2026: 9.5 to 12 m between the houses, partly under trees. The last stretch at its south end is only 3.7 m in the picture and stays so"
       ]
     },
     {
       "name": "3rd 60 Feet Road",
       "osmWayIds": [188607992, 191222003, 191221855],
-      "widthMetres": 18.3,
       "kind": "local",
       "clearBuildingsStandingOnRoad": true,
       "evidence": [
-        "Vikas, 20 Dec 2026: confirmed it is a 60 ft road (60 ft = 18.3 m, the official right-of-way width its name refers to)",
+        "Width: from the paint over the satellite picture (painted-roads.json) since 25 Dec 2026: 9 to 12 m, and only 3 to 4 m in places. 60 ft (18.3 m) is the planned width its name refers to, not what is there",
+        "Vikas, 20 Dec 2026: confirmed it is the road called 60 Feet Road",
         "Labelled \"3rd 60 Feet Rd\" in the reference screenshots; these OSM ways form the straight north-south road there, from the highway service road (south) to about 28.4895 N",
-        "The satellite survey measured only 9.8 m: its 9 m sideways reach can't see across an 18 m road, so it undercounts here. Shop ramps and stalls may also narrow the usable part; to model later",
+        "The satellite survey measured 9.8 m, which agrees with the paint",
         "Vikas, 20 Dec 2026: drop the satellite-traced buildings that stand on this road (52 outlines touched it, some within 1-4 m of the centre line)"
       ]
     },
@@ -84,7 +240,9 @@
         "Parked vehicles: in the picture and in Street View the road itself is nearly clear; cars, taxis and trucks stand on the west verge. So only one every 35 to 90 m on the road, and the taxi stand is a zone of its own (zones.json)",
         "This is the part of OSM way 188607999 after the cut at the nala corner (splits above), so it cannot take its width from the painted picture; it is set here instead"
       ]
-    }
+    },
+    {"name": "Entry lane from the footbridge to the 3rd 60 Feet Road", "osmWayIds": [188607989], "kind": "local", "widthMetres": 6, "shiftLeftMetres": 1, "shopChance": 0.03, "clearBuildingsStandingOnRoad": true, "poles": {"on": "right", "pastRoadEdgeMetres": 0.16}, "evidence": ["Vikas, 25 Dec 2026, in chat: there are no shops here, there are small houses, and the road slopes", "Width: measured against people, as Vikas asked. In Street View a grown man (taken as 1.7 m) stands about 85 pixels tall where the road between the drains is about 295 pixels wide: about 6 m. The roofs in the satellite picture are only about 4.3 m apart because the balconies hang over the road, which is what the paint (4.2 m) had measured", "Street View of Apr 2022 (inside the lane) and Apr 2026 (its mouth), looked at from 9 spots in several directions, 25 Dec 2026 (look-only; Vikas asked for it in chat)", "Poles: in Street View of Apr 2022 two of the three that can be seen stand on the west side, on the left when coming in"]},
+    {"name": "3rd 60 Feet Road, its south end after the entry lane", "osmWayIds": [1248002826], "kind": "local", "shopChance": 0.5, "clearBuildingsStandingOnRoad": true, "evidence": ["Street View of Apr 2022 at 28.48476 and 28.48496, looked at 25 Dec 2026 (look-only): shutters and plain house fronts about half and half; the row of shops only begins further north", "Width: from the paint over the satellite picture (painted-roads.json)"]}
   ],
   "raised": [
     {
@@ -98,6 +256,7 @@
         "Street View of May 2026 from the highway, look-only: the road visibly climbs between the houses and the footbridge",
         "The climb begins 8 m in, just clear of the highway's own surface (6 m to its edge), and is over in 12 m: Vikas, 22 Dec 2026, could not feel the first version, which spread 1.1 m over 25 m. Street View shows a short, plain ramp. 12 m is judged by eye. Where it comes down again is a guess: it is back at street level 22 m before the corner at the nala, so the nala's wall and bank stay as they are"
       ]
-    }
+    },
+    {"name": "Entry lane from the footbridge to the 3rd 60 Feet Road: the slope down from the entry road", "osmWayId": 188607989, "heightMetres": 1.2, "climbFromStart": {"beginsAfterMetres": 60, "lengthMetres": 30}, "dropBeforeEnd": {"endsBeforeEndMetres": 0, "lengthMetres": 3}, "evidence": ["Vikas, 25 Dec 2026, in chat: there are no shops here, there are small houses, and the road slopes", "Street View of Apr 2026 from the mouth of the lane (look-only): a man 8 m in stands about 0.3 m lower than the camera car, people 30 m in about 1.2 m lower. So it is one long, even slope of about 30 m", "The way runs from north to south, so it climbs towards the entry road. Its last 3 m, where it comes down again on paper, lie inside the level top of the entry road, which is as high"]}
   ]
 }
