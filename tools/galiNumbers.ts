@@ -64,8 +64,8 @@ function joinStraightOn(pieces: GaliPiece[], bordersAt: Set<number>, realNumberO
   return [...new Set(galiOf.values())];
 }
 
-/** The name of every gali by way id. */
-export function nameGalis(pieces: GaliPiece[], bordersAt: Set<number>, regions: Region[], places: z.infer<typeof realityPlacesSchema>): Map<number, string> {
+/** The name of every gali by way id, and the region it is numbered in: a long one can begin in another. */
+export function nameGalis(pieces: GaliPiece[], bordersAt: Set<number>, regions: Region[], places: z.infer<typeof realityPlacesSchema>): Map<number, { name: string; number: string; region: string }> {
   const realNumbers = new Map(places.galis.flatMap(({ number, osmWayIds }) => osmWayIds.map((wayId): [number, string] => [wayId, number])));
   const realNumberOf = ({ wayId }: GaliPiece) => realNumbers.get(wayId) ?? realNumbers.get(osmWayIdOfStretch(wayId));
   const galis = joinStraightOn(pieces, bordersAt, realNumberOf).map((galiPieces) => {
@@ -83,7 +83,7 @@ export function nameGalis(pieces: GaliPiece[], bordersAt: Set<number>, regions: 
   galis.sort((one, other) => one.row - other.row || one.middle.x - other.middle.x);
   const taken = new Set(galis.filter(({ realNumber }) => realNumber).map(({ region, realNumber }) => `${region}:${realNumber}`));
   const lastNumberIn = new Map<string, number>();
-  const names = new Map<number, string>();
+  const names = new Map<number, { name: string; number: string; region: string }>();
   for (const { galiPieces, region, realNumber } of galis) {
     let number = lastNumberIn.get(region) ?? 0;
     if (!realNumber) {
@@ -91,7 +91,7 @@ export function nameGalis(pieces: GaliPiece[], bordersAt: Set<number>, regions: 
       while (taken.has(`${region}:${number}`));
       lastNumberIn.set(region, number);
     }
-    for (const { wayId } of galiPieces) names.set(wayId, fillIn(places.galiName, { number: realNumber ?? number }));
+    for (const { wayId } of galiPieces) names.set(wayId, { name: fillIn(places.galiName, { number: realNumber ?? number }), number: realNumber ?? `${number}`, region });
   }
   return names;
 }

@@ -52,10 +52,86 @@
       "exclusiveMinimum": 0,
       "description": "This close to the spot it was walking to counts as being there."
     },
+    "givesUpAfterSeconds": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Held up this long by a vehicle, a fence or anything else it cannot walk through, it stays where it is."
+    },
     "turnDegreesPerSecond": {
       "type": "number",
       "exclusiveMinimum": 0,
       "description": "How fast an animal turns to face the way it walks."
+    },
+    "placed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "One of kinds."
+          },
+          "coatNumber": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Which of its coats, counting from 0."
+          },
+          "at": {
+            "type": "object",
+            "properties": {
+              "lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lon": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "additionalProperties": false
+          },
+          "headingDegrees": {
+            "type": "number"
+          },
+          "upMetres": {
+            "type": "number",
+            "minimum": 0,
+            "description": "How far above the ground it is: the height of the heap it is on."
+          },
+          "isLyingDown": {
+            "type": "boolean"
+          },
+          "evidence": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "coatNumber",
+          "at",
+          "headingDegrees",
+          "upMetres",
+          "isLyingDown",
+          "evidence"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Animals put at a spot by hand. They never leave it."
     },
     "kinds": {
       "type": "object",
@@ -654,7 +730,9 @@
     "drawing",
     "keepClearOfPlayerMetres",
     "arriveWithinMetres",
+    "givesUpAfterSeconds",
     "turnDegreesPerSecond",
+    "placed",
     "kinds"
   ],
   "additionalProperties": false

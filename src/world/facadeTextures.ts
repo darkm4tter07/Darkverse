@@ -85,7 +85,7 @@ function shade(darkness: number): string {
 
 /**
  * The bare wall behind windows and doors. Plaster and tiles are drawn white so the
- * building's wall colour shows through; brick draws its own bricks and mortar.
+ * building's wall colour shows through, darker on some tiles; brick draws its own bricks and mortar.
  */
 function drawWallSurface(fillBox: FillBox, finish: WallFinish, widthMetres: number, heightMetres = buildingStyles.floorHeightMetres): void {
   fillBox(WALL_SHOWS_BUILDING_COLOUR, 0, 0, widthMetres, heightMetres);
@@ -93,6 +93,27 @@ function drawWallSurface(fillBox: FillBox, finish: WallFinish, widthMetres: numb
     const { tileSizeMetres, groutMetres, groutDarkness } = buildingStyles.finishes.tiles;
     for (let x = 0; x < widthMetres; x += tileSizeMetres) fillBox(shade(groutDarkness), x, 0, groutMetres, heightMetres);
     for (let y = 0; y < heightMetres; y += tileSizeMetres) fillBox(shade(groutDarkness), 0, y, widthMetres, groutMetres);
+  } else if (finish === 'pattern-tiles') {
+    const { tileSizeMetres, groutMetres, groutDarkness, darknesses } = buildingStyles.finishes.patternTiles;
+    for (let column = 0; column * tileSizeMetres < widthMetres; column++) {
+      for (let row = 0; row * tileSizeMetres < heightMetres; row++) {
+        const [left, bottom] = [column * tileSizeMetres, row * tileSizeMetres];
+        fillBox(shade(darknesses[(column + row * 2) % darknesses.length]), left, bottom, tileSizeMetres, tileSizeMetres);
+        fillBox(shade(groutDarkness), left, bottom, groutMetres, tileSizeMetres);
+        fillBox(shade(groutDarkness), left, bottom, tileSizeMetres, groutMetres);
+      }
+    }
+  } else if (finish === 'cladding') {
+    const { tileLengthMetres, tileHeightMetres, groutMetres, groutDarkness, darkness } = buildingStyles.finishes.cladding;
+    const random = new SeededRandom('cladding');
+    for (let row = 0; row * tileHeightMetres < heightMetres; row++) {
+      const bottom = row * tileHeightMetres;
+      for (let left = row % 2 === 0 ? 0 : -tileLengthMetres / 2; left < widthMetres; left += tileLengthMetres) {
+        fillBox(shade(random.between(darkness.min, darkness.max)), left, bottom, tileLengthMetres, tileHeightMetres);
+        fillBox(shade(groutDarkness), left, bottom, groutMetres, tileHeightMetres);
+      }
+      fillBox(shade(groutDarkness), 0, bottom, widthMetres, groutMetres);
+    }
   } else if (finish === 'brick') {
     const { brickColours, mortarColour, brickLengthMetres, brickHeightMetres, mortarMetres } = buildingStyles.finishes.brick;
     fillBox(colourHex(mortarColour), 0, 0, widthMetres, heightMetres);
@@ -164,9 +185,26 @@ function drawSplash(fillBox: FillBox, widthMetres: number): void {
   for (let layer = 1; layer <= LAYERS; layer++) fillBox(shade(splashDarkness / LAYERS), 0, 0, widthMetres, (splashHeightMetres * layer) / LAYERS);
 }
 
+/** Turns the square top of a window into a half circle: the wall shows again in its two upper corners. */
+function drawArch(fillBox: FillBox, finish: WallFinish, kind: WindowKind, left: number, bottom: number): void {
+  const { frameMetres, frameColour } = buildingStyles.upperFloor.windowFrame;
+  const radius = kind.widthMetres / 2;
+  const wall = finish === 'brick' ? colourHex(buildingStyles.finishes.brick.brickColours[0]) : WALL_SHOWS_BUILDING_COLOUR;
+  const STRIPS = 14;
+  const stripWidth = (kind.widthMetres + frameMetres * 2) / STRIPS;
+  for (let strip = 0; strip < STRIPS; strip++) {
+    const fromMiddle = Math.abs((strip + 0.5) / STRIPS - 0.5) * 2;
+    const missing = radius * (1 - Math.sqrt(1 - fromMiddle * fromMiddle));
+    const [stripLeft, top] = [left - frameMetres + strip * stripWidth, bottom + kind.heightMetres + frameMetres];
+    fillBox(wall, stripLeft, top - missing, stripWidth, missing);
+    fillBox(colourHex(kind.frameColour ?? frameColour), stripLeft, top - missing - frameMetres, stripWidth, frameMetres);
+  }
+}
+
 /** The glass of a window: dark inside, lighter where the top mirrors the sky, with curtains drawn part way if it has any. */
 function drawPanes(fillBox: FillBox, random: SeededRandom, kind: WindowKind, left: number, bottom: number): void {
-  const { frameMetres, glassColour, skyGlassColour, skyShareOfPane, frameColour } = buildingStyles.upperFloor.windowFrame;
+  const { frameMetres, glassColour, skyGlassColour, skyShareOfPane } = buildingStyles.upperFloor.windowFrame;
+  const frameColour = kind.frameColour ?? buildingStyles.upperFloor.windowFrame.frameColour;
   const { widthMetres, heightMetres, panes, curtainColours } = kind;
   fillBox(colourHex(frameColour), left - frameMetres, bottom - frameMetres, widthMetres + frameMetres * 2, heightMetres + frameMetres * 2);
   fillBox(colourHex(glassColour), left, bottom, widthMetres, heightMetres);
@@ -203,6 +241,7 @@ export function createUpperFloorTexture(finish: WallFinish): DrawnPictures {
     drawRainStreaks(fillBox, random, left - ledge.overhangMetres, bottom - windowFrame.frameMetres, kind.widthMetres + ledge.overhangMetres * 2, wallBottom);
     drawPanes(fillBox, random, kind, left, bottom);
     if (kind.hasGrill) drawGrill(fillBox, left, bottom, kind.widthMetres, kind.heightMetres, colourHex(grill.colour));
+    if (kind.isArched) drawArch(fillBox, finish, kind, left, bottom);
 
     const ledgeBottom = bottom + kind.heightMetres + ledge.gapAboveWindowMetres;
     const ledgeLeft = left - ledge.overhangMetres;
@@ -231,7 +270,8 @@ export function createLitWindowsTexture(): THREE.CanvasTexture {
   forEachWindow((kind, left, bottom) => {
     if (random.next() >= litShare) return;
     const lightColour = random.pickWeighted(colours, colours.map((colour) => colour.weight)).value;
-    fillBox(colourHex(lightColour), left, bottom, kind.widthMetres, kind.heightMetres);
+    // Under an arch the light stops where the round top begins.
+    fillBox(colourHex(lightColour), left, bottom, kind.widthMetres, kind.isArched ? kind.heightMetres - kind.widthMetres / 2 : kind.heightMetres);
     // The grill stands in front of the light, so its bars stay dark.
     if (kind.hasGrill) drawGrill(fillBox, left, bottom, kind.widthMetres, kind.heightMetres, NO_LIGHT);
   });
@@ -295,20 +335,24 @@ export function shopfrontLayout() {
   };
 }
 
+/** How many floor-high rows the picture of the shops has: shutter, inside, big board. */
+const SHOP_PICTURE_ROWS = 3;
+
 /**
- * The shops, side by side, in two rows. The lower row is the shopfront with its shutter down;
- * the upper row (one floor higher) is the back wall of the same shop, seen when it is open.
+ * The shops, side by side, in three rows. The lowest row is the shopfront with its shutter down;
+ * the one above it (one floor higher) is the back wall of the same shop, seen when it is open; the top row is its big board.
  * `picture` is what is painted, `glow` which parts of it are lamps or lit by them (black = none).
  */
 export function createShopTextures(): { picture: THREE.CanvasTexture; glow: THREE.CanvasTexture } {
   const { bayWidthMetres, floorHeightMetres, shopGroundFloor } = buildingStyles;
-  const { wallColour, step, shutter, signboard, inside, shops, texturePixelsPerMetre } = shopGroundFloor;
+  const { wallColour, step, shutter, signboard, highBoard, inside, shops, texturePixelsPerMetre } = shopGroundFloor;
   const textureWidth = bayWidthMetres * shops.length;
   const { opening, board } = shopfrontLayout();
-  const painted = createFacadeCanvas(textureWidth, floorHeightMetres * 2, texturePixelsPerMetre);
-  const lit = createFacadeCanvas(textureWidth, floorHeightMetres * 2, texturePixelsPerMetre);
-  const picture = toRepeatingTexture(painted.canvas, textureWidth, floorHeightMetres * 2);
-  const glow = toRepeatingTexture(lit.canvas, textureWidth, floorHeightMetres * 2);
+  const textureHeight = SHOP_PICTURE_ROWS * floorHeightMetres;
+  const painted = createFacadeCanvas(textureWidth, textureHeight, texturePixelsPerMetre);
+  const lit = createFacadeCanvas(textureWidth, textureHeight, texturePixelsPerMetre);
+  const picture = toRepeatingTexture(painted.canvas, textureWidth, textureHeight);
+  const glow = toRepeatingTexture(lit.canvas, textureWidth, textureHeight);
 
   const draw = () => {
     const { context, fillBox } = painted;
@@ -354,6 +398,14 @@ export function createShopTextures(): { picture: THREE.CanvasTexture; glow: THRE
       const boardWidth = board.right - board.left;
       paintLettering(shop.name, bayLeft + bayWidthMetres / 2, board.bottom + boardHeight / 2, boardWidth * 0.92, boardHeight * signboard.nameHeightShare * 1.3, shop.letteringColour);
 
+      // The big board, with what the shop deals in under its name.
+      const boardLevel = floorHeightMetres * 2;
+      fillBox(colourHex(shop.boardColour), bayLeft, boardLevel, bayWidthMetres, highBoard.heightMetres);
+      const smallPrint = highBoard.heightMetres * highBoard.smallPrintShare;
+      fillBox(colourHex(shop.letteringColour), bayLeft, boardLevel, bayWidthMetres, smallPrint);
+      paintLettering(shop.name, bayLeft + bayWidthMetres / 2, boardLevel + (smallPrint + highBoard.heightMetres) / 2, bayWidthMetres * 0.9, (highBoard.heightMetres - smallPrint) * 0.8, shop.letteringColour);
+      paintLettering(shop.smallPrint, bayLeft + bayWidthMetres / 2, boardLevel + smallPrint / 2, bayWidthMetres * 0.9, smallPrint * 0.75, shop.boardColour);
+
       // The back wall inside: shelves full of stock.
       const floorLevel = floorHeightMetres;
       fillBox(colourHex(shop.wallColour), bayLeft, floorLevel, bayWidthMetres, floorHeightMetres);
@@ -373,21 +425,24 @@ export function createShopTextures(): { picture: THREE.CanvasTexture; glow: THRE
       }
     });
 
-    lit.fillBox('#000000', 0, 0, textureWidth, floorHeightMetres * 2);
-    // Everything inside a shop is in its light. The canvas starts at the top, so that is its upper half.
+    lit.fillBox('#000000', 0, 0, textureWidth, textureHeight);
+    // Everything inside a shop is in its light: the middle row. The big boards above it are lit as weakly as the small ones.
     const { width, height } = painted.canvas;
-    lit.context.drawImage(painted.canvas, 0, 0, width, height / 2, 0, 0, width, height / 2);
+    const rowPixels = height / SHOP_PICTURE_ROWS;
+    lit.context.drawImage(painted.canvas, 0, rowPixels, width, rowPixels, 0, rowPixels, width, rowPixels);
     lit.context.globalAlpha = inside.signGlowShare;
     const boardTopPixels = height - board.top * texturePixelsPerMetre;
     const boardPixels = (board.top - board.bottom) * texturePixelsPerMetre;
     lit.context.drawImage(painted.canvas, 0, boardTopPixels, width, boardPixels, 0, boardTopPixels, width, boardPixels);
+    lit.context.drawImage(painted.canvas, 0, 0, width, rowPixels, 0, 0, width, rowPixels);
     lit.context.globalAlpha = 1;
     picture.needsUpdate = true;
     glow.needsUpdate = true;
   };
   draw();
   // The lettering's font comes from the web; until it has arrived the names are painted in whatever the device has.
-  void document.fonts.load(`600 40px ${signboard.font}`).then(draw, () => undefined);
+  // The words go along, because the Hindi letters are only fetched when some are asked for.
+  void document.fonts.load(`600 40px ${signboard.font}`, shops.map((shop) => shop.name + shop.smallPrint).join('')).then(draw, () => undefined);
   return { picture, glow };
 }
 

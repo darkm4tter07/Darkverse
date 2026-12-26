@@ -5,7 +5,11 @@
   "drawing": { "activeWithinMetres": 80, "drawnAtMostAnimals": 26, "recheckEverySeconds": 1 },
   "keepClearOfPlayerMetres": 0.5,
   "arriveWithinMetres": 0.2,
+  "givesUpAfterSeconds": 3,
   "turnDegreesPerSecond": 140,
+  "placed": [
+    {"name": "dog on the sand heap of Rohit Building Material", "kind": "dog", "coatNumber": 4, "at": {"lat": 28.4858929, "lon": 77.3145034}, "headingDegrees": 250, "upMetres": 1.2, "isLyingDown": true, "evidence": ["Vikas, 26 Dec 2026, in chat: place the dog on the sand pile as well", "Street View of Apr 2022: a white and brown dog sits on top of the heap"]}
+  ],
   "kinds": {
     "buffalo": {
       "count": 18,

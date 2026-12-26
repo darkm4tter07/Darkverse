@@ -647,8 +647,13 @@ body:not([data-mode='walk']) #stamina-bar {
 /* Out of the way of everything a player looks at. */
 #frame-rate {
   position: fixed;
-  right: 24px;
+  right: calc(24px + var(--cutout-right));
   bottom: 12px;
+  color: var(--text);
+  text-shadow:
+    0 0 3px #000,
+    0 1px 2px #000;
+  pointer-events: none;
 }
 
 #level-row {
@@ -1096,9 +1101,16 @@ body[data-mode='drive'] #vehicle-button {
 
   /* No keyboard, no keys to explain; and the thumbs need the corner where the speed is written. */
   .key,
-  .screen-hints,
-  #frame-rate {
+  .screen-hints {
     display: none;
+  }
+
+  /* Under the mini-map: the thumbs need both lower corners. */
+  #frame-rate {
+    top: 164px;
+    right: auto;
+    bottom: auto;
+    left: calc(24px + var(--cutout-left));
   }
 }
 
@@ -1690,9 +1702,14 @@ body[data-pause-tab='map'] #attribution {
   }
   #level-row,
   #clock,
-  #frame-rate,
   #objective-quest {
     display: none;
+  }
+  #frame-rate {
+    top: 104px;
+    right: auto;
+    bottom: auto;
+    left: calc(20px + var(--cutout-left));
   }
   #hud-buttons {
     top: 12px;

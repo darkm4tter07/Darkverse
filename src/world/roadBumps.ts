@@ -21,6 +21,8 @@ interface Bump {
   halfLengthAcrossRoad: number;
   /** Highest point above the road; negative = the deepest point of a pothole. */
   heightMetres: number;
+  /** Only the springs feel a patch: no bang, and nobody brakes for it. */
+  isPatch: boolean;
   /** Nothing of the bump is further than this from its middle. */
   reachMetres: number;
 }
@@ -57,7 +59,7 @@ export function breakerPiecesOf(x: number, z: number, lengthAcrossRoadMetres: nu
   return pieces;
 }
 
-// A chunk's bumps never change, so they're worked out once per chunk and forgotten with it.
+// A chunk's bumps never change, so they're worked out once per chunk and forgotten with it. The patches come after all others.
 const bumpsOfChunk = new WeakMap<ChunkData, Bump[]>();
 
 function bumpsIn(chunk: ChunkData): Bump[] {
@@ -65,8 +67,8 @@ function bumpsIn(chunk: ChunkData): Bump[] {
   if (!bumps) {
     bumps = [];
     const { speedBreakers, potholes } = chunk.roadDetails;
-    const add = (x: number, z: number, headingDegrees: number, halfLengthAlongRoad: number, halfLengthAcrossRoad: number, heightMetres: number) =>
-      bumps!.push({ x, z, alongRoad: directionOfHeading(headingDegrees), halfLengthAlongRoad, halfLengthAcrossRoad, heightMetres, reachMetres: Math.hypot(halfLengthAlongRoad, halfLengthAcrossRoad) });
+    const add = (x: number, z: number, headingDegrees: number, halfLengthAlongRoad: number, halfLengthAcrossRoad: number, heightMetres: number, isPatch = false) =>
+      bumps!.push({ x, z, alongRoad: directionOfHeading(headingDegrees), halfLengthAlongRoad, halfLengthAcrossRoad, heightMetres, isPatch, reachMetres: Math.hypot(halfLengthAlongRoad, halfLengthAcrossRoad) });
     for (let index = 0; index < speedBreakers.length; index += 5) {
       const [x, z, headingDegrees, lengthAcrossRoadMetres] = speedBreakers.slice(index, index + 4);
       const alongRoad = directionOfHeading(headingDegrees);
@@ -79,6 +81,11 @@ function bumpsIn(chunk: ChunkData): Bump[] {
     }
     for (let index = 0; index < potholes.length; index += 5) {
       add(potholes[index], potholes[index + 1], potholes[index + 2], potholes[index + 3] / 2, potholes[index + 4] / 2, -bumpRules.potholeDepthMetres);
+    }
+    // Last, so that a breaker or a pothole wins where they overlap.
+    for (const [kind, patches] of Object.entries(chunk.roadDetails.patches)) {
+      const { feltMetres } = streetStyles.roadDetails.patches.kinds[kind];
+      for (let index = 0; index < patches.length; index += 5) add(patches[index], patches[index + 1], patches[index + 2], patches[index + 3] / 2, patches[index + 4] / 2, feltMetres, true);
     }
     bumpsOfChunk.set(chunk, bumps);
   }
@@ -93,11 +100,11 @@ function heightOver(point: WorldPoint, bumps: Bump[]): number {
     if (Math.abs(offsetX) > bump.reachMetres || Math.abs(offsetZ) > bump.reachMetres) continue;
     const shareAlong = (offsetX * bump.alongRoad.x + offsetZ * bump.alongRoad.z) / bump.halfLengthAlongRoad;
     const shareAcross = (-offsetX * bump.alongRoad.z + offsetZ * bump.alongRoad.x) / bump.halfLengthAcrossRoad;
-    if (bump.heightMetres > 0) {
+    if (bump.heightMetres > 0 && !bump.isPatch) {
       // A breaker is a half-round hump lying across the road, the same shape roadDetails.ts draws.
       if (Math.abs(shareAlong) < 1 && Math.abs(shareAcross) < 1) return bump.heightMetres * Math.sqrt(1 - shareAlong * shareAlong);
     } else {
-      // A pothole is a shallow bowl: deepest in the middle, level with the road at its rim.
+      // A pothole is a shallow bowl: deepest in the middle, level with the road at its rim. A patch is the same, up or down.
       const shareFromMiddle = shareAlong * shareAlong + shareAcross * shareAcross;
       if (shareFromMiddle < 1) return bump.heightMetres * (1 - shareFromMiddle);
     }
@@ -105,17 +112,41 @@ function heightOver(point: WorldPoint, bumps: Bump[]): number {
   return 0;
 }
 
+// Every wheel asks every frame, and a chunk has hundreds of patches: only those that reach into the wheel's own square are looked at.
+const SQUARE_METRES = 5;
+const squareNumber = (x: number, z: number) => Math.floor(x / SQUARE_METRES) * 1_000_000 + Math.floor(z / SQUARE_METRES);
+const bumpsBySquareOfChunk = new WeakMap<ChunkData, Map<number, Bump[]>>();
+function bumpsNear(point: WorldPoint, chunk: ChunkData): Bump[] {
+  let squares = bumpsBySquareOfChunk.get(chunk);
+  if (!squares) {
+    squares = new Map();
+    for (const bump of bumpsIn(chunk)) {
+      const touched = new Set<number>();
+      for (let x = bump.x - bump.reachMetres; x < bump.x + bump.reachMetres + SQUARE_METRES; x += SQUARE_METRES) {
+        for (let z = bump.z - bump.reachMetres; z < bump.z + bump.reachMetres + SQUARE_METRES; z += SQUARE_METRES) touched.add(squareNumber(Math.min(x, bump.x + bump.reachMetres), Math.min(z, bump.z + bump.reachMetres)));
+      }
+      for (const square of touched) {
+        if (!squares.has(square)) squares.set(square, []);
+        squares.get(square)!.push(bump);
+      }
+    }
+    bumpsBySquareOfChunk.set(chunk, squares);
+  }
+  return squares.get(squareNumber(point.x, point.z)) ?? NO_BUMPS;
+}
+const NO_BUMPS: Bump[] = [];
+
 /** Height of the road surface at `point`, in metres above flat road. */
 export function roadHeightAt(point: WorldPoint, chunks: Iterable<ChunkData>): number {
   for (const chunk of chunks) {
-    const height = heightOver(point, bumpsIn(chunk));
+    const height = heightOver(point, bumpsNear(point, chunk));
     if (height !== 0) return height;
   }
   return 0;
 }
 
 /**
- * The biggest rise or dip between two spots. A fast vehicle covers more than a whole
+ * The biggest rise or dip between two spots, leaving out patches. A fast vehicle covers more than a whole
  * breaker in one frame, so checking only where it ends up would let it skip the bump.
  */
 export function roadHeightBetween(from: WorldPoint, to: WorldPoint, chunks: ChunkData[]): number {
@@ -124,6 +155,7 @@ export function roadHeightBetween(from: WorldPoint, to: WorldPoint, chunks: Chun
   const bumpsOnTheWay: Bump[] = [];
   for (const chunk of chunks) {
     for (const bump of bumpsIn(chunk)) {
+      if (bump.isPatch) break;
       const isBesideInX = bump.x < Math.min(from.x, to.x) - bump.reachMetres || bump.x > Math.max(from.x, to.x) + bump.reachMetres;
       const isBesideInZ = bump.z < Math.min(from.z, to.z) - bump.reachMetres || bump.z > Math.max(from.z, to.z) + bump.reachMetres;
       if (!isBesideInX && !isBesideInZ) bumpsOnTheWay.push(bump);

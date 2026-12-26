@@ -49,8 +49,7 @@ import { exportSaveFile, pickSaveFile } from './ui/saveFiles';
 import { handleMenuKey, hideLoadingScreen, hideMenu, hideTitleScreen, hideTitleUpdate, showLoadingProgress, showLoadingScreen, showMenu, showTitleScreen, type LastSave } from './ui/startScreens';
 import { announce, hideDialogue, hideQuestComplete, notify, offerUpdate, showDialogue, showObjective, showObjectiveDistance, showQuestComplete, showPlace, showSpeed, showStats } from './ui/storyScreens';
 import { ChunkStreamer } from './world/chunkStreamer';
-import { buildAreasMesh, buildPavedGroundMesh, buildBanksMesh, buildGroundMesh } from './world/meshBuilders';
-import { isInsidePolygon, pointsFromFlat } from './world/geometry';
+import { buildAreasMesh, buildPavedGroundMesh, buildBanksMeshes, buildGroundMesh } from './world/meshBuilders';
 import { toWorld, type WorldPoint } from './world/projection';
 import { Aeroplanes } from './world/aeroplanes';
 import { Birds } from './world/birds';
@@ -164,8 +163,7 @@ const footbridgeWalkways = new FootbridgeWalkways(manifest.footbridges, raisedGr
 const ceilingAbove = (spot: { x: number; y: number; z: number }) => footbridgeWalkways.ceilingAbove(spot);
 const footbridges = manifest.footbridges.map((footbridge) => buildFootbridge(footbridge, raisedGround));
 for (const { group } of footbridges) scene.add(group);
-const banks = buildBanksMesh(raisedGround);
-if (banks) scene.add(banks);
+for (const banks of buildBanksMeshes(raisedGround)) scene.add(banks);
 
 const birds = new Birds(scene, raisedGround.heightAt);
 
@@ -194,9 +192,7 @@ await peopleAndAnimalsAreLoaded;
 // People keep off the main roads; traffic keeps off the footpaths (generation-rules.json).
 const crowd = new Crowd(scene, readRoadNetwork(walkingNetwork, generationRules.pedestrianRoadKinds), manifest.buildingCount, footingAt);
 const traffic = new Traffic(scene, readRoadNetwork(walkingNetwork, generationRules.drivableRoadKinds, trafficRules.oneWay), takenVehicleIds, raisedGround.heightAt, crowd, manifest.groundLitter);
-const animals = new StreetAnimals(scene, readRoadNetwork(walkingNetwork, generationRules.pedestrianRoadKinds), surfaceAt, (spot) =>
-  chunkStreamer.buildingsNear(new THREE.Vector3(spot.x, 0, spot.z)).some((buildings) => buildings.some((building) => isInsidePolygon(spot.x, spot.z, pointsFromFlat(building.footprint)))),
-);
+const animals = new StreetAnimals(scene, readRoadNetwork(walkingNetwork, generationRules.pedestrianRoadKinds), surfaceAt, (circle) => collisionWorld.resolve(circle, circle.radius, chunkStreamer.chunksNear(circle), [], Infinity, 0, movement.stepUpMetres));
 const questCast = new QuestCast(scene, quests, raisedGround.heightAt);
 const gameState = new GameState(quests);
 gameState.loadFromBrowser();
@@ -341,7 +337,8 @@ function whereOnFoot(wanted: { x: number; z: number }): { x: number; z: number }
   if (onFootbridge) return onFootbridge;
   const inTheWay = [...freeVehicleOutlines(y), ...peopleOutlines(), ...footbridgeSolidsBeside(player.position)];
   const clearsMetres = player.airMetres > 0 ? player.airMetres + movement.jump.legsUpMetres : 0;
-  return collisionWorld.resolve(wanted, movement.collisionRadiusMetres, chunkStreamer.loadedChunksData, inTheWay, Infinity, clearsMetres);
+  const stepsUpMetres = pavementHeightAt(player.position, chunkStreamer.loadedChunksData) + Math.max(movement.stepUpMetres, clearsMetres);
+  return collisionWorld.resolve(wanted, movement.collisionRadiusMetres, chunkStreamer.loadedChunksData, inTheWay, Infinity, clearsMetres, stepsUpMetres);
 }
 
 /** Outlines of everyone standing or walking nearby, the quest props and the traffic, for bumping into. */
@@ -1291,7 +1288,7 @@ resizeToWindow();
 
 const clock = new THREE.Clock();
 // Only while developing: lets the browser console read how much is being drawn (renderer.info), and what the people and the traffic are up to.
-if (import.meta.env.DEV) Object.assign(window, { darkverseRenderer: renderer, darkverseCrowd: crowd, darkverseTraffic: traffic, darkverseAnimals: animals, darkverseCamera: camera, darkversePlayer: player, darkverseSky: skyAbove, darkverseBirds: birds, darkverseChunks: chunkStreamer });
+if (import.meta.env.DEV) Object.assign(window, { darkverseRenderer: renderer, darkverseCrowd: crowd, darkverseTraffic: traffic, darkverseAnimals: animals, darkverseCamera: camera, darkversePlayer: player, darkverseSky: skyAbove, darkverseBirds: birds, darkverseChunks: chunkStreamer, darkverseVehicles: freeVehicles });
 // Only while developing: every few seconds the device tells the dev server how it is doing (see vite.config.ts).
 if (import.meta.env.DEV) {
   // How long a fixed amount of plain arithmetic takes: compares this device's raw speed with another's.
@@ -1301,7 +1298,7 @@ if (import.meta.env.DEV) {
   const arithmeticMilliseconds = Math.round(performance.now() - sumStartedAt);
   window.setInterval(() => {
     const report = {
-      readout: document.querySelector('#frame-rate')!.textContent,
+      readout: frameTimes,
       mode,
       drawCalls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
@@ -1319,6 +1316,8 @@ if (import.meta.env.DEV) {
 const frameRateLine = document.querySelector<HTMLDivElement>('#frame-rate')!;
 const frameRate = screens.hud.frameRate;
 frameRateLine.hidden = !frameRate.show;
+/** The last readout with all its parts, for the report above. */
+let frameTimes = '';
 let framesSinceReadout = 0;
 let secondsSinceReadout = 0;
 // Where each frame's time went since the last readout. "game" is everything that isn't the mini-map or drawing; traffic and people are parts of it.
@@ -1336,8 +1335,10 @@ renderer.setAnimationLoop(() => {
   secondsSinceReadout += realSecondsPassed;
   if (frameRate.show && secondsSinceReadout >= frameRate.refreshEverySeconds) {
     const perFrame = (milliseconds: number) => (milliseconds / framesSinceReadout).toFixed(1);
-    frameRateLine.textContent = fillIn(frameRate.text, {
-      framesPerSecond: Math.round(framesSinceReadout / secondsSinceReadout),
+    const framesPerSecond = Math.round(framesSinceReadout / secondsSinceReadout);
+    frameRateLine.textContent = fillIn(frameRate.text, { framesPerSecond });
+    frameTimes = fillIn(frameRate.detailText, {
+      framesPerSecond,
       gameMilliseconds: perFrame(millisecondsSpent.game),
       trafficMilliseconds: perFrame(millisecondsSpent.traffic),
       peopleMilliseconds: perFrame(millisecondsSpent.people),
@@ -1458,9 +1459,10 @@ renderer.setAnimationLoop(() => {
     // People look at the player's vehicle before crossing too; whether to stop for a held-out hand is up to the player.
     const vehiclesOnTheMove = [...traffic.vehiclesOnTheMove(), ...(vehicleOnGround ? [vehicleOnGround.onTheMove()] : [])];
     const standingVehicles = [...traffic.standingVehicleCircles(), ...vehiclesStanding.filter((vehicle) => !isUpOnFlyover(vehicle.position)).flatMap((vehicle) => vehicle.circles)];
-    const solidForPeople = { fixed: () => traffic.parkedCircles(loadedChunks, player.position, npcSpawns.activeWithinMetres + npcSpawns.crowd.noticeSolidThingsWithinMetres), standingVehicles, moving: [...traffic.vehicleCircles(), ...vehiclesStanding.filter((vehicle) => !isUpOnFlyover(vehicle.position)).flatMap((vehicle) => vehicle.circles), ...questCharactersStanding, ...animalCircles, ...playerVehicleCircles] };
+    const solidForAnimals = [...traffic.vehicleCircles(), ...vehiclesStanding.filter((vehicle) => !isUpOnFlyover(vehicle.position)).flatMap((vehicle) => vehicle.circles), ...questCharactersStanding, ...playerVehicleCircles];
+    const solidForPeople = { fixed: () => traffic.parkedCircles(loadedChunks, player.position, npcSpawns.activeWithinMetres + npcSpawns.crowd.noticeSolidThingsWithinMetres), standingVehicles, moving: [...solidForAnimals, ...animalCircles] };
     crowd.update(secondsPassed, player.position, skyAbove.hour, [...traffic.drivingVehicleCircles(), ...playerVehicleCircles], vehiclesOnTheMove, solidForPeople, () => loadedChunks.flatMap((chunk) => chunk.stillPeople));
-    animals.update(secondsPassed, player.position, skyAbove.hour, vehiclesOnTheMove, isPlaying(), () => traffic.parkedCircles(loadedChunks, player.position, streetAnimals.drawing.activeWithinMetres + Math.max(...Object.values(streetAnimals.kinds).map((kind) => kind.roamMetres))));
+    animals.update(secondsPassed, player.position, skyAbove.hour, vehiclesOnTheMove, isPlaying(), solidForAnimals);
     millisecondsSpent.people += performance.now() - peopleStartedAt;
     questCast.update(player.position, clock.elapsedTime);
   }

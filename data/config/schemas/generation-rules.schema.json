@@ -804,8 +804,11 @@
                 "enum": [
                   "plaster",
                   "brick",
-                  "tiles"
-                ]
+                  "tiles",
+                  "pattern-tiles",
+                  "cladding"
+                ],
+                "description": "tiles = square tiles of one colour, pattern-tiles = light and dark ones by turns, cladding = long thin tiles laid like bricks."
               }
             },
             "required": [
@@ -1025,6 +1028,245 @@
           ],
           "additionalProperties": false,
           "description": "Plastered and tiled houses that are painted only where they face a road."
+        },
+        "cementSides": {
+          "type": "object",
+          "properties": {
+            "share": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "colours": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A colour name from data/config/palettes.json."
+                  },
+                  "weight": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "note": {
+                    "description": "Why this value is what it is. Not used by the game.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value",
+                  "weight"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "share",
+            "colours"
+          ],
+          "additionalProperties": false,
+          "description": "Of the houses whose sides are not bare brick: how many have sides of bare cement."
+        },
+        "twoColours": {
+          "type": "object",
+          "properties": {
+            "share": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "share"
+          ],
+          "additionalProperties": false,
+          "description": "Houses with another colour from the first floor up, picked from wallColours."
+        },
+        "floorHeightMetres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "From one floor to the next; every house gets its own."
+        },
+        "balconyPanelShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Of the balconies that are not block walls: how many have a low solid wall instead of bars."
+        },
+        "plinths": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "shops": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "weight": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "note": {
+                    "description": "Why this value is what it is. Not used by the game.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value",
+                  "weight"
+                ],
+                "additionalProperties": false
+              },
+              "description": "How far a house with shops is lifted above the street, in metres."
+            },
+            "homes": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "weight": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "note": {
+                    "description": "Why this value is what it is. Not used by the game.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value",
+                  "weight"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "shopEntrances": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "enum": [
+                      "steps",
+                      "steps-per-shop",
+                      "terrace",
+                      "ramp",
+                      "steps-and-ramp"
+                    ],
+                    "description": "How you get from the street up to the floor of a house: steps = one flight, steps-per-shop = one for each shop with gaps between, terrace = a raised strip along the front with a few steps up to it, ramp = a cement slope, steps-and-ramp = both side by side."
+                  },
+                  "weight": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "note": {
+                    "description": "Why this value is what it is. Not used by the game.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value",
+                  "weight"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "homeEntrances": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "enum": [
+                      "steps",
+                      "steps-per-shop",
+                      "terrace",
+                      "ramp",
+                      "steps-and-ramp"
+                    ],
+                    "description": "How you get from the street up to the floor of a house: steps = one flight, steps-per-shop = one for each shop with gaps between, terrace = a raised strip along the front with a few steps up to it, ramp = a cement slope, steps-and-ramp = both side by side."
+                  },
+                  "weight": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "note": {
+                    "description": "Why this value is what it is. Not used by the game.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value",
+                  "weight"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "ontoRoadMetres": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Steps in a gali come this far onto the road."
+            },
+            "furthestOutMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "On a wide verge they come out no further than this."
+            }
+          },
+          "required": [
+            "shops",
+            "homes",
+            "shopEntrances",
+            "homeEntrances",
+            "ontoRoadMetres",
+            "furthestOutMetres"
+          ],
+          "additionalProperties": false,
+          "description": "Houses are not level with the street. How steps and ramps look: building-styles.json → entrances."
         }
       },
       "required": [
@@ -1039,7 +1281,12 @@
         "balconies",
         "cornerHouses",
         "builtOut",
-        "bareBrickSides"
+        "bareBrickSides",
+        "cementSides",
+        "twoColours",
+        "floorHeightMetres",
+        "balconyPanelShare",
+        "plinths"
       ],
       "additionalProperties": false
     },
@@ -1628,92 +1875,95 @@
           "description": "A road kind left out stays clean."
         },
         "garbage": {
-          "type": "object",
-          "properties": {
-            "note": {
-              "description": "Why this value is what it is. Not used by the game.",
-              "type": "string"
-            },
-            "roadKinds": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "enum": [
-                  "main",
-                  "local",
-                  "gali",
-                  "footpath",
-                  "dirt"
-                ]
-              }
-            },
-            "minRoadWidthMetres": {
-              "type": "number",
-              "minimum": 0,
-              "description": "Narrower roads of these kinds stay without it."
-            },
-            "kinds": {
-              "type": "object",
-              "propertyNames": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
                 "type": "string"
               },
-              "additionalProperties": {
+              "roadKinds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "main",
+                    "local",
+                    "gali",
+                    "footpath",
+                    "dirt"
+                  ]
+                }
+              },
+              "minRoadWidthMetres": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Narrower roads of these kinds stay without it."
+              },
+              "kinds": {
                 "type": "object",
-                "properties": {
-                  "perHundredMetres": {
-                    "type": "number",
-                    "minimum": 0,
-                    "description": "How many along 100 m of road, both sides together."
-                  },
-                  "sizeMetres": {
-                    "type": "object",
-                    "properties": {
-                      "min": {
-                        "type": "number"
-                      },
-                      "max": {
-                        "type": "number"
-                      }
-                    },
-                    "required": [
-                      "min",
-                      "max"
-                    ],
-                    "additionalProperties": false
-                  },
-                  "acrossShare": {
-                    "type": "object",
-                    "properties": {
-                      "min": {
-                        "type": "number"
-                      },
-                      "max": {
-                        "type": "number"
-                      }
-                    },
-                    "required": [
-                      "min",
-                      "max"
-                    ],
-                    "additionalProperties": false,
-                    "description": "How far from the middle of the road, as a share of half its width: 0 = the middle, 1 = the edge, more = past it."
-                  }
+                "propertyNames": {
+                  "type": "string"
                 },
-                "required": [
-                  "perHundredMetres",
-                  "sizeMetres",
-                  "acrossShare"
-                ],
-                "additionalProperties": false
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "perHundredMetres": {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "How many along 100 m of road, both sides together."
+                    },
+                    "sizeMetres": {
+                      "type": "object",
+                      "properties": {
+                        "min": {
+                          "type": "number"
+                        },
+                        "max": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "min",
+                        "max"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "acrossShare": {
+                      "type": "object",
+                      "properties": {
+                        "min": {
+                          "type": "number"
+                        },
+                        "max": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "min",
+                        "max"
+                      ],
+                      "additionalProperties": false,
+                      "description": "How far from the middle of the road, as a share of half its width: 0 = the middle, 1 = the edge, more = past it."
+                    }
+                  },
+                  "required": [
+                    "perHundredMetres",
+                    "sizeMetres",
+                    "acrossShare"
+                  ],
+                  "additionalProperties": false
+                }
               }
-            }
+            },
+            "required": [
+              "roadKinds",
+              "minRoadWidthMetres",
+              "kinds"
+            ],
+            "additionalProperties": false
           },
-          "required": [
-            "roadKinds",
-            "minRoadWidthMetres",
-            "kinds"
-          ],
-          "additionalProperties": false,
           "description": "Kachra lying along the roads that nobody sweeps, on top of the building rubble. Each kind needs a look in street-styles.json → nala → litter → kinds."
         },
         "byRoadWidth": {
@@ -1866,6 +2116,102 @@
         "bits"
       ],
       "additionalProperties": false
+    },
+    "galiBoards": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "lines": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What is written on it. {block} and {number} are filled in."
+        },
+        "thing": {
+          "type": "string",
+          "description": "Its posts: a kind from street-styles.json → roadsideThings."
+        },
+        "bottomMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "widthMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "heightMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "boardColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "letteringColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "besideGaliMetres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "How far from the edge of the gali its middle stands; the nearest free spot is taken."
+        },
+        "pastRoadEdgeMetres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "How far in from the edge of the road the gali leaves; less than 0 = still on that road, at its edge."
+        },
+        "oneWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Two galis that leave the road closer together than this share one."
+        }
+      },
+      "required": [
+        "lines",
+        "thing",
+        "bottomMetres",
+        "widthMetres",
+        "heightMetres",
+        "boardColour",
+        "letteringColour",
+        "besideGaliMetres",
+        "pastRoadEdgeMetres",
+        "oneWithinMetres"
+      ],
+      "additionalProperties": false,
+      "description": "The blue board with its block and number at the mouth of every gali."
     },
     "dumpYards": {
       "type": "object",
@@ -2081,12 +2427,73 @@
         "sideSlopeNote": {
           "description": "Why this value is what it is. Not used by the game.",
           "type": "string"
+        },
+        "galis": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "share": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "How many of the galis that are long enough are raised."
+            },
+            "heightMetres": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "rampMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "How long the slope is from the road it leaves up to its full height."
+            },
+            "levelAtLeastShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A gali of which less than this share would be level, because other lanes keep crossing it, stays as it is."
+            },
+            "flatBeyondRoadEdgeMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "sideSlopeMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "share",
+            "heightMetres",
+            "rampMetres",
+            "levelAtLeastShare",
+            "flatBeyondRoadEdgeMetres",
+            "sideSlopeMetres"
+          ],
+          "additionalProperties": false,
+          "description": "Galis that were cemented over again and again until they stood higher than the road they leave. Picked by the map builder, by the number of the road."
         }
       },
       "required": [
         "sampleEveryMetres",
         "flatBeyondRoadEdgeMetres",
-        "sideSlopeMetres"
+        "sideSlopeMetres",
+        "galis"
       ],
       "additionalProperties": false
     },
@@ -2372,6 +2779,143 @@
           ],
           "additionalProperties": false
         },
+        "patches": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "byRoadKind": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "main",
+                  "local",
+                  "gali",
+                  "footpath",
+                  "dirt"
+                ]
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "gapMetres": {
+                        "type": "object",
+                        "properties": {
+                          "min": {
+                            "type": "number"
+                          },
+                          "max": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "min",
+                          "max"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "kinds": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "type": "string"
+                            },
+                            "weight": {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            },
+                            "note": {
+                              "description": "Why this value is what it is. Not used by the game.",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "value",
+                            "weight"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "gapMetres",
+                      "kinds"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "required": [
+                "main",
+                "local",
+                "gali",
+                "footpath",
+                "dirt"
+              ]
+            },
+            "lengthMetres": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "widthMetres": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "sidewaysShareOfHalfWidth": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "How far from the middle of the road the middle of a patch may be: 1 = up to the edge."
+            },
+            "keepClearOfRoadEndsMetres": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "byRoadKind",
+            "lengthMetres",
+            "widthMetres",
+            "sidewaysShareOfHalfWidth",
+            "keepClearOfRoadEndsMetres"
+          ],
+          "additionalProperties": false,
+          "description": "Uneven places in the road: new tar on old, trenches filled with cement, bare stones, dried mud, damp spots. How each kind looks is in street-styles.json → roadDetails → patches."
+        },
         "dividers": {
           "type": "object",
           "properties": {
@@ -2573,6 +3117,7 @@
         "speedBreakers",
         "manholes",
         "potholes",
+        "patches",
         "dividers",
         "drains",
         "pavements"
@@ -2937,6 +3482,7 @@
     "roadside",
     "shopkeepers",
     "streetMess",
+    "galiBoards",
     "dumpYards",
     "terrain",
     "flyovers",

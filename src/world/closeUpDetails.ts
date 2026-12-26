@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { buildingStyles, colourHex, scene as sceneSettings } from '../config/worldConfig';
 import { drawJoinedOnlyNear } from './nearOnly';
 import type { Building } from '../schema/mapOutputSchemas';
-import { blockWallStretches, buildingBaseHeight, facadeStartOf, heightAsDrawn, heightTimesOf, plainMaterial } from './buildingMeshes';
+import { blockWallStretches, buildingBaseHeight, heightAsDrawn, heightTimesOf, plainMaterial } from './buildingMeshes';
+import { facadeStartOf } from './facadeStart';
 import { windowKindAt } from './facadeTextures';
 import type { GroundHeight } from './raisedGround';
 import { SeededRandom } from './seededRandom';
@@ -109,23 +110,56 @@ function addDrainPipe(collector: SurfaceCollector, frame: WallFrame, building: B
   addBlock(collector, frame, { along: [left, left + thicknessMetres], inward: [-thicknessMetres - 0.05, -0.05], up: [bottom, heightAsDrawn(building)] }, colour, true);
 }
 
-/** Sloping sheets of tin or striped cloth over some shops, with a short hanging edge. */
-function addAwnings(collector: SurfaceCollector, frame: WallFrame, random: SeededRandom): void {
-  const { shareOfShops, outMetres, bottomHeightMetres, dropMetres, valanceMetres, stripes, colourPairs } = details.awning;
-  const bayCount = Math.max(1, baysAcross(frame.length));
-  const bayLength = frame.length / bayCount;
+/** What hangs over the shops of a house, one kind for the whole front: tin sheets, a tarpaulin on bamboo poles, striped cloth, or nothing. */
+function addAwnings(collector: SurfaceCollector, frame: WallFrame, building: Building, random: SeededRandom): void {
+  const awning = random.pickWeighted(details.awnings, details.awnings.map((option) => option.weight));
+  if (awning.kind === 'none') return;
+  const { bottomHeightMetres: bottom, valanceMetres, stripes, hasPoles } = awning;
+  const wantedOutMetres = random.between(awning.outMetres.min, awning.outMetres.max);
+  // Poles stand beside the road, not in it.
+  const outMetres = hasPoles ? Math.min(wantedOutMetres, Math.max(awning.outMetres.min / 2, building.entranceRoomMetres ?? 0)) : wantedOutMetres;
+  const dropMetres = random.between(awning.dropMetres.min, awning.dropMetres.max);
+  const pair = random.pick(awning.colourPairs).map(colourOf);
+  // Sheets are bought by the piece: over a long front the last bit often stays open.
+  const [left, right] = [0.05, frame.length * (frame.length > bayWidthMetres * 1.5 ? random.between(0.6, 1) : 1) - 0.05];
+  const stripeCount = Math.max(1, Math.round((stripes * (right - left)) / bayWidthMetres));
+  const stripeWidth = (right - left) / stripeCount;
   const upwards = new THREE.Vector3(0, 1, 0);
-  for (let bay = 0; bay < bayCount; bay++) {
-    if (random.next() >= shareOfShops) continue;
-    const pair = pickFrom(random, colourPairs).map(colourOf);
-    const stripeWidth = (bayLength - 0.1) / stripes;
-    for (let stripe = 0; stripe < stripes; stripe++) {
-      const left = bay * bayLength + 0.05 + stripe * stripeWidth;
-      const right = left + stripeWidth;
-      const colour = pair[stripe % 2];
-      const { spotAt } = frame;
-      collector.addPiece([spotAt(left, 0, bottomHeightMetres + dropMetres), spotAt(right, 0, bottomHeightMetres + dropMetres), spotAt(right, -outMetres, bottomHeightMetres), spotAt(left, -outMetres, bottomHeightMetres)], upwards, colour);
-      collector.addPiece([spotAt(left, -outMetres, bottomHeightMetres), spotAt(right, -outMetres, bottomHeightMetres), spotAt(right, -outMetres, bottomHeightMetres - valanceMetres), spotAt(left, -outMetres, bottomHeightMetres - valanceMetres)], frame.outward, colour);
+  const { spotAt } = frame;
+  for (let stripe = 0; stripe < stripeCount; stripe++) {
+    const [stripeLeft, stripeRight] = [left + stripe * stripeWidth, left + (stripe + 1) * stripeWidth];
+    // Tin sheets overlap and weather: no two are quite the same grey, nor at quite the same height.
+    const colour = pair[stripe % 2].clone().multiplyScalar(awning.kind === 'tin' ? random.between(0.75, 1.1) : 1);
+    const lift = awning.kind === 'tin' ? (stripe % 2) * 0.025 : 0;
+    collector.addPiece([spotAt(stripeLeft, 0, bottom + dropMetres + lift), spotAt(stripeRight, 0, bottom + dropMetres + lift), spotAt(stripeRight, -outMetres, bottom + lift), spotAt(stripeLeft, -outMetres, bottom + lift)], upwards, colour);
+    collector.addPiece([spotAt(stripeLeft, -outMetres, bottom + lift), spotAt(stripeRight, -outMetres, bottom + lift), spotAt(stripeRight, -outMetres, bottom - valanceMetres), spotAt(stripeLeft, -outMetres, bottom - valanceMetres)], frame.outward, colour);
+  }
+  if (!hasPoles) return;
+  // Down to the street, which is lower than the house's floor.
+  const street = -(building.floorAboveStreetMetres ?? 0) - 0.1;
+  for (const along of [left + 0.05, right - 0.1]) addBlock(collector, frame, { along: [along, along + 0.05], inward: [-outMetres, -outMetres + 0.05], up: [street, bottom + 0.1] }, colourOf('cart-wood'), true);
+}
+
+/** A raised painted border round every window of the front. */
+function addWindowSurrounds(collector: SurfaceCollector, frame: WallFrame, building: Building, random: SeededRandom): void {
+  const { shareOfBuildings, widthMetres: border, outMetres, colours } = details.windowSurround;
+  if (random.next() >= shareOfBuildings) return;
+  const colour = colourOf(random.pick(colours));
+  const bayCount = baysAcross(frame.length);
+  const stretch = frame.length / (bayCount * bayWidthMetres);
+  const { firstWindow, firstFloor } = facadeStartOf(building);
+  for (let floor = 1; floor < building.floors; floor++) {
+    for (let bay = 0; bay < bayCount; bay++) {
+      const kind = windowKindAt(firstWindow + bay, firstFloor + floor - 1);
+      if (kind.isArched) continue;
+      const middle = (bay + 0.5) * bayWidthMetres * stretch;
+      const halfWidth = (kind.widthMetres / 2 + 0.08) * stretch;
+      const [bottom, top] = [floor * floorHeightMetres + kind.sillHeightMetres - 0.08, floor * floorHeightMetres + kind.sillHeightMetres + kind.heightMetres + 0.08];
+      const piece = (along: [number, number], up: [number, number]) => addBlock(collector, frame, { along, inward: [-outMetres, 0], up }, colour);
+      piece([middle - halfWidth - border, middle - halfWidth], [bottom - border, top + border]);
+      piece([middle + halfWidth, middle + halfWidth + border], [bottom - border, top + border]);
+      piece([middle - halfWidth, middle + halfWidth], [bottom - border, bottom]);
+      piece([middle - halfWidth, middle + halfWidth], [top, top + border]);
     }
   }
 }
@@ -190,10 +224,12 @@ export function buildCloseUpDetailsMesh(buildings: Building[], groundHeightAt: G
     const random = new SeededRandom(`close-up:${building.id}`);
     if (building.balconies && building.balconyRailing === 'block-wall') addBalconyRails(collector, corners, frame, building);
     // Fresh paint would look wrong on a front whose plaster is falling off.
-    if (!building.wornShare) addTrim(collector, frame, building, random);
+    if (!building.wornShare && !building.handmadeFronts) addTrim(collector, frame, building, random);
     addWindowDetails(collector, frame, building, random);
-    addDrainPipe(collector, frame, building, random);
-    if (building.shopFront) addAwnings(collector, frame, random);
+    // A pipe or painted corners down to the street would lie over a wall put in by hand.
+    if (!building.handmadeFronts) addDrainPipe(collector, frame, building, random);
+    addWindowSurrounds(collector, frame, building, random);
+    if (building.shopFront) addAwnings(collector, frame, building, random);
     addRoofPillars(collector, frame, building, random);
     addTvDish(collector, frame, building, random);
   }

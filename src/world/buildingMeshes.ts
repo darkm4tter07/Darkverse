@@ -9,17 +9,24 @@ import { buildingStyles, colourHex, scene as sceneSettings } from '../config/wor
 import { wallFinish, type WallFinish } from '../schema/common';
 import type { Building } from '../schema/mapOutputSchemas';
 import { createBareBrickTexture, createBlockWallTexture, createHomeGroundFloorTexture, createLitWindowsTexture, createRailingTexture, createUpperFloorTexture } from './facadeTextures';
+import { facadeStartOf } from './facadeStart';
 import { isInsidePolygon, pointsFromFlat } from './geometry';
+import { entranceBlocksOf, openFrontOf } from './entrances';
 import { drawJoinedOnlyNear } from './nearOnly';
 import { addOldHouseParts } from './oldHouses';
 import type { GroundHeight } from './raisedGround';
-import { hashText, SeededRandom } from './seededRandom';
+import { SeededRandom } from './seededRandom';
 import { shopBaysOf } from './shopBays';
 import { addShopFront, nightShutterMaterial, shopfrontMaterial } from './shopfronts';
 import { surfaceMaterial } from './surfaces';
 import { addBayWalls, addBlock, addRoof, addSlab, addWallBand, cornersOf, frontWallFrame, SurfaceCollector, UNTINTED, type WallFrame } from './surfaceCollector';
 
-const { floorHeightMetres, rooftop, balcony, corridor, nightLights } = buildingStyles;
+const { floorHeightMetres, rooftop, balcony, corridor, nightLights, entrances } = buildingStyles;
+
+/** One of a weighted list of values, the same every time for the same `seed`. */
+function pickFor<Value>(seed: string, options: Array<{ value: Value; weight: number }>): Value {
+  return new SeededRandom(seed).pickWeighted(options, options.map((option) => option.weight)).value;
+}
 
 /** From the ground floor to the roof. */
 export function buildingHeight(building: Building): number {
@@ -31,10 +38,14 @@ export const heightAsDrawn = (building: Building): number => building.floors * f
 export const heightTimesOf = (building: Building): number => (building.floorHeightMetres ?? floorHeightMetres) / floorHeightMetres;
 
 /**
- * How high a building's ground floor stands: at the highest ground under any of its corners.
- * A house on a slope is built level, with its door at the high side.
+ * How high a building's ground floor stands: as far above the street as the map builder put it. One that faces no road
+ * stands at the highest ground under any of its corners: a house on a slope is built level.
  */
 export function buildingBaseHeight(building: Building, groundHeightAt: GroundHeight): number {
+  if (building.floorAboveStreetMetres !== undefined && building.frontEdge !== null) {
+    const [start, end] = [building.frontEdge, (building.frontEdge + 1) % (building.footprint.length / 2)].map((corner) => ({ x: building.footprint[corner * 2], z: building.footprint[corner * 2 + 1] }));
+    return groundHeightAt((start.x + end.x) / 2, (start.z + end.z) / 2) + building.floorAboveStreetMetres;
+  }
   let highestMetres = -Infinity;
   for (let index = 0; index < building.footprint.length; index += 2) highestMetres = Math.max(highestMetres, groundHeightAt(building.footprint[index], building.footprint[index + 1]));
   return highestMetres;
@@ -42,14 +53,14 @@ export function buildingBaseHeight(building: Building, groundHeightAt: GroundHei
 
 /** One of something per wall finish. Adding a finish to the schema makes TypeScript point here. */
 function perFinish<Value>(make: (finish: WallFinish) => Value): Record<WallFinish, Value> {
-  return { plaster: make('plaster'), brick: make('brick'), tiles: make('tiles') };
+  return { plaster: make('plaster'), brick: make('brick'), tiles: make('tiles'), 'pattern-tiles': make('pattern-tiles'), cladding: make('cladding') };
 }
 const finishes = wallFinish.options;
 
 // Shared by every chunk. Wall materials multiply their texture by the building's wall colour.
 const roofMaterial = surfaceMaterial('concrete', { vertexColors: true });
 /** What the walls of each finish are made of (surfaces.json). */
-const surfaceOfFinish: Record<WallFinish, string> = { plaster: 'plaster', brick: 'brick', tiles: 'glazed-tile' };
+const surfaceOfFinish: Record<WallFinish, string> = { plaster: 'plaster', brick: 'brick', tiles: 'glazed-tile', 'pattern-tiles': 'glazed-tile', cladding: 'glazed-tile' };
 // The lit-windows picture is the walls' own glow (emissive): it shows however dark the night is. Off (0) until lightWindows says otherwise.
 const litWindowsTexture = createLitWindowsTexture();
 const upperWallMaterials = perFinish(
@@ -67,20 +78,6 @@ export const plainMaterial = surfaceMaterial('plaster', { vertexColors: true, si
 const railingMaterial = surfaceMaterial('metal', { vertexColors: true, ...createRailingTexture(), alphaTest: 0.5, side: THREE.DoubleSide });
 const blockWallMaterial = surfaceMaterial('concrete', { vertexColors: true, ...createBlockWallTexture(), alphaTest: 0.5, side: THREE.DoubleSide });
 const bareBrickMaterial = surfaceMaterial('brick', { vertexColors: true, ...createBareBrickTexture(), side: THREE.DoubleSide });
-
-/** Where in the repeating pictures a building's walls start, so neighbours don't all look alike. The same every time for the same building. */
-export function facadeStartOf(building: Building): { firstWindow: number; firstFloor: number; firstShop: number; firstGroundBay: number } {
-  const number = hashText(building.id);
-  const { patternBays, patternFloors } = nightLights.windows;
-  // A house front starts at a door or a gate, never at a window: a narrow one has room for nothing else.
-  const waysIn = buildingStyles.homeGroundFloor.bays.flatMap((kind, bay) => (kind === 'window' ? [] : [bay]));
-  return {
-    firstWindow: number % patternBays,
-    firstFloor: (number >>> 4) % patternFloors,
-    firstShop: (number >>> 7) % buildingStyles.shopGroundFloor.shops.length,
-    firstGroundBay: waysIn[(number >>> 11) % waysIn.length],
-  };
-}
 
 function longestEdge(corners: THREE.Vector2[]): number {
   let longest = 0;
@@ -134,6 +131,30 @@ function addStairRoom(collectors: Collectors, building: Building, corners: THREE
   const doorFace = middleIn - depthMetres / 2 - 0.02;
   const doorLine = [frame.pointAt(middleAlong - doorWidth / 2, doorFace), frame.pointAt(middleAlong + doorWidth / 2, doorFace)];
   addWallBand(collectors.plain, doorLine, floor, floor + doorHeight, new THREE.Color(colourHex(doorColour)), false);
+}
+
+/** The steps, ramp or terrace in front of a house. */
+function addEntrance(plain: SurfaceCollector, building: Building, firstGroundBay: number, heightTimes: number): void {
+  const frame = openFrontOf(building);
+  if (!frame || building.floorAboveStreetMetres === undefined) return;
+  const colour = new THREE.Color(colourHex(pickFor(`entrance:${building.id}`, entrances.colours)));
+  // Heights here count from the house's floor, as everything on a house does.
+  const upFromFloor = (aboveStreetMetres: number) => (aboveStreetMetres - building.floorAboveStreetMetres!) / heightTimes;
+  // A little into the ground, which is never quite flat.
+  const bottom = upFromFloor(-0.15);
+  for (const { along, out, topMetres, isRamp } of entranceBlocksOf(building, frame, firstGroundBay)) {
+    if (!isRamp) {
+      addBlock(plain, frame, { along, inward: [-out[1], -out[0]], up: [bottom, upFromFloor(topMetres)] }, colour);
+      continue;
+    }
+    const { spotAt } = frame;
+    const [top, street] = [upFromFloor(topMetres), upFromFloor(0.02)];
+    const upwards = new THREE.Vector3(0, 1, 0);
+    plain.addPiece([spotAt(along[0], -out[1], street), spotAt(along[1], -out[1], street), spotAt(along[1], -out[0], top), spotAt(along[0], -out[0], top)], upwards, colour);
+    for (const [side, facing] of [[along[0], frame.right.clone().negate()], [along[1], frame.right]] as const) {
+      plain.addTriangle([spotAt(side, -out[1], street), spotAt(side, -out[0], bottom), spotAt(side, -out[0], top)], [[0, 0], [0, 0], [0, 0]], facing, colour);
+    }
+  }
 }
 
 /** One straight stretch of a block-wall balcony: from where to where along its wall, and whether it turns the corner at one end. */
@@ -234,7 +255,11 @@ function addBalconies(collectors: Collectors, building: Building, corners: THREE
     addBlockWallBalconies(collectors, building, corners, frame);
     return;
   }
-  const width = frame.length * balcony.shareOfFrontage;
+  const width = frame.length * (building.handmadeFronts ? 1 : pickFor(`balcony-width:${building.id}`, balcony.sharesOfFrontage));
+  const looks = new SeededRandom(`balcony-looks:${building.id}`);
+  const usualRailing = looks.pick(balcony.railing.colours);
+  const railingColour = new THREE.Color(colourHex(building.railingColour ?? usualRailing));
+  const panelColour = new THREE.Color(colourHex(looks.pick(balcony.panel.colours)));
   const startAlong = (frame.length - width) / 2;
   const out = -balcony.depthMetres;
   const slabColour = new THREE.Color(colourHex(balcony.slabColour));
@@ -248,8 +273,12 @@ function addBalconies(collectors: Collectors, building: Building, corners: THREE
 
     // The railing runs out from the wall, along the front and back to the wall.
     const railingLine = [frame.pointAt(startAlong, 0), frame.pointAt(startAlong, out), frame.pointAt(startAlong + width, out), frame.pointAt(startAlong + width, 0)];
-    const railingTop = level + balcony.railing.heightMetres;
-    addWallBand(collectors.railings, railingLine, level, railingTop, new THREE.Color(colourHex(balcony.railing.colour)), false);
+    const isPanel = building.balconyRailing === 'panel';
+    const railingTop = level + (isPanel ? balcony.panel.heightMetres : balcony.railing.heightMetres);
+    if (isPanel) {
+      addWallBand(collectors.plain, railingLine, level, railingTop, panelColour, false);
+      addWallBand(collectors.railings, railingLine, railingTop, railingTop + balcony.panel.railAboveMetres, railingColour, false);
+    } else addWallBand(collectors.railings, railingLine, level, railingTop, railingColour, false);
 
     if (building.laundry) hangLaundry(collectors.smallThings, frame, random, startAlong, startAlong + width, railingTop);
   }
@@ -363,22 +392,25 @@ export function buildBuildingsGroup(buildings: Building[], groundHeightAt: Groun
     const wallColour = new THREE.Color(colourHex(building.wallColour));
     const upperWallColour = new THREE.Color(colourHex(building.upperWallColour ?? building.wallColour));
     const upperFinish = building.upperWallFinish ?? building.wallFinish;
-    const otherUpperFinish: WallFinish = building.bareBrickSides ? 'brick' : upperFinish;
+    const otherUpperFinish: WallFinish = building.bareBrickSides ? 'brick' : building.sideWallColour ? 'plaster' : upperFinish;
     const roofColour = new THREE.Color(colourHex(building.roofColour));
     // A bare-sided house is only plastered where it is seen from a road.
     const isHidden = (edge: number) => building.hiddenWalls.includes(edge);
     const isRoadWall = (edge: number) => (edge === building.frontEdge || edge === building.sideFrontEdge) && !isHidden(edge);
     const isOtherWall = (edge: number) => edge !== building.frontEdge && edge !== building.sideFrontEdge && !isHidden(edge);
-    const otherFinish: WallFinish = building.bareBrickSides ? 'brick' : building.wallFinish;
+    const otherFinish: WallFinish = building.bareBrickSides ? 'brick' : building.sideWallColour ? 'plaster' : building.wallFinish;
     // Brick walls draw their own colours; plaster and tile walls are tinted by the wall colour.
     const tintOf = (finish: WallFinish, colour = wallColour) => (finish === 'brick' ? UNTINTED : colour);
+    const sideColour = building.sideWallColour ? new THREE.Color(colourHex(building.sideWallColour)) : null;
     const { firstWindow, firstFloor, firstShop, firstGroundBay } = facadeStartOf(building);
 
     base.metres = buildingBaseHeight(building, groundHeightAt);
     base.heightTimes = heightTimesOf(building);
     // Where the ground falls away under part of the house, a plain plinth fills in from its floor down to the lowest corner.
     const lowestMetres = Math.min(...corners.map((corner) => groundHeightAt(corner.x, corner.y)));
-    if (base.metres > lowestMetres) addWallBand(collectors.plain, corners, (lowestMetres - base.metres) / base.heightTimes, 0, wallColour);
+    // A wall put in by hand is drawn by handmadeFronts.ts, from the street up to the first floor.
+    const isHandmade = (edge: number) => building.handmadeFronts?.some((front) => front.edge === edge) ?? false;
+    if (base.metres > lowestMetres) addWallBand(collectors.plain, corners, (lowestMetres - base.metres) / base.heightTimes, 0, new THREE.Color(colourHex(pickFor(`plinth:${building.id}`, entrances.plinthColours))), true, (edge) => !isHandmade(edge));
     addRoof(collectors.roofs, corners, height, roofColour);
     // Two houses against each other share one parapet, or the taller one's wall does its job.
     addWallBand(collectors.plain, corners, height, height + rooftop.parapetHeightMetres, upperWallColour, true, (edge) => !building.hiddenWalls.includes(edge) && !building.corridorWalls.includes(edge));
@@ -386,17 +418,21 @@ export function buildBuildingsGroup(buildings: Building[], groundHeightAt: Groun
       // The front is built shop by shop, some of them open; a corner shop's other road-facing wall just shows shutters.
       const shops = shopBaysOf(building);
       addBayWalls(shopfronts, corners, 0, floorHeightMetres, firstShop, 0, UNTINTED, (edge) => (shops ? edge === building.sideFrontEdge : isRoadWall(edge)));
-      addBayWalls(homeGroundWalls[otherFinish], corners, 0, floorHeightMetres, firstGroundBay, 0, tintOf(otherFinish), isOtherWall);
-      if (shops) addShopFront({ shops: shopfronts, shutters: nightShutters, stock: collectors.smallThings }, shops, building.id, firstShop);
+      addBayWalls(homeGroundWalls[otherFinish], corners, 0, floorHeightMetres, firstGroundBay, 0, tintOf(otherFinish, sideColour ?? wallColour), isOtherWall);
+      if (shops) {
+        const wall = building.wallFinish === 'brick' ? { collector: collectors.bareBrick, colour: UNTINTED } : { collector: collectors.plain, colour: wallColour };
+        addShopFront({ shops: shopfronts, shutters: nightShutters, stock: collectors.smallThings, wall: wall.collector }, shops, building, firstShop, wall.colour);
+      }
     } else {
-      addBayWalls(homeGroundWalls[building.wallFinish], corners, 0, floorHeightMetres, firstGroundBay, 0, tintOf(building.wallFinish), isRoadWall);
-      addBayWalls(homeGroundWalls[otherFinish], corners, 0, floorHeightMetres, firstGroundBay, 0, tintOf(otherFinish), (edge) => isOtherWall(edge) && !building.corridorWalls.includes(edge));
+      addBayWalls(homeGroundWalls[building.wallFinish], corners, 0, floorHeightMetres, firstGroundBay, 0, tintOf(building.wallFinish), (edge) => isRoadWall(edge) && !isHandmade(edge));
+      addBayWalls(homeGroundWalls[otherFinish], corners, 0, floorHeightMetres, firstGroundBay, 0, tintOf(otherFinish, sideColour ?? wallColour), (edge) => isOtherWall(edge) && !building.corridorWalls.includes(edge) && !isHandmade(edge));
     }
     if (building.corridorWalls.length > 0) addCorridors(collectors, building, corners);
     if (building.floors > 1) {
       addBayWalls(upperWalls[upperFinish], corners, floorHeightMetres, height, firstWindow, firstFloor, tintOf(upperFinish, upperWallColour), isRoadWall);
-      addBayWalls(upperWalls[otherUpperFinish], corners, floorHeightMetres, height, firstWindow, firstFloor, tintOf(otherUpperFinish, upperWallColour), isOtherWall);
+      addBayWalls(upperWalls[otherUpperFinish], corners, floorHeightMetres, height, firstWindow, firstFloor, tintOf(otherUpperFinish, sideColour ?? upperWallColour), isOtherWall);
     }
+    addEntrance(collectors.smallThings, building, firstGroundBay, base.heightTimes);
     if (building.stairRoom) addStairRoom(collectors, building, corners, buildingIndex % 2 === 0 ? 1 : -1, upperWallColour, roofColour);
     if (building.balconies) addBalconies(collectors, building, corners);
     if ((building.wornShare || building.doorColour || building.stoneSlabs) && building.frontEdge !== null && !isHidden(building.frontEdge)) {

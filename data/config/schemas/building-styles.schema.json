@@ -126,6 +126,15 @@
                   "description": "A colour name from data/config/palettes.json."
                 },
                 "description": "Empty = no curtains."
+              },
+              "frameColour": {
+                "description": "Left out = windowFrame → frameColour.",
+                "type": "string",
+                "minLength": 1
+              },
+              "isArched": {
+                "description": "Its top is a half circle.",
+                "type": "boolean"
               }
             },
             "required": [
@@ -567,6 +576,77 @@
           ],
           "additionalProperties": false
         },
+        "shutterTints": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A colour name from data/config/palettes.json."
+          },
+          "description": "Shutters fade and rust differently: the colour of each is multiplied by one of these."
+        },
+        "boardKinds": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": [
+                  "over the shutter",
+                  "high",
+                  "none"
+                ]
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "weight"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Where a house has the boards of its shops: a low one over each shutter, big ones in front of the balcony, or none."
+        },
+        "highBoard": {
+          "type": "object",
+          "properties": {
+            "bottomMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "wordsColourNote": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "smallPrintShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            }
+          },
+          "required": [
+            "bottomMetres",
+            "heightMetres",
+            "smallPrintShare"
+          ],
+          "additionalProperties": false,
+          "description": "The big boards. smallPrintShare: how much of its height the line under the name takes."
+        },
         "shutter": {
           "type": "object",
           "properties": {
@@ -854,8 +934,14 @@
               },
               "shelves": {
                 "type": "integer",
-                "exclusiveMinimum": 0,
-                "maximum": 9007199254740991
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "0 = bare walls: a workshop, a store room."
+              },
+              "smallPrint": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The line under the name on a big board: what the shop deals in. Never a real name or number."
               },
               "itemWidthMetres": {
                 "type": "object",
@@ -911,9 +997,16 @@
                 "type": "string",
                 "enum": [
                   "crates",
-                  "counter"
+                  "counter",
+                  "packets",
+                  "garments",
+                  "glass",
+                  "workshop",
+                  "sacks",
+                  "stove",
+                  "furniture"
                 ],
-                "description": "What stands at the front of the open shop."
+                "description": "What stands at the front of the open shop: crates of vegetables, a counter, a counter behind strings of packets, clothes on a rail, a glass front, a bench with tools, piled sacks, a stove with a big pan, sofas and cupboards."
               },
               "crateColours": {
                 "type": "array",
@@ -932,6 +1025,7 @@
               "shutterColour",
               "wallColour",
               "shelves",
+              "smallPrint",
               "itemWidthMetres",
               "goodsColours",
               "front",
@@ -945,6 +1039,9 @@
       "required": [
         "wallColour",
         "step",
+        "shutterTints",
+        "boardKinds",
+        "highBoard",
         "shutter",
         "signboard",
         "texturePixelsPerMetre",
@@ -954,6 +1051,143 @@
         "shops"
       ],
       "additionalProperties": false
+    },
+    "entrances": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "highestStepMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "treadMetres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "How deep a step is, by how much room there is."
+        },
+        "steepestRampRisePerMetre": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "rampSlices": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Feet follow a ramp in this many small steps."
+        },
+        "rampWidthMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "terraceDepthMetres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "terraceStepsWidthMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "besideDoorMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How much wider than the door its steps are, on each side."
+        },
+        "colours": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "weight"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "plinthColours": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "weight"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "highestStepMetres",
+        "treadMetres",
+        "steepestRampRisePerMetre",
+        "rampSlices",
+        "rampWidthMetres",
+        "terraceDepthMetres",
+        "terraceStepsWidthMetres",
+        "besideDoorMetres",
+        "colours",
+        "plinthColours"
+      ],
+      "additionalProperties": false,
+      "description": "Steps, ramps and terraces in front of the houses (src/world/entrances.ts). How high the houses stand: generation-rules.json → buildings → plinths."
     },
     "waterTank": {
       "type": "object",
@@ -1066,11 +1300,105 @@
             "groutDarkness"
           ],
           "additionalProperties": false
+        },
+        "patternTiles": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "tileSizeMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "groutMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "groutDarkness": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "darknesses": {
+              "minItems": 2,
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "A share from 0 (never) to 1 (always)."
+              },
+              "description": "How dark the tiles are, by turns, along a diagonal."
+            }
+          },
+          "required": [
+            "tileSizeMetres",
+            "groutMetres",
+            "groutDarkness",
+            "darknesses"
+          ],
+          "additionalProperties": false
+        },
+        "cladding": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "tileLengthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "tileHeightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "groutMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "groutDarkness": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "darkness": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "tileLengthMetres",
+            "tileHeightMetres",
+            "groutMetres",
+            "groutDarkness",
+            "darkness"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
         "brick",
-        "tiles"
+        "tiles",
+        "patternTiles",
+        "cladding"
       ],
       "additionalProperties": false
     },
@@ -1129,11 +1457,34 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
-        "shareOfFrontage": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1,
-          "description": "A share from 0 (never) to 1 (always)."
+        "sharesOfFrontage": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "A share from 0 (never) to 1 (always)."
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "weight"
+            ],
+            "additionalProperties": false
+          },
+          "description": "How much of the front a balcony takes; every house has its own."
         },
         "slabThicknessMetres": {
           "type": "number",
@@ -1159,19 +1510,52 @@
               "type": "number",
               "exclusiveMinimum": 0
             },
-            "colour": {
-              "type": "string",
-              "minLength": 1,
-              "description": "A colour name from data/config/palettes.json."
+            "colours": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              }
             }
           },
           "required": [
             "heightMetres",
             "barEveryMetres",
             "barWidthMetres",
-            "colour"
+            "colours"
           ],
           "additionalProperties": false
+        },
+        "panel": {
+          "type": "object",
+          "properties": {
+            "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "railAboveMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "colours": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              }
+            }
+          },
+          "required": [
+            "heightMetres",
+            "railAboveMetres",
+            "colours"
+          ],
+          "additionalProperties": false,
+          "description": "The low solid wall of a balcony, and how far above it its steel rail runs."
         },
         "blockWall": {
           "type": "object",
@@ -1370,10 +1754,11 @@
       },
       "required": [
         "depthMetres",
-        "shareOfFrontage",
+        "sharesOfFrontage",
         "slabThicknessMetres",
         "slabColour",
         "railing",
+        "panel",
         "blockWall",
         "builtOut",
         "laundry"
@@ -1972,6 +2357,42 @@
           "additionalProperties": false,
           "description": "A painted band along the front at every floor and on top of the parapet."
         },
+        "windowSurround": {
+          "type": "object",
+          "properties": {
+            "shareOfBuildings": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "widthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "outMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "colours": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              }
+            }
+          },
+          "required": [
+            "shareOfBuildings",
+            "widthMetres",
+            "outMetres",
+            "colours"
+          ],
+          "additionalProperties": false,
+          "description": "A raised painted border round every window."
+        },
         "pillars": {
           "type": "object",
           "properties": {
@@ -2131,71 +2552,112 @@
           "additionalProperties": false,
           "description": "The outdoor unit of an air conditioner, beside a window."
         },
-        "awning": {
-          "type": "object",
-          "properties": {
-            "shareOfShops": {
-              "type": "number",
-              "minimum": 0,
-              "maximum": 1,
-              "description": "A share from 0 (never) to 1 (always)."
-            },
-            "outMetres": {
-              "type": "number",
-              "exclusiveMinimum": 0
-            },
-            "bottomHeightMetres": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "description": "Of its outer edge: high enough to walk under."
-            },
-            "dropMetres": {
-              "type": "number",
-              "minimum": 0,
-              "description": "How much lower the outer edge is than the wall edge."
-            },
-            "valanceMetres": {
-              "type": "number",
-              "minimum": 0
-            },
-            "stripes": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
-            },
-            "colourPairs": {
-              "minItems": 1,
-              "type": "array",
-              "items": {
-                "type": "array",
-                "prefixItems": [
-                  {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "A colour name from data/config/palettes.json."
+        "awnings": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "tin",
+                  "tarpaulin",
+                  "striped cloth"
+                ]
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "outMetres": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number"
                   },
-                  {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "A colour name from data/config/palettes.json."
+                  "max": {
+                    "type": "number"
                   }
+                },
+                "required": [
+                  "min",
+                  "max"
                 ],
-                "items": false,
-                "minItems": 2,
-                "maxItems": 2
+                "additionalProperties": false
+              },
+              "bottomHeightMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Of its outer edge: high enough to walk under."
+              },
+              "dropMetres": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "additionalProperties": false,
+                "description": "How much lower the outer edge is than the wall edge."
+              },
+              "valanceMetres": {
+                "type": "number",
+                "minimum": 0
+              },
+              "stripes": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "colourPairs": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    },
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              },
+              "hasPoles": {
+                "type": "boolean"
               }
-            }
+            },
+            "required": [
+              "kind",
+              "weight",
+              "outMetres",
+              "bottomHeightMetres",
+              "dropMetres",
+              "valanceMetres",
+              "stripes",
+              "colourPairs",
+              "hasPoles"
+            ],
+            "additionalProperties": false
           },
-          "required": [
-            "shareOfShops",
-            "outMetres",
-            "bottomHeightMetres",
-            "dropMetres",
-            "valanceMetres",
-            "stripes",
-            "colourPairs"
-          ],
-          "additionalProperties": false
+          "description": "What hangs over the shops of a house; one kind for the whole front."
         },
         "roofPillars": {
           "type": "object",
@@ -2288,12 +2750,13 @@
         "visibleWithinChunks",
         "windowLedge",
         "trim",
+        "windowSurround",
         "pillars",
         "drainPipe",
         "cooler",
         "standColour",
         "airConditioner",
-        "awning",
+        "awnings",
         "roofPillars",
         "tvDish"
       ],
@@ -2415,6 +2878,7 @@
     "grime",
     "homeGroundFloor",
     "shopGroundFloor",
+    "entrances",
     "waterTank",
     "finishes",
     "rooftop",

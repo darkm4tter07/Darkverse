@@ -626,10 +626,14 @@
           "properties": {
             "show": {
               "type": "boolean",
-              "description": "A small frames-per-second readout under the level, for checking how smoothly the game runs on a device."
+              "description": "How many pictures a second the game draws, small in a corner nothing else uses."
             },
             "text": {
               "type": "string"
+            },
+            "detailText": {
+              "type": "string",
+              "description": "Where the time of a frame goes. Not on the screen: only for the report a device sends while developing."
             },
             "refreshEverySeconds": {
               "type": "number",
@@ -640,6 +644,7 @@
           "required": [
             "show",
             "text",
+            "detailText",
             "refreshEverySeconds"
           ],
           "additionalProperties": false

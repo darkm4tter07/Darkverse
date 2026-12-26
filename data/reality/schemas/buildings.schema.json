@@ -130,9 +130,15 @@
                 "type": "string",
                 "enum": [
                   "bars",
-                  "block-wall"
+                  "block-wall",
+                  "panel"
                 ],
-                "description": "bars = iron bars; block-wall = a low wall of concrete blocks with square holes."
+                "description": "bars = iron bars; block-wall = a low wall of concrete blocks with square holes; panel = a low solid wall with a steel rail on top."
+              },
+              "railingColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
               },
               "bareBrickSides": {
                 "type": "boolean"
@@ -148,7 +154,9 @@
                 "enum": [
                   "plaster",
                   "brick",
-                  "tiles"
+                  "tiles",
+                  "pattern-tiles",
+                  "cladding"
                 ]
               },
               "upperWallColour": {
@@ -179,6 +187,605 @@
               },
               "shopFront": {
                 "type": "boolean"
+              },
+              "plinthMetres": {
+                "description": "How far the ground floor is above the street. Lowered by the builder where there is no room for that many steps.",
+                "type": "number",
+                "minimum": 0
+              },
+              "entrance": {
+                "type": "string",
+                "enum": [
+                  "steps",
+                  "steps-per-shop",
+                  "terrace",
+                  "ramp",
+                  "steps-and-ramp"
+                ],
+                "description": "How you get from the street up to the floor of a house: steps = one flight, steps-per-shop = one for each shop with gaps between, terrace = a raised strip along the front with a few steps up to it, ramp = a cement slope, steps-and-ramp = both side by side."
+              },
+              "handmadeFronts": {
+                "description": "Ground floor walls exactly as the real house has them. They reach from the street up to the first floor: plinthMetres + floorHeightMetres. shopFront should then be false, or the builder puts a shopkeeper of its own there.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "wallColour": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    },
+                    "paint": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "along": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "up": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "colour": {
+                            "description": "Left out = only the words, on what is painted under them.",
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "isShutter": {
+                            "description": "Draws the ribs of a rolling shutter over it.",
+                            "type": "boolean"
+                          },
+                          "isBrick": {
+                            "description": "Bare bricks instead of the colour, which is then that of the mortar.",
+                            "type": "boolean"
+                          },
+                          "words": {
+                            "description": "One entry per line. Names of shops and brands as plain letters; no logos, no phone numbers.",
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "wordsColour": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "A colour name from data/config/palettes.json."
+                          },
+                          "isUpright": {
+                            "description": "The words run from the bottom to the top.",
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "along",
+                          "up"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "What is painted on the wall, each over the ones before it."
+                    },
+                    "openings": {
+                      "default": [],
+                      "description": "Holes one can look in through: an open shop, a door. They may not lie above each other.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "along": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "up": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "depthMetres": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "colour": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "A colour name from data/config/palettes.json."
+                          }
+                        },
+                        "required": [
+                          "along",
+                          "up",
+                          "depthMetres",
+                          "colour"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "blocks": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "along": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "out": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "up": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "colour": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "A colour name from data/config/palettes.json."
+                          },
+                          "isSolid": {
+                            "description": "People can walk up on it (a step) and wheels bump against it.",
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "along",
+                          "out",
+                          "up",
+                          "colour"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "ramps": {
+                      "default": [],
+                      "description": "Slopes one can walk up: highest at the wall, down to the street.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "along": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "out": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "up": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "colour": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "A colour name from data/config/palettes.json."
+                          }
+                        },
+                        "required": [
+                          "along",
+                          "out",
+                          "up",
+                          "colour"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "awnings": {
+                      "default": [],
+                      "description": "Sheets of tin or cloth sloping away from the wall: up is the height of the outer edge and of the one at the wall.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "along": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "outMetres": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "up": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "colour": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "A colour name from data/config/palettes.json."
+                          }
+                        },
+                        "required": [
+                          "along",
+                          "outMetres",
+                          "up",
+                          "colour"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "stock": {
+                      "default": [],
+                      "description": "What an open shop sells, spread over this much of it.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "along": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "up": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "inwardMetres": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "shelves",
+                              "hanging packets",
+                              "jars",
+                              "cans"
+                            ]
+                          },
+                          "colours": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "A colour name from data/config/palettes.json."
+                            }
+                          }
+                        },
+                        "required": [
+                          "along",
+                          "up",
+                          "inwardMetres",
+                          "kind",
+                          "colours"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "bars": {
+                      "default": [],
+                      "description": "Straight bars and planks between two places, each [along, out, up].",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 3,
+                            "maxItems": 3
+                          },
+                          "to": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 3,
+                            "maxItems": 3
+                          },
+                          "thicknessMetres": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "colour": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "A colour name from data/config/palettes.json."
+                          }
+                        },
+                        "required": [
+                          "from",
+                          "to",
+                          "thicknessMetres",
+                          "colour"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "railings": {
+                      "default": [],
+                      "description": "Railings with upright bars; from and to are where their feet stand, each [along, out, up].",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 3,
+                            "maxItems": 3
+                          },
+                          "to": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 3,
+                            "maxItems": 3
+                          },
+                          "heightMetres": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "barEveryMetres": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "colour": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "A colour name from data/config/palettes.json."
+                          }
+                        },
+                        "required": [
+                          "from",
+                          "to",
+                          "heightMetres",
+                          "barEveryMetres",
+                          "colour"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "sackPiles": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "along": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          },
+                          "inwardMetres": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "upMetres": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "layers": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "colours": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "A colour name from data/config/palettes.json."
+                            }
+                          }
+                        },
+                        "required": [
+                          "along",
+                          "inwardMetres",
+                          "upMetres",
+                          "layers",
+                          "colours"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "facesDegrees": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 360,
+                      "description": "The longest wall that faces about this way: 0 = north, 90 = east."
+                    }
+                  },
+                  "required": [
+                    "wallColour",
+                    "paint",
+                    "facesDegrees"
+                  ],
+                  "additionalProperties": false
+                }
               },
               "frontFacesDegrees": {
                 "description": "Its front is the longest wall that faces about this way (0 = north, 90 = east). For a building too far from any road for the builder to tell.",

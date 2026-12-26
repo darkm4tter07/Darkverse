@@ -5,6 +5,7 @@
 // whoever walks on it all agree.
 
 import type { Flyover, RaisedRoad, Terrain } from '../schema/mapOutputSchemas';
+import { squareAt, squaresIn } from './geometry';
 import { directionOfHeading } from './viewAngles';
 
 /**
@@ -120,6 +121,8 @@ function boxAround(stretches: Stretch[], reachMetres: number): { minX: number; m
 
 export class RaisedGround implements GroundToFollow {
   private readonly banks: Bank[];
+  /** For each square of the map the banks that reach into it, each with only those of its stretches that do: a long gali has hundreds, and every corner of every road asks. */
+  private readonly banksBySquare = new Map<number, Array<Bank & { wholeBank: Bank }>>();
   private readonly decks: Deck[];
 
   /** `longestPieces`: how small surfaces are cut to bend with the ground (street-styles.json → raisedGround); the map builder, which draws nothing, leaves it out. */
@@ -135,6 +138,20 @@ export class RaisedGround implements GroundToFollow {
       const reachMetres = road.flatHalfWidthMetres + road.slopeWidthMetres;
       return { stretches, flatHalfWidthMetres: road.flatHalfWidthMetres, slopeWidthMetres: road.slopeWidthMetres, reachMetres, ...boxAround(stretches, reachMetres) };
     });
+    for (const bank of this.banks) {
+      for (const stretch of bank.stretches) {
+        const [minX, maxX] = [Math.min(stretch.startX, stretch.endX) - bank.reachMetres, Math.max(stretch.startX, stretch.endX) + bank.reachMetres];
+        const [minZ, maxZ] = [Math.min(stretch.startZ, stretch.endZ) - bank.reachMetres, Math.max(stretch.startZ, stretch.endZ) + bank.reachMetres];
+        for (const square of squaresIn(minX, maxX, minZ, maxZ)) {
+          if (!this.banksBySquare.has(square)) this.banksBySquare.set(square, []);
+          const banksHere = this.banksBySquare.get(square)!;
+          // All stretches of one bank come one after the other, so it can only be the last.
+          let partHere = banksHere.at(-1);
+          if (partHere?.wholeBank !== bank) banksHere.push((partHere = { ...bank, stretches: [], wholeBank: bank }));
+          partHere.stretches.push(stretch);
+        }
+      }
+    }
     this.decks = flyovers.map((flyover) => {
       const stretches = stretchesOf(flyover.centreLine, flyover.heightsMetres);
       return { stretches, halfWidthMetres: flyover.halfWidthMetres, ...boxAround(stretches, flyover.halfWidthMetres) };
@@ -201,7 +218,9 @@ export class RaisedGround implements GroundToFollow {
   /** How high a bank lifts the ground at a spot: the road's own height on its flat top, less down its slope, 0 everywhere else. */
   bankHeightAt = (x: number, z: number): number => {
     let heightMetres = 0;
-    for (const bank of this.banks) {
+    const banksHere = this.banksBySquare.get(squareAt(x, z));
+    if (!banksHere) return 0;
+    for (const bank of banksHere) {
       // Nearly every spot on the map is nowhere near a bank; this keeps asking cheap.
       if (x < bank.minX || x > bank.maxX || z < bank.minZ || z > bank.maxZ) continue;
       // The bank falls away from the nearest point of the road, at that point's height. Taking the highest
@@ -241,13 +260,14 @@ export class RaisedGround implements GroundToFollow {
   };
 
   private isBankNear(x: number, z: number, radiusMetres: number): boolean {
-    for (const bank of this.banks) {
-      if (x < bank.minX - radiusMetres || x > bank.maxX + radiusMetres || z < bank.minZ - radiusMetres || z > bank.maxZ + radiusMetres) continue;
-      let isNearTheBank = false;
-      RaisedGround.forEachStretchNear(bank, x, z, (distanceMetres, roadHeightMetres) => {
-        if (roadHeightMetres > 0 && distanceMetres < bank.reachMetres + radiusMetres) isNearTheBank = true;
-      });
-      if (isNearTheBank) return true;
+    for (const square of squaresIn(x - radiusMetres, x + radiusMetres, z - radiusMetres, z + radiusMetres)) {
+      for (const bank of this.banksBySquare.get(square) ?? []) {
+        let isNearTheBank = false;
+        RaisedGround.forEachStretchNear(bank, x, z, (distanceMetres, roadHeightMetres) => {
+          if (roadHeightMetres > 0 && distanceMetres < bank.reachMetres + radiusMetres) isNearTheBank = true;
+        });
+        if (isNearTheBank) return true;
+      }
     }
     return false;
   }

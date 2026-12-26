@@ -36,7 +36,8 @@
     "note": "Further away means more of the map is on screen, so a wider ring of chunks loads. A chunk that fails to load (no signal, a broken file) is asked for again only after retryFailedAfterSeconds, and does not hold up the loading screen",
     "radiusPerViewDistance": 1.3,
     "radiusChunks": { "min": 1, "max": 8 },
-    "retryFailedAfterSeconds": 5
+    "retryFailedAfterSeconds": 5,
+    "framesBetweenParts": 2
   },
   "graphics": {
     "note": "The Graphics choice in Settings: each level is a bundle of the costly drawing settings, cheapest first. The player steps through them in this order; until they choose, a computer starts on startLevel.computers and a phone or tablet on startLevel.touchDevices. maxPixelRatio caps sharpness (a phone screen has 3 pixels per point; drawing all of them is 9 times the work of 1). shadows is only where the separate Shadows switch starts: shadows mean drawing everything a second time (measured: 925 drawing instructions a frame with them, 395 without). edgeSamples smooths slanted edges (0, 2 or 4 looks at every dot) and can only be set when the page loads, so it changes after a reload. shadowSharpnessShare: of sun → shadowMapSize. grownTreesAtMost: trees with real branches, the others are cards. spareChunks: how wide a ring of streets beyond those seen is made ready out of sight, so nothing pops up on the way; it takes memory. drawnAtMostPeople: only this many people, the nearest ones, are drawn and walk at a time (every person is about 8 separately drawn parts)",

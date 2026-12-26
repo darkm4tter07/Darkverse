@@ -131,6 +131,7 @@
     "stamina": { "sprintSeconds": 6, "refillSeconds": 8, "sprintAgainAtShare": 0.3 },
     "turnDegreesPerSecond": 720,
     "collisionRadiusMetres": 0.3,
+    "stepUpMetres": 0.55,
     "strideMetres": 0.7,
     "speedUpMetresPerSecondSquared": 10,
     "limbsSettleSeconds": 0.18,

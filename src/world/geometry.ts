@@ -202,3 +202,15 @@ export function boxAround(outline: WorldPoint[]): Box {
   const zs = outline.map((point) => point.z);
   return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
 }
+
+// The map cut into squares, to look only at what is close by. Not a game decision.
+const SQUARE_METRES = 8;
+// One number for a square, which is quicker to look up than a text. The map is far smaller than a million squares.
+const squareNumber = (column: number, row: number) => column * 1_000_000 + row;
+export const squareAt = (x: number, z: number): number => squareNumber(Math.floor(x / SQUARE_METRES), Math.floor(z / SQUARE_METRES));
+/** Every square that a box touches. */
+export function* squaresIn(minX: number, maxX: number, minZ: number, maxZ: number): Generator<number> {
+  for (let column = Math.floor(minX / SQUARE_METRES); column <= Math.floor(maxX / SQUARE_METRES); column++) {
+    for (let row = Math.floor(minZ / SQUARE_METRES); row <= Math.floor(maxZ / SQUARE_METRES); row++) yield squareNumber(column, row);
+  }
+}

@@ -2,7 +2,7 @@
 // Whatever is set here beats both the generation rules and the measured values.
 
 import * as z from 'zod';
-import { balconyRailing, colourName, factSource, footbridgeDeckKind, latLon, metres, note, positiveMetres, range, roadKind, schemaPointer, share, wallFinish, weighted } from './common';
+import { balconyRailing, colourName, entranceKind, factSource, footbridgeDeckKind, handmadeWall, latLon, metres, note, positiveMetres, range, roadKind, schemaPointer, share, wallFinish, weighted } from './common';
 
 const evidence = z
   .array(z.string())
@@ -194,6 +194,7 @@ export const realityBuildingsSchema = z.strictObject({
         roofColour: colourName.optional(),
         balconies: z.boolean().optional(),
         balconyRailing: balconyRailing.optional(),
+        railingColour: colourName.optional(),
         bareBrickSides: z.boolean().optional(),
         builtOutFromFloor: z.number().int().positive().optional(),
         wallFinish: wallFinish.optional().meta({ description: 'Left out = the usual one for this colour (generation-rules.json → buildings → wallColours), or plaster.' }),
@@ -203,6 +204,9 @@ export const realityBuildingsSchema = z.strictObject({
         doorColour: colourName.optional().meta({ description: 'The front door.' }),
         stoneSlabs: z.boolean().optional().meta({ description: 'A stone step and a stone bench in front of the door.' }),
         shopFront: z.boolean().optional(),
+        plinthMetres: metres.optional().meta({ description: 'How far the ground floor is above the street. Lowered by the builder where there is no room for that many steps.' }),
+        entrance: entranceKind.optional(),
+        handmadeFronts: z.array(handmadeWall.extend({ facesDegrees: z.number().min(0).max(360).meta({ description: 'The longest wall that faces about this way: 0 = north, 90 = east.' }) })).optional().meta({ description: 'Ground floor walls exactly as the real house has them. They reach from the street up to the first floor: plinthMetres + floorHeightMetres. shopFront should then be false, or the builder puts a shopkeeper of its own there.' }),
         frontFacesDegrees: z.number().min(0).max(360).optional().meta({ description: 'Its front is the longest wall that faces about this way (0 = north, 90 = east). For a building too far from any road for the builder to tell.' }),
       }),
       sources: z
@@ -211,8 +215,8 @@ export const realityBuildingsSchema = z.strictObject({
       evidence,
     })
       .refine((correction) => (correction.set.floors === undefined) === (correction.sources.floors === undefined), { message: 'sources.floors goes with set.floors' })
-      .refine(({ set, sources }) => [set.wallColour, set.roofColour, set.balconies, set.balconyRailing, set.bareBrickSides, set.builtOutFromFloor, set.wallFinish, set.upperWallColour, set.floorHeightMetres, set.wornShare, set.doorColour, set.stoneSlabs].every((look) => look === undefined) === (sources.looks === undefined), {
-        message: 'sources.looks goes with set.wallColour, roofColour, balconies, balconyRailing, bareBrickSides, builtOutFromFloor, wallFinish, upperWallColour, floorHeightMetres, wornShare, doorColour or stoneSlabs',
+      .refine(({ set, sources }) => [set.wallColour, set.roofColour, set.balconies, set.balconyRailing, set.bareBrickSides, set.builtOutFromFloor, set.wallFinish, set.upperWallColour, set.floorHeightMetres, set.wornShare, set.doorColour, set.stoneSlabs, set.plinthMetres, set.entrance].every((look) => look === undefined) === (sources.looks === undefined), {
+        message: 'sources.looks goes with set.wallColour, roofColour, balconies, balconyRailing, bareBrickSides, builtOutFromFloor, wallFinish, upperWallColour, floorHeightMetres, wornShare, doorColour, stoneSlabs, plinthMetres or entrance',
       })
       .refine((correction) => (correction.set.shopFront === undefined) === (correction.sources.use === undefined), { message: 'sources.use goes with set.shopFront' }),
   ),
@@ -328,6 +332,10 @@ export const realityRoadsideSchema = z.strictObject({
       evidence,
     }),
   ),
+  heaps: z
+    .array(z.strictObject({ name: z.string(), kind: z.string().meta({ description: 'A kind from data/config/street-styles.json → nala → litter → kinds.' }), at: latLon, sizeMetres: positiveMetres, turnDegrees: z.number().default(0), evidence }))
+    .optional()
+    .meta({ description: 'Heaps of sand, gravel or rubble at a certain spot.' }),
   signs: z
     .array(
       z.strictObject({
