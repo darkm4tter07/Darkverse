@@ -12,7 +12,8 @@ const graphicsPreferencesSchema = z.object({ levelId: z.string().optional(), sha
 type GraphicsPreferences = z.infer<typeof graphicsPreferencesSchema>;
 
 // Browser storage can be missing or blocked (private windows), so reads and writes never throw.
-const STORAGE_KEY = 'gali-quest:graphics';
+// "2": the first kind saved the level's own shadows as if the player had chosen them.
+const STORAGE_KEY = 'gali-quest:graphics-2';
 
 function savedPreferences(): GraphicsPreferences {
   try {
@@ -28,6 +29,17 @@ function levelWithId(levelId: string | undefined): GraphicsLevel | undefined {
   return levels.find((level) => level.id === levelId);
 }
 
+/** Graphics built into the processor share its memory and manage a fraction of what a card of its own does. */
+function hasWeakGraphicsChip(): boolean {
+  const context = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' });
+  if (!context) return true;
+  const names = context.getExtension('WEBGL_debug_renderer_info');
+  const chipName = String(context.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : context.RENDERER));
+  // Browsers allow only a few of these at a time.
+  context.getExtension('WEBGL_lose_context')?.loseContext();
+  return startLevel.weakGraphicsChips.some((word) => chipName.includes(word));
+}
+
 const saved = savedPreferences();
 // The map tools share some of the game's code and run without a browser: the plainest level will do there.
 const isInBrowser = typeof window !== 'undefined';
@@ -35,18 +47,19 @@ const isTouchDevice = isInBrowser && window.matchMedia('(pointer: coarse)').matc
 // For testing: ?graphics=low in the address, like ?hour and ?weather (sky.json). It is not remembered.
 const levelInAddress = isInBrowser ? levelWithId(new URLSearchParams(window.location.search).get('graphics') ?? undefined) : undefined;
 // A saved level that scene.json no longer has falls back to the device's start level.
-let currentLevel = !isInBrowser ? levels[0] : levelInAddress ?? levelWithId(saved.levelId) ?? levelWithId(isTouchDevice ? startLevel.touchDevices : startLevel.computers)!;
-let shadowsOn = (levelInAddress ? undefined : saved.shadows) ?? currentLevel.shadows;
+let currentLevel = !isInBrowser ? levels[0] : levelInAddress ?? levelWithId(saved.levelId) ?? levelWithId(isTouchDevice ? startLevel.touchDevices : hasWeakGraphicsChip() ? startLevel.weakComputers : startLevel.computers)!;
+/** Only what the player set with the Shadows row; undefined = as the level has it. */
+let chosenShadows = levelInAddress ? undefined : saved.shadows;
 
 /** Smooth edges can't be switched while the page is open, so this is the level's value from when it loaded. */
-export const smoothEdgesAtPageLoad = currentLevel.smoothEdges;
+export const edgeSamplesAtPageLoad = currentLevel.edgeSamples;
 /** The same for bumps, shine and wet streets: every material is made once, when the page loads. */
 export const richSurfacesAtPageLoad = currentLevel.richSurfaces;
 
 function remember(): void {
   if (levelInAddress) return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ levelId: currentLevel.id, shadows: shadowsOn }));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ levelId: currentLevel.id, shadows: chosenShadows }));
   } catch {
     // Not saved; the choice lasts until the page is closed.
   }
@@ -57,27 +70,27 @@ export function graphicsLevel(): GraphicsLevel {
 }
 
 export function shadowsAreOn(): boolean {
-  return shadowsOn;
+  return chosenShadows ?? currentLevel.shadows;
 }
 
 /** Steps to the next level (after the last comes the first) and puts shadows where that level starts them. */
 export function pickNextGraphicsLevel(): void {
   currentLevel = levels[(levels.indexOf(currentLevel) + 1) % levels.length];
-  shadowsOn = currentLevel.shadows;
+  chosenShadows = undefined;
   remember();
 }
 
 export function toggleShadows(): void {
-  shadowsOn = !shadowsOn;
+  chosenShadows = !shadowsAreOn();
   remember();
 }
 
 /** What a settings row's label can show, e.g. "Shadows: {shadows}" (screens.json). */
 export function settingsLabelValues(): Record<string, string> {
   const words = screens.menu.settingWords;
-  const needsReload = currentLevel.smoothEdges !== smoothEdgesAtPageLoad || currentLevel.richSurfaces !== richSurfacesAtPageLoad;
+  const needsReload = currentLevel.edgeSamples !== edgeSamplesAtPageLoad || currentLevel.richSurfaces !== richSurfacesAtPageLoad;
   return {
     graphics: needsReload ? fillIn(words.levelAfterReload, { level: currentLevel.name }) : currentLevel.name,
-    shadows: shadowsOn ? words.on : words.off,
+    shadows: shadowsAreOn() ? words.on : words.off,
   };
 }

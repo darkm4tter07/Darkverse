@@ -185,7 +185,7 @@ export const skyShader = /* glsl */ `
 `;
 
 /** The sky for the Low graphics level, where no camera effects run that would draw it: behind everything, only where nothing else is. */
-export function buildSkyDome(): THREE.Mesh {
+export function buildSkyDome(isDepthReversed: boolean): THREE.Mesh {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -196,7 +196,7 @@ export function buildSkyDome(): THREE.Mesh {
         vWay = position;
         vec4 place = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
         // As far away as can be.
-        gl_Position = place.xyww;
+        gl_Position = ${isDepthReversed ? 'vec4(place.xy, 0.0, place.w)' : 'place.xyww'};
       }`,
     fragmentShader: /* glsl */ `
       varying vec3 vWay;
@@ -205,8 +205,6 @@ export function buildSkyDome(): THREE.Mesh {
       #undef texture
       void main() {
         gl_FragColor = vec4(skyTowards(normalize(vWay)).rgb, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
       }`,
   });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), material);

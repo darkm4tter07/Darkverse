@@ -10,6 +10,7 @@ import type { CharacterFigure } from '../player/characterModel';
 import { addsLight, lightPoolPicture } from './streetFurniture';
 import { surfaceMaterial, type SurfaceMaterial } from './surfaces';
 import { vehicleGlassMaterial, vehiclePartsMaterial, vehicleShape, type WheelSet } from './vehicleModels';
+import { shadowMesh } from './shadowShapes';
 
 const springs = driving.bumps.suspension;
 const leanRules = driving.bodyLean;
@@ -128,9 +129,11 @@ export class MovingVehicleBody {
       this.leaningParts.add(mesh);
     }
     this.group.traverse((part) => {
-      part.castShadow = true;
       part.receiveShadow = true;
     });
+    const shadow = shadowMesh(shape.shadowParts);
+    // With the body, not the wheels: when it dips in braking it must not sink into its own shadow.
+    this.sprungParts.add(shadow);
     // Glass lets the light through.
     if (shape.glassParts) this.sprungParts.add(new THREE.Mesh(shape.glassParts, vehicleGlassMaterial));
     // Added after the line above: light casts no shadow.

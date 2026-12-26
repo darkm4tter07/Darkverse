@@ -74,6 +74,7 @@ export const npcSpawnsSchema = z.strictObject({
     note,
     recheckEverySeconds: z.number().positive().meta({ description: 'How often "who is nearest" is worked out again.' }),
     newPeoplePerFrame: z.number().int().positive().meta({ description: 'At most this many new figures are built in one frame.' }),
+    plainSightShareOfCrowd: share.meta({ description: 'When only few people are drawn, someone may appear or vanish beyond this share of the distance to the furthest of them.' }),
   }),
   residents: z.strictObject({
     note,

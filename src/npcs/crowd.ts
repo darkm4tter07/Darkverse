@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { npcSpawns, npcTypes } from '../config/worldConfig';
 import { buildCharacterFigure, type CharacterFigure, type FigureLooks } from '../player/characterModel';
+import { graphicsNow } from '../game/frameRateKeeper';
 import { graphicsLevel } from '../game/graphicsPreferences';
 import { rectangle, type Circle } from '../player/collision';
 import { distanceToSegment } from '../world/geometry';
@@ -147,6 +148,7 @@ export class Crowd {
   private readonly neighbours: RoadNetwork['neighbours'];
   // The people being drawn right now: the nearest ones, picked again every so often.
   private nearestPeople: Person[] = [];
+  private playerAtLastPick: WorldPoint | null = null;
   /** Pairs of walkers (by their numbers) who were close enough to chat a frame ago, so each meeting is asked about only once. */
   private pairsCloseLastFrame = new Set<string>();
   private secondsUntilRecheck = 0;
@@ -300,10 +302,20 @@ export class Crowd {
       if (person.isOut !== null && distanceOf(person) < npcSpawns.dayRhythm.changeOnlyBeyondMetres) continue;
       person.isOut = person.queuePlace < (shareOutNow.get(person.typeId) ?? 1);
     }
-    const nearest = peopleInRange
-      .filter((person) => person.isOut)
-      .sort((one, other) => distanceOf(one) - distanceOf(other))
-      .slice(0, graphicsLevel().drawnAtMostPeople);
+    // Arriving somewhere all at once (a new game, a loaded save) there is no "in front of them" yet.
+    const hasJumped = !this.playerAtLastPick || Math.hypot(player.x - this.playerAtLastPick.x, player.z - this.playerAtLastPick.z) > npcSpawns.dayRhythm.changeOnlyBeyondMetres;
+    this.playerAtLastPick = { x: player.x, z: player.z };
+    const byDistance = peopleInRange.filter((person) => person.isOut).sort((one, other) => distanceOf(one) - distanceOf(other));
+    // With few people drawn they all stand close by: with the full distance nobody new could come, and the player would walk into an empty street.
+    const lastOneDrawn = byDistance[graphicsNow().drawnAtMostPeople - 1];
+    const plainSightMetres = Math.min(npcSpawns.dayRhythm.changeOnlyBeyondMetres, lastOneDrawn ? distanceOf(lastOneDrawn) * drawingRules.plainSightShareOfCrowd : Infinity);
+    const isInPlainSight = (person: Person) => !hasJumped && distanceOf(person) < plainSightMetres;
+    // Fewer are drawn on a slow computer, but nobody goes or comes in plain sight for that.
+    // Those chosen last time count as drawn: on a slow computer their figures may still be waiting to be built.
+    const chosenBefore = new Set(this.nearestPeople);
+    const staying = byDistance.filter((person) => chosenBefore.has(person) && isInPlainSight(person)).slice(0, graphicsLevel().drawnAtMostPeople);
+    const others = byDistance.filter((person) => !isInPlainSight(person)).slice(0, Math.max(0, graphicsNow().drawnAtMostPeople - staying.length));
+    const nearest = [...staying, ...others];
     const stillDrawn = new Set(nearest);
     for (const person of this.nearestPeople) {
       // Someone mid-conversation stays, however the crowd around them shifts.

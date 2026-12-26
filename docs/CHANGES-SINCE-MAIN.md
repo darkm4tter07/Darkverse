@@ -5,6 +5,14 @@
 - **Size:** 332 files changed; about half of those are rebuilt map tiles in `public/chunks/`.
 - **More detail:** `docs/HANDOFF.md` has a section on each piece of work. The rules for working here are in `CLAUDE.md`.
 
+## Update, later on 26 Dec 2026
+
+This note was written for commit `681caf8`. That work is on GitHub's `main` now (`097f57b`). Newer than that, and only in this zip:
+
+- The Low graphics level looks far better: wall and road texture, smooth edges, shadows, real trees. It used to turn into a smear on ordinary screens.
+- Less work for the processor and for weak graphics chips. Details and measurements are at the "Work for..." sections of `docs/HANDOFF.md`.
+- Computers with graphics built into the processor start on Low until a level is picked. Your earlier graphics choice is forgotten once.
+
 ## Run it on Windows
 
 You need [Node.js](https://nodejs.org) 22.12 or newer (20.19 or newer also works). Unzip, open a terminal in the `darkverse` folder, then:

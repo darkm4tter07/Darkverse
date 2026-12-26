@@ -377,7 +377,9 @@ export class Traffic {
     // A vehicle joins only where there is room for it, and not under the player's nose.
     const standing = this.nearestVehicles.filter((vehicle) => vehicle.body);
     // There are thousands of parked vehicles and poles; sorting out each vehicle's few here keeps that work out of every frame.
-    const parkedThings = chunks.flatMap((chunk) => this.parkedThingsIn(chunk));
+    const furthestReachMetres = Math.max(noAccidents.lookAheadMetres, lanes.lookAheadMetres) + Math.max(...this.vehicles.map((vehicle) => vehicle.lengthMetres + vehicle.cruiseSpeed * drawing.recheckEverySeconds));
+    const wellWithinReachMetres = drawing.activeWithinMetres + furthestReachMetres;
+    const parkedThings = this.parkedThingsNear(chunks, player, wellWithinReachMetres);
     const hasRoomToJoin = (vehicle: TrafficVehicle) => {
       // Put down on top of a parked one it could never move off again.
       const parts = circlesCovering(vehicle.position, vehicle.headingDegrees, vehicle.lengthMetres, vehicle.widthMetres);
@@ -409,7 +411,9 @@ export class Traffic {
     this.nearestVehicles = nearest;
     for (const vehicle of nearest) if (!vehicle.body && vehicle.roadsideRound?.state !== 'waiting') vehicle.speed = vehicle.cruiseSpeed * drawing.unseenPaceShare;
 
-    const buildingWalls = chunks.flatMap((chunk) => this.buildingWallsIn(chunk));
+    const buildingWalls = chunks
+      .flatMap((chunk) => this.buildingWallsIn(chunk))
+      .filter((building) => building.minX < player.x + wellWithinReachMetres && building.maxX > player.x - wellWithinReachMetres && building.minZ < player.z + wellWithinReachMetres && building.maxZ > player.z - wellWithinReachMetres);
     const lookAheadMetres = Math.max(noAccidents.lookAheadMetres, lanes.lookAheadMetres);
     for (const vehicle of nearest) {
       const reachMetres = lookAheadMetres + vehicle.lengthMetres + vehicle.cruiseSpeed * drawing.recheckEverySeconds;
@@ -1093,9 +1097,16 @@ export class Traffic {
       });
   }
 
-  /** The parked vehicles and poles of these chunks, for people not to walk through. */
-  parkedCircles(chunks: ChunkData[]): Circle[] {
-    return chunks.flatMap((chunk) => this.parkedThingsIn(chunk));
+  /** The parked vehicles and poles of these chunks no further than this from a spot, for people not to walk through. */
+  parkedCircles(chunks: ChunkData[], spot: WorldPoint, withinMetres: number): Circle[] {
+    return this.parkedThingsNear(chunks, spot, withinMetres);
+  }
+
+  /** There are tens of thousands of them, and everybody nearby looks through the whole list. */
+  private parkedThingsNear(chunks: ChunkData[], spot: WorldPoint, withinMetres: number): Obstacle[] {
+    const near: Obstacle[] = [];
+    for (const chunk of chunks) for (const thing of this.parkedThingsIn(chunk)) if (Math.abs(thing.x - spot.x) < withinMetres + thing.radius && Math.abs(thing.z - spot.z) < withinMetres + thing.radius) near.push(thing);
+    return near;
   }
 
   /** The traffic that is standing still, for people to walk round. */

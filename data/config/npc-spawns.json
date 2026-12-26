@@ -7,7 +7,8 @@
   "drawing": {
     "note": "The colony has thousands of people (see residents), far too many to draw at once. Only the nearest few (drawnAtMostPeople of the player's Graphics level, in scene.json → graphics) within activeWithinMetres are drawn and walk; everyone else waits, unseen, where they are. Who is nearest is checked again every recheckEverySeconds, and at most newPeoplePerFrame new figures are built in one frame so the game doesn't stutter.",
     "recheckEverySeconds": 0.5,
-    "newPeoplePerFrame": 4
+    "newPeoplePerFrame": 4,
+    "plainSightShareOfCrowd": 0.8
   },
   "residents": {
     "note": "People living in the colony, on top of the spawns below: peoplePerBuilding for every building on the map (the map builder counts them into manifest.json), spread over all the roads. mix says what share are of which kind (ids from npc-types.json)",

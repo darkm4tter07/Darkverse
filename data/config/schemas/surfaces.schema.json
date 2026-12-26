@@ -192,11 +192,17 @@
           "type": "integer",
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991
+        },
+        "fakeOnLow": {
+          "type": "number",
+          "minimum": 0,
+          "description": "On the Low graphics level bumps are only painted on, this strongly."
         }
       },
       "required": [
         "reachMetres",
-        "steps"
+        "steps",
+        "fakeOnLow"
       ],
       "additionalProperties": false
     },

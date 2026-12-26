@@ -21,6 +21,7 @@
     "colour": "sunlight",
     "intensity": 2.2,
     "shadowMapSize": 2048,
+    "shadowsAnewAfterMetres": 0.3,
     "shadowNormalBiasDots": 1,
     "shadowReachMetres": { "min": 60, "max": 450 }
   },
@@ -38,10 +39,11 @@
     "retryFailedAfterSeconds": 5
   },
   "graphics": {
-    "note": "The Graphics choice in Settings: each level is a bundle of the costly drawing settings, cheapest first. The player steps through them in this order; until they choose, a computer starts on startLevel.computers and a phone or tablet on startLevel.touchDevices. maxPixelRatio caps sharpness (a phone screen has 3 pixels per point; drawing all of them is 9 times the work of 1). shadows is only where the separate Shadows switch starts: shadows mean drawing everything a second time (measured: 925 drawing instructions a frame with them, 395 without). smoothEdges can only be set when the page loads, so it changes after a reload. spareChunks: how wide a ring of streets beyond those seen is made ready out of sight, so nothing pops up on the way; it takes memory. drawnAtMostPeople: only this many people, the nearest ones, are drawn and walk at a time (every person is about 8 separately drawn parts)",
+    "note": "The Graphics choice in Settings: each level is a bundle of the costly drawing settings, cheapest first. The player steps through them in this order; until they choose, a computer starts on startLevel.computers and a phone or tablet on startLevel.touchDevices. maxPixelRatio caps sharpness (a phone screen has 3 pixels per point; drawing all of them is 9 times the work of 1). shadows is only where the separate Shadows switch starts: shadows mean drawing everything a second time (measured: 925 drawing instructions a frame with them, 395 without). edgeSamples smooths slanted edges (0, 2 or 4 looks at every dot) and can only be set when the page loads, so it changes after a reload. shadowSharpnessShare: of sun → shadowMapSize. grownTreesAtMost: trees with real branches, the others are cards. spareChunks: how wide a ring of streets beyond those seen is made ready out of sight, so nothing pops up on the way; it takes memory. drawnAtMostPeople: only this many people, the nearest ones, are drawn and walk at a time (every person is about 8 separately drawn parts)",
     "keepSmooth": {
-      "note": "For slower computers: under tooFewFramesPerSecond the next step is taken, one every lookEverySeconds; at smoothFramesPerSecond for tryBetterAfterSeconds one step is taken back. A screen that never shows that many counts as smooth at asGoodAsBestShare of the best seen. When all steps together do not bring stepsHelpedShare times the frames, they are all taken back, and only tried again below tryStepsAgainBelowShare of that rate or after tryStepsAgainAfterSeconds: then drawing is not what is slow. Each step says all that is different from the player's level. Sharpness goes first: it is most of the work and is missed the least",
+      "note": "For slower computers: under tooFewFramesPerSecond the next step is taken, one every lookEverySeconds (two when it is under twoStepsBelowShare of that); at smoothFramesPerSecond for tryBetterAfterSeconds one step is taken back. A screen that never shows that many counts as smooth at asGoodAsBestShare of the best seen. When all steps together do not bring stepsHelpedShare times the frames, they are all taken back, and only tried again below tryStepsAgainBelowShare of that rate or after tryStepsAgainAfterSeconds: then drawing is not what is slow. Each step says all that is different from the player's level. The picture never gets coarser than neverBelowPixelRatio dots per screen point (Vikas, 26 Dec 2026: on his Windows PC it looked terrible), shadowsEveryFrames: shadows are drawn anew only every so many frames, peopleShare: of drawnAtMostPeople, groundDepth: false = the road close by is only painted, not deep",
       "tooFewFramesPerSecond": 42,
+      "twoStepsBelowShare": 0.8,
       "smoothFramesPerSecond": 57,
       "asGoodAsBestShare": 0.95,
       "stepsHelpedShare": 1.15,
@@ -52,19 +54,26 @@
       "hitchesThatCount": 3,
       "behindAnotherTabSeconds": 0.9,
       "tryStepsAgainAfterSeconds": 90,
+      "neverBelowPixelRatio": 0.7,
       "steps": [
-        { "sharpnessShare": 0.8, "camera": {} },
-        { "sharpnessShare": 0.65, "camera": { "motionBlur": false } },
-        { "sharpnessShare": 0.55, "camera": { "motionBlur": false, "hazeSteps": 6 } },
-        { "sharpnessShare": 0.5, "camera": { "motionBlur": false, "hazeSteps": 6, "cornerShade": false } },
-        { "sharpnessShare": 0.42, "camera": { "motionBlur": false, "hazeSteps": 0, "cornerShade": false, "mirrors": false } }
+        { "sharpnessShare": 0.85, "shadowsEveryFrames": 1, "peopleShare": 1, "camera": { "motionBlur": false } },
+        { "sharpnessShare": 0.72, "shadowsEveryFrames": 2, "peopleShare": 0.85, "groundDepth": false, "camera": { "motionBlur": false, "hazeSteps": 6 } },
+        { "sharpnessShare": 0.6, "shadowsEveryFrames": 3, "peopleShare": 0.7, "groundDepth": false, "camera": { "motionBlur": false, "hazeSteps": 6, "cornerShade": false } },
+        { "sharpnessShare": 0.5, "shadowsEveryFrames": 4, "peopleShare": 0.6, "groundDepth": false, "camera": { "motionBlur": false, "hazeSteps": 0, "cornerShade": false } },
+        { "sharpnessShare": 0.42, "shadowsEveryFrames": 6, "peopleShare": 0.5, "groundDepth": false, "camera": { "motionBlur": false, "hazeSteps": 0, "cornerShade": false, "mirrors": false } }
       ]
     },
-    "startLevel": { "computers": "high", "touchDevices": "low" },
+    "startLevel": {
+      "note": "Until the player picks a level. weakGraphicsChips: words in the name of the graphics chip that mark one built into the processor; those computers start on Low",
+      "computers": "high",
+      "touchDevices": "low",
+      "weakGraphicsChips": ["HD Graphics", "Iris", "Radeon(TM) Graphics", "Radeon Graphics", "Intel(R) Graphics", "R4 Graphics", "R5 Graphics", "R7 Graphics", "610M", "Vega 3 Graphics", "Vega 6 Graphics", "Vega 7 Graphics", "Vega 8 Graphics", "Vega 10 Graphics", "Vega 11 Graphics", "Mali", "Adreno", "SwiftShader", "llvmpipe", "Microsoft Basic Render"],
+      "weakComputers": "low"
+    },
     "levels": [
-      { "id": "low", "name": "Low", "maxPixelRatio": 1.5, "shadows": false, "smoothEdges": false, "richSurfaces": false, "spareChunks": 0, "camera": { "cornerShade": false, "hazeSteps": 0, "mirrors": false, "motionBlur": false }, "drawnAtMostPeople": 30 },
-      { "id": "medium", "name": "Medium", "maxPixelRatio": 2, "shadows": true, "smoothEdges": false, "richSurfaces": true, "spareChunks": 1, "camera": { "cornerShade": true, "hazeSteps": 8, "mirrors": true, "motionBlur": false }, "drawnAtMostPeople": 45 },
-      { "id": "high", "name": "High", "maxPixelRatio": 2, "shadows": true, "smoothEdges": true, "richSurfaces": true, "spareChunks": 1, "camera": { "cornerShade": true, "hazeSteps": 14, "mirrors": true, "motionBlur": true }, "drawnAtMostPeople": 60 }
+      { "id": "low", "name": "Low", "maxPixelRatio": 1.5, "shadows": true, "shadowSharpnessShare": 0.5, "shadowsEveryFrames": 3, "edgeSamples": 2, "richSurfaces": false, "spareChunks": 0, "grownTreesAtMost": 8, "camera": { "cornerShade": false, "hazeSteps": 0, "mirrors": false, "motionBlur": false }, "drawnAtMostPeople": 30 },
+      { "id": "medium", "name": "Medium", "maxPixelRatio": 2, "shadows": true, "shadowSharpnessShare": 1, "shadowsEveryFrames": 2, "edgeSamples": 2, "richSurfaces": true, "spareChunks": 1, "grownTreesAtMost": 20, "camera": { "cornerShade": true, "hazeSteps": 8, "mirrors": true, "motionBlur": false }, "drawnAtMostPeople": 45 },
+      { "id": "high", "name": "High", "maxPixelRatio": 2, "shadows": true, "shadowSharpnessShare": 1, "shadowsEveryFrames": 1, "edgeSamples": 4, "richSurfaces": true, "spareChunks": 1, "grownTreesAtMost": 26, "camera": { "cornerShade": true, "hazeSteps": 14, "mirrors": true, "motionBlur": true }, "drawnAtMostPeople": 60 }
     ]
   }
 }

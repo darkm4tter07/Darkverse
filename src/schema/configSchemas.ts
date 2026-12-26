@@ -1138,6 +1138,7 @@ export const sceneSchema = z.strictObject({
     colour: colourName,
     intensity: z.number().nonnegative(),
     shadowMapSize: z.number().int().positive(),
+    shadowsAnewAfterMetres: positiveMetres.meta({ description: 'Shadows are drawn anew at once when the player has moved this far, whatever shadowsEveryFrames says.' }),
     shadowNormalBiasDots: z.number().nonnegative().meta({ description: 'How far shadow tests are pushed off each surface, in dots of the shadow picture.' }),
     shadowReachMetres: range,
     note,
@@ -1155,6 +1156,7 @@ export const sceneSchema = z.strictObject({
       keepSmooth: z.strictObject({
         note,
         tooFewFramesPerSecond: z.number().positive(),
+        twoStepsBelowShare: share,
         smoothFramesPerSecond: z.number().positive(),
         asGoodAsBestShare: share,
         stepsHelpedShare: z.number().min(1),
@@ -1165,9 +1167,13 @@ export const sceneSchema = z.strictObject({
         hitchesThatCount: z.number().int().positive().meta({ description: 'This many of them in a row are no hitch any more: the computer is that slow.' }),
         behindAnotherTabSeconds: z.number().positive().meta({ description: 'Frames longer than this mean the browser holds the page back, and are not counted.' }),
         tryStepsAgainAfterSeconds: z.number().positive(),
+        neverBelowPixelRatio: z.number().positive(),
         steps: z.array(
           z.strictObject({
             sharpnessShare: share.meta({ description: 'Of the sharpness of the player’s level.' }),
+            peopleShare: share,
+            groundDepth: z.boolean().optional(),
+            shadowsEveryFrames: z.number().int().positive(),
             camera: z
               .strictObject({ cornerShade: z.boolean(), hazeSteps: z.number().int().nonnegative(), mirrors: z.boolean(), motionBlur: z.boolean() })
               .partial()
@@ -1175,7 +1181,7 @@ export const sceneSchema = z.strictObject({
           }),
         ),
       }),
-      startLevel: z.strictObject({ computers: z.string(), touchDevices: z.string() }).meta({ description: 'The level id used until the player picks one.' }),
+      startLevel: z.strictObject({ note, computers: z.string(), touchDevices: z.string(), weakGraphicsChips: z.array(z.string().min(1)), weakComputers: z.string() }).meta({ description: 'The level id used until the player picks one.' }),
       levels: z
         .array(
           z.strictObject({
@@ -1183,7 +1189,10 @@ export const sceneSchema = z.strictObject({
             name: z.string().meta({ description: 'Shown in Settings.' }),
             maxPixelRatio: z.number().positive().meta({ description: 'Sharpness cap: screen pixels drawn per point, at most.' }),
             shadows: z.boolean().meta({ description: 'Where the Shadows switch starts when this level is picked.' }),
-            smoothEdges: z.boolean().meta({ description: 'Antialiasing: softens the stair-step look of slanted edges. Starts after a reload.' }),
+            edgeSamples: z.union([z.literal(0), z.literal(2), z.literal(4)]).meta({ description: 'Antialiasing: softens the stair-step look of slanted edges. Starts after a reload.' }),
+            shadowSharpnessShare: share,
+            shadowsEveryFrames: z.number().int().positive(),
+            grownTreesAtMost: z.number().int().nonnegative(),
             richSurfaces: z.boolean().meta({ description: 'Bumps, shine, stains, rust and wet streets (surfaces.json). Off = flat colours, for phones. Starts after a reload.' }),
             spareChunks: z.number().int().nonnegative(),
             camera: z

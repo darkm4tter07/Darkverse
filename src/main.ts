@@ -8,12 +8,12 @@
 
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
-import { cameraLook, character, traffic as trafficRules, colourHex, driving, drivingProfileOf, fillIn, generationRules, palettes, progression, scene as sceneSettings, screens, sky as skySettings, streetStyles, vehicleNameOf } from './config/worldConfig';
+import { cameraLook, character, traffic as trafficRules, colourHex, driving, drivingProfileOf, fillIn, generationRules, palettes, progression, scene as sceneSettings, screens, sky as skySettings, streetStyles, vehicleNameOf, npcSpawns, streetAnimals } from './config/worldConfig';
 import { Conversation, dialogueFor } from './game/conversation';
 import { GameState } from './game/gameState';
 import { graphicsNow, keepSmooth, startSmoothAgain } from './game/frameRateKeeper';
 import { startupShare } from './game/startupWork';
-import { graphicsLevel, pickNextGraphicsLevel, shadowsAreOn, smoothEdgesAtPageLoad, toggleShadows } from './game/graphicsPreferences';
+import { graphicsLevel, pickNextGraphicsLevel, shadowsAreOn, edgeSamplesAtPageLoad, toggleShadows } from './game/graphicsPreferences';
 import { Crowd, type Person } from './npcs/crowd';
 import { readRoadNetwork } from './npcs/roadNetwork';
 import { loadAnimals } from './npcs/animalDrawing';
@@ -49,6 +49,7 @@ import { toWorld, type WorldPoint } from './world/projection';
 import { Aeroplanes } from './world/aeroplanes';
 import { Birds } from './world/birds';
 import { buildSkyDome } from './world/skyPicture';
+import { showShadowShapesOnlyInShadows } from './world/shadowShapes';
 import { Sky } from './world/sky';
 import { lightTheNight } from './world/nightLights';
 import { buildLitterGroup, buildNalaGroup } from './world/nalaMeshes';
@@ -60,7 +61,7 @@ import { buildFlyoversGroup, showFlyoversNear } from './world/flyovers';
 import { buildFootbridge, FootbridgeWalkways } from './world/footbridges';
 import { directionOfHeading, headingAndTiltBetween, offsetForHeadingAndTilt } from './world/viewAngles';
 import { CameraPicture } from './world/cameraPicture';
-import { setShadowDepth, surfacesAreRich, wetTheStreets } from './world/surfaces';
+import { giveGroundDepth, setShadowDepth, surfacesAreRich, wetTheStreets } from './world/surfaces';
 import { Surroundings } from './world/surroundings';
 
 const { camera: mapCameraSettings, sun: sunSettings, fog: fogSettings, ambientLight, chunkLoading } = sceneSettings;
@@ -75,15 +76,28 @@ const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 // Roads and parks lie a few cm apart: an ordinary depth buffer would make them flicker when seen from far away. The reversed
 // kind is as exact as the logarithmic one and lets the graphics card skip whatever is hidden behind a wall, which is most of a
 // street; three takes the logarithmic one where a card cannot do it.
+// On a laptop with two graphics chips powerPreference asks the browser for the strong one; not every browser listens.
 // Sharpness and smooth edges come from the player's Graphics level (Settings → Graphics).
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: smoothEdgesAtPageLoad && !surfacesAreRich, logarithmicDepthBuffer: true, reversedDepthBuffer: surfacesAreRich });
+const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance', antialias: false, logarithmicDepthBuffer: true, reversedDepthBuffer: true });
 renderer.setPixelRatio(graphicsNow().pixelRatio);
 // Always ready; whether shadows are actually drawn is the sun's castShadow (Settings → Shadows).
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+// Drawn anew only every so many frames on slower computers (see the frame loop).
+renderer.shadowMap.autoUpdate = false;
+showShadowShapesOnlyInShadows(renderer);
+// After the graphics card was reset three makes a new shadow map.
+canvas.addEventListener('webglcontextrestored', () => {
+  renderer.shadowMap.autoUpdate = false;
+  showShadowShapesOnlyInShadows(renderer);
+});
+let framesDrawn = 0;
+/** Nothing is drawn before the first streets and their drawing programs are there: worked out one by one while drawing, they held a slow computer at 2 frames a second for 40 seconds. */
+let firstPrograms: 'waiting' | 'under way' | 'ready' = 'waiting';
+const shadowsDrawnFrom = new THREE.Vector3(Infinity, 0, 0);
 // Its numbers are for the whole frame, not for the last of the camera's steps.
 renderer.info.autoReset = false;
-const cameraPicture = new CameraPicture(renderer, smoothEdgesAtPageLoad);
+const cameraPicture = new CameraPicture(renderer, edgeSamplesAtPageLoad);
 const surroundings = new Surroundings(renderer);
 
 const scene = new THREE.Scene();
@@ -99,7 +113,8 @@ const skyGlow = new THREE.HemisphereLight(colourOf(ambientLight.skyColour), colo
 scene.add(skyGlow);
 const sun = new THREE.DirectionalLight(colourOf(sunSettings.colour), sunSettings.intensity);
 sun.castShadow = shadowsAreOn();
-sun.shadow.mapSize.set(sunSettings.shadowMapSize, sunSettings.shadowMapSize);
+const shadowMapSize = sunSettings.shadowMapSize * graphicsLevel().shadowSharpnessShare;
+sun.shadow.mapSize.set(shadowMapSize, shadowMapSize);
 scene.add(sun, sun.target);
 
 // For testing a moment of the day: ?hour=21 or ?weather=rain in the address (see sky.json).
@@ -110,7 +125,7 @@ const skyAbove = new Sky(scene, sun, skyGlow, haze, skyBackground, {
 });
 const aeroplanes = new Aeroplanes(scene);
 // Above the Low graphics level the camera draws the sky itself (cameraPicture.ts).
-if (!surfacesAreRich) scene.add(buildSkyDome());
+if (!surfacesAreRich) scene.add(buildSkyDome(renderer.capabilities.reversedDepthBuffer));
 const clockLine = document.querySelector<HTMLDivElement>('#clock')!;
 
 // The title is up while the map loads; it only lets the player through once the world is ready.
@@ -599,6 +614,8 @@ function placeFigure(): void {
 // ---------------------------------------------------------------------------
 
 type Mode = 'title' | 'menu' | 'creator' | 'loading' | 'walk' | 'drive' | 'talk' | 'paused' | 'questComplete';
+/** Here the drawing can wait until it is ready. A first visitor is in the character creator within seconds. */
+const modesBeforeTheStreet: Mode[] = ['title', 'menu', 'creator', 'loading'];
 let mode: Mode = 'title';
 const isPlaying = () => mode === 'walk' || mode === 'drive' || mode === 'talk';
 
@@ -1302,15 +1319,15 @@ renderer.setAnimationLoop(() => {
     // People look at the player's vehicle before crossing too; whether to stop for a held-out hand is up to the player.
     const vehiclesOnTheMove = [...traffic.vehiclesOnTheMove(), ...(vehicleOnGround ? [vehicleOnGround.onTheMove()] : [])];
     const standingVehicles = [...traffic.standingVehicleCircles(), ...vehiclesStanding.filter((vehicle) => !isUpOnFlyover(vehicle.position)).flatMap((vehicle) => vehicle.circles)];
-    const solidForPeople = { fixed: () => traffic.parkedCircles(loadedChunks), standingVehicles, moving: [...traffic.vehicleCircles(), ...vehiclesStanding.filter((vehicle) => !isUpOnFlyover(vehicle.position)).flatMap((vehicle) => vehicle.circles), ...questCharactersStanding, ...animalCircles, ...playerVehicleCircles] };
+    const solidForPeople = { fixed: () => traffic.parkedCircles(loadedChunks, player.position, npcSpawns.activeWithinMetres + npcSpawns.crowd.noticeSolidThingsWithinMetres), standingVehicles, moving: [...traffic.vehicleCircles(), ...vehiclesStanding.filter((vehicle) => !isUpOnFlyover(vehicle.position)).flatMap((vehicle) => vehicle.circles), ...questCharactersStanding, ...animalCircles, ...playerVehicleCircles] };
     crowd.update(secondsPassed, player.position, skyAbove.hour, [...traffic.drivingVehicleCircles(), ...playerVehicleCircles], vehiclesOnTheMove, solidForPeople, () => loadedChunks.flatMap((chunk) => chunk.stillPeople));
-    animals.update(secondsPassed, player.position, skyAbove.hour, vehiclesOnTheMove, isPlaying(), () => traffic.parkedCircles(loadedChunks));
+    animals.update(secondsPassed, player.position, skyAbove.hour, vehiclesOnTheMove, isPlaying(), () => traffic.parkedCircles(loadedChunks, player.position, streetAnimals.drawing.activeWithinMetres + Math.max(...Object.values(streetAnimals.kinds).map((kind) => kind.roamMetres))));
     millisecondsSpent.people += performance.now() - peopleStartedAt;
     questCast.update(player.position, clock.elapsedTime);
   }
   if (isPlaying()) autosave(secondsPassed);
   // Behind the title and the menu nobody should watch the streets being put together (style.css).
-  if (document.body.dataset.world !== 'ready' && ((chunkStreamer.isAllShown && startupShare() === 1) || !['title', 'menu', 'loading'].includes(mode))) document.body.dataset.world = 'ready';
+  if (document.body.dataset.world !== 'ready' && ((firstPrograms === 'ready' && chunkStreamer.isWarm) || !modesBeforeTheStreet.includes(mode))) document.body.dataset.world = 'ready';
 
   // Free vehicles nobody is driving get nudged clear if a newly loaded chunk overlaps them.
   for (const vehicle of freeVehicles) {
@@ -1343,7 +1360,7 @@ renderer.setAnimationLoop(() => {
   sun.shadow.camera.updateProjectionMatrix();
   setShadowDepth(sun.shadow.camera.far, renderer.capabilities.reversedDepthBuffer);
   // In dots, not metres: seen from far away one dot of the shadow picture covers more ground.
-  sun.shadow.normalBias = (sunSettings.shadowNormalBiasDots * shadowReach * 2) / sunSettings.shadowMapSize;
+  sun.shadow.normalBias = (sunSettings.shadowNormalBiasDots * shadowReach * 2) / shadowMapSize;
   sun.position.copy(focus).add(skyAbove.lightOffset);
   sun.target.position.copy(focus);
   chunkStreamer.drawNearAndFar(focus, focus === mapControls.target);
@@ -1361,11 +1378,23 @@ renderer.setAnimationLoop(() => {
       footbridge.group.visible = footbridge.isNear(focus);
       footbridge.roofs.visible = !isOnFootbridge;
     }
+    if (firstPrograms === 'waiting' && chunkStreamer.isAllShown && startupShare() === 1) {
+      firstPrograms = 'under way';
+      void cameraPicture.prepare(scene, camera).finally(() => (firstPrograms = 'ready'));
+    }
+    const isDrawing = firstPrograms === 'ready' || !modesBeforeTheStreet.includes(mode);
+    chunkStreamer.isBeingDrawn = isDrawing;
     renderer.info.reset();
-    if (isWorldReady && isPlaying() && chunkStreamer.isAllShown && keepSmooth(realSecondsPassed)) renderer.setPixelRatio(graphicsNow().pixelRatio);
+    giveGroundDepth(graphicsNow().groundDepth);
+    // Driving fast, a shadow left where it was would trail behind the vehicle and jump after it.
+    if (framesDrawn++ % graphicsNow().shadowsEveryFrames === 0 || shadowsDrawnFrom.distanceTo(focus) > sunSettings.shadowsAnewAfterMetres) {
+      renderer.shadowMap.needsUpdate = true;
+      shadowsDrawnFrom.copy(focus);
+    }
+    if (document.body.dataset.world === 'ready' && mode !== 'loading' && chunkStreamer.isAllShown && keepSmooth(realSecondsPassed)) renderer.setPixelRatio(graphicsNow().pixelRatio);
     const going = directionOfHeading(player.headingDegrees);
     const playerSpeed = currentVehicle?.speed ?? 0;
-    cameraPicture.draw(scene, camera, graphicsNow().camera, daylight, skySecondsPassed, traffic.vehiclesToBlur(), { speedX: going.x * playerSpeed, speedZ: going.z * playerSpeed });
+    if (isDrawing) cameraPicture.draw(scene, camera, graphicsNow().camera, daylight, skySecondsPassed, traffic.vehiclesToBlur(), { speedX: going.x * playerSpeed, speedZ: going.z * playerSpeed });
   }
   millisecondsSpent.draw += performance.now() - drawStartedAt;
   millisecondsSpent.miniMap += miniMapMillisecondsThisFrame;

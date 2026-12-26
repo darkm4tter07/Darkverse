@@ -6,9 +6,10 @@
 import * as THREE from 'three';
 import { colourHex, streetStyles } from '../config/worldConfig';
 import { SeededRandom } from './seededRandom';
+import { graphicsLevel } from '../game/graphicsPreferences';
 import { waitForAtStartup } from '../game/startupWork';
 import { StandIns, type ModelPart } from './standIns';
-import { surfaceMaterial, surfacesAreRich } from './surfaces';
+import { surfaceMaterial } from './surfaces';
 import { loadModelFile } from './modelFiles';
 
 const treeStyle = streetStyles.trees;
@@ -92,13 +93,12 @@ const luckOf = (tree: TreeSpot) => Math.abs(Math.round(tree.x * 13 + tree.z * 7)
 /** The map's trees with branches and leaves: the nearest ones real, the others cards with a picture of the same tree. */
 export class GrownTrees {
   readonly group = new THREE.Group();
-  /** Wood and leaves of each different tree; empty until the file has arrived, and always on the Low graphics level. */
+  /** Wood and leaves of each different tree; empty until the file has arrived. */
   private meshes: THREE.InstancedMesh[][] = [];
   private farTrees: StandIns | null = null;
 
   constructor(renderer: THREE.WebGLRenderer, whenGrown: () => void) {
     // Nobody waits for it, and without it every tree just keeps its simple shape.
-    if (!surfacesAreRich) return;
     const grown = this.load(renderer);
     waitForAtStartup(grown);
     grown.then(whenGrown, (error: unknown) => console.error(`${TREES_FILE} failed to load; trees stay simple`, error));
@@ -137,7 +137,7 @@ export class GrownTrees {
     const nearest = trees
       .filter((tree) => distanceTo(tree) < rules.withinMetres)
       .sort((first, second) => distanceTo(first) - distanceTo(second))
-      .slice(0, rules.drawnAtMost);
+      .slice(0, Math.min(rules.drawnAtMost, graphicsLevel().grownTreesAtMost));
 
     const counts = this.meshes.map(() => 0);
     const placement = new THREE.Matrix4();

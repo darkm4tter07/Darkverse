@@ -9,6 +9,21 @@ landmarks follow the real layout; the people and story are fictional.
 
 > Status: early build (v0.3). See [`docs/PRD.md`](docs/PRD.md) for the full design.
 
+![Riding a Royal Enfield Bullet along the by-pass, with a street dog chasing it](docs/screenshots/riding.jpg)
+
+## Screenshots
+
+All taken in the game, on the High graphics level.
+
+| | |
+|---|---|
+| ![The market road in the morning](docs/screenshots/market-road.jpg) The market road in the morning | ![The same road on a rainy night](docs/screenshots/rainy-night.jpg) The same road on a rainy night |
+| ![A lane between houses](docs/screenshots/lane.jpg) One of the lanes | ![Molarband Extension from above](docs/screenshots/rooftops.jpg) Over the rooftops, towards the canal |
+| ![The footbridge over the by-pass](docs/screenshots/footbridge.jpg) The footbridge over the by-pass | ![Shops and buses along the by-pass](docs/screenshots/by-pass.jpg) Shops and buses along the by-pass |
+| ![Evening sky over the by-pass](docs/screenshots/evening.jpg) Evening | ![The by-pass at dusk](docs/screenshots/dusk.jpg) Lights coming on at dusk |
+
+![The game's own map](docs/screenshots/map.jpg)
+
 ## Features
 
 - Real street layout built from OpenStreetMap, Overture Maps building outlines and ESA WorldCover land cover
