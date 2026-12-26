@@ -24,3 +24,8 @@ export function directionOfHeading(headingDegrees: number): { x: number; z: numb
   const heading = THREE.MathUtils.degToRad(headingDegrees);
   return { x: Math.sin(heading), z: -Math.cos(heading) };
 }
+
+/** The shortest turn from one compass heading to another, -180 to 180 degrees. */
+export function headingDifference(from: number, to: number): number {
+  return ((to - from + 540) % 360) - 180;
+}

@@ -26,6 +26,10 @@
     "engineStrainPerSlope": 5
   },
 
+  "steering": {
+    "note": "The wheels only turn as far as helps at the present speed (see drive() in drivableVehicle.ts), so a tap is a small correction at any speed. Each vehicle's steerDegreesPerSecond says how quickly they get there",
+    "straightensTimesFaster": 2
+  },
   "grip": {
     "note": "What tyres can hold. A turn pulls a vehicle sideways by speed × how fast it turns; beyond sidewaysMetresPerSecondSquared the tyres would let go, so the faster it goes the wider it must turn (a car on dry road manages about 7, 9.81 = 1 g). pullAtTopSpeedShare: an engine pulls hardest from standing and has only this share of its acceleration left near top speed",
     "sidewaysMetresPerSecondSquared": 7,
@@ -60,7 +64,20 @@
     "distanceMetres": 7,
     "tiltDegrees": 70,
     "lookAtHeightMetres": 1.4,
-    "swingBehindDegreesPerSecond": 200
+    "swingBehindDegreesPerSecond": 200,
+    "driverView": {
+      "note": "Through the driver's eyes: V on a keyboard, the camera button on a phone. On foot behind a handcart the eyes are standingEyesMetres above the ground",
+      "eyesAboveSeatMetres": 0.7,
+      "eyesAheadOfSeatMetres": 0.1,
+      "standingEyesMetres": 1.6,
+      "fieldOfViewDegrees": 62,
+      "tiltDegrees": 83
+    },
+    "topView": {
+      "note": "Straight down but for tiltDegrees, turning with the vehicle, so left on the screen is always the driver's left",
+      "heightMetres": 34,
+      "tiltDegrees": 8
+    }
   },
 
   "bumps": {
@@ -402,10 +419,14 @@
   },
 
   "text": {
-    "exitPrompt": "[F] Get out · [H] Horn",
+    "exitPrompt": "[F] Get out · [H] Horn · [V] View",
     "exitButton": "Exit",
     "enterButton": "Drive",
     "hornButton": "Horn",
+    "viewButton": "Change the view",
+    "speedUnit": "km/h",
+    "gasButton": "Gas",
+    "brakeButton": "Brake",
     "sunkNotice": "The {name} has sunk in the nala"
   }
 }

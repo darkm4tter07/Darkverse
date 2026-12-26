@@ -2,6 +2,7 @@
 // pages) and the loading screen. Every word and every menu row is in data/config/screens.json.
 
 import { fillIn, progression, screens } from '../config/worldConfig';
+import { isTouchScreen } from '../game/controlPreferences';
 import type { MenuAction, MenuPageId } from '../schema/screenSchemas';
 import { buildRowList, make, withKeycaps, type RowList } from './dom';
 
@@ -16,7 +17,7 @@ const loadingScreen = document.querySelector<HTMLDivElement>('#loading-screen')!
 export function showTitleScreen(onStart: () => void): void {
   const { title } = screens;
   const startPrompt = make('p', 'title-prompt');
-  startPrompt.append(withKeycaps(title.startPrompt));
+  startPrompt.append(withKeycaps(isTouchScreen ? title.startPromptOnPhones : title.startPrompt));
   const block = make('div', 'title-block');
   block.append(make('div', 'label', title.placeLine), make('h1', 'title game-name', screens.gameName), make('div', 'accent-line'), startPrompt);
 
@@ -54,13 +55,17 @@ export function showMenu(pageId: MenuPageId, lastSave: LastSave | null, onPick: 
   const page = menu.pages[pageId];
 
   const navigation = make('nav', 'menu-nav');
-  if (page.heading) navigation.append(make('div', 'label', page.heading));
-  for (const line of page.lines) navigation.append(make('p', 'menu-line', line));
+  const scrolling = make('div', 'menu-scroll');
+  if (page.heading) scrolling.append(make('div', 'label', page.heading));
+  for (const line of page.lines) scrolling.append(make('p', 'menu-line', line));
   menuRows = buildRowList(
-    page.rows.filter((row) => lastSave !== null || !ROWS_NEEDING_A_CHARACTER.includes(row.id)),
+    page.rows.filter((row) => (lastSave !== null || !ROWS_NEEDING_A_CHARACTER.includes(row.id)) && (row.id !== 'controls' || isTouchScreen)),
     onPick,
   );
-  navigation.append(menuRows.element);
+  scrolling.append(menuRows.element);
+  navigation.append(scrolling);
+  // The way back stays in sight, however long the page above it is.
+  if (page.rows.at(-1)?.id === 'back') navigation.append(menuRows.element.lastElementChild!);
 
   const hints = make('div', 'screen-hints');
   hints.append(withKeycaps(menu.hints));
@@ -116,7 +121,8 @@ export function showLoadingScreen(): void {
   heading.append(make('div', 'label', loading.label), make('h1', 'title loading-place', loading.placeName), make('div', 'muted', loading.regionLine));
 
   const tip = make('div', 'loading-tip');
-  tip.append(make('div', 'label', loading.tipLabel), make('p', '', loading.tips[Math.floor(Math.random() * loading.tips.length)]));
+  const tips = isTouchScreen ? loading.tipsOnPhones : loading.tips;
+  tip.append(make('div', 'label', loading.tipLabel), make('p', '', tips[Math.floor(Math.random() * tips.length)]));
 
   loadingStatus = make('span', '', loading.status);
   loadingPercent = make('span');

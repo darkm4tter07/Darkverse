@@ -100,7 +100,6 @@
     "strideMetres": 0.7,
     "speedUpMetresPerSecondSquared": 10,
     "limbsSettleSeconds": 0.18,
-    "joystickReachPixels": 50,
     "jump": {
       "note": "Space, on foot only. heightMetres is how high the feet get; higher than a real person's, as in GTA. gravityMetresPerSecondSquared is more than the real 9.81, or the jump would seem to float. With the legs pulled up the player clears anything up to legsUpMetres above the feet: run at the divider's railing or a grill and jump over it. Taller walls, houses and vehicles stay solid",
       "heightMetres": 1,
@@ -144,7 +143,22 @@
     "portrait": { "distanceMetres": 3, "tiltDegrees": 84 },
     "lookAtHeightMetres": 1.6,
     "followSharpness": 8,
-    "dragDegreesPerPixel": { "turn": 0.15, "tilt": 0.1 },
+    "sidewaysFollowPower": 2,
+    "firstPerson": {
+      "note": "Through the player's own eyes: V on a keyboard, the camera button on a phone. fieldOfView is wider than behind the player, and sprinting opens it a little more. bob: how far the head moves up and down with each step, walking and sprinting; none for who asked their device for less motion. crouchDownMetres: how far the eyes sink. A swimmer's eyes are aboveWaterMetres over the surface. lookDegreesPerPixel is for a mouse that has been clicked into the game",
+      "fieldOfViewDegrees": 62,
+      "sprintWidensDegrees": 9,
+      "eyesBelowTopMetres": 0.12,
+      "eyesAheadMetres": 0.08,
+      "tiltDegrees": 88,
+      "tiltRangeDegrees": { "min": 15, "max": 160 },
+      "bobMetres": { "walking": 0.022, "sprinting": 0.055 },
+      "crouchDownMetres": 0.55,
+      "aboveWaterMetres": 0.2,
+      "lookDegreesPerPixel": { "turn": 0.11, "tilt": 0.09 },
+      "turnToSpeakerPerSecond": 6
+    },
+    "dragDegreesPerPixel": { "mouse": { "turn": 0.15, "tilt": 0.1 }, "finger": { "turn": 0.42, "tilt": 0.22 } },
     "wheelZoomPerPixel": 0.001,
     "closestToWallMetres": 0.6,
     "chunkRadius": 2
@@ -157,7 +171,8 @@
     "closestRangeMetres": 40,
     "zoomPerScrollNotch": 1.15,
     "questDotEdgeMarginPixels": 28,
-    "note": "The full-screen 2D map (pause menu → Map → 2D), north up. A range is how many metres show from the middle of the screen to its nearer edge: startRange when the map opens, closestRange when zoomed all the way in. Zoomed all the way out, the whole colony fits. A quest that is off the screen keeps its dot this many pixels inside the edge"
+    "names": { "regionPixels": 17, "roadPixels": 12, "regionsUntilPixelsPerMetre": 2.2, "galisFromPixelsPerMetre": 1.2, "sameNameApartPixels": 260 },
+    "note": "The full-screen 2D map (pause menu → Map → 2D), north up. A range is how many metres show from the middle of the screen to its nearer edge: startRange when the map opens, closestRange when zoomed all the way in. Zoomed all the way out, the whole colony fits. names: the size of the letters; the names of regions show while zoomed out (up to so many pixels for a metre) and the galis’ once zoomed in, wherever a name fits along its road and the same name is not already nearby (sameNameApartPixels). A quest that is off the screen keeps its dot this many pixels inside the edge"
   },
 
   "text": {
@@ -176,9 +191,6 @@
     "startButton": "Start game",
     "saveButton": "Save",
     "backButton": "Back",
-    "randomiseButton": "Randomise",
-    "runButton": "Run",
-    "jumpButton": "Jump",
-    "crouchButton": "Crouch"
+    "randomiseButton": "Randomise"
   }
 }

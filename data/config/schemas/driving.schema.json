@@ -145,6 +145,24 @@
       "additionalProperties": false,
       "description": "What happens to a vehicle driven into the nala."
     },
+    "steering": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "straightensTimesFaster": {
+          "type": "number",
+          "minimum": 1,
+          "description": "After letting go, or steering the other way, the wheels come back this many times faster than they turned in."
+        }
+      },
+      "required": [
+        "straightensTimesFaster"
+      ],
+      "additionalProperties": false
+    },
     "grip": {
       "type": "object",
       "properties": {
@@ -288,6 +306,70 @@
         "note": {
           "description": "Why this value is what it is. Not used by the game.",
           "type": "string"
+        },
+        "driverView": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "eyesAboveSeatMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "eyesAheadOfSeatMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "standingEyesMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "fieldOfViewDegrees": {
+              "type": "number",
+              "minimum": 20,
+              "maximum": 110
+            },
+            "tiltDegrees": {
+              "type": "number",
+              "minimum": 5,
+              "maximum": 90,
+              "description": "90 looks level, less looks down at the road."
+            }
+          },
+          "required": [
+            "eyesAboveSeatMetres",
+            "eyesAheadOfSeatMetres",
+            "standingEyesMetres",
+            "fieldOfViewDegrees",
+            "tiltDegrees"
+          ],
+          "additionalProperties": false
+        },
+        "topView": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "tiltDegrees": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 60,
+              "description": "How far from straight down."
+            }
+          },
+          "required": [
+            "heightMetres",
+            "tiltDegrees"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -295,7 +377,9 @@
         "timesItsLength",
         "tiltDegrees",
         "lookAtHeightMetres",
-        "swingBehindDegreesPerSecond"
+        "swingBehindDegreesPerSecond",
+        "driverView",
+        "topView"
       ],
       "additionalProperties": false
     },
@@ -904,6 +988,7 @@
     "exitGapMetres",
     "slopes",
     "water",
+    "steering",
     "grip",
     "crash",
     "gettingOut",

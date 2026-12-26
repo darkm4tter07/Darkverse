@@ -7,12 +7,14 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- Only iPhones have `standalone`: true when opened from the home screen (style.css needs to know). -->
+    <script>
+      if (navigator.standalone) document.documentElement.classList.add('from-home-screen');
+    </script>
     <!-- The real name is set from data/config/screens.json when the game starts. -->
     <title>Loading…</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Noto+Sans+Devanagari:wght@600&family=Inter:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/theme-story.css" />
   </head>
   <!-- data-mode says which screen is up (see setMode in src/main.ts); style.css shows and hides parts by it. -->
   <body data-mode="title">
@@ -32,10 +34,10 @@
       </div>
       <div id="hud-buttons">
         <button type="button" class="round" id="inventory-button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14l-1 11H6z" /><path d="M9 9V7a3 3 0 0 1 6 0v2" /></svg>
+          <svg class="picto" viewBox="0 0 48 48" aria-hidden="true"><path d="M7 16H15V12A9 9 0 0 1 33 12V16H41L45 44H3ZM20 16H28V12A4 4 0 0 0 20 12Z" fill-rule="evenodd" /></svg>
         </button>
         <button type="button" class="round" id="pause-button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7v10" /><path d="M15 7v10" /></svg>
+          <svg class="picto" viewBox="0 0 48 48" aria-hidden="true"><path d="M13 7H22L19 41H10ZM29 7H38L35 41H26Z" /></svg>
         </button>
       </div>
       <div id="objective" hidden>
@@ -43,11 +45,37 @@
         <div id="objective-line"></div>
         <div id="objective-distance"></div>
       </div>
+      <div id="place"></div>
+      <div id="speedometer" hidden><span id="speed-number">0</span><span id="speed-unit"></span></div>
       <div id="prompt-area">
         <div id="interact-prompt" hidden></div>
         <div id="stamina-bar"><div id="stamina-fill"></div></div>
       </div>
-      <div id="touch-controls" hidden></div>
+      <!-- Phones only (src/player/touchControls.ts). Which of the left-hand controls shows is the player's choice; talk, get in, get out and horn show only when they can be used. -->
+      <div id="touch-controls" hidden>
+        <div id="move-zone">
+          <div id="walk-stick"><svg viewBox="0 0 120 120" aria-hidden="true"><path d="M60 2L72 16H48ZM118 60L104 72V48ZM60 118L48 104H72ZM2 60L16 48V72Z" /></svg><div class="knob"></div></div>
+          <div id="walk-arrows"><svg viewBox="0 0 150 150" aria-hidden="true"><g data-way="up" transform="rotate(0 75 75)"><path d="M75 4L100 30H85V56H65V30H50Z" /></g><g data-way="right" transform="rotate(90 75 75)"><path d="M75 4L100 30H85V56H65V30H50Z" /></g><g data-way="down" transform="rotate(180 75 75)"><path d="M75 4L100 30H85V56H65V30H50Z" /></g><g data-way="left" transform="rotate(270 75 75)"><path d="M75 4L100 30H85V56H65V30H50Z" /></g></svg></div>
+          <div id="steer-arrows"><svg viewBox="0 0 190 84" aria-hidden="true"><g data-way="left"><circle class="disc" cx="42" cy="42" r="42" /><path d="M4 42L44 6V28H84V56H44V78Z" /></g><g data-way="right"><circle class="disc" cx="148" cy="42" r="42" /><path d="M186 42L146 6V28H106V56H146V78Z" /></g></svg></div>
+          <div id="steer-slider"><div class="knob"></div></div>
+          <div id="steer-wheel"><svg viewBox="0 0 140 140" aria-hidden="true"><path fill-rule="evenodd" d="M70 4A66 66 0 1 0 70 136A66 66 0 1 0 70 4ZM70 20A50 50 0 0 1 119 61H88A20 20 0 0 0 52 61H21A50 50 0 0 1 70 20ZM21 77H51A20 20 0 0 0 62 88V119A50 50 0 0 1 21 77ZM78 119V88A20 20 0 0 0 89 77H119A50 50 0 0 1 78 119Z" /></svg></div>
+        </div>
+        <div class="on-foot-buttons">
+          <button type="button" class="touch-button" id="crouch-button"><svg class="picto" viewBox="0 0 48 48" aria-hidden="true"><circle cx="31" cy="14" r="4.6" /><path d="M27 21L17 30L30 33L28 44" class="limb" /><path d="M27 22L36 29" class="limb" /><path d="M17 31L14 43H6" class="limb" /></svg></button>
+          <button type="button" class="touch-button" id="jump-button"><svg class="picto" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="6" r="4.6" /><path d="M24 14V27" class="limb" /><path d="M9 9L24 17L39 9" class="limb" /><path d="M24 27L13 31L16 42" class="limb" /><path d="M24 27L35 31L30 41" class="limb" /></svg></button>
+          <button type="button" class="touch-button" id="sprint-button"><svg class="picto" viewBox="0 0 48 48" aria-hidden="true"><circle cx="31" cy="7" r="4.6" /><path d="M28 15L21 27L30 33L26 45" class="limb" /><path d="M21 28L15 36L5 35" class="limb" /><path d="M28 15L35 22L42 19" class="limb" /><path d="M28 15L17 16L12 24" class="limb" /></svg></button>
+        </div>
+        <div class="pedals">
+          <button type="button" class="touch-button" id="brake-button"></button>
+          <button type="button" class="touch-button" id="gas-button"></button>
+        </div>
+        <div class="offered-buttons">
+          <button type="button" class="touch-button" id="view-button"><svg class="picto" viewBox="0 0 48 48" aria-hidden="true"><path d="M4 12H31V20L44 12V38L31 30V38H4ZM10 18V24H16V18Z" fill-rule="evenodd" /></svg></button>
+          <button type="button" class="touch-button" id="horn-button" hidden><svg class="picto" viewBox="0 0 54 48" aria-hidden="true"><circle cx="11" cy="32" r="8" /><path d="M17 24L37 6L45 38L22 38Z" /><path d="M39 4L43 3L51 40L47 41Z" /></svg></button>
+          <button type="button" class="touch-button" id="talk-button" hidden><svg class="picto" viewBox="0 0 48 48" aria-hidden="true"><path d="M4 6H44V33H25L13 44V33H4ZM12 17V22H17V17ZM21.5 17V22H26.5V17ZM31 17V22H36V17Z" fill-rule="evenodd" /></svg></button>
+          <button type="button" class="touch-button" id="vehicle-button" hidden><span class="get-in"><svg class="picto" viewBox="0 0 64 48" aria-hidden="true"><path d="M5 9Q5 4 11 4H38Q43 4 45 8L52 23Q59 24 59 31V39H53A7 7 0 0 0 39 39H25A7 7 0 0 0 11 39H5ZM11 11V20H18V11ZM23 11V32H40V25H44L38 11Z" fill-rule="evenodd" /><circle cx="18" cy="40" r="5" /><circle cx="46" cy="40" r="5" /></svg></span><span class="get-out"><svg class="picto" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 5H22V13H13V35H22V43H5Z" /><path d="M18 20H30V9L45 24L30 39V28H18Z" /></svg></span></button>
+        </div>
+      </div>
     </div>
 
     <div id="notices"></div>

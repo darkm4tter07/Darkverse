@@ -63,6 +63,7 @@ The built map chunks in `public/chunks/` are committed, so the game runs without
 | E | Talk |
 | F | Action (e.g. get in or out of a vehicle) |
 | H | Horn |
+| V | While driving: change the view (behind, driver's eyes, from above) |
 | M | Map |
 | I | Inventory |
 | Esc | Pause menu |

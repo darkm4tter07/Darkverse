@@ -203,12 +203,16 @@ export class DrivableVehicle {
     // Water drags at the wheels.
     if (ground.waterDepthMetres > 0) this.speed *= Math.max(0, 1 - driving.water.speedLostSharePerSecond * secondsPassed);
 
-    this.steerDegrees = moveTowards(this.steerDegrees, wish.right * handling.maxSteerDegrees, handling.steerDegreesPerSecond * secondsPassed);
+    // Capped by the vehicle's own limit and by what its tyres can hold: the faster it goes, the wider it has to turn.
+    const movingAt = Math.max(0.1, Math.abs(this.speed));
+    const mostTurn = Math.min(handling.maxTurnDegreesPerSecond, THREE.MathUtils.radToDeg(driving.grip.sidewaysMetresPerSecondSquared / movingAt));
+    // The wheels never turn further than that takes. Any further, and after letting go it would keep turning until they had come all the way back.
+    const mostSteer = Math.min(handling.maxSteerDegrees, THREE.MathUtils.radToDeg(Math.atan((THREE.MathUtils.degToRad(mostTurn) * handling.wheelbaseMetres) / movingAt)));
+    const isStraightening = Math.abs(wish.right) < 0.05 || wish.right * this.steerDegrees < 0;
+    const steerPerSecond = handling.steerDegreesPerSecond * (mostSteer / handling.maxSteerDegrees) * (isStraightening ? driving.steering.straightensTimesFaster : 1);
+    this.steerDegrees = THREE.MathUtils.clamp(moveTowards(this.steerDegrees, wish.right * mostSteer, steerPerSecond * secondsPassed), -mostSteer, mostSteer);
     // Bicycle model: how fast it turns depends on speed and steering angle; in reverse it turns the other way, as real ones do.
     const turnRadiansPerSecond = (this.speed * Math.tan(THREE.MathUtils.degToRad(this.steerDegrees))) / handling.wheelbaseMetres;
-    // Capped by the vehicle's own limit and by what its tyres can hold: the faster it goes, the wider it has to turn.
-    const gripDegreesPerSecond = THREE.MathUtils.radToDeg(driving.grip.sidewaysMetresPerSecondSquared / Math.max(0.1, Math.abs(this.speed)));
-    const mostTurn = Math.min(handling.maxTurnDegreesPerSecond, gripDegreesPerSecond);
     const turnDegreesPerSecond = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(turnRadiansPerSecond), -mostTurn, mostTurn);
     this.headingDegrees = (this.headingDegrees + turnDegreesPerSecond * secondsPassed + 360) % 360;
 

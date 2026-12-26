@@ -52,6 +52,7 @@ function partsOf(type: string): VehiclePart[] {
     const offset: [number, number, number] = [part.offset[0] * alongStretch, part.offset[1] * upStretch, part.offset[2] * acrossStretch];
     // Round parts must stay round, so both of their round directions follow the height.
     if (part.shape === 'wheel') return { ...part, offset, size: [along * upStretch, up * upStretch, across * acrossStretch] };
+    if (part.shape === 'ring') return { ...part, offset, size: [along * upStretch, up * upStretch, across * upStretch] };
     if (part.shape === 'tube') return { ...part, offset, size: [along * alongStretch, up * upStretch, across * upStretch] };
     const topInset = part.topInset && ([part.topInset[0] * alongStretch, part.topInset[1] * alongStretch, part.topInset[2] * acrossStretch] as [number, number, number]);
     return { ...part, offset, size: [along * alongStretch, up * upStretch, across * acrossStretch], topInset };
@@ -64,6 +65,9 @@ function partGeometry(part: VehiclePart, axle = { alongMetres: 0, upMetres: 0 })
   let geometry: THREE.BufferGeometry;
   if (part.shape === 'wheel') {
     geometry = new THREE.CylinderGeometry(height / 2, height / 2, width, vehicleDrawing.roundSides).rotateX(Math.PI / 2);
+  } else if (part.shape === 'ring') {
+    // A steering wheel: it faces along the vehicle, and the driver looks through it.
+    geometry = new THREE.TorusGeometry((height - length) / 2, length / 2, vehicleDrawing.steeringWheel.rimSides, vehicleDrawing.steeringWheel.aroundSides).rotateY(Math.PI / 2);
   } else if (part.shape === 'tube') {
     geometry = new THREE.CylinderGeometry(height / 2, height / 2, length, vehicleDrawing.roundSides).rotateZ(Math.PI / 2);
   } else {

@@ -18,7 +18,7 @@ import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { buildingStyles, character, generationRules, mapArea, parseDataFile, streetStyles, vehicleModelsOfKind } from '../src/config/worldConfig';
 import { terrainSourceSchema } from '../src/schema/realitySchemas';
 import type { AreaKind, RoadKind } from '../src/schema/common';
-import type { Area, Building, ChunkData, Flyover, Footbridge, MapManifest, Nala, ParkedVehicle, RaisedRoad, RoadPiece, Terrain, WalkingNetwork, WaterLine } from '../src/schema/mapOutputSchemas';
+import type { Area, Building, ChunkData, Flyover, Footbridge, MapManifest, Nala, ParkedVehicle, RaisedRoad, Region, RoadPiece, Terrain, WalkingNetwork, WaterLine } from '../src/schema/mapOutputSchemas';
 import { rectangle } from '../src/player/collision';
 import { shopBaysOf } from '../src/world/shopBays';
 import { NalaShape } from '../src/world/nalaShape';
@@ -26,7 +26,9 @@ import { easeInOut, RaisedGround } from '../src/world/raisedGround';
 import { chunkKeyAt, toLatLon, toWorld, type WorldPoint } from '../src/world/projection';
 import { directionOfHeading } from '../src/world/viewAngles';
 import { SeededRandom } from '../src/world/seededRandom';
-import { DATA_FILES, osmWayIdOfStretch, readJson, readReality, roadsSetByHand, stretchWayId } from './dataFiles';
+import { osmWayIdOfStretch, stretchWayId } from '../src/world/stretchIds';
+import { DATA_FILES, readJson, readReality, roadsSetByHand } from './dataFiles';
+import { nameGalis } from './galiNumbers';
 import { paintAlongRoad, paintMiddleAt, PaintSheet } from './paintedRoads';
 import { acrossOf, moveThatSuitsAll, type MoveAsked } from './roadMoves';
 import { centreOf, distanceToSegment, flatten, isInsidePolygon, nearestPointOnSegment, overlapArea, pointsFromFlat, polygonArea, roundToDecimetre, segmentsCross } from '../src/world/geometry';
@@ -2783,6 +2785,25 @@ for (const tree of trees) {
   chunkFor(chunkKeyAt(tree.x, tree.z)).trees.push(roundToDecimetre(tree.x), roundToDecimetre(tree.z), roundToDecimetre(tree.heightMetres));
 }
 
+// What people call the roads and the parts of town (data/reality/places.json).
+const regions: Region[] = reality.places.regions.map(({ name, town, outline }) => ({ name, town, outline: flatten(outline.map(({ lat, lon }) => toWorld(lat, lon))) }));
+for (const { osmWayIds } of [...reality.places.roads, ...reality.places.galis]) {
+  for (const wayId of osmWayIds) if (!roadWayById.has(wayId)) throw new Error(`places.json: ${wayId} is not a road the builder draws`);
+}
+const namedRoadByWayId = new Map(reality.places.roads.flatMap((road) => road.osmWayIds.map((wayId): [number, typeof road] => [wayId, road])));
+const namedRoadOf = (way: OsmWay) => namedRoadByWayId.get(way.id) ?? namedRoadByWayId.get(osmWayIdOfStretch(way.id));
+function nameOf(way: OsmWay): Pick<RoadPiece, 'name'> {
+  const name = namedRoadOf(way)?.name ?? galiNames.get(way.id);
+  return name ? { name } : {};
+}
+const isInMapBox = ({ x, z }: WorldPoint) => x >= bounds.minX && x <= bounds.maxX && z >= bounds.minZ && z <= bounds.maxZ;
+const galiNames = nameGalis(
+  roadWays.filter((way) => roadTypeOf(way).kind === 'gali' && !namedRoadOf(way) && wayPoints(way).some(isInMapBox)).map((way) => ({ wayId: way.id, nodes: way.nodes, line: wayPoints(way) })),
+  new Set(roadWays.filter(namedRoadOf).flatMap((way) => way.nodes)),
+  regions,
+  reality.places,
+);
+
 // A road is split wherever it crosses into another chunk. Each segment belongs to
 // the chunk its middle is in, so no piece of road is ever drawn twice.
 for (const way of roadWays) {
@@ -2804,7 +2825,7 @@ for (const way of roadWays) {
     if (currentPiece && key === currentKey) {
       currentPiece.points.push(roundToDecimetre(end.x), roundToDecimetre(end.z));
     } else {
-      currentPiece = { osmWayId: way.id, kind, widthMetres, widthSource, points: flatten([start, end]), ...(roadCorrectionOf(way)?.lanes ? { lanes: roadCorrectionOf(way)!.lanes } : {}), ...(flyoverByWayId.has(way.id) ? { isFlyover: true } : {}) };
+      currentPiece = { osmWayId: way.id, kind, widthMetres, widthSource, points: flatten([start, end]), ...nameOf(way), ...(roadCorrectionOf(way)?.lanes ? { lanes: roadCorrectionOf(way)!.lanes } : {}), ...(flyoverByWayId.has(way.id) ? { isFlyover: true } : {}) };
       currentKey = key;
       chunkFor(key).roads.push(currentPiece);
     }
@@ -2836,6 +2857,7 @@ const manifest: MapManifest = {
   bounds,
   chunkKeys: [...chunks.keys()].sort(),
   buildingCount: buildings.length,
+  regions,
   areas: areas.map(({ kind, name, points }): Area => ({ kind, name, outline: flatten(points) })),
   waterLines: waterLines.map(({ name, widthMetres, linePoints, isNala }): WaterLine => ({ name, widthMetres, points: flatten(linePoints), isNala })),
   nala,

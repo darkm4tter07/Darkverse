@@ -4,10 +4,10 @@
 // Settings come from data/config/character.json → camera.
 
 import * as THREE from 'three';
-import { buildingStyles, character, driving } from '../config/worldConfig';
+import { buildingStyles, character, driving, scene } from '../config/worldConfig';
 import type { Building } from '../schema/mapOutputSchemas';
 import { buildingHeight } from '../world/buildingMeshes';
-import { offsetForHeadingAndTilt } from '../world/viewAngles';
+import { headingAndTiltBetween, headingDifference, offsetForHeadingAndTilt } from '../world/viewAngles';
 import type { CameraChanges } from './playerInput';
 
 const settings = character.camera;
@@ -24,9 +24,20 @@ interface CameraProfile {
 const ON_FOOT: CameraProfile = character.camera;
 const IN_VEHICLE: CameraProfile = driving.camera;
 
-/** The shortest turn from one compass heading to another, -180 to 180 degrees. */
-function headingDifference(from: number, to: number): number {
-  return ((to - from + 540) % 360) - 180;
+const { driverView, topView } = driving.camera;
+const { firstPerson } = settings;
+type View = 'behind' | 'eyes' | 'top';
+// In the order the player steps through them.
+const VIEWS_ON_FOOT: View[] = ['behind', 'eyes'];
+const VIEWS_IN_VEHICLE: View[] = ['behind', 'eyes', 'top'];
+
+/** Where the player's head is this frame, for seeing through their eyes. */
+export interface Head {
+  eyes: THREE.Vector3;
+  /** The way the vehicle they sit in points; null on foot, where they turn by themselves. */
+  vehicleHeadingDegrees: number | null;
+  leanRadians: number;
+  fieldOfViewDegrees: number;
 }
 
 /**
@@ -68,7 +79,12 @@ export class FollowCamera {
   private tiltDegrees = settings.tiltDegrees;
   private distanceMetres = settings.distanceMetres;
   private secondsSinceDragged = Infinity;
+  // Kept between walking and driving: whoever likes seeing through their own eyes wants it everywhere.
+  private chosenView: View = 'behind';
+  private vehicleHeadingBefore: number | null = null;
   private readonly lookAtPoint = new THREE.Vector3();
+
+  private hasJustStarted = false;
 
   constructor(
     private readonly camera: THREE.PerspectiveCamera,
@@ -80,8 +96,42 @@ export class FollowCamera {
   applyChanges(changes: CameraChanges): void {
     if (changes.turnDegrees !== 0 || changes.tiltDegrees !== 0) this.secondsSinceDragged = 0;
     this.headingDegrees = (this.headingDegrees + changes.turnDegrees + 360) % 360;
-    this.tiltDegrees = THREE.MathUtils.clamp(this.tiltDegrees + changes.tiltDegrees, settings.tiltRangeDegrees.min, settings.tiltRangeDegrees.max);
+    // Behind the player, dragging down lowers the camera, which then looks up; through the eyes it simply looks down.
+    const isThroughEyes = this.view === 'eyes';
+    const { min, max } = isThroughEyes ? firstPerson.tiltRangeDegrees : settings.tiltRangeDegrees;
+    this.tiltDegrees = THREE.MathUtils.clamp(this.tiltDegrees + (isThroughEyes ? -changes.tiltDegrees : changes.tiltDegrees), min, max);
     this.distanceMetres = THREE.MathUtils.clamp(this.distanceMetres * changes.zoomFactor, settings.minDistanceMetres, settings.maxDistanceMetres);
+  }
+
+  private get views(): View[] {
+    return this.profile.vehicle ? VIEWS_IN_VEHICLE : VIEWS_ON_FOOT;
+  }
+
+  /** The view that is up. Nobody walks seen from above, so on foot that choice waits for the next vehicle. */
+  get view(): View {
+    return this.views.includes(this.chosenView) ? this.chosenView : 'behind';
+  }
+
+  nextView(): void {
+    this.chosenView = this.views[(this.views.indexOf(this.view) + 1) % this.views.length];
+    this.startView();
+  }
+
+  /** Turns the eyes towards a spot, a little each frame: to the face of whoever the player talks to. */
+  turnEyesTo(spot: THREE.Vector3, eyes: THREE.Vector3, secondsPassed: number): void {
+    const wanted = headingAndTiltBetween(eyes, spot);
+    const share = 1 - Math.exp(-firstPerson.turnToSpeakerPerSecond * secondsPassed);
+    this.headingDegrees = (this.headingDegrees + headingDifference(this.headingDegrees, wanted.headingDegrees) * share + 360) % 360;
+    this.tiltDegrees += (wanted.tiltDegrees - this.tiltDegrees) * share;
+  }
+
+  /** The new view starts looking ahead, without gliding there from the old one. */
+  private startView(): void {
+    const eyesTiltDegrees = this.profile.vehicle ? driverView.tiltDegrees : firstPerson.tiltDegrees;
+    this.tiltDegrees = this.view === 'eyes' ? eyesTiltDegrees : this.profile.tiltDegrees;
+    this.secondsSinceDragged = Infinity;
+    this.vehicleHeadingBefore = null;
+    this.hasJustStarted = true;
   }
 
   /** Turns round to face the player close up, for the character creator. */
@@ -105,9 +155,8 @@ export class FollowCamera {
   private useProfile(profile: CameraProfile, headingDegrees: number): void {
     this.profile = profile;
     this.headingDegrees = headingDegrees;
-    this.tiltDegrees = profile.tiltDegrees;
     this.distanceMetres = profile.distanceMetres;
-    this.secondsSinceDragged = Infinity;
+    this.startView();
   }
 
   /** Jumps straight to the player, e.g. when walking starts, instead of gliding there. */
@@ -115,22 +164,45 @@ export class FollowCamera {
     this.update(Infinity, playerFeet, null, blockers);
   }
 
-  /** `walkingHeadingDegrees` is the way the player is walking, or null when standing still. */
-  update(secondsPassed: number, playerFeet: THREE.Vector3, walkingHeadingDegrees: number | null, blockers: Building[][]): void {
+  /** `walkingHeadingDegrees` is the way the player is walking, or null when standing still. Without a `head` they are seen from behind (menus). */
+  update(secondsPassed: number, playerFeet: THREE.Vector3, walkingHeadingDegrees: number | null, blockers: Building[][], head?: Head): void {
     this.secondsSinceDragged += secondsPassed;
+    // From above and from the seat the view is fixed to the vehicle; a glance aside turns along with it.
+    const vehicleHeading = head?.vehicleHeadingDegrees ?? null;
+    if (vehicleHeading !== null && this.view !== 'behind') {
+      this.headingDegrees = this.vehicleHeadingBefore === null ? vehicleHeading : (this.headingDegrees + headingDifference(this.vehicleHeadingBefore, vehicleHeading) + 360) % 360;
+      this.vehicleHeadingBefore = vehicleHeading;
+    }
+    const isThroughEyes = head !== undefined && this.view === 'eyes';
+    const turnsByItself = !isThroughEyes || vehicleHeading !== null;
     // Like a chase camera: while walking, drift back behind the player, unless they just looked around.
-    if (walkingHeadingDegrees !== null && this.secondsSinceDragged > settings.swingBehindAfterSeconds && Number.isFinite(secondsPassed)) {
+    if (turnsByItself && walkingHeadingDegrees !== null && this.secondsSinceDragged > settings.swingBehindAfterSeconds && Number.isFinite(secondsPassed)) {
       const turnNeeded = headingDifference(this.headingDegrees, walkingHeadingDegrees);
-      const turnAllowed = this.profile.swingBehindDegreesPerSecond * secondsPassed;
+      // On foot "sideways" is measured from the camera, so it never gets there: swinging at full speed led the player in circles,
+      // even with the thumb only a little off straight ahead. It turns gently for small angles and not at all when walking towards it.
+      const awayFromStraight = THREE.MathUtils.degToRad(turnNeeded);
+      const followShare = this.profile.vehicle ? 1 : Math.abs(Math.sin(awayFromStraight)) * ((1 + Math.cos(awayFromStraight)) / 2) ** settings.sidewaysFollowPower;
+      const turnAllowed = this.profile.swingBehindDegreesPerSecond * followShare * secondsPassed;
       this.headingDegrees = (this.headingDegrees + THREE.MathUtils.clamp(turnNeeded, -turnAllowed, turnAllowed) + 360) % 360;
     }
 
+    this.useLens(isThroughEyes ? head.fieldOfViewDegrees : scene.camera.fieldOfViewDegrees);
+    if (isThroughEyes) {
+      this.camera.position.copy(head.eyes);
+      this.lookAtPoint.copy(head.eyes).sub(offsetForHeadingAndTilt(this.headingDegrees, this.tiltDegrees));
+      this.camera.lookAt(this.lookAtPoint);
+      // On a two-wheeler the head leans into the turn with the rest.
+      this.camera.rotateZ(-head.leanRadians);
+      return;
+    }
+
+    const isFromAbove = head !== undefined && this.view === 'top';
     const target = playerFeet.clone().setY(playerFeet.y + this.profile.lookAtHeightMetres);
-    const awayFromPlayer = offsetForHeadingAndTilt(this.headingDegrees, this.tiltDegrees);
+    const awayFromPlayer = offsetForHeadingAndTilt(this.headingDegrees, isFromAbove ? topView.tiltDegrees : Math.min(this.tiltDegrees, settings.tiltRangeDegrees.max));
 
     // Anything solid between the player and where the camera wants to be? Then come closer.
-    let distance = this.distanceMetres;
-    const wallMetres = metresToFirstWall(target, awayFromPlayer, distance, blockers, playerFeet.y);
+    let distance = isFromAbove ? topView.heightMetres : this.distanceMetres;
+    const wallMetres = isFromAbove ? null : metresToFirstWall(target, awayFromPlayer, distance, blockers, playerFeet.y);
     if (wallMetres !== null) distance = Math.max(settings.minDistanceMetres * 0.5, wallMetres - settings.closestToWallMetres);
 
     const wantedPosition = target.clone().addScaledVector(awayFromPlayer, distance);
@@ -138,9 +210,16 @@ export class FollowCamera {
     const { vehicle } = this.profile;
     if (vehicle && distance < vehicle.lengthMetres / 2 + settings.closestToWallMetres) wantedPosition.y = Math.max(wantedPosition.y, playerFeet.y + vehicle.heightMetres + settings.closestToWallMetres);
     // Ease towards the wanted spot; the same feel at any frame rate.
-    const catchUp = 1 - Math.exp(-settings.followSharpness * secondsPassed);
+    const catchUp = this.hasJustStarted ? 1 : 1 - Math.exp(-settings.followSharpness * secondsPassed);
+    this.hasJustStarted = false;
     this.camera.position.lerp(wantedPosition, catchUp);
     this.lookAtPoint.lerp(target, catchUp);
     this.camera.lookAt(this.lookAtPoint);
+  }
+
+  private useLens(fieldOfViewDegrees: number): void {
+    if (this.camera.fov === fieldOfViewDegrees) return;
+    this.camera.fov = fieldOfViewDegrees;
+    this.camera.updateProjectionMatrix();
   }
 }

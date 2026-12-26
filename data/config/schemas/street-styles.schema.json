@@ -2925,6 +2925,30 @@
           "minimum": 6,
           "maximum": 9007199254740991
         },
+        "steeringWheel": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "rimSides": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 9007199254740991
+            },
+            "aroundSides": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "rimSides",
+            "aroundSides"
+          ],
+          "additionalProperties": false
+        },
         "trackShareOfWidth": {
           "type": "number",
           "minimum": 0,
@@ -2980,6 +3004,7 @@
       "required": [
         "glass",
         "roundSides",
+        "steeringWheel",
         "trackShareOfWidth",
         "wheelSpokes"
       ],
@@ -3074,12 +3099,13 @@
                   "description": "A palette colour name, or \"body\" for the vehicle’s own randomly picked colour."
                 },
                 "shape": {
-                  "description": "box (default); wheel = a disc with its axle across the vehicle; tube = a cylinder lying along it.",
+                  "description": "box (default); wheel = a disc with its axle across the vehicle; tube = a cylinder lying along it; ring = a steering wheel, open in the middle.",
                   "type": "string",
                   "enum": [
                     "box",
                     "wheel",
-                    "tube"
+                    "tube",
+                    "ring"
                   ]
                 },
                 "topInset": {
@@ -3221,12 +3247,13 @@
                   "description": "A palette colour name, or \"body\" for the vehicle’s own randomly picked colour."
                 },
                 "shape": {
-                  "description": "box (default); wheel = a disc with its axle across the vehicle; tube = a cylinder lying along it.",
+                  "description": "box (default); wheel = a disc with its axle across the vehicle; tube = a cylinder lying along it; ring = a steering wheel, open in the middle.",
                   "type": "string",
                   "enum": [
                     "box",
                     "wheel",
-                    "tube"
+                    "tube",
+                    "ring"
                   ]
                 },
                 "topInset": {

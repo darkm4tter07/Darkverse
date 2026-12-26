@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import type * as z from 'zod';
 import { parseDataFile } from '../src/config/worldConfig';
-import { measuredRoadPositionsSchema, measuredRoadWidthsSchema, observedRoadWidthsSchema, paintedRoadsSchema, realityBlocksSchema, realityBuildingsSchema, realityRoadsSchema, realityRoadsideSchema, realityZonesSchema } from '../src/schema/realitySchemas';
+import { measuredRoadPositionsSchema, measuredRoadWidthsSchema, observedRoadWidthsSchema, paintedRoadsSchema, realityBlocksSchema, realityPlacesSchema, realityBuildingsSchema, realityRoadsSchema, realityRoadsideSchema, realityZonesSchema } from '../src/schema/realitySchemas';
 
 export const DATA_FILES = {
   osm: 'data/sources/osm/area.json',
@@ -22,6 +22,7 @@ export const DATA_FILES = {
   paintedRoads: 'data/reality/painted-roads.json',
   areaSurvey: 'data/reality/area-survey.json',
   realityBlocks: 'data/reality/blocks.json',
+  realityPlaces: 'data/reality/places.json',
   mapOutputFolder: 'public/chunks',
 } as const;
 
@@ -51,6 +52,7 @@ export async function readReality() {
     buildings: buildingsFile.buildings,
     tracedRoofs: buildingsFile.traced ?? [],
     blocks: (await readChecked(DATA_FILES.realityBlocks, realityBlocksSchema, { blocks: [] })).blocks,
+    places: parseDataFile(DATA_FILES.realityPlaces, realityPlacesSchema, await readJson(DATA_FILES.realityPlaces)),
     zones: (await readChecked(DATA_FILES.realityZones, realityZonesSchema, { zones: [] })).zones,
     roadside: await readChecked(DATA_FILES.realityRoadside, realityRoadsideSchema, { fences: [], treeRows: [], things: [] }),
     measuredRoadWidths: (await readChecked(DATA_FILES.measuredRoadWidths, measuredRoadWidthsSchema, { measuredAt: '', roads: [] })).roads,
@@ -72,17 +74,4 @@ export function roadsSetByHand(reality: Awaited<ReturnType<typeof readReality>>)
     ...reality.roadDividers.flatMap((divider) => divider.betweenOsmWayIds),
     ...reality.raisedRoads.map((raised) => raised.osmWayId),
   ]);
-}
-
-/**
- * The id the map builder gives a later stretch of an OSM road it has cut where the width changes.
- * The first stretch keeps the OSM id. Negative, so it can never be mistaken for a real OSM way.
- */
-export function stretchWayId(osmWayId: number, stretchNumber: number): number {
-  return stretchNumber === 0 ? osmWayId : -(osmWayId * 100 + stretchNumber);
-}
-
-/** The OSM road a stretch was cut from (the undo of stretchWayId); a real OSM id comes back as it is. */
-export function osmWayIdOfStretch(wayId: number): number {
-  return wayId < 0 ? Math.floor(-wayId / 100) : wayId;
 }

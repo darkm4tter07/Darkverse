@@ -17,7 +17,8 @@ import { centreOf, distanceToSegment, isConvex, isInsidePolygon, overlapArea, po
 import { NalaShape } from '../src/world/nalaShape';
 import { PEOPLE_FILE } from '../src/player/peopleParts';
 import { chunkKeyAt, toLatLon, toWorld, type WorldPoint } from '../src/world/projection';
-import { DATA_FILES, readJson, readReality, stretchWayId } from './dataFiles';
+import { stretchWayId } from '../src/world/stretchIds';
+import { DATA_FILES, readJson, readReality } from './dataFiles';
 
 // ---------------------------------------------------------------------------
 // Collecting problems
