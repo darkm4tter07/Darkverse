@@ -16,6 +16,7 @@
     "map:check": "tsx tools/validate-map.ts",
     "trees:grow": "tsx tools/grow-trees.ts && npm run models:pack",
     "models:pack": "tsx tools/pack-models.ts",
+    "world:export": "tsx tools/export-world.ts",
     "schemas": "tsx tools/generate-json-schemas.ts"
   },
   "dependencies": {

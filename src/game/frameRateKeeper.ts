@@ -24,11 +24,17 @@ let secondsSinceGivingUp = 0;
 let tryStepsAgainAfterSeconds = rules.tryStepsAgainAfterSeconds;
 
 /** What is drawn right now: the player's level, less what the steps take away. */
-export function graphicsNow(): { pixelRatio: number; camera: ReturnType<typeof graphicsLevel>['camera'] } {
+export function graphicsNow(): { pixelRatio: number; shadowsEveryFrames: number; drawnAtMostPeople: number; groundDepth: boolean; camera: ReturnType<typeof graphicsLevel>['camera'] } {
   const level = graphicsLevel();
-  const { sharpnessShare, camera } = stepsTaken === 0 ? { sharpnessShare: 1, camera: {} } : rules.steps[stepsTaken - 1];
+  const { sharpnessShare, shadowsEveryFrames, peopleShare, groundDepth, camera } = stepsTaken === 0 ? { sharpnessShare: 1, shadowsEveryFrames: 1, peopleShare: 1, groundDepth: true, camera: {} } : rules.steps[stepsTaken - 1];
+  const fullPixelRatio = Math.min(window.devicePixelRatio, level.maxPixelRatio);
   return {
-    pixelRatio: Math.min(window.devicePixelRatio, level.maxPixelRatio) * sharpnessShare,
+    // On a dense screen half the dots are hardly missed; on an ordinary one everything would be a smear.
+    pixelRatio: Math.max(fullPixelRatio * sharpnessShare, Math.min(fullPixelRatio, rules.neverBelowPixelRatio)),
+    shadowsEveryFrames: Math.max(level.shadowsEveryFrames, shadowsEveryFrames),
+    // People cost the processor more than anything else.
+    groundDepth: groundDepth !== false,
+    drawnAtMostPeople: Math.round(level.drawnAtMostPeople * peopleShare),
     camera: {
       cornerShade: level.camera.cornerShade && camera.cornerShade !== false,
       hazeSteps: Math.min(level.camera.hazeSteps, camera.hazeSteps ?? Infinity),
@@ -87,7 +93,9 @@ export function keepSmooth(secondsSinceLastFrame: number): boolean {
   }
   if (framesPerSecond < Math.min(rules.tooFewFramesPerSecond, stepsHelpBelow) && stepsTaken < rules.steps.length) {
     if (stepsTaken === 0) framesPerSecondBeforeSteps = framesPerSecond;
-    stepsTaken += 1;
+    // Far too slow: two steps at once, or it would take the whole title screen to get there.
+    const isFarTooSlow = framesPerSecond < rules.tooFewFramesPerSecond * rules.twoStepsBelowShare;
+    stepsTaken = Math.min(rules.steps.length, stepsTaken + (isFarTooSlow ? 2 : 1));
     if (wentUpLast) waitBeforeTryingUp *= 2;
     wentUpLast = false;
     return true;

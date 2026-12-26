@@ -53,11 +53,18 @@
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991,
           "description": "At most this many new figures are built in one frame."
+        },
+        "plainSightShareOfCrowd": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "When only few people are drawn, someone may appear or vanish beyond this share of the distance to the furthest of them."
         }
       },
       "required": [
         "recheckEverySeconds",
-        "newPeoplePerFrame"
+        "newPeoplePerFrame",
+        "plainSightShareOfCrowd"
       ],
       "additionalProperties": false
     },

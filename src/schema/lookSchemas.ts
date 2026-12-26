@@ -39,7 +39,7 @@ export const surfacesSchema = z.strictObject({
   picturePixels: z.number().int().min(64).max(1024),
   kinds: z.record(z.string().regex(/^[a-z-]+$/), surfaceKind),
   rustColour: colourName,
-  relief: z.strictObject({ note, reachMetres: positiveMetres, steps: z.number().int().positive() }),
+  relief: z.strictObject({ note, reachMetres: positiveMetres, steps: z.number().int().positive(), fakeOnLow: number.nonnegative().meta({ description: 'On the Low graphics level bumps are only painted on, this strongly.' }) }),
   wet: z.strictObject({
     note,
     dryPuddleShare: share,
@@ -58,7 +58,7 @@ export const surfacesSchema = z.strictObject({
 export const cameraLookSchema = z.strictObject({
   $schema: schemaPointer,
   note,
-  film: z.strictObject({ note, exposure: positive, nightExposure: positive, nightBetweenSunDegrees: range }),
+  film: z.strictObject({ note, exposure: positive, nightExposure: positive, sharpenBelowScreen: number.nonnegative(), sharpenFullyAtShortfall: positive.meta({ description: 'Share of the screen’s sharpness that is missing when the sharpening is at its strongest.' }), nightBetweenSunDegrees: range }),
   cornerShade: z.strictObject({ note, reachMetres: positiveMetres, strength: number.nonnegative(), samples: z.number().int().positive(), fadesOutMetres: range }),
   haze: z.strictObject({
     note,

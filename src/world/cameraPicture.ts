@@ -284,6 +284,7 @@ const worldShader = /* glsl */ `
 const filmShader = /* glsl */ `
   in vec2 vSpot;
   uniform sampler2D seenPicture;
+  uniform float sharpen;
   ${placeShader}
   #ifdef BLUR_SAMPLES
     uniform int fastCount;
@@ -301,6 +302,17 @@ const filmShader = /* glsl */ `
   #endif
   void main() {
     vec3 colour = texture(seenPicture, vSpot).rgb;
+    if (sharpen > 0.0) {
+      // Drawn with fewer dots than the screen has: what differs from its neighbours is brought out again, but never beyond them, or edges would get halos.
+      vec2 dot_ = 1.0 / vec2(textureSize(seenPicture, 0));
+      vec3 above = texture(seenPicture, vSpot + vec2(0.0, dot_.y)).rgb;
+      vec3 below = texture(seenPicture, vSpot - vec2(0.0, dot_.y)).rgb;
+      vec3 left = texture(seenPicture, vSpot - vec2(dot_.x, 0.0)).rgb;
+      vec3 right = texture(seenPicture, vSpot + vec2(dot_.x, 0.0)).rgb;
+      vec3 darkest = min(colour, min(min(above, below), min(left, right)));
+      vec3 brightest = max(colour, max(max(above, below), max(left, right)));
+      colour = clamp(colour + (colour * 4.0 - above - below - left - right) * sharpen, darkest, brightest);
+    }
     #ifdef BLUR_SAMPLES
       for (int index = 0; index < fastCount; index++) {
         vec4 area = fastArea[index];
@@ -370,6 +382,7 @@ export class CameraPicture {
     shadePicture: picture(),
     hazePicture: picture(),
     seenPicture: picture(),
+    sharpen: number(0),
     worldToScreen: { value: this.worldToScreen },
     rain: number(0),
     fastCount: number(0),
@@ -383,10 +396,14 @@ export class CameraPicture {
   private readonly worldStep = this.step(worldShader);
   private readonly filmStep = this.step(filmShader, true);
 
-  constructor(private readonly renderer: THREE.WebGLRenderer, smoothEdges: boolean) {
-    // Brighter than white must survive until the film colours; four samples a dot smooth the edges.
+  /** `edgeSamples`: how often every dot is looked at along edges, to smooth them; 0 = not at all. */
+  constructor(private readonly renderer: THREE.WebGLRenderer, edgeSamples: number) {
+    // Brighter than white must survive until the film colours.
     const bright = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false } as const;
-    this.drawn = new THREE.WebGLRenderTarget(1, 1, { ...bright, depthBuffer: true, samples: smoothEdges ? 4 : 0, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) });
+    // Low needs no transparency in its picture, so half the memory traffic will do.
+    const canStoreBright = renderer.extensions.has('EXT_color_buffer_float');
+    const compact = surfacesAreRich ? {} : canStoreBright ? ({ format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type, resolveDepthBuffer: false } as const) : ({ type: renderer.extensions.has('EXT_color_buffer_half_float') ? THREE.HalfFloatType : THREE.UnsignedByteType, resolveDepthBuffer: false } as const);
+    this.drawn = new THREE.WebGLRenderTarget(1, 1, { ...bright, ...compact, depthBuffer: true, samples: edgeSamples, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) });
     this.air = new THREE.WebGLRenderTarget(1, 1, { ...bright, count: 2 });
     this.smoothAir = new THREE.WebGLRenderTarget(1, 1, { ...bright, count: 2 });
     this.seen = new THREE.WebGLRenderTarget(1, 1, bright);
@@ -423,8 +440,8 @@ export class CameraPicture {
   /** Works out the drawing programs of everything in the scene, seen or not, so that nothing stutters when it first comes into view. */
   async prepare(scene: THREE.Scene, camera: THREE.Camera): Promise<void> {
     const { renderer } = this;
-    // A program depends on what it draws onto: above the Low level that is the picture, not the screen.
-    renderer.setRenderTarget(surfacesAreRich ? this.drawn : null);
+    // A program depends on what it draws onto: the picture, not the screen.
+    renderer.setRenderTarget(this.drawn);
     const ready = renderer.compileAsync(scene, camera);
     renderer.setRenderTarget(null);
     await ready;
@@ -487,13 +504,8 @@ export class CameraPicture {
     updateSkyNumbers(daylight, secondsPassed);
     const { min: fullNight, max: fullDay } = film.nightBetweenSunDegrees;
     renderer.toneMappingExposure = THREE.MathUtils.lerp(film.nightExposure, film.exposure, THREE.MathUtils.smoothstep(daylight.sunDegreesUp, fullNight, fullDay));
-    // On the Low level the scene goes straight to the screen. Above it, it always passes through here: the screen's own depth is too coarse for roads that lie a few cm apart.
-    if (!surfacesAreRich) {
-      renderer.setRenderTarget(null);
-      renderer.render(scene, camera);
-      return;
-    }
     renderer.getDrawingBufferSize(this.size);
+    numbers.sharpen.value = film.sharpenBelowScreen * THREE.MathUtils.clamp((window.devicePixelRatio - renderer.getPixelRatio()) / window.devicePixelRatio / film.sharpenFullyAtShortfall, 0, 1);
     const [width, height] = [this.size.x, this.size.y];
     if (this.drawn.width !== width || this.drawn.height !== height) {
       this.drawn.setSize(width, height);
@@ -502,8 +514,16 @@ export class CameraPicture {
       this.smoothAir.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
     }
 
+    // Never straight onto the screen: its own depth is too coarse for roads that lie a few cm apart.
     renderer.setRenderTarget(this.drawn);
     renderer.render(scene, camera);
+    if (!surfacesAreRich) {
+      // The Low level: only the film colours.
+      this.chooseEffects(effects, false);
+      numbers.seenPicture.value = this.drawn.texture;
+      this.run(this.filmStep, null);
+      return;
+    }
 
     const { sun } = daylight;
     const sunShadows = sun.castShadow ? (sun.shadow.map?.depthTexture ?? null) : null;

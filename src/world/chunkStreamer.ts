@@ -19,6 +19,7 @@ import { distanceToSegment, pointsFromFlat } from './geometry';
 import { buildPavementsMesh } from './pavements';
 import { chunkGridPosition, chunkKeyAt, type WorldPoint } from './projection';
 import { buildingStyles, scene as sceneSettings, streetStyles } from '../config/worldConfig';
+import { joinShadowsOf } from './shadowShapes';
 import { freeInstanceSurfaces } from './surfaces';
 import { GrownTrees, type TreeSpot } from './grownTrees';
 import { StandIns, type ModelPart, type StandIn } from './standIns';
@@ -26,6 +27,8 @@ import { vehicleShape } from './vehicleModels';
 
 const { standIns: standInRules, trees: treeStyle } = streetStyles;
 const WHOLE_MAP = 'whole map';
+/** Works out where everything in a group is, this once: its own updateMatrixWorld does nothing (see warmUp). */
+const placeOnce = (group: THREE.Group) => THREE.Group.prototype.updateMatrixWorld.call(group, true);
 // Out of sight below everything. Not a game decision.
 const UNDERGROUND_METRES = 3000;
 const vehicleTypes = Object.keys(streetStyles.vehicles);
@@ -77,6 +80,8 @@ export class ChunkStreamer {
   private shownKeys = new Set<string>();
   /** Built, but still on their way to the graphics card: drawn once far under the ground, or the first look at them would stutter. */
   private readonly warmingUp = new Map<string, { framesLeft: number; culled: THREE.Object3D[] }>();
+  /** Set by the frame loop; before anything is drawn nothing reaches the graphics card either. */
+  isBeingDrawn = false;
   /** While playing, streets are built one at a time; behind the loading screen as fast as they come. */
   private buildsOneAtATime = false;
   private lastBuild: Promise<void> = Promise.resolve();
@@ -109,6 +114,11 @@ export class ChunkStreamer {
     // A chunk that failed counts as done: one broken file must not hold the player on the loading screen.
     for (const key of this.wantedKeys) if ((this.loadedChunks.has(key) && !this.warmingUp.has(key)) || this.failedChunksRetryAt.has(key)) loadedWantedCount += 1;
     return loadedWantedCount / this.wantedKeys.size;
+  }
+
+  /** Whether what is shown has reached the graphics card as well. */
+  get isWarm(): boolean {
+    return this.isAllShown && [...this.shownKeys].every((key) => !this.warmingUp.has(key));
   }
 
   /** Whether everything that should be seen is there; the ring round it may still be under way. */
@@ -200,6 +210,7 @@ export class ChunkStreamer {
       this.parkedVehicles.delete(chunk.key);
     }
     this.addParkedVehicles(chunk.key, chunkGroup, chunk);
+    placeOnce(chunkGroup);
     this.lookAgain();
   }
 
@@ -271,16 +282,23 @@ export class ChunkStreamer {
       culled.push(part);
     });
     group.position.y = -UNDERGROUND_METRES;
+    group.updateMatrixWorld(true);
+    // Nothing in a street ever moves, and working out thousands of places anew every frame takes time.
+    group.updateMatrixWorld = () => {};
     this.warmingUp.set(key, { framesLeft: 2, culled });
   }
 
   private finishWarmingUp(): void {
+    if (!this.isBeingDrawn) return;
     for (const [key, warming] of this.warmingUp) {
       warming.framesLeft -= 1;
       if (warming.framesLeft > 0) continue;
       for (const part of warming.culled) part.frustumCulled = true;
       const group = this.loadedChunks.get(key);
-      if (group) group.position.y = 0;
+      if (group) {
+        group.position.y = 0;
+        placeOnce(group);
+      }
       this.warmingUp.delete(key);
     }
   }
@@ -350,6 +368,9 @@ export class ChunkStreamer {
       const stillPeople = buildStillPeopleGroup(chunk.stillPeople, groundHeightAt);
       if (stillPeople) closeUpDetails.add(stillPeople);
       this.addParkedVehicles(key, group, chunk);
+
+      const shadows = joinShadowsOf([buildings, poles, streetLamps, sheds, waterTanks, roadsideThings].filter((part) => part !== null));
+      if (shadows) group.add(shadows);
 
       this.scene.add(group);
       this.loadedChunks.set(key, group);

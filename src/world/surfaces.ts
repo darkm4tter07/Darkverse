@@ -4,7 +4,7 @@
 // Which kind of surface is which comes from data/config/surfaces.json; which colour is which kind from palettes.json.
 //
 // No thing needs a picture laid on it for this: the pictures are laid on from three sides, by where a spot is in the
-// world (or on the model, for things that move). On the Low graphics level none of it runs: plain colours, as before.
+// world (or on the model, for things that move). On the Low graphics level only stains, grain and rust run (plainDotWork).
 
 import * as THREE from 'three';
 import { colourHex, palettes, surfaces } from '../config/worldConfig';
@@ -63,8 +63,10 @@ const colourVector = (name: string) => new THREE.Color(colourHex(name));
 const NO_KIND = new THREE.Vector4();
 const WHITE = new THREE.Color(1, 1, 1);
 
+// The map tools use some of this file too, without a browser.
+const canDrawPictures = typeof Worker !== 'undefined';
 const sharedNumbers = {
-  surfacePictures: { value: surfacesAreRich ? pictureStack() : null },
+  surfacePictures: { value: canDrawPictures ? pictureStack() : null },
   // One entry per kind, after an empty one for number 0.
   kindShape: { value: [NO_KIND, ...kinds.map((kind) => new THREE.Vector4(kind.tileMetres, 0, kind.shadeVariation, kind.reliefMetres))] },
   kindShine: { value: [NO_KIND, ...kinds.map((kind) => new THREE.Vector4(kind.roughness, kind.roughnessVariation, kind.metalness, kind.mirror))] },
@@ -75,9 +77,10 @@ const sharedNumbers = {
   wetness: { value: wet.dryWetness },
   puddleShare: { value: wet.dryPuddleShare },
   glowPush: { value: 0 },
+  groundDepth: { value: true },
   seconds: { value: 0 },
 };
-if (surfacesAreRich) {
+if (canDrawPictures) {
   // Drawn beside the game while the title is up; the page would stand still for seconds otherwise.
   const painter = new Worker(new URL('./surfacePicturesWorker.ts', import.meta.url), { type: 'module' });
   waitForAtStartup(
@@ -112,6 +115,10 @@ export function wetTheStreets(rainShare: number, secondsPassed: number, startNow
   const next = startNow ? wanted : now + THREE.MathUtils.clamp(wanted - now, -step, step);
   sharedNumbers.wetness.value = Math.max(wet.dryWetness, next);
   sharedNumbers.puddleShare.value = THREE.MathUtils.lerp(wet.dryPuddleShare, wet.rainPuddleShare, next);
+}
+/** Whether the ground looked at closely has real depth: costly where the road fills the picture. */
+export function giveGroundDepth(isDeep: boolean): void {
+  sharedNumbers.groundDepth.value = isDeep;
 }
 export const wetnessNow = () => sharedNumbers.wetness.value;
 
@@ -174,6 +181,7 @@ const dotNumbers = /* glsl */ `
   uniform float puddleShare;
   uniform float glowPush;
   uniform float seconds;
+  uniform bool groundDepth;
   flat varying float vSurfaceKind;
   varying vec3 vSpot;
   varying vec3 vFace;
@@ -212,7 +220,7 @@ const dotWork = /* glsl */ `
       vec3 toEye = cameraPosition - vSpot;
       float eyeMetres = length(toEye);
       float reliefMetres = shape.w * (1.0 - smoothstep(${relief.reachMetres.toFixed(1)} * 0.5, ${relief.reachMetres.toFixed(1)}, eyeMetres)) * step(0.9, face.y);
-      if (reliefMetres > 0.001) {
+      if (reliefMetres > 0.001 && groundDepth) {
         vec2 slide = -toEye.xz / max(toEye.y, eyeMetres * 0.22) * reliefMetres / shape.x / float(${relief.steps});
         float level = 1.0;
         float above = 0.0;
@@ -326,6 +334,63 @@ const glowWork = /* glsl */ `
   #endif
 `;
 
+// ---- The Low graphics level: only stains, grain and rust, laid on the plain colour with two looks at a picture ----
+
+const plainCornerNumbers = /* glsl */ `
+  attribute float surfaceKind;
+  flat varying float vSurfaceKind;
+  varying vec3 vSpot;
+  varying vec3 vFace;
+`;
+const plainCornerWork = /* glsl */ `
+  vSurfaceKind = surfaceKind;
+  #ifdef SURFACE_MOVES
+    vSpot = position;
+    vFace = normal;
+  #else
+    vec4 surfaceSpot = vec4(transformed, 1.0);
+    vec3 surfaceFace = objectNormal;
+    #ifdef USE_INSTANCING
+      surfaceSpot = instanceMatrix * surfaceSpot;
+      surfaceFace = mat3(instanceMatrix) * surfaceFace;
+    #endif
+    vSpot = (modelMatrix * surfaceSpot).xyz;
+    vFace = mat3(modelMatrix) * surfaceFace;
+  #endif
+`;
+const plainDotNumbers = /* glsl */ `
+  #define SURFACE_KINDS ${kindNames.length + 1}
+  uniform highp sampler2DArray surfacePictures;
+  uniform vec4 kindShape[SURFACE_KINDS];
+  uniform vec4 kindLook[SURFACE_KINDS];
+  uniform vec3 rustColour;
+  flat varying float vSurfaceKind;
+  varying vec3 vSpot;
+  varying vec3 vFace;
+`;
+const plainDotWork = /* glsl */ `
+  {
+    int kind = int(vSurfaceKind + 0.5);
+    if (kind == 0) kind = SURFACE_KIND;
+    vec4 shape = kindShape[kind];
+    // From the one side it faces most; the higher levels blend three.
+    vec3 face = abs(vFace);
+    bool isFlat = face.y > max(face.x, face.z);
+    vec2 across = isFlat ? vSpot.xz : (face.x > face.z ? vSpot.zy : vSpot.xy);
+    vec4 grain = texture(surfacePictures, vec3(across / shape.x, float(kind - 1)));
+    vec4 wide = texture(surfacePictures, vec3(across / shape.x * 0.11, ${CLOUD_LAYER.toFixed(1)}));
+    float light = 1.0 + shape.z * ((grain.a - 0.5) * 1.5 + (wide.a - 0.5) * 1.1);
+    light *= 1.0 - shape.z * 0.9 * (1.0 - smoothstep(0.0, 0.5, grain.b));
+    // Bumps, faked: the side of each that looks up and to the right is a little brighter.
+    light += (grain.r + grain.g - 1.0) * ${relief.fakeOnLow.toFixed(3)};
+    // Rain leaves the foot and the streaks of a wall darker.
+    if (!isFlat && kindLook[kind].z > 0.0) light *= 1.0 - kindLook[kind].z * 0.45 * smoothstep(0.52, 0.8, wide.b);
+    diffuseColor.rgb *= max(light, 0.0);
+    float rustShare = kindLook[kind].y;
+    if (rustShare > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, rustColour * (0.55 + 0.9 * grain.b), 0.9 * smoothstep(1.0 - rustShare, 1.12 - rustShare, wide.b * 0.55 + grain.a * 0.45));
+  }
+`;
+
 interface SurfaceOptions {
   /** The thing moves: its pictures are laid on the model, not on the world. */
   moves?: boolean;
@@ -343,7 +408,14 @@ export function surfaceMaterial(kindName: string, parameters: THREE.MeshLambertM
     // Pictures of how far things stand out come with the shine picture; plain colours do without both.
     if (parameters.roughnessMap) delete plainParameters.bumpMap;
     const plain = new THREE.MeshLambertMaterial(plainParameters);
-    if (bends) plain.onBeforeCompile = bends;
+    plain.defines = { SURFACE_KIND: surfaceNumber(kindName), ...(moves && { SURFACE_MOVES: '' }) };
+    plain.onBeforeCompile = (shader) => {
+      bends?.(shader);
+      Object.assign(shader.uniforms, sharedNumbers);
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${plainCornerNumbers}`).replace('#include <project_vertex>', `#include <project_vertex>\n${plainCornerWork}`);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${plainDotNumbers}`).replace('#include <color_fragment>', `#include <color_fragment>\n${plainDotWork}`);
+    };
+    plain.customProgramCacheKey = () => `plain-surface:${bends ? 'bends' : ''}`;
     return plain;
   }
   const material = new THREE.MeshStandardMaterial(parameters);
@@ -380,7 +452,7 @@ const oneColour = new THREE.Color();
 /** For a shape whose corners carry colours: each corner is made of what its colour is made of (palettes.json). */
 export function surfacesByColour<Geometry extends THREE.BufferGeometry>(geometry: Geometry): Geometry {
   const colours = geometry.getAttribute('color');
-  if (!surfacesAreRich || !colours) return geometry;
+  if (!colours) return geometry;
   const numbers = new Float32Array(colours.count);
   let lastNumber = 0;
   for (let corner = 0; corner < colours.count; corner++) {
@@ -395,7 +467,7 @@ export function surfacesByColour<Geometry extends THREE.BufferGeometry>(geometry
 
 /** The same for many copies of one shape, each with its own colour. The mesh gets a shape of its own that shares its corners with the original. */
 export function instanceSurfacesByColour<InstancedMesh extends THREE.InstancedMesh>(mesh: InstancedMesh): InstancedMesh {
-  if (!surfacesAreRich || !mesh.instanceColor) return mesh;
+  if (!mesh.instanceColor) return mesh;
   const numbers = new Float32Array(mesh.count);
   for (let copy = 0; copy < mesh.count; copy++) {
     mesh.getColorAt(copy, oneColour);

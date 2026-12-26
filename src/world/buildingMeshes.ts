@@ -417,10 +417,15 @@ export function buildBuildingsGroup(buildings: Building[], groundHeightAt: Groun
     collectors.blockWalls.toMesh(blockWallMaterial),
     collectors.bareBrick.toMesh(bareBrickMaterial),
     shopfronts.toMesh(shopfrontMaterial),
-    nightShutters.toMesh(nightShutterMaterial),
     ...finishes.map((finish) => upperWalls[finish].toMesh(upperWallMaterials[finish])),
     ...finishes.map((finish) => homeGroundWalls[finish].toMesh(homeGroundWallMaterials[finish])),
   ];
+  const shutters = nightShutters.toMesh(nightShutterMaterial);
+  // Rolled up all day, and by night the sun is gone: joined into the street's shadow shape they would shade the open shops.
+  if (shutters) {
+    shutters.castShadow = false;
+    meshes.push(shutters);
+  }
   const smallThings = collectors.smallThings.toMesh(plainMaterial);
   if (smallThings) meshes.push(drawJoinedOnlyNear(smallThings, sceneSettings.smallThings.houseDetailsWithinMetres));
   for (const mesh of meshes) if (mesh) group.add(mesh);

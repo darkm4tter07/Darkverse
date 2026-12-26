@@ -1,7 +1,7 @@
 {
   "$schema": "./schemas/camera-look.schema.json",
   "note": "What the camera makes of the drawn picture, as a real one would: film colours, soft shade in corners, haze with sunbeams, mirrors in puddles, blur on fast vehicles. Which of these run at which Graphics level is in scene.json → graphics → levels → camera.",
-  "film": { "note": "ACES film colours: bright things roll off softly instead of turning flat white, dark ones keep their colour. exposure 1 = as metered; after dark the lens opens up, as an eye does: from day to night while the sun sinks through nightBetweenSunDegrees", "exposure": 0.92, "nightExposure": 2.3, "nightBetweenSunDegrees": { "min": -8, "max": 6 } },
+  "film": { "note": "sharpenBelowScreen: how strongly the picture is sharpened when it is drawn with far fewer dots than the screen has. ACES film colours: bright things roll off softly instead of turning flat white, dark ones keep their colour. exposure 1 = as metered; after dark the lens opens up, as an eye does: from day to night while the sun sinks through nightBetweenSunDegrees", "exposure": 0.92, "nightExposure": 2.3, "sharpenBelowScreen": 0.22, "sharpenFullyAtShortfall": 0.4, "nightBetweenSunDegrees": { "min": -8, "max": 6 } },
   "cornerShade": { "note": "Ambient occlusion: less sky reaches a corner, the ground under a car or the foot of a wall", "reachMetres": 0.9, "strength": 1.25, "samples": 12, "fadesOutMetres": { "min": 45, "max": 110 } },
   "haze": {
     "note": "Volumetric fog: the air itself, lit by the sun and shaded by houses, thicker near the ground and in drifting patches. thicknessPerMetre is for clear weather; it grows as the weather shortens the view (sky.json → weather → kinds → fogReachShare)",

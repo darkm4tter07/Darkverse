@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { colourHex, streetStyles } from '../config/worldConfig';
 import type { GroundTilt } from './raisedGround';
+import { joinedPlaces } from './shadowShapes';
 import { setSurface, surfaceMaterial, surfaceOfColourName } from './surfaces';
 
 const { vehicles: vehicleModels, vehicleBodies, vehicleDrawing } = streetStyles;
@@ -30,6 +31,8 @@ export interface VehicleShape {
   bodyParts: THREE.BufferGeometry | null;
   /** Windows, drawn see-through. */
   glassParts: THREE.BufferGeometry | null;
+  /** All of it but the glass, joined: what throws the shadow. */
+  shadowParts: THREE.BufferGeometry;
   wheelSets: WheelSet[];
 }
 
@@ -151,9 +154,12 @@ export function vehicleShape(type: string): VehicleShape {
     const wheelSets = wheelSetsOf(parts.filter((part) => part.shape === 'wheel'));
     const isGlass = (part: VehiclePart) => part.colour === vehicleDrawing.glass.colour;
     const fixedColourBodyPieces = parts.filter((part) => part.colour !== 'body' && part.shape !== 'wheel' && !isGlass(part)).map((part) => partGeometry(part));
+    const paintedParts = merged(parts.filter((part) => part.colour === 'body' && part.shape !== 'wheel').map((part) => partGeometry(part)));
+    const otherParts = merged([...fixedColourBodyPieces, ...wheelSets.map((wheelSet) => wheelSet.geometry.clone().translate(wheelSet.alongMetres, wheelSet.upMetres, 0))]);
     shape = {
-      paintedParts: merged(parts.filter((part) => part.colour === 'body' && part.shape !== 'wheel').map((part) => partGeometry(part))),
-      otherParts: merged([...fixedColourBodyPieces, ...wheelSets.map((wheelSet) => wheelSet.geometry.clone().translate(wheelSet.alongMetres, wheelSet.upMetres, 0))]),
+      paintedParts,
+      otherParts,
+      shadowParts: joinedPlaces([paintedParts, otherParts].flatMap((geometry) => (geometry ? [{ geometry, placement: null }] : []))),
       bodyParts: merged(fixedColourBodyPieces),
       glassParts: merged(parts.filter(isGlass).map((part) => partGeometry(part))),
       wheelSets,

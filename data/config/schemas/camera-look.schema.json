@@ -25,6 +25,15 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "sharpenBelowScreen": {
+          "type": "number",
+          "minimum": 0
+        },
+        "sharpenFullyAtShortfall": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Share of the screen’s sharpness that is missing when the sharpening is at its strongest."
+        },
         "nightBetweenSunDegrees": {
           "type": "object",
           "properties": {
@@ -45,6 +54,8 @@
       "required": [
         "exposure",
         "nightExposure",
+        "sharpenBelowScreen",
+        "sharpenFullyAtShortfall",
         "nightBetweenSunDegrees"
       ],
       "additionalProperties": false
