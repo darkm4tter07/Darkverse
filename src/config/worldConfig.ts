@@ -74,6 +74,9 @@ export function drivingProfileOf(vehicleType: string) {
   return profile;
 }
 
+/** One seat of driving.json → vehicles → passengerSeats. */
+export type PassengerSeat = NonNullable<(typeof driving.vehicles)[string]['passengerSeats']>[number];
+
 /** Every model of a kind of vehicle ("car" → Swift, Alto…), as [model id, model] pairs. */
 export function vehicleModelsOfKind(kind: string) {
   return Object.entries(streetStyles.vehicles).filter(([, model]) => model.kind === kind);

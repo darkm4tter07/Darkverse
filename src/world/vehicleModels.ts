@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { colourHex, streetStyles } from '../config/worldConfig';
+import { colourHex, drivingProfileOf, streetStyles } from '../config/worldConfig';
 import type { GroundTilt } from './raisedGround';
 import { joinedPlaces } from './shadowShapes';
 import { setSurface, surfaceMaterial, surfaceOfColourName } from './surfaces';
@@ -51,7 +51,8 @@ function partsOf(type: string): VehiclePart[] {
     const [along, up, across] = part.size;
     const offset: [number, number, number] = [part.offset[0] * alongStretch, part.offset[1] * upStretch, part.offset[2] * acrossStretch];
     // Round parts must stay round, so both of their round directions follow the height.
-    if (part.shape === 'wheel') return { ...part, offset, size: [along * upStretch, up * upStretch, across * acrossStretch] };
+    if (part.shape === 'wheel' || part.shape === 'bar') return { ...part, offset, size: [along * upStretch, up * upStretch, across * acrossStretch] };
+    if (part.shape === 'ring') return { ...part, offset, size: [along * upStretch, up * upStretch, across * upStretch] };
     if (part.shape === 'tube') return { ...part, offset, size: [along * alongStretch, up * upStretch, across * upStretch] };
     const topInset = part.topInset && ([part.topInset[0] * alongStretch, part.topInset[1] * alongStretch, part.topInset[2] * acrossStretch] as [number, number, number]);
     return { ...part, offset, size: [along * alongStretch, up * upStretch, across * acrossStretch], topInset };
@@ -62,10 +63,13 @@ function partsOf(type: string): VehiclePart[] {
 function partGeometry(part: VehiclePart, axle = { alongMetres: 0, upMetres: 0 }): THREE.BufferGeometry {
   const [length, height, width] = part.size;
   let geometry: THREE.BufferGeometry;
-  if (part.shape === 'wheel') {
+  if (part.shape === 'wheel' || part.shape === 'bar') {
     geometry = new THREE.CylinderGeometry(height / 2, height / 2, width, vehicleDrawing.roundSides).rotateX(Math.PI / 2);
   } else if (part.shape === 'tube') {
     geometry = new THREE.CylinderGeometry(height / 2, height / 2, length, vehicleDrawing.roundSides).rotateZ(Math.PI / 2);
+  } else if (part.shape === 'ring') {
+    // Built lying in the up-and-along plane; turned to face the driver.
+    geometry = new THREE.TorusGeometry((height - length) / 2, length / 2, vehicleDrawing.grips.ringRoundSides, vehicleDrawing.roundSides).rotateY(Math.PI / 2);
   } else {
     geometry = new THREE.BoxGeometry(length, height, width);
     if (part.topInset) {
@@ -133,6 +137,38 @@ export function driverSeatOf(type: string, seatOfItsKind: [number, number, numbe
   const body = bodyName ? vehicleBodies[bodyName] : undefined;
   if (!body?.seatUpMetres) return seatOfItsKind;
   return [seatOfItsKind[0], (body.seatUpMetres * heightMetres!) / body.drawnAt.heightMetres, seatOfItsKind[2]];
+}
+
+/** How high a passenger's hips go: as its kind says, moved up or down with the driver's seat, or as its own body says. */
+export function passengerSeatUpOf(type: string, seat: [number, number, number]): number {
+  const { body: bodyName, heightMetres } = vehicleModels[type];
+  const body = bodyName ? vehicleBodies[bodyName] : undefined;
+  if (body?.passengerSeatUpMetres) return (body.passengerSeatUpMetres * heightMetres!) / body.drawnAt.heightMetres;
+  const seatOfItsKind = drivingProfileOf(type).seat;
+  return seat[1] + driverSeatOf(type, seatOfItsKind)[1] - seatOfItsKind[1];
+}
+
+/** Where one hand of the driver holds on: [along, up, across], and which way along the bar the thumb points. */
+export interface DriverHold {
+  spot: THREE.Vector3;
+  thumbTowards: THREE.Vector3;
+}
+
+/** Where the driver's hands go: near both ends of a handlebar, thumbs towards the middle, or at both sides of a steering wheel, thumbs up. */
+export function driverHoldsOf(type: string): Record<'left' | 'right', DriverHold> {
+  const part = partsOf(type).find((each) => each.driverHolds);
+  if (!part) throw new Error(`Nothing on the "${type}" is marked driverHolds in street-styles.json, so its driver has nothing to hold`);
+  const { fromBarEndMetres, aboveWheelMiddleDegrees } = vehicleDrawing.grips;
+  const [thickness, height, width] = part.size;
+  const middle = new THREE.Vector3(...part.offset);
+  const holdOn = (right: 1 | -1): DriverHold => {
+    if (part.shape !== 'ring') return { spot: middle.clone().setZ(middle.z + right * (width / 2 - fromBarEndMetres)), thumbTowards: new THREE.Vector3(0, 0, -right) };
+    const angle = THREE.MathUtils.degToRad(aboveWheelMiddleDegrees);
+    const leaning = new THREE.Matrix4().makeRotationZ(THREE.MathUtils.degToRad(part.tiltDegrees ?? 0));
+    const fromMiddle = new THREE.Vector3(0, Math.sin(angle), right * Math.cos(angle)).multiplyScalar((height - thickness) / 2);
+    return { spot: fromMiddle.applyMatrix4(leaning).add(middle), thumbTowards: new THREE.Vector3(0, Math.cos(angle), -right * Math.sin(angle)).applyMatrix4(leaning) };
+  };
+  return { left: holdOn(-1), right: holdOn(1) };
 }
 
 const shapes = new Map<string, VehicleShape>();

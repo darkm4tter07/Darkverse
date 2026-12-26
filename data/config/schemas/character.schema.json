@@ -512,56 +512,524 @@
           ],
           "additionalProperties": false
         },
+        "hands": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "sizes": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "scale": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "wrist": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "scale",
+                  "wrist"
+                ],
+                "additionalProperties": false
+              },
+              "description": "For every outfit in options → outfits."
+            },
+            "wristSoftnessMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "How far above and below the wrist the arm bends with it."
+            },
+            "fingerJoints": {
+              "minItems": 3,
+              "maxItems": 3,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "out": {
+                    "type": "number"
+                  },
+                  "up": {
+                    "type": "number"
+                  },
+                  "littleFingerRaise": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "How much higher up the little finger’s joint is."
+                  }
+                },
+                "required": [
+                  "out",
+                  "up",
+                  "littleFingerRaise"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Knuckle, middle joint and last joint."
+            },
+            "jointSoftnessMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "littleFinger": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "number"
+                },
+                "to": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "from",
+                "to"
+              ],
+              "additionalProperties": false,
+              "description": "How far back along the hand the little finger begins, and where it is wholly itself."
+            },
+            "thumb": {
+              "type": "object",
+              "properties": {
+                "inFrontOf": {
+                  "type": "number"
+                },
+                "above": {
+                  "type": "number"
+                },
+                "insideOf": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "inFrontOf",
+                "above",
+                "insideOf"
+              ],
+              "additionalProperties": false,
+              "description": "What counts as thumb, and so does not bend with the fingers."
+            },
+            "closedDegrees": {
+              "minItems": 3,
+              "maxItems": 3,
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "How much further each finger joint bends to close round a bar."
+            },
+            "rightHandModelledBack": {
+              "type": "object",
+              "properties": {
+                "note": {
+                  "description": "Why this value is what it is. Not used by the game.",
+                  "type": "string"
+                },
+                "bendDegrees": {
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              },
+              "required": [
+                "bendDegrees"
+              ],
+              "additionalProperties": false
+            },
+            "barFromWrist": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "items": false,
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "reach": {
+              "type": "object",
+              "properties": {
+                "note": {
+                  "description": "Why this value is what it is. Not used by the game.",
+                  "type": "string"
+                },
+                "straightestShare": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "A share from 0 (never) to 1 (always)."
+                },
+                "leanStepRadians": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "mostLeanRadians": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "forearmShareOfTurn": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "A share from 0 (never) to 1 (always)."
+                },
+                "rounds": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "straightestShare",
+                "leanStepRadians",
+                "mostLeanRadians",
+                "forearmShareOfTurn",
+                "rounds"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "sizes",
+            "wristSoftnessMetres",
+            "fingerJoints",
+            "jointSoftnessMetres",
+            "littleFinger",
+            "thumb",
+            "closedDegrees",
+            "rightHandModelledBack",
+            "barFromWrist",
+            "reach"
+          ],
+          "additionalProperties": false,
+          "description": "Hands that can close round something."
+        },
         "poses": {
           "type": "object",
-          "propertyNames": {
-            "type": "string",
-            "enum": [
-              "sitting",
-              "astride",
-              "pushing",
-              "resting"
-            ]
-          },
-          "additionalProperties": {
-            "type": "object",
-            "properties": {
-              "legRadians": {
-                "description": "How far the legs turn forward from hanging straight down; null = keep walking.",
-                "type": [
-                  "number",
-                  "null"
-                ]
-              },
-              "kneeRadians": {
-                "type": "number",
-                "minimum": 0,
-                "description": "How far the knees fold back; ignored while the legs keep walking."
-              },
-              "elbowRadians": {
-                "type": "number",
-                "minimum": 0
-              },
-              "armRadians": {
-                "type": "number",
-                "description": "How far the arms reach forward (to a handlebar or cart handles)."
-              }
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
             },
-            "required": [
-              "legRadians",
-              "kneeRadians",
-              "elbowRadians",
-              "armRadians"
-            ],
-            "additionalProperties": false
+            "sitting": {
+              "type": "object",
+              "properties": {
+                "legRadians": {
+                  "description": "How far the legs turn forward from hanging straight down; null = keep walking.",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "kneeRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far the knees fold back; ignored while the legs keep walking."
+                },
+                "legsOutRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far each leg is turned out to its side."
+                },
+                "leanRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far the back leans forward."
+                },
+                "elbowsOut": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far the elbows point out to the sides: 0 = straight down, 1 = as far out as down."
+                }
+              },
+              "required": [
+                "legRadians",
+                "kneeRadians",
+                "legsOutRadians",
+                "leanRadians",
+                "elbowsOut"
+              ],
+              "additionalProperties": false
+            },
+            "lowSeat": {
+              "type": "object",
+              "properties": {
+                "legRadians": {
+                  "description": "How far the legs turn forward from hanging straight down; null = keep walking.",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "kneeRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far the knees fold back; ignored while the legs keep walking."
+                },
+                "legsOutRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far each leg is turned out to its side."
+                },
+                "leanRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far the back leans forward."
+                },
+                "elbowsOut": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far the elbows point out to the sides: 0 = straight down, 1 = as far out as down."
+                }
+              },
+              "required": [
+                "legRadians",
+                "kneeRadians",
+                "legsOutRadians",
+                "leanRadians",
+                "elbowsOut"
+              ],
+              "additionalProperties": false
+            },
+            "astride": {
+              "type": "object",
+              "properties": {
+                "legRadians": {
+                  "description": "How far the legs turn forward from hanging straight down; null = keep walking.",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "kneeRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far the knees fold back; ignored while the legs keep walking."
+                },
+                "legsOutRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far each leg is turned out to its side."
+                },
+                "leanRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far the back leans forward."
+                },
+                "elbowsOut": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far the elbows point out to the sides: 0 = straight down, 1 = as far out as down."
+                }
+              },
+              "required": [
+                "legRadians",
+                "kneeRadians",
+                "legsOutRadians",
+                "leanRadians",
+                "elbowsOut"
+              ],
+              "additionalProperties": false
+            },
+            "pushing": {
+              "type": "object",
+              "properties": {
+                "legRadians": {
+                  "description": "How far the legs turn forward from hanging straight down; null = keep walking.",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "kneeRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far the knees fold back; ignored while the legs keep walking."
+                },
+                "legsOutRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far each leg is turned out to its side."
+                },
+                "leanRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far the back leans forward."
+                },
+                "elbowsOut": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far the elbows point out to the sides: 0 = straight down, 1 = as far out as down."
+                }
+              },
+              "required": [
+                "legRadians",
+                "kneeRadians",
+                "legsOutRadians",
+                "leanRadians",
+                "elbowsOut"
+              ],
+              "additionalProperties": false
+            },
+            "resting": {
+              "type": "object",
+              "properties": {
+                "legRadians": {
+                  "description": "How far the legs turn forward from hanging straight down; null = keep walking.",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "kneeRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far the knees fold back; ignored while the legs keep walking."
+                },
+                "legsOutRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far each leg is turned out to its side."
+                },
+                "elbowRadians": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "armRadians": {
+                  "type": "number",
+                  "description": "How far the arms reach forward."
+                }
+              },
+              "required": [
+                "legRadians",
+                "kneeRadians",
+                "legsOutRadians",
+                "elbowRadians",
+                "armRadians"
+              ],
+              "additionalProperties": false
+            },
+            "passenger": {
+              "type": "object",
+              "properties": {
+                "legRadians": {
+                  "description": "How far the legs turn forward from hanging straight down; null = keep walking.",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "kneeRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far the knees fold back; ignored while the legs keep walking."
+                },
+                "legsOutRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far each leg is turned out to its side."
+                },
+                "elbowRadians": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "armRadians": {
+                  "type": "number",
+                  "description": "How far the arms reach forward."
+                }
+              },
+              "required": [
+                "legRadians",
+                "kneeRadians",
+                "legsOutRadians",
+                "elbowRadians",
+                "armRadians"
+              ],
+              "additionalProperties": false
+            },
+            "pillion": {
+              "type": "object",
+              "properties": {
+                "legRadians": {
+                  "description": "How far the legs turn forward from hanging straight down; null = keep walking.",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "kneeRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far the knees fold back; ignored while the legs keep walking."
+                },
+                "legsOutRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far each leg is turned out to its side."
+                },
+                "elbowRadians": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "armRadians": {
+                  "type": "number",
+                  "description": "How far the arms reach forward."
+                }
+              },
+              "required": [
+                "legRadians",
+                "kneeRadians",
+                "legsOutRadians",
+                "elbowRadians",
+                "armRadians"
+              ],
+              "additionalProperties": false
+            }
           },
           "required": [
             "sitting",
+            "lowSeat",
             "astride",
             "pushing",
-            "resting"
+            "resting",
+            "passenger",
+            "pillion"
           ],
-          "description": "Driving poses, and resting: someone sitting still on a stool, like a shopkeeper out front. A positive turn swings a hanging limb forward."
+          "additionalProperties": false,
+          "description": "Driving poses, and resting: someone sitting still on a stool, like a shopkeeper out front; passenger and pillion: people riding along. A positive turn swings a hanging limb forward."
         },
         "note": {
           "description": "Why this value is what it is. Not used by the game.",
@@ -585,6 +1053,7 @@
         "swimming",
         "jumping",
         "crouching",
+        "hands",
         "poses"
       ],
       "additionalProperties": false,

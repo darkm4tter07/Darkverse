@@ -5,15 +5,16 @@
 // The springs' numbers come from data/config/driving.json → bumps → suspension.
 
 import * as THREE from 'three';
-import { colourHex, driving, streetStyles } from '../config/worldConfig';
+import { colourHex, driving, drivingProfileOf, streetStyles, traffic, type PassengerSeat } from '../config/worldConfig';
 import type { CharacterFigure } from '../player/characterModel';
 import { addsLight, lightPoolPicture } from './streetFurniture';
 import { surfaceMaterial, type SurfaceMaterial } from './surfaces';
-import { vehicleGlassMaterial, vehiclePartsMaterial, vehicleShape, type WheelSet } from './vehicleModels';
+import { driverHoldsOf, driverSeatOf, passengerSeatUpOf, vehicleGlassMaterial, vehiclePartsMaterial, vehicleShape, type DriverHold, type WheelSet } from './vehicleModels';
 import { shadowMesh } from './shadowShapes';
 
 const springs = driving.bumps.suspension;
 const leanRules = driving.bodyLean;
+const climbing = traffic.gettingOnAndOff;
 const GRAVITY = 9.81;
 // Roads are drawn a few centimetres above the ground, so a vehicle stands that much higher too, or its tyres would sink in.
 const roadSurfaceMetres = streetStyles.surfaceHeightsMetres.road;
@@ -92,6 +93,21 @@ class Sprung {
   }
 }
 
+/** Where a figure is within the vehicle, and which way it is turned. */
+interface SeatPlace {
+  position: THREE.Vector3;
+  turnRadians: number;
+}
+
+/** A spot on the road beside a vehicle, as the vehicle sees it: how far along, how far to its right, and how much higher the ground is there. */
+export interface SpotBesideVehicle {
+  alongMetres: number;
+  acrossMetres: number;
+  upMetres: number;
+  /** Which way someone there faces, compared with the vehicle: 0 = the way it is going, 90 = to its right. */
+  facingDegrees: number;
+}
+
 export class MovingVehicleBody {
   /** The whole vehicle. Whoever owns it puts it in place and turns it; the model's front is +x. */
   readonly group = new THREE.Group();
@@ -105,7 +121,7 @@ export class MovingVehicleBody {
   private speedBefore: number | null = null;
   private headingBefore = 0;
   private readonly wheels: Array<{ mesh: THREE.Mesh; wheelSet: WheelSet }> = [];
-  private readonly riders: CharacterFigure[] = [];
+  private readonly riders = new Map<CharacterFigure, SeatPlace>();
   private readonly lift = new Sprung();
   private readonly nod = new Sprung();
   // Leaning over because the wheels on one side stand higher, on a kerb.
@@ -113,7 +129,10 @@ export class MovingVehicleBody {
   /** From the middle of an axle out to its wheels; 0 for a two-wheeler. */
   private readonly halfTrackMetres: number;
 
-  constructor(type: string, colourName: string) {
+  constructor(
+    private readonly type: string,
+    colourName: string,
+  ) {
     const shape = vehicleShape(type);
     if (shape.paintedParts) this.sprungParts.add(new THREE.Mesh(shape.paintedParts, paintMaterialOf(colourName)));
     if (shape.bodyParts) this.sprungParts.add(new THREE.Mesh(shape.bodyParts, vehiclePartsMaterial));
@@ -144,11 +163,6 @@ export class MovingVehicleBody {
   /** How high the body rides above the ground: the road's surface, plus its bounce at this moment. */
   get rideHeightMetres(): number {
     return roadSurfaceMetres + this.lift.value;
-  }
-
-  /** How far the seats are leaning to the right right now. */
-  get leanRadians(): number {
-    return this.rollRadians;
   }
 
   /** Turns the wheels for `metres` of road covered; negative when reversing. */
@@ -245,19 +259,65 @@ export class MovingVehicleBody {
     this.lift.speed += metresPerSecond;
   }
 
+  /** Seats whoever drives it, with their hands on the handlebar, the steering wheel or the cart's handle. */
+  seatDriver(figure: CharacterFigure): void {
+    const { pose, seat: seatOfItsKind } = drivingProfileOf(this.type);
+    this.addRider(figure, driverSeatOf(this.type, seatOfItsKind));
+    const { group } = figure;
+    // From the vehicle's directions to the figure's own: it stands at its seat, turned to face the front.
+    const asTheySeeIt = ({ spot, thumbTowards }: DriverHold) => ({
+      spot: spot.sub(group.position).applyQuaternion(group.quaternion.clone().invert()),
+      thumbTowards: thumbTowards.applyQuaternion(group.quaternion.clone().invert()),
+    });
+    const { left, right } = driverHoldsOf(this.type);
+    figure.setPose(pose, { left: asTheySeeIt(left), right: asTheySeeIt(right) });
+    figure.animate(0, 0);
+  }
+
   /** Seats a figure at `seat` = [along, up, across]. `facing` is which way they look. The body owns the figure from here on. */
-  addRider(figure: CharacterFigure, [along, up, across]: [number, number, number], facing: 'forward' | 'backward' = 'forward'): void {
+  private addRider(figure: CharacterFigure, [along, up, across]: [number, number, number], facing: 'forward' | 'backward' = 'forward'): void {
     // On a seat the hips rest on it; a seat at ground level means standing behind it (pushing a cart).
-    figure.group.position.set(along, up > 0 ? up - figure.hipHeightMetres : 0, across);
+    // The body is lifted onto the road's surface; someone on foot is lifted onto it already (feetAboveGroundMetres).
+    figure.group.position.set(along, up > 0 ? up - figure.hipHeightMetres : -roadSurfaceMetres, across);
     // Figures are built facing north (-z); the vehicle's front is +x.
-    figure.group.rotation.y = facing === 'forward' ? -Math.PI / 2 : Math.PI / 2;
+    figure.group.rotation.set(0, facing === 'forward' ? -Math.PI / 2 : Math.PI / 2, 0);
     this.sprungParts.add(figure.group);
-    this.riders.push(figure);
+    this.riders.set(figure, { position: figure.group.position.clone(), turnRadians: figure.group.rotation.y });
+  }
+
+  /** Seats a passenger on one of the seats in driving.json → passengerSeats. */
+  seatPassenger(figure: CharacterFigure, { seat, facing, pose }: PassengerSeat): void {
+    const [along, , across] = seat;
+    this.addRider(figure, [along, passengerSeatUpOf(this.type, seat), across], facing);
+    figure.setPose(pose);
+    figure.animate(0, 0);
+  }
+
+  /** Shows a rider part-way between standing on the road (0) and sitting on their seat (1). */
+  climb(figure: CharacterFigure, from: SpotBesideVehicle, share: number): void {
+    const seatPlace = this.riders.get(figure);
+    if (!seatPlace) return;
+    const smoothShare = THREE.MathUtils.smoothstep(share, 0, 1);
+    figure.group.position
+      .set(from.alongMetres, from.upMetres - roadSurfaceMetres, from.acrossMetres)
+      .lerp(seatPlace.position, smoothShare);
+    // Up over the step, or the leg over the seat.
+    figure.group.position.y += Math.sin(share * Math.PI) * climbing.stepUpMetres;
+    const roadTurn = -Math.PI / 2 - THREE.MathUtils.degToRad(from.facingDegrees);
+    // The short way round.
+    const turn = Math.atan2(Math.sin(seatPlace.turnRadians - roadTurn), Math.cos(seatPlace.turnRadians - roadTurn));
+    figure.group.rotation.y = roadTurn + turn * smoothShare;
+    figure.setPoseShare(THREE.MathUtils.smoothstep(share, climbing.sitsDownFromShare, 1));
+    figure.animate(0, 0);
+  }
+
+  removeRider(figure: CharacterFigure): void {
+    this.sprungParts.remove(figure.group);
+    this.riders.delete(figure);
   }
 
   removeRiders(): void {
-    for (const figure of this.riders) this.sprungParts.remove(figure.group);
-    this.riders.length = 0;
+    for (const figure of [...this.riders.keys()]) this.removeRider(figure);
   }
 
   /** The shapes and materials are shared with other vehicles, so only the riders need clearing up. */

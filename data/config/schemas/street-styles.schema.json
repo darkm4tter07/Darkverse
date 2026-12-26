@@ -1001,6 +1001,33 @@
         "litter": {
           "type": "object",
           "properties": {
+            "solid": {
+              "type": "object",
+              "properties": {
+                "note": {
+                  "description": "Why this value is what it is. Not used by the game.",
+                  "type": "string"
+                },
+                "kinds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Which of the kinds below are solid."
+                },
+                "fromHeightMetres": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Only the ones at least this tall."
+                }
+              },
+              "required": [
+                "kinds",
+                "fromHeightMetres"
+              ],
+              "additionalProperties": false,
+              "description": "The litter that stops people and vehicles, on the streets and in the dump yards."
+            },
             "lumpUnevenness": {
               "type": "number",
               "minimum": 0,
@@ -1055,6 +1082,7 @@
             }
           },
           "required": [
+            "solid",
             "lumpUnevenness",
             "kinds"
           ],
@@ -2935,6 +2963,35 @@
           "description": "Why this value is what it is. Not used by the game.",
           "type": "string"
         },
+        "grips": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "fromBarEndMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "aboveWheelMiddleDegrees": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "ringRoundSides": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "fromBarEndMetres",
+            "aboveWheelMiddleDegrees",
+            "ringRoundSides"
+          ],
+          "additionalProperties": false
+        },
         "wheelSpokes": {
           "type": "object",
           "properties": {
@@ -2981,6 +3038,7 @@
         "glass",
         "roundSides",
         "trackShareOfWidth",
+        "grips",
         "wheelSpokes"
       ],
       "additionalProperties": false
@@ -3023,6 +3081,11 @@
           },
           "seatUpMetres": {
             "description": "How high the driver’s hips are, at the drawn size. Left out = as driving.json says for its kind.",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "passengerSeatUpMetres": {
+            "description": "The same for whoever sits behind, on a body whose rear seat is raised. Left out = as driving.json says, moved with the driver’s seat.",
             "type": "number",
             "exclusiveMinimum": 0
           },
@@ -3074,12 +3137,14 @@
                   "description": "A palette colour name, or \"body\" for the vehicle’s own randomly picked colour."
                 },
                 "shape": {
-                  "description": "box (default); wheel = a disc with its axle across the vehicle; tube = a cylinder lying along it.",
+                  "description": "box (default); wheel = a disc with its axle across the vehicle; tube = a cylinder lying along it; bar = a cylinder lying across it; ring = a steering wheel facing the rear, its size being [thickness of the rim, height, width].",
                   "type": "string",
                   "enum": [
                     "box",
                     "wheel",
-                    "tube"
+                    "tube",
+                    "bar",
+                    "ring"
                   ]
                 },
                 "topInset": {
@@ -3108,6 +3173,10 @@
                   "type": "number",
                   "minimum": -90,
                   "maximum": 90
+                },
+                "driverHolds": {
+                  "description": "The driver’s hands close round this part: a bar near both its ends, a ring at both sides.",
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -3221,12 +3290,14 @@
                   "description": "A palette colour name, or \"body\" for the vehicle’s own randomly picked colour."
                 },
                 "shape": {
-                  "description": "box (default); wheel = a disc with its axle across the vehicle; tube = a cylinder lying along it.",
+                  "description": "box (default); wheel = a disc with its axle across the vehicle; tube = a cylinder lying along it; bar = a cylinder lying across it; ring = a steering wheel facing the rear, its size being [thickness of the rim, height, width].",
                   "type": "string",
                   "enum": [
                     "box",
                     "wheel",
-                    "tube"
+                    "tube",
+                    "bar",
+                    "ring"
                   ]
                 },
                 "topInset": {
@@ -3255,6 +3326,10 @@
                   "type": "number",
                   "minimum": -90,
                   "maximum": 90
+                },
+                "driverHolds": {
+                  "description": "The driver’s hands close round this part: a bar near both its ends, a ring at both sides.",
+                  "type": "boolean"
                 }
               },
               "required": [

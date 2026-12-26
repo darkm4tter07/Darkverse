@@ -7,35 +7,36 @@
 //   3. it steers at a spot further along that lane, or round the next corner, and slows before it gets there;
 //   4. it looks down the strip of road ahead and never goes faster than it can stop for
 //      the nearest thing in it. That one rule is what keeps traffic from hitting anything.
-// E-rickshaws are also taxis: they carry passengers for a while, then pull over and wait.
+// Now and then some pull over at the roadside, where people get on and off (vehicleRiders.ts); e-rickshaws do little else.
 // Only the nearest few vehicles are drawn and really driven. The others within reach carry on
 // along their way unseen, without looking out for each other, so traffic keeps flowing in and out.
 
 import * as THREE from 'three';
-import { drivingProfileOf, generationRules, npcTypes, streetStyles, traffic, vehicleModelsOfKind } from '../config/worldConfig';
+import { drivingProfileOf, generationRules, streetStyles, traffic, vehicleModelsOfKind } from '../config/worldConfig';
 import type { ChunkData } from '../schema/mapOutputSchemas';
-import { buildCharacterFigure } from '../player/characterModel';
-import { circlesCovering, rectangle, type Circle } from '../player/collision';
+import { circleAround, circlesCovering, rectangle, type Circle } from '../player/collision';
 import { isInsidePolygon, pointsFromFlat, overlapArea } from '../world/geometry';
+import { solidHeapsAmong, type SolidHeap } from '../world/heaps';
 import { soundHorn } from '../player/vehicleSounds';
 import { MovingVehicleBody } from '../world/movingVehicle';
 import type { WorldPoint } from '../world/projection';
 import { roadHeightAt, roadHeightBetween } from '../world/roadBumps';
 import { SeededRandom } from '../world/seededRandom';
 import { directionOfHeading } from '../world/viewAngles';
-import { randomLooksOf } from './crowd';
+import type { Crowd } from './crowd';
 import type { HornBlown, ShownHand, VehicleOnTheMove } from './roadCrossing';
 import type { RoadKind } from '../schema/common';
 import { placeInQueue, shareOutAt } from './dayRhythm';
 import type { RoadLink, RoadNetwork } from './roadNetwork';
 import { RouteFinder } from './routes';
+import { VehicleRiders } from './vehicleRiders';
 import { groundTiltUnder, type GroundHeight } from '../world/raisedGround';
 import type { FastVehicle } from '../world/cameraPicture';
-import { driverSeatOf, vehicleHeightMetres, vehicleTurnOnGround } from '../world/vehicleModels';
+import { vehicleHeightMetres, vehicleTurnOnGround } from '../world/vehicleModels';
 
 type TrafficFleetEntry = (typeof traffic.fleet)[number];
 
-const { drawing, lanes, oneWay, steering, speed: speedRules, noAccidents, reversing, givingWay, honking, roadsideHalts, taxi, trips } = traffic;
+const { drawing, lanes, oneWay, steering, speed: speedRules, noAccidents, reversing, givingWay, honking, roadsideHalts, taxi, haltPlaces, gettingOnAndOff, trips } = traffic;
 
 /** Something a vehicle must not hit. */
 interface Obstacle extends Circle {
@@ -63,8 +64,8 @@ interface BuildingWalls {
 
 /**
  * The round of a vehicle that pulls over now and then: driving, pulling over, or waiting at the edge.
- * An e-rickshaw taxi drops its passengers and waits for new ones (traffic.json → taxi); a scooter
- * or an auto just halts for a bit (traffic.json → roadsideHalts).
+ * E-rickshaws are shared taxis (traffic.json → taxi); two-wheelers and autos halt less often
+ * (traffic.json → roadsideHalts). What people do at a halt is in vehicleRiders.ts.
  */
 interface RoadsideRound {
   state: 'running' | 'pullingOver' | 'waiting';
@@ -72,11 +73,6 @@ interface RoadsideRound {
   /** How long it drives between halts, and how long a halt lasts. */
   runSeconds: { min: number; max: number };
   waitSeconds: { min: number; max: number };
-  /** True for the taxis; the others ride with only their driver. */
-  carriesPassengers: boolean;
-  passengerCount: number;
-  /** Goes up each time it sets off, so each trip's passengers look different. */
-  tripNumber: number;
 }
 
 interface TrafficVehicle {
@@ -139,8 +135,11 @@ interface TrafficVehicle {
   /** How high it stands, and whether that is up on a flyover with room for others to pass underneath. */
   heightMetres: number;
   isOverhead: boolean;
+  /** How many ride along with the driver; while it is drawn, `riders` knows. */
+  passengerCount: number;
   /** Only while it's one of the nearest vehicles. */
   body: MovingVehicleBody | null;
+  riders: VehicleRiders | null;
 }
 
 /** The stretch of road a vehicle is on, as seen in its direction of travel. */
@@ -179,6 +178,9 @@ export interface TrafficSurroundings {
   canHonk: boolean;
 }
 
+/** A heap as drivers and passers-by see it: something round that never moves. */
+const asStandingThing = ({ outline }: SolidHeap): Obstacle => ({ ...circleAround(outline), getsHonkedAt: false, isMoving: false });
+
 /** The name of a stretch of road, the same from either end. */
 const roadKey = (onePoint: number, otherPoint: number) => `${Math.min(onePoint, otherPoint)}:${Math.max(onePoint, otherPoint)}`;
 
@@ -198,8 +200,9 @@ export class Traffic {
   private nearestVehicles: TrafficVehicle[] = [];
   // Half a period later than the crowd's look-around (same period, npc-spawns.json): both in one frame made a hitch every half second.
   private secondsUntilRecheck = drawing.recheckEverySeconds / 2;
-  // A chunk's parked vehicles and poles never move, so they're worked out once per chunk.
+  // A chunk's parked vehicles, poles and heaps never move, so they're worked out once per chunk.
   private readonly parkedThingsOfChunk = new WeakMap<ChunkData, Obstacle[]>();
+  private readonly dumpHeaps: Obstacle[];
   private readonly buildingWallsOfChunk = new WeakMap<ChunkData, BuildingWalls[]>();
   private readonly routeFinder: RouteFinder;
   private secondsOnTheClock = 0;
@@ -215,7 +218,12 @@ export class Traffic {
     private readonly network: RoadNetwork,
     private readonly takenVehicleIds: ReadonlySet<string>,
     private readonly groundHeightAt: GroundHeight,
+    /** Where drivers and passengers come from, and where they go when they get down. */
+    private readonly crowd: Crowd,
+    /** The garbage of the dump yards, which is not in the chunks (manifest.json → groundLitter). */
+    groundLitter: Record<string, number[]>,
   ) {
+    this.dumpHeaps = solidHeapsAmong(groundLitter).map(asStandingThing);
     this.routeFinder = new RouteFinder(network);
     this.populate();
   }
@@ -285,20 +293,26 @@ export class Traffic {
           parkedThingsNearby: [],
           buildingsNearby: [],
           heightMetres: 0,
-      isOverhead: false,
-      body: null,
+          isOverhead: false,
+          passengerCount: 0,
+          body: null,
+          riders: null,
         };
+        vehicle.passengerCount = this.newPassengerCount(vehicle);
         if (fleetEntry.kind === taxi.kind) {
           const startsWaiting = random.next() < taxi.startWaitingShare;
-          const taxiRound = { runSeconds: taxi.runSeconds, waitSeconds: taxi.waitSeconds, carriesPassengers: true, tripNumber: 0 };
+          const taxiRound = { runSeconds: taxi.runSeconds, waitSeconds: taxi.waitSeconds };
           vehicle.roadsideRound = startsWaiting
-            ? { ...taxiRound, state: 'waiting', secondsLeft: random.between(0, taxi.waitSeconds.max), passengerCount: 0 }
-            : { ...taxiRound, state: 'running', secondsLeft: random.between(0, taxi.runSeconds.max), passengerCount: this.newPassengerCount(vehicle) };
-          if (startsWaiting) vehicle.laneShare = vehicle.wantedLaneShare = taxi.waitAtLaneShare;
+            ? { ...taxiRound, state: 'waiting', secondsLeft: random.between(0, taxi.waitSeconds.max) }
+            : { ...taxiRound, state: 'running', secondsLeft: random.between(0, taxi.runSeconds.max) };
+          if (startsWaiting) {
+            vehicle.laneShare = vehicle.wantedLaneShare = taxi.waitAtLaneShare;
+            vehicle.passengerCount = 0;
+          }
         } else if (roadsideHalts.kinds.includes(fleetEntry.kind)) {
           // Part-way through a drive, so they don't all pull over at the same moment.
           const secondsLeft = random.between(0, roadsideHalts.runSeconds.max);
-          vehicle.roadsideRound = { state: 'running', secondsLeft, runSeconds: roadsideHalts.runSeconds, waitSeconds: roadsideHalts.waitSeconds, carriesPassengers: false, passengerCount: 0, tripNumber: 0 };
+          vehicle.roadsideRound = { state: 'running', secondsLeft, runSeconds: roadsideHalts.runSeconds, waitSeconds: roadsideHalts.waitSeconds };
         }
 
         // Most cars start out on a main road; only a few are found inside the colony.
@@ -319,7 +333,9 @@ export class Traffic {
   }
 
   private newPassengerCount(vehicle: TrafficVehicle): number {
-    return taxi.passengers.min + Math.floor(vehicle.random.next() * (taxi.passengers.max - taxi.passengers.min + 1));
+    const rules = gettingOnAndOff.passengersByKind[streetStyles.vehicles[vehicle.type].kind];
+    if (!rules || vehicle.random.next() >= rules.chance) return 0;
+    return rules.count.min + Math.floor(vehicle.random.next() * (rules.count.max - rules.count.min + 1));
   }
 
   /** The stretch of road between two points, whichever way it may be driven. */
@@ -404,6 +420,9 @@ export class Traffic {
     for (const vehicle of this.nearestVehicles) {
       if (stillDrawn.has(vehicle) || !vehicle.body) continue;
       this.scene.remove(vehicle.body.group);
+      vehicle.passengerCount = vehicle.riders?.passengerCount ?? 0;
+      vehicle.riders?.dispose();
+      vehicle.riders = null;
       vehicle.body.dispose();
       vehicle.body = null;
       vehicle.speed = 0;
@@ -463,30 +482,6 @@ export class Traffic {
     return vehicle.body ? vehicle.heightMetres : this.groundHeightAt(vehicle.position.x, vehicle.position.z, this.isOnFlyover(vehicle) ? Infinity : undefined);
   }
 
-  /** Puts the driver, and a taxi's passengers, on their seats. */
-  private seatRiders(vehicle: TrafficVehicle): void {
-    const body = vehicle.body;
-    if (!body) return;
-    body.removeRiders();
-    if (vehicle.profile.ridersAreHidden) return;
-    const seated = (typeId: string, seedText: string) => buildCharacterFigure(randomLooksOf(typeId, npcTypes.types[typeId].names[0], seedText), npcTypes.types[typeId].heightShare);
-    const driver = seated(vehicle.driverTypeId, `${traffic.seed}:driver:${vehicle.number}`);
-    driver.setPose(vehicle.profile.pose);
-    driver.animate(0, 0);
-    body.addRider(driver, driverSeatOf(vehicle.type, vehicle.profile.seat));
-
-    const job = vehicle.roadsideRound;
-    const passengerSeats = vehicle.profile.passengerSeats ?? [];
-    for (let seatNumber = 0; job && seatNumber < Math.min(job.passengerCount, passengerSeats.length); seatNumber++) {
-      const passengerRandom = new SeededRandom(`${traffic.seed}:passenger:${vehicle.number}:${job.tripNumber}:${seatNumber}`);
-      const typeId = taxi.passengerTypes[Math.floor(passengerRandom.next() * taxi.passengerTypes.length)];
-      const passenger = seated(typeId, `${traffic.seed}:passenger-looks:${vehicle.number}:${job.tripNumber}:${seatNumber}`);
-      passenger.setPose('sitting');
-      passenger.animate(0, 0);
-      body.addRider(passenger, passengerSeats[seatNumber].seat, passengerSeats[seatNumber].facing);
-    }
-  }
-
   // -------------------------------------------------------------------------
   // Every frame
   // -------------------------------------------------------------------------
@@ -506,7 +501,9 @@ export class Traffic {
       if (vehicle.body || vehiclesBuilt >= drawing.newVehiclesPerFrame) continue;
       vehiclesBuilt++;
       vehicle.body = new MovingVehicleBody(vehicle.type, vehicle.colour);
-      this.seatRiders(vehicle);
+      vehicle.riders = new VehicleRiders(this.crowd, vehicle, vehicle.driverTypeId, vehicle.passengerCount, vehicle.random);
+      // Already standing at the roadside: it is there to pick people up.
+      if (vehicle.roadsideRound?.state === 'waiting') vehicle.riders.startHalt(this.newPassengerCount(vehicle));
       this.placeBody(vehicle);
       this.scene.add(vehicle.body.group);
     }
@@ -547,6 +544,7 @@ export class Traffic {
       for (let index = 0; index < chunk.poles.length; index += 3) {
         things.push({ x: chunk.poles[index], z: chunk.poles[index + 1], radius: streetStyles.poles.radiusMetres.bottom, getsHonkedAt: false, isMoving: false });
       }
+      things.push(...solidHeapsAmong(chunk.streetMess).map(asStandingThing));
       this.parkedThingsOfChunk.set(chunk, things);
     }
     return things;
@@ -598,13 +596,17 @@ export class Traffic {
 
     // Lane: think again now and then, and drift towards the lane wanted.
     vehicle.secondsUntilLaneRethink -= secondsPassed;
+    // Looking for a gap to pull into, it looks all the time.
+    if (vehicle.roadsideRound?.state === 'pullingOver' && vehicle.wantedLaneShare !== taxi.waitAtLaneShare) vehicle.secondsUntilLaneRethink = Math.min(vehicle.secondsUntilLaneRethink, lanes.rethinkWhenBlockedSeconds);
     // Backing out, it keeps to the line it came in on.
     if (vehicle.secondsUntilLaneRethink <= 0 && !vehicle.isReversing) {
       vehicle.secondsUntilLaneRethink = lanes.holdSeconds;
       if (!this.shouldWaitBehind(vehicle, road, alongMetres, nearbyThings)) vehicle.wantedLaneShare = this.bestLane(vehicle, road, alongMetres, nearbyThings);
     }
     // Moving over is a gentle slant, not a turn: only so far sideways for every metre driven.
-    const sidewaysMetresPerSecond = THREE.MathUtils.clamp(vehicle.speed * lanes.sidewaysShareOfSpeed, lanes.sidewaysMetresPerSecond.min, lanes.sidewaysMetresPerSecond.max);
+    const isPullingIn = vehicle.roadsideRound?.state === 'pullingOver' && vehicle.wantedLaneShare === taxi.waitAtLaneShare;
+    // Pulling in it swings over more sharply, or it would be past the gap between the parked ones.
+    const sidewaysMetresPerSecond = isPullingIn ? haltPlaces.sidewaysMetresPerSecond : THREE.MathUtils.clamp(vehicle.speed * lanes.sidewaysShareOfSpeed, lanes.sidewaysMetresPerSecond.min, lanes.sidewaysMetresPerSecond.max);
     const metresPerLaneShare = Math.abs(this.laneOffset(vehicle, road, 1) - this.laneOffset(vehicle, road, 0));
     const laneStep = (sidewaysMetresPerSecond / Math.max(metresPerLaneShare, 0.5)) * secondsPassed;
     vehicle.laneShare += THREE.MathUtils.clamp(vehicle.wantedLaneShare - vehicle.laneShare, -laneStep, laneStep);
@@ -654,7 +656,8 @@ export class Traffic {
     // The breakers and potholes on the map are all in roads on the ground.
     const chunksWithBumps = this.isOnFlyover(vehicle) ? [] : surroundings.chunks;
     if (roadHeightBetween(rearEnd, pastNextBump, chunksWithBumps) !== 0) wantedSpeed = Math.min(wantedSpeed, speedRules.overBumpMetresPerSecond);
-    if (vehicle.roadsideRound?.state === 'pullingOver') wantedSpeed = Math.min(wantedSpeed, taxi.pullOverMetresPerSecond);
+    // Until it has found a gap at the edge it drives on at its usual pace.
+    if (isPullingIn && this.isPlaceToHalt(vehicle, road, alongMetres)) wantedSpeed = Math.min(wantedSpeed, taxi.pullOverMetresPerSecond);
     const speedForHand = this.speedForShownHand(vehicle, travel, secondsPassed, surroundings);
     wantedSpeed = Math.min(wantedSpeed, speedForHand);
     // Stopped for a hand is waiting too: it mustn't count as stuck and turn round.
@@ -904,14 +907,15 @@ export class Traffic {
 
   /** The first lane, in order of preference, with nothing standing in it; else the one that's clear the furthest. */
   private bestLane(vehicle: TrafficVehicle, road: RoadAhead, alongMetres: number, nearbyThings: Obstacle[]): number {
-    // A taxi pulling over or waiting wants the edge of the road, whatever is there.
-    if (vehicle.roadsideRound && vehicle.roadsideRound.state !== 'running') return taxi.waitAtLaneShare;
+    if (vehicle.roadsideRound?.state === 'waiting') return taxi.waitAtLaneShare;
+    // Looking for a place to halt, it takes the first gap at the edge it fits into.
+    const lanesToTry = vehicle.roadsideRound?.state === 'pullingOver' ? [taxi.waitAtLaneShare, ...vehicle.lanesToTry] : vehicle.lanesToTry;
 
     // Only as far as this stretch of road goes: beyond it "ahead" is some other road, or a building.
     const lookAheadMetres = Math.min(lanes.lookAheadMetres, road.lengthMetres - alongMetres + steering.arriveWithinMetres);
-    let bestLaneShare = vehicle.lanesToTry[0];
+    let bestLaneShare = lanesToTry[0];
     let bestClearMetres = -1;
-    for (const laneShare of vehicle.lanesToTry) {
+    for (const laneShare of lanesToTry) {
       const leftMetres = this.laneOffset(vehicle, road, laneShare);
       let clearMetres = lookAheadMetres;
       for (const thing of nearbyThings) {
@@ -927,7 +931,8 @@ export class Traffic {
         const isInLane = Math.abs(thingLeft - leftMetres) < vehicle.widthMetres / 2 + thing.radius + this.sideGapTo(thing, vehicle, lanes.sideGapMetres);
         if (isAlongside && isInLane) clearMetres = Math.min(clearMetres, Math.max(0, thingAhead - vehicle.lengthMetres / 2 - thing.radius));
       }
-      if (clearMetres >= lookAheadMetres) return laneShare;
+      const neededMetres = lanesToTry !== vehicle.lanesToTry && laneShare === taxi.waitAtLaneShare ? Math.min(lookAheadMetres, haltPlaces.gapAheadMetres) : lookAheadMetres;
+      if (clearMetres >= neededMetres) return laneShare;
       if (clearMetres > bestClearMetres) {
         bestClearMetres = clearMetres;
         bestLaneShare = laneShare;
@@ -1033,7 +1038,7 @@ export class Traffic {
     if (!vehicle.isOverhead) surroundings.onHonk({ x: vehicle.position.x, z: vehicle.position.z, headingDegrees: vehicle.headingDegrees });
   }
 
-  /** One step of a round: drive (a taxi with its passengers), pull over, wait at the edge (a taxi empty), set off again. */
+  /** One step of a round: drive, pull over where there is a place for it, stand there while people get on and off, set off again. */
   private doRoadsideRound(vehicle: TrafficVehicle, secondsPassed: number): void {
     const job = vehicle.roadsideRound;
     if (!job) return;
@@ -1041,19 +1046,50 @@ export class Traffic {
     if (job.state === 'running' && job.secondsLeft <= 0) {
       job.state = 'pullingOver';
       vehicle.secondsUntilLaneRethink = 0;
-    } else if (job.state === 'pullingOver' && vehicle.laneShare === taxi.waitAtLaneShare) {
+    } else if (job.state === 'pullingOver' && this.hasReachedPlaceToHalt(vehicle)) {
       job.state = 'waiting';
       job.secondsLeft = vehicle.random.between(job.waitSeconds.min, job.waitSeconds.max);
-      job.passengerCount = 0;
-      this.seatRiders(vehicle);
-    } else if (job.state === 'waiting' && job.secondsLeft <= 0) {
+      vehicle.riders?.startHalt(this.newPassengerCount(vehicle));
+    } else if (job.state === 'waiting') {
+      // Nobody gets on or off while it still rolls.
+      if (vehicle.speed > 0) return;
+      const isEveryoneSettled = vehicle.riders?.update(secondsPassed, job.secondsLeft, (spot) => this.isRoomToStand(vehicle, spot)) ?? true;
+      if (job.secondsLeft > 0 || !isEveryoneSettled) return;
       job.state = 'running';
       job.secondsLeft = vehicle.random.between(job.runSeconds.min, job.runSeconds.max);
-      job.passengerCount = job.carriesPassengers ? this.newPassengerCount(vehicle) : 0;
-      job.tripNumber++;
+      if (!vehicle.riders) vehicle.passengerCount = this.newPassengerCount(vehicle);
       vehicle.secondsUntilLaneRethink = 0;
-      this.seatRiders(vehicle);
     }
+  }
+
+  /** Whether this bit of road is one to halt on (traffic.json → haltPlaces): never in a junction, on a flyover or where it would block the way. */
+  private isPlaceToHalt(vehicle: TrafficVehicle, road: RoadAhead, alongMetres: number): boolean {
+    if (vehicle.isReversing || this.isOnFlyover(vehicle) || this.isTurningRoundAtTheEdge(vehicle)) return false;
+    if (road.halfWidth * 2 - vehicle.widthMetres - lanes.edgeGapMetres < haltPlaces.leavesRoomMetres) return false;
+    const clearMetres = vehicle.lengthMetres / 2 + haltPlaces.clearOfJunctionMetres;
+    const isJunction = (point: number) => this.network.neighbours[point].length > 2;
+    if (alongMetres < clearMetres && isJunction(vehicle.fromPoint)) return false;
+    if (road.lengthMetres - alongMetres < clearMetres && isJunction(vehicle.toPoint)) return false;
+    return this.crowd.isNearAStreet(vehicle.position, haltPlaces.walkableStreetMetres);
+  }
+
+  /** Whether it stands at the edge of the road, straight along it, at a place to halt. */
+  private hasReachedPlaceToHalt(vehicle: TrafficVehicle): boolean {
+    if (vehicle.laneShare !== taxi.waitAtLaneShare) return false;
+    const road = this.roadAheadOf(vehicle);
+    const { aheadMetres: alongMetres, leftMetres } = this.placeOnRoad(vehicle.position, road, 0);
+    if (Math.abs(leftMetres - this.laneOffset(vehicle, road, taxi.waitAtLaneShare)) > haltPlaces.alongsideMetres) return false;
+    const roadHeading = THREE.MathUtils.radToDeg(Math.atan2(road.direction.x, -road.direction.z));
+    if (Math.abs(turnBetween(vehicle.headingDegrees, roadHeading)) > haltPlaces.alongsideDegrees) return false;
+    return this.isPlaceToHalt(vehicle, road, alongMetres);
+  }
+
+  /** Whether somebody could stand here beside the vehicle: clear of walls, poles, heaps and what is parked. */
+  private isRoomToStand(vehicle: TrafficVehicle, spot: WorldPoint): boolean {
+    const { standingRoomMetres } = gettingOnAndOff;
+    if (vehicle.parkedThingsNearby.some((thing) => Math.hypot(thing.x - spot.x, thing.z - spot.z) < thing.radius + standingRoomMetres)) return false;
+    const around = [spot, ...[1, -1].flatMap((side) => [{ x: spot.x + side * standingRoomMetres, z: spot.z }, { x: spot.x, z: spot.z + side * standingRoomMetres }])];
+    return !vehicle.buildingsNearby.some((building) => around.some((corner) => isInsidePolygon(corner.x, corner.z, building.outline)));
   }
 
   // -------------------------------------------------------------------------
@@ -1097,7 +1133,7 @@ export class Traffic {
       });
   }
 
-  /** The parked vehicles and poles of these chunks no further than this from a spot, for people not to walk through. */
+  /** The parked vehicles, poles and heaps of these chunks no further than this from a spot, for people not to walk through. */
   parkedCircles(chunks: ChunkData[], spot: WorldPoint, withinMetres: number): Circle[] {
     return this.parkedThingsNear(chunks, spot, withinMetres);
   }
@@ -1105,7 +1141,7 @@ export class Traffic {
   /** There are tens of thousands of them, and everybody nearby looks through the whole list. */
   private parkedThingsNear(chunks: ChunkData[], spot: WorldPoint, withinMetres: number): Obstacle[] {
     const near: Obstacle[] = [];
-    for (const chunk of chunks) for (const thing of this.parkedThingsIn(chunk)) if (Math.abs(thing.x - spot.x) < withinMetres + thing.radius && Math.abs(thing.z - spot.z) < withinMetres + thing.radius) near.push(thing);
+    for (const things of [this.dumpHeaps, ...chunks.map((chunk) => this.parkedThingsIn(chunk))]) for (const thing of things) if (Math.abs(thing.x - spot.x) < withinMetres + thing.radius && Math.abs(thing.z - spot.z) < withinMetres + thing.radius) near.push(thing);
     return near;
   }
 

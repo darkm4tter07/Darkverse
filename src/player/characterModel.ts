@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { character, colourHex } from '../config/worldConfig';
+import { holdOn, type Holds } from './armReach';
 import type { CharacterLooks } from './characterLooks';
 import { hasOutfit, hipJointHeightMetres, PersonBody } from './peopleDrawing';
 import { BODY_PARTS, MODEL_HEIGHT_METRES, type BodyPart } from './peopleParts';
@@ -11,9 +12,9 @@ import { BODY_PARTS, MODEL_HEIGHT_METRES, type BodyPart } from './peopleParts';
 // Colours everyone shares, how far joints turn, and the poses come from data/config/character.json → figure.
 const { figure } = character;
 
-export type DrivingPose = 'sitting' | 'astride' | 'pushing';
-/** Every pose in character.json → figure.poses: the driving ones, and resting (sitting still on a stool). */
-export type FigurePose = DrivingPose | 'resting';
+export type DrivingPose = 'sitting' | 'lowSeat' | 'astride' | 'pushing';
+/** Every pose in character.json → figure.poses: the driving ones, and those of people who sit without driving. */
+export type FigurePose = DrivingPose | 'resting' | 'passenger' | 'pillion';
 
 /** The player's choices, and the extras only the people of the colony have. */
 export interface FigureLooks extends CharacterLooks {
@@ -33,8 +34,10 @@ export interface CharacterFigure {
   /** Moves the arms and legs. `stridePhase` grows as the player walks; `effort` is 0 standing, 1 walking, 2 jogging, 3 sprinting. */
   /** `idle`: for someone who may be standing about: their own clock, and whether they are talking with others. Left out, they stand perfectly still. */
   animate(stridePhase: number, effort: number, idle?: { seconds: number; isInCompany: boolean }): void;
-  /** A driving pose from character.json → figure.poses, or null to stand and walk normally. */
-  setPose(pose: FigurePose | null): void;
+  /** A pose from character.json → figure.poses, or null to stand and walk normally. `holds`: what the hands close round, for someone driving. */
+  setPose(pose: FigurePose | null, holds?: Holds): void;
+  /** How far into the pose they are: 0 = still standing up straight, 1 = fully in it. For sitting down and getting up. */
+  setPoseShare(share: number): void;
   /** Swimming: the body lies forward along the water, the arms go round and the legs kick. While swimming, the figure's own position is the middle of its body, not its feet. */
   setSwimming(isSwimming: boolean): void;
   /** In the air: 0 = feet on the ground, 1 = fully in the jumping pose. */
@@ -97,11 +100,13 @@ export function buildCharacterFigure(looks: FigureLooks, heightShare = 1): Chara
     { thigh: joints.thighRight, shin: joints.shinRight },
   ];
   const arms = [
-    { upper: joints.armLeft, fore: joints.foreLeft },
-    { upper: joints.armRight, fore: joints.foreRight },
+    { upper: joints.armLeft, fore: joints.foreLeft, hand: joints.handLeft },
+    { upper: joints.armRight, fore: joints.foreRight, hand: joints.handRight },
   ];
 
   let pose: FigurePose | null = null;
+  let holds: Holds | null = null;
+  let poseShare = 1;
   let isSwimming = false;
   let jumpingShare = 0;
   let crouchingShare = 0;
@@ -111,8 +116,18 @@ export function buildCharacterFigure(looks: FigureLooks, heightShare = 1): Chara
     group,
     hipHeightMetres: hipJointHeightMetres() * stretch - figure.seatSinkMetres,
     heightMetres: height,
-    setPose(newPose) {
+    setPose(newPose, newHolds) {
       pose = newPose;
+      holds = newHolds ?? null;
+      poseShare = 1;
+      // Walking only swings the arms forward and back, so whatever else holding on did to them is undone here.
+      for (const { fore, hand } of arms) {
+        fore.rotation.set(0, 0, 0);
+        hand.rotation.set(0, 0, 0);
+      }
+    },
+    setPoseShare(share) {
+      poseShare = share;
     },
     showHand(arm) {
       shownHand = arm;
@@ -153,6 +168,8 @@ export function buildCharacterFigure(looks: FigureLooks, heightShare = 1): Chara
         return;
       }
       const posed = pose ? figure.poses[pose] : null;
+      const armsPosed = posed && 'armRadians' in posed ? posed : null;
+      const drivingPose = posed && 'elbowsOut' in posed ? posed : null;
       // Effort tops out at 3 (sprinting); beyond that the limbs would swing past natural.
       const strength = Math.min(effort, 3);
       // Grows slower than the effort: a sprinter's legs open about twice as far as a walker's, not three times.
@@ -165,6 +182,7 @@ export function buildCharacterFigure(looks: FigureLooks, heightShare = 1): Chara
         // Legs swing opposite each other. A positive turn about x swings a hanging limb forward (towards -z, the face).
         const legPhase = stridePhase + side * Math.PI;
         thigh.rotation.x = posed?.legRadians ?? Math.sin(legPhase) * opening + upToAWalk * walk.leanIntoRadians;
+        thigh.rotation.z = (side === 0 ? -1 : 1) * (posed?.legsOutRadians ?? 0);
         // The knee folds while its leg comes forward, or the foot would scrape the ground.
         shin.rotation.x = isSeated ? -posed.kneeRadians : -Math.max(0, Math.cos(legPhase)) * opening * walk.kneeShareOfSwing - upToAWalk * walk.leanIntoRadians;
       });
@@ -175,8 +193,8 @@ export function buildCharacterFigure(looks: FigureLooks, heightShare = 1): Chara
         // A turn about z lifts a hanging arm sideways: towards -x (the left arm's side) when negative.
         const lift = isShown ? figure.raisedHandRadians : walk.armsOutRadians;
         // The lifted arm stays out straight; only the other one swings with the walk.
-        upper.rotation.set(isShown ? 0 : (posed?.armRadians ?? swing), 0, side === 0 ? -lift : lift);
-        fore.rotation.x = isShown ? 0 : (posed?.elbowRadians ?? walk.elbowRadians * (1 + Math.max(0, strength - 1) * walk.elbowGrowsPerEffort) + Math.max(0, swing) * 0.5);
+        upper.rotation.set(isShown ? 0 : (armsPosed?.armRadians ?? swing), 0, side === 0 ? -lift : lift);
+        fore.rotation.x = isShown ? 0 : (armsPosed?.elbowRadians ?? walk.elbowRadians * (1 + Math.max(0, strength - 1) * walk.elbowGrowsPerEffort) + Math.max(0, swing) * 0.5);
       });
       // The shoulders turn against the hips, and the head stays facing ahead.
       const twist = isSeated ? 0 : Math.sin(stridePhase) * walk.twistRadians * strength;
@@ -203,6 +221,12 @@ export function buildCharacterFigure(looks: FigureLooks, heightShare = 1): Chara
       }
       body.position.y = isSeated ? 0 : figure.feetAboveGroundMetres - Math.abs(Math.cos(stridePhase)) * walk.bobMetres * strength;
       body.position.z = 0;
+      if (holds && drivingPose) holdOn(body, holds, drivingPose);
+      body.handsClosed = holds && poseShare === 1 ? 1 : 0;
+      if (posed && poseShare < 1) {
+        // Standing is every joint straight, so part-way there is every joint turned part of the way.
+        for (const { rotation } of Object.values(joints)) rotation.set(rotation.x * poseShare, rotation.y * poseShare, rotation.z * poseShare);
+      }
       if (crouchingShare > 0) {
         const { thighRadians, kneeRadians, leanRadians, swingShare } = figure.crouching;
         const [thighNow, shinNow] = [thighRadians * crouchingShare, (kneeRadians - thighRadians) * crouchingShare];

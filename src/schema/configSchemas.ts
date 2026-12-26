@@ -703,12 +703,13 @@ const vehiclePart = z.strictObject({
   size: z.tuple([positiveMetres, positiveMetres, positiveMetres]),
   offset: z.tuple([z.number(), z.number(), z.number()]),
   colour: z.string().meta({ description: 'A palette colour name, or "body" for the vehicle’s own randomly picked colour.' }),
-  shape: z.enum(['box', 'wheel', 'tube']).optional().meta({ description: 'box (default); wheel = a disc with its axle across the vehicle; tube = a cylinder lying along it.' }),
+  shape: z.enum(['box', 'wheel', 'tube', 'bar', 'ring']).optional().meta({ description: 'box (default); wheel = a disc with its axle across the vehicle; tube = a cylinder lying along it; bar = a cylinder lying across it; ring = a steering wheel facing the rear, its size being [thickness of the rim, height, width].' }),
   topInset: z
     .tuple([metres, metres, metres])
     .optional()
     .meta({ description: 'Boxes only: how far the top face is pulled in at the [front, rear, each side]. Makes slopes such as a windscreen or a bonnet.' }),
   tiltDegrees: z.number().min(-90).max(90).optional().meta({ description: 'Leans the part: positive = its top goes towards the rear.' }),
+  driverHolds: z.boolean().optional().meta({ description: 'The driver’s hands close round this part: a bar near both its ends, a ring at both sides.' }),
 });
 
 /** A body shape that several vehicle models share. */
@@ -718,6 +719,7 @@ const vehicleBody = z.strictObject({
     .strictObject({ lengthMetres: positiveMetres, widthMetres: positiveMetres, heightMetres: positiveMetres })
     .meta({ description: 'The size the parts below were drawn at. A model that uses this body is stretched from here to its own size.' }),
   seatUpMetres: positiveMetres.optional().meta({ description: 'How high the driver’s hips are, at the drawn size. Left out = as driving.json says for its kind.' }),
+  passengerSeatUpMetres: positiveMetres.optional().meta({ description: 'The same for whoever sits behind, on a body whose rear seat is raised. Left out = as driving.json says, moved with the driver’s seat.' }),
   parts: z.array(vehiclePart).min(1),
 });
 
@@ -907,6 +909,13 @@ export const streetStylesSchema = z.strictObject({
         crumbledColour: colourName,
       }),
       litter: z.strictObject({
+        solid: z
+          .strictObject({
+            note,
+            kinds: z.array(z.string()).meta({ description: 'Which of the kinds below are solid.' }),
+            fromHeightMetres: metres.meta({ description: 'Only the ones at least this tall.' }),
+          })
+          .meta({ description: 'The litter that stops people and vehicles, on the streets and in the dump yards.' }),
         lumpUnevenness: share.meta({ description: 'How far a heap or bush is pushed in and out of a plain ball.' }),
         note,
         kinds: z
@@ -1106,6 +1115,7 @@ export const streetStylesSchema = z.strictObject({
     roundSides: z.number().int().min(6),
     trackShareOfWidth: share.meta({ description: 'How far apart the left and right wheels are, as a share of the vehicle’s width.' }),
     roundSidesNote: note,
+    grips: z.strictObject({ note, fromBarEndMetres: metres, aboveWheelMiddleDegrees: z.number().min(-90).max(90), ringRoundSides: z.number().int().min(3) }),
     wheelSpokes: z.strictObject({ note, bars: z.number().int().min(1), colour: colourName, lengthShare: share, thicknessMetres: positiveMetres, standsProudMetres: metres }),
   }),
   vehicleBodies: z.record(z.string(), vehicleBody),
@@ -1220,6 +1230,22 @@ export const sceneSchema = z.strictObject({
 
 const labelledOption = z.strictObject({ id: z.string().regex(/^[a-z0-9-]+$/), label: z.string() });
 
+/** A place in the people model: [out from the body, up, back] in metres. */
+const modelSpot = z.tuple([z.number(), z.number(), z.number()]);
+const legPose = z.strictObject({
+  legRadians: z.number().nullable().meta({ description: 'How far the legs turn forward from hanging straight down; null = keep walking.' }),
+  kneeRadians: z.number().nonnegative().meta({ description: 'How far the knees fold back; ignored while the legs keep walking.' }),
+  legsOutRadians: z.number().nonnegative().meta({ description: 'How far each leg is turned out to its side.' }),
+});
+const handsOnLapPose = legPose.extend({
+  elbowRadians: z.number().nonnegative(),
+  armRadians: z.number().meta({ description: 'How far the arms reach forward.' }),
+});
+const drivingPose = legPose.extend({
+  leanRadians: z.number().nonnegative().meta({ description: 'How far the back leans forward.' }),
+  elbowsOut: z.number().nonnegative().meta({ description: 'How far the elbows point out to the sides: 0 = straight down, 1 = as far out as down.' }),
+});
+
 export const characterSchema = z.strictObject({
   $schema: schemaPointer,
   note,
@@ -1294,17 +1320,34 @@ export const characterSchema = z.strictObject({
         .meta({ description: 'The swimming pose (front crawl).' }),
       jumping: z.strictObject({ frontThighRadians: z.number(), frontKneeRadians: z.number(), backThighRadians: z.number(), backKneeRadians: z.number(), armRadians: z.number(), armsOutRadians: z.number(), note }),
       crouching: z.strictObject({ thighRadians: z.number(), kneeRadians: z.number(), leanRadians: z.number(), swingShare: share, note }),
-      poses: z
-        .record(
-          z.enum(['sitting', 'astride', 'pushing', 'resting']),
-          z.strictObject({
-            legRadians: z.number().nullable().meta({ description: 'How far the legs turn forward from hanging straight down; null = keep walking.' }),
-            kneeRadians: z.number().nonnegative().meta({ description: 'How far the knees fold back; ignored while the legs keep walking.' }),
-            elbowRadians: z.number().nonnegative(),
-            armRadians: z.number().meta({ description: 'How far the arms reach forward (to a handlebar or cart handles).' }),
+      hands: z
+        .strictObject({
+          note,
+          sizes: z.record(z.string(), z.strictObject({ scale: z.number().positive(), wrist: modelSpot })).meta({ description: 'For every outfit in options → outfits.' }),
+          wristSoftnessMetres: positiveMetres.meta({ description: 'How far above and below the wrist the arm bends with it.' }),
+          fingerJoints: z
+            .array(z.strictObject({ out: z.number(), up: z.number(), littleFingerRaise: metres.meta({ description: 'How much higher up the little finger’s joint is.' }) }))
+            .length(3)
+            .meta({ description: 'Knuckle, middle joint and last joint.' }),
+          jointSoftnessMetres: positiveMetres,
+          littleFinger: z.strictObject({ from: z.number(), to: z.number() }).meta({ description: 'How far back along the hand the little finger begins, and where it is wholly itself.' }),
+          thumb: z.strictObject({ inFrontOf: z.number(), above: z.number(), insideOf: z.number() }).meta({ description: 'What counts as thumb, and so does not bend with the fingers.' }),
+          closedDegrees: z.array(z.number()).length(3).meta({ description: 'How much further each finger joint bends to close round a bar.' }),
+          rightHandModelledBack: z.strictObject({ note, bendDegrees: z.array(z.number()).length(3) }),
+          barFromWrist: modelSpot,
+          reach: z.strictObject({
+            note,
+            straightestShare: share,
+            leanStepRadians: z.number().positive(),
+            mostLeanRadians: z.number().nonnegative(),
+            forearmShareOfTurn: share,
+            rounds: z.number().int().positive(),
           }),
-        )
-        .meta({ description: 'Driving poses, and resting: someone sitting still on a stool, like a shopkeeper out front. A positive turn swings a hanging limb forward.' }),
+        })
+        .meta({ description: 'Hands that can close round something.' }),
+      poses: z
+        .strictObject({ note, sitting: drivingPose, lowSeat: drivingPose, astride: drivingPose, pushing: drivingPose, resting: handsOnLapPose, passenger: handsOnLapPose, pillion: handsOnLapPose })
+        .meta({ description: 'Driving poses, and resting: someone sitting still on a stool, like a shopkeeper out front; passenger and pillion: people riding along. A positive turn swings a hanging limb forward.' }),
       note,
     })
     .meta({ description: 'How people look and move.' }),
@@ -1430,10 +1473,10 @@ const vehicleProfile = z.strictObject({
   seat: alongUpAcross.meta({ description: 'Where the driver’s hips go; up = 0 means standing on the ground (e.g. pushing a thela).' }),
   ridersAreHidden: z.boolean().optional().meta({ description: 'Nobody can see in through the glass, so whoever sits inside is not drawn.' }),
   passengerSeats: z
-    .array(z.strictObject({ seat: alongUpAcross, facing: z.enum(['forward', 'backward']), note }))
+    .array(z.strictObject({ seat: alongUpAcross, facing: z.enum(['forward', 'backward']), pose: z.enum(['passenger', 'pillion']), note }))
     .optional()
-    .meta({ description: 'Where passengers sit, for vehicles that carry them in traffic (traffic.json → taxi). Left out = no passengers.' }),
-  pose: z.enum(['sitting', 'astride', 'pushing']).meta({ description: 'How the figure holds itself while driving; poses are in character.json → figure.poses.' }),
+    .meta({ description: 'Where passengers sit, for vehicles that carry them in traffic (traffic.json → gettingOnAndOff). Left out = no passengers.' }),
+  pose: z.enum(['sitting', 'lowSeat', 'astride', 'pushing']).meta({ description: 'How the figure holds itself while driving; poses are in character.json → figure.poses.' }),
   handling: z.strictObject({
     note,
     topSpeedMetresPerSecond: positiveMetres,
@@ -1718,13 +1761,48 @@ export const trafficSchema = z.strictObject({
   taxi: z.strictObject({
     note,
     kind: vehicleKind,
-    passengers: z.strictObject({ min: z.number().int().nonnegative(), max: z.number().int().nonnegative() }),
-    passengerTypes: npcTypeIds,
     startWaitingShare: share,
     runSeconds: range,
     waitSeconds: range,
     waitAtLaneShare: laneShare,
     pullOverMetresPerSecond: metresPerSecond,
+  }),
+  haltPlaces: z.strictObject({
+    note,
+    gapAheadMetres: positiveMetres.meta({ description: 'How much of the edge ahead of its nose must be free of parked vehicles.' }),
+    sidewaysMetresPerSecond: metresPerSecond.meta({ description: 'How fast it moves over to the edge.' }),
+    alongsideMetres: positiveMetres.meta({ description: 'How near its lane at the edge it must be before it stops.' }),
+    alongsideDegrees: z.number().positive().meta({ description: 'How straight along the road it must point.' }),
+    clearOfJunctionMetres: metres.meta({ description: 'From its nose or tail to the nearest junction.' }),
+    leavesRoomMetres: metres.meta({ description: 'How much of the road’s width must stay free beside it.' }),
+    walkableStreetMetres: metres.meta({ description: 'How far the nearest road people walk along may be.' }),
+  }),
+  gettingOnAndOff: z.strictObject({
+    note,
+    passengersByKind: z.record(
+      vehicleKind,
+      z.strictObject({
+        chance: share.meta({ description: 'How often one has passengers at all.' }),
+        count: z.strictObject({ min: z.number().int().positive(), max: z.number().int().positive() }),
+      }),
+    ),
+    passengerTypes: npcTypeIds,
+    climbSeconds: z.number().positive().meta({ description: 'How long one person takes from the road to the seat, or back.' }),
+    sitsDownFromShare: share.meta({ description: 'How far on the way to the seat they start to sit down.' }),
+    stepUpMetres: metres.meta({ description: 'How far they rise on the way, over the step or the seat.' }),
+    secondsBetweenPeople: z.number().nonnegative().meta({ description: 'The pause before the next one gets on or off.' }),
+    standBesideMetres: positiveMetres.meta({ description: 'How far from the vehicle’s side they stand before getting on and after getting off.' }),
+    standingRoomMetres: metres.meta({ description: 'How far that spot must be from a wall, a pole or a parked vehicle.' }),
+    passengersComeFromWithinMetres: positiveMetres.meta({ description: 'How far off somebody may be to be asked along.' }),
+    staysDrawnSeconds: z.number().nonnegative().meta({ description: 'How long someone who got down is drawn for certain, even if others are nearer to the player.' }),
+    asksPeopleUntilSecondsBefore: z.number().nonnegative().meta({ description: 'Nobody new is asked this shortly before it sets off.' }),
+    comesWithinSeconds: z.number().positive().meta({ description: 'A passenger who takes longer to come over is left behind; a driver climbs in from where they are.' }),
+    climbsInFromWithinMetres: positiveMetres.meta({ description: 'How near their spot by the vehicle they must be to climb in.' }),
+    driver: z.strictObject({
+      getsDownChance: share.meta({ description: 'How often the driver gets down too.' }),
+      waitsAheadMetres: metres.meta({ description: 'How far along the vehicle they stand, out of the passengers’ way.' }),
+      comesBackSecondsBefore: z.number().nonnegative().meta({ description: 'When they walk back to their seat, before it sets off.' }),
+    }),
   }),
 });
 

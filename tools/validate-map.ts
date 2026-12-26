@@ -144,14 +144,14 @@ for (const entry of traffic.fleet) {
   if (!driving.vehicles[entry.kind]) report('error', 'traffic', `traffic.json has "${entry.kind}" in its fleet, but driving.json has no profile for that kind`);
   if (!vehicleKindsInUse.has(entry.kind)) report('error', 'traffic', `traffic.json has "${entry.kind}" in its fleet, but no vehicle in street-styles.json is of that kind`);
 }
-for (const typeId of [...traffic.fleet.flatMap((entry) => entry.driverTypes), ...traffic.taxi.passengerTypes]) {
+for (const typeId of [...traffic.fleet.flatMap((entry) => entry.driverTypes), ...traffic.gettingOnAndOff.passengerTypes]) {
   if (!npcTypes.types[typeId]) report('error', 'traffic', `traffic.json uses the person type "${typeId}", which isn't in npc-types.json`);
 }
-const taxiSeatCount = driving.vehicles[traffic.taxi.kind]?.passengerSeats?.length ?? 0;
-if (traffic.taxi.passengers.max > taxiSeatCount) {
-  report('error', 'traffic', `traffic.json → taxi carries up to ${traffic.taxi.passengers.max} passengers, but driving.json gives a "${traffic.taxi.kind}" only ${taxiSeatCount} passenger seats`);
+for (const [kind, { count }] of Object.entries(traffic.gettingOnAndOff.passengersByKind)) {
+  const seatCount = driving.vehicles[kind]?.passengerSeats?.length ?? 0;
+  if (count.max > seatCount) report('error', 'traffic', `traffic.json → gettingOnAndOff puts up to ${count.max} passengers in a "${kind}", but driving.json gives it only ${seatCount} passenger seats`);
+  if (count.min > count.max) report('error', 'traffic', `traffic.json → gettingOnAndOff → "${kind}" has min above max`);
 }
-if (traffic.taxi.passengers.min > traffic.taxi.passengers.max) report('error', 'traffic', 'traffic.json → taxi → passengers has min above max');
 for (const option of npcSpawns.residents.mix) {
   if (!npcTypes.types[option.value]) report('error', 'people', `npc-spawns.json → residents has "${option.value}", which isn't in npc-types.json`);
 }
@@ -486,6 +486,9 @@ for (const kind of Object.keys(manifest?.groundLitter ?? {})) {
 }
 for (const kind of Object.keys(manifest?.nala?.litter ?? {})) {
   if (!streetStyles.nala.litter.kinds[kind]) report('error', 'nala', `the map has nala litter of kind "${kind}", which has no look in street-styles.json → nala → litter → kinds`);
+}
+for (const kind of streetStyles.nala.litter.solid.kinds) {
+  if (!streetStyles.nala.litter.kinds[kind]) report('error', 'street mess', `street-styles.json → nala → litter → solid has "${kind}", which isn't among its kinds`);
 }
 for (const kind of new Set(chunks.flatMap((chunk) => Object.keys(chunk.streetMess)))) {
   if (!streetStyles.nala.litter.kinds[kind]) report('error', 'street mess', `the map has street mess of kind "${kind}", which has no look in street-styles.json → nala → litter → kinds`);

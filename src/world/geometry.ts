@@ -129,6 +129,26 @@ function boxesMeet(first: WorldPoint[], second: WorldPoint[]): boolean {
   return one.minX < other.maxX && one.maxX > other.minX && one.minZ < other.maxZ && one.maxZ > other.minZ;
 }
 
+/** The outline of a string pulled tight around these points (their convex hull). */
+export function outlineAround(points: WorldPoint[]): WorldPoint[] {
+  const leftToRight = [...points].sort((one, other) => one.x - other.x || one.z - other.z);
+  /** One side of the outline: a corner that would bend it inwards is dropped again. */
+  const sideThrough = (along: WorldPoint[]): WorldPoint[] => {
+    const side: WorldPoint[] = [];
+    for (const point of along) {
+      while (side.length >= 2) {
+        const [before, last] = side.slice(-2);
+        if ((last.x - before.x) * (point.z - before.z) - (last.z - before.z) * (point.x - before.x) > 0) break;
+        side.pop();
+      }
+      side.push(point);
+    }
+    // Its last corner is the first one of the other side.
+    return side.slice(0, -1);
+  };
+  return [...sideThrough(leftToRight), ...sideThrough(leftToRight.reverse())];
+}
+
 /** How many square metres two polygons share. `window` must be convex. */
 export function overlapArea(polygon: WorldPoint[], window: WorldPoint[]): number {
   // Most pairs asked about do not even come near each other; cutting shapes up is the slow part.

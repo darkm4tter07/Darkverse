@@ -1,9 +1,10 @@
-// Keeps the player out of buildings, parked vehicles, poles and the canal, and behind the nala's wall where it still stands.
+// Keeps the player out of buildings, parked vehicles, poles, heaps of rubble and the canal, and behind the nala's wall where it still stands.
 // The player is a circle on the ground; anything solid is a polygon on the ground.
 
 import { streetStyles } from '../config/worldConfig';
 import type { ChunkData, MapManifest } from '../schema/mapOutputSchemas';
 import { isInsidePolygon, pointsFromFlat } from '../world/geometry';
+import { solidHeapsAmong } from '../world/heaps';
 import { pavementPiecesOf } from '../world/pavements';
 import type { WorldPoint } from '../world/projection';
 import { directionOfHeading } from '../world/viewAngles';
@@ -119,6 +120,7 @@ function obstaclesOf(chunk: ChunkData, takenVehicleIds: ReadonlySet<string>): Ob
       obstacles.push(obstacleFrom(rectangle({ x: thing.x + along.x * outMetres, z: thing.z + along.z * outMetres }, thing.headingDegrees, sideMetres, look.solidAcrossMetres)));
     }
   }
+  obstacles.push(...solidHeapsAmong(chunk.streetMess).map((heap) => obstacleFrom(heap.outline, heap.heightMetres)));
   // People who stay put (shopkeepers on their stools, vendors) are solid too.
   const personWidth = streetStyles.stillPeople.solidWidthMetres;
   for (const person of chunk.stillPeople) obstacles.push(obstacleFrom(rectangle(person, person.headingDegrees, personWidth, personWidth)));
@@ -147,9 +149,10 @@ function closestPointOnEdge(point: WorldPoint, outline: WorldPoint[]): WorldPoin
 }
 
 export class CollisionWorld {
-  // Things that are solid everywhere on the map, whichever chunks are loaded: the canal, and the standing pieces of the nala's wall.
+  // Things that are solid everywhere on the map, whichever chunks are loaded: the canal, the standing pieces of the nala's wall, and the heaps of the dump yards.
   private readonly waterObstacles: Obstacle[];
   private readonly nalaWallObstacles: Obstacle[] = [];
+  private readonly dumpHeaps: Obstacle[];
   private readonly bounds: MapManifest['bounds'];
   // Worked out once per loaded chunk; keyed by the chunk data object, so an unloaded chunk's entry can be forgotten.
   private readonly obstaclesByChunk = new WeakMap<ChunkData, Obstacle[]>();
@@ -161,6 +164,7 @@ export class CollisionWorld {
   ) {
     this.bounds = manifest.bounds;
     this.waterObstacles = manifest.areas.filter((area) => area.kind === 'water').map((area) => obstacleFrom(pointsFromFlat(area.outline)));
+    this.dumpHeaps = solidHeapsAmong(manifest.groundLitter).map((heap) => obstacleFrom(heap.outline, heap.heightMetres));
     const walls = manifest.nala?.walls ?? [];
     for (let index = 0; index < walls.length; index += 6) {
       const [startX, startZ, endX, endZ, , standing] = walls.slice(index, index + 6);
@@ -215,7 +219,7 @@ export class CollisionWorld {
       for (const obstacle of this.chunkObstacles(chunk)) if (obstacle.heightMetres > clearsMetres && isNearby(obstacle)) nearby.push(obstacle);
       if (climbsKerbsOfMetres < Infinity) for (const kerb of this.chunkKerbs(chunk)) if (kerb.heightMetres > climbsKerbsOfMetres && isNearby(kerb)) nearby.push(kerb);
     }
-    nearby.push(...this.waterObstacles.filter(isNearby), ...this.nalaWallObstacles.filter(isNearby), ...extras.filter(isNearby));
+    nearby.push(...this.waterObstacles.filter(isNearby), ...this.nalaWallObstacles.filter(isNearby), ...this.dumpHeaps.filter((heap) => heap.heightMetres > clearsMetres && isNearby(heap)), ...extras.filter(isNearby));
 
     for (let pass = 0; pass < 3; pass++) {
       for (const { outline } of nearby) {
