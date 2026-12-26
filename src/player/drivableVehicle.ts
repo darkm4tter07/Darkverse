@@ -15,6 +15,7 @@ import { pavementHeightAt } from '../world/pavements';
 import { roadHeightAt, roadHeightBetween } from '../world/roadBumps';
 import { directionOfHeading } from '../world/viewAngles';
 import { circlesCovering, rectangle, type Circle, type CollisionWorld } from './collision';
+import type { CharacterFigure } from './characterModel';
 import type { Movement } from './playerInput';
 import { paceShareOnSlope } from './slopePace';
 import type { VehicleOnTheMove } from '../npcs/roadCrossing';
@@ -119,11 +120,6 @@ export class DrivableVehicle {
     return this.body.rideHeightMetres;
   }
 
-  /** How far the body and the driver lean to the right, in a turn. */
-  get leanRadians(): number {
-    return this.body.leanRadians;
-  }
-
   /** How hard a bump was just hit, 0 to 1, or 0 if none was; asking clears it, so each hit is heard once. */
   takeJolt(): number {
     const jolt = this.joltWaiting;
@@ -136,6 +132,17 @@ export class DrivableVehicle {
     const hasNews = this.sinkingNewsWaiting;
     this.sinkingNewsWaiting = false;
     return hasNews;
+  }
+
+  /** Puts the player on the driver's seat, holding on; from then on they move with the vehicle's body. */
+  seatDriver(figure: CharacterFigure): void {
+    this.body.removeRiders();
+    this.body.seatDriver(figure);
+  }
+
+  /** The driver has got out. */
+  emptySeat(): void {
+    this.body.removeRiders();
   }
 
   /** A point given as [along, up, across] the vehicle, in world space. */

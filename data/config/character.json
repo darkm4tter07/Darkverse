@@ -80,11 +80,44 @@
     "swimming": { "leanRadians": 1.4, "kickRadians": 0.3, "note": "Swimming front crawl: the body leans forward by leanRadians (1.57 would be flat on the water), the arms go round one after the other and the legs kick kickRadians each way" },
     "jumping": { "frontThighRadians": 0.95, "frontKneeRadians": 1.25, "backThighRadians": 0.1, "backKneeRadians": 1, "armRadians": 0.7, "armsOutRadians": 0.45, "note": "In the air: one knee up in front, the other foot tucked behind, the arms up and out" },
     "crouching": { "thighRadians": 1.1, "kneeRadians": 1.5, "leanRadians": 0.5, "swingShare": 0.45, "note": "Crouched: the thighs come forward, the knees bend and the back leans. The hips sink by as much as the bent legs are shorter. swingShare: how far the legs swing while walking like this, against an ordinary walk" },
+    "hands": {
+      "note": "The people model ends at the forearm; wrists and closed fingers are worked out when it loads (src/player/hands.ts). Places are [out from the body, up, back] in metres in the model: a man's hand, measured from his wrist. sizes: how big each outfit's hands are against a man's, and where its wrist is, from the feet. barFromWrist: the middle of a bar held in the closed hand",
+      "sizes": {
+        "shirt": { "scale": 1, "wrist": [0.222, 0.845, -0.066] },
+        "kurta": { "scale": 1, "wrist": [0.222, 0.845, -0.066] },
+        "salwar": { "scale": 0.865, "wrist": [0.185, 0.855, -0.052] },
+        "saree": { "scale": 0.865, "wrist": [0.185, 0.855, -0.052] }
+      },
+      "wristSoftnessMetres": 0.03,
+      "fingerJoints": [
+        { "out": 0, "up": -0.083, "littleFingerRaise": 0.004 },
+        { "out": -0.006, "up": -0.117, "littleFingerRaise": 0.014 },
+        { "out": -0.022, "up": -0.139, "littleFingerRaise": 0.02 }
+      ],
+      "jointSoftnessMetres": 0.007,
+      "littleFinger": { "from": 0.003, "to": 0.018 },
+      "thumb": { "inFrontOf": -0.029, "above": -0.115, "insideOf": -0.0185 },
+      "closedDegrees": [35, 40, 35],
+      "rightHandModelledBack": { "note": "The right hand's fingers were modelled bent backwards; this much more bend makes it hang like the left", "bendDegrees": [5, 36, 37] },
+      "barFromWrist": [-0.032, -0.079, -0.014],
+      "reach": {
+        "note": "How the arms find the bar. straightestShare: an arm never stretches out more than this. If the arms are too short, the back leans forward in steps of leanStepRadians, to mostLeanRadians at the most. forearmShareOfTurn: how much of turning the hand over happens along the forearm; the wrist does the rest. rounds: how often the sum is done again to settle",
+        "straightestShare": 0.97,
+        "leanStepRadians": 0.03,
+        "mostLeanRadians": 0.6,
+        "forearmShareOfTurn": 0.6,
+        "rounds": 6
+      }
+    },
     "poses": {
-      "sitting": { "legRadians": 1.45, "kneeRadians": 1.35, "armRadians": 0.75, "elbowRadians": 0.65 },
-      "astride": { "legRadians": 1.0, "kneeRadians": 1.25, "armRadians": 0.8, "elbowRadians": 0.45 },
-      "pushing": { "legRadians": null, "kneeRadians": 0, "armRadians": 0.75, "elbowRadians": 0.8 },
-      "resting": { "legRadians": 1.35, "kneeRadians": 1.3, "armRadians": 0.4, "elbowRadians": 0.75 }
+      "note": "Driving poses have no arms of their own: the hands go round the part of the vehicle marked driverHolds (street-styles.json), wherever that is. leanRadians: how far the back leans forward, more if the arms are too short. passenger and pillion (behind a two-wheeler's rider): hands on the lap. lowSeat: on a seat close to the floor, as in an auto, so the knees are up. elbowsOut: 0 = elbows straight down, 1 = as far out as down. legsOutRadians: how far the knees are apart, round a tank or an engine",
+      "sitting": { "legRadians": 1.45, "kneeRadians": 1.35, "legsOutRadians": 0.06, "leanRadians": 0, "elbowsOut": 0.45 },
+      "lowSeat": { "legRadians": 1.74, "kneeRadians": 1.42, "legsOutRadians": 0.16, "leanRadians": 0, "elbowsOut": 0.45 },
+      "astride": { "legRadians": 1.35, "kneeRadians": 1.75, "legsOutRadians": 0.24, "leanRadians": 0.1, "elbowsOut": 0.5 },
+      "pushing": { "legRadians": null, "kneeRadians": 0, "legsOutRadians": 0, "leanRadians": 0.12, "elbowsOut": 0.4 },
+      "resting": { "legRadians": 1.35, "kneeRadians": 1.3, "legsOutRadians": 0, "armRadians": 0.4, "elbowRadians": 0.75 },
+      "passenger": { "legRadians": 1.7, "kneeRadians": 1.45, "legsOutRadians": 0.05, "armRadians": 0.45, "elbowRadians": 0.8 },
+      "pillion": { "legRadians": 1.3, "kneeRadians": 1.55, "legsOutRadians": 0.3, "armRadians": 0.45, "elbowRadians": 0.75 }
     }
   },
 

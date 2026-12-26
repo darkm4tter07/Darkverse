@@ -909,35 +909,6 @@
           "minLength": 1,
           "description": "A kind of vehicle: a key of driving.json → vehicles."
         },
-        "passengers": {
-          "type": "object",
-          "properties": {
-            "min": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9007199254740991
-            },
-            "max": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9007199254740991
-            }
-          },
-          "required": [
-            "min",
-            "max"
-          ],
-          "additionalProperties": false
-        },
-        "passengerTypes": {
-          "minItems": 1,
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "description": "Ids from npc-types.json."
-        },
         "startWaitingShare": {
           "type": "number",
           "minimum": 0,
@@ -989,13 +960,227 @@
       },
       "required": [
         "kind",
-        "passengers",
-        "passengerTypes",
         "startWaitingShare",
         "runSeconds",
         "waitSeconds",
         "waitAtLaneShare",
         "pullOverMetresPerSecond"
+      ],
+      "additionalProperties": false
+    },
+    "haltPlaces": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "gapAheadMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How much of the edge ahead of its nose must be free of parked vehicles."
+        },
+        "sidewaysMetresPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How fast it moves over to the edge."
+        },
+        "alongsideMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How near its lane at the edge it must be before it stops."
+        },
+        "alongsideDegrees": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How straight along the road it must point."
+        },
+        "clearOfJunctionMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "From its nose or tail to the nearest junction."
+        },
+        "leavesRoomMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How much of the road’s width must stay free beside it."
+        },
+        "walkableStreetMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How far the nearest road people walk along may be."
+        }
+      },
+      "required": [
+        "gapAheadMetres",
+        "sidewaysMetresPerSecond",
+        "alongsideMetres",
+        "alongsideDegrees",
+        "clearOfJunctionMetres",
+        "leavesRoomMetres",
+        "walkableStreetMetres"
+      ],
+      "additionalProperties": false
+    },
+    "gettingOnAndOff": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "passengersByKind": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A kind of vehicle: a key of driving.json → vehicles."
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "chance": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How often one has passengers at all."
+              },
+              "count": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "max": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "chance",
+              "count"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "passengerTypes": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Ids from npc-types.json."
+        },
+        "climbSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How long one person takes from the road to the seat, or back."
+        },
+        "sitsDownFromShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How far on the way to the seat they start to sit down."
+        },
+        "stepUpMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How far they rise on the way, over the step or the seat."
+        },
+        "secondsBetweenPeople": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The pause before the next one gets on or off."
+        },
+        "standBesideMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How far from the vehicle’s side they stand before getting on and after getting off."
+        },
+        "standingRoomMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How far that spot must be from a wall, a pole or a parked vehicle."
+        },
+        "passengersComeFromWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How far off somebody may be to be asked along."
+        },
+        "staysDrawnSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How long someone who got down is drawn for certain, even if others are nearer to the player."
+        },
+        "asksPeopleUntilSecondsBefore": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Nobody new is asked this shortly before it sets off."
+        },
+        "comesWithinSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A passenger who takes longer to come over is left behind; a driver climbs in from where they are."
+        },
+        "climbsInFromWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How near their spot by the vehicle they must be to climb in."
+        },
+        "driver": {
+          "type": "object",
+          "properties": {
+            "getsDownChance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "How often the driver gets down too."
+            },
+            "waitsAheadMetres": {
+              "type": "number",
+              "minimum": 0,
+              "description": "How far along the vehicle they stand, out of the passengers’ way."
+            },
+            "comesBackSecondsBefore": {
+              "type": "number",
+              "minimum": 0,
+              "description": "When they walk back to their seat, before it sets off."
+            }
+          },
+          "required": [
+            "getsDownChance",
+            "waitsAheadMetres",
+            "comesBackSecondsBefore"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "passengersByKind",
+        "passengerTypes",
+        "climbSeconds",
+        "sitsDownFromShare",
+        "stepUpMetres",
+        "secondsBetweenPeople",
+        "standBesideMetres",
+        "standingRoomMetres",
+        "passengersComeFromWithinMetres",
+        "staysDrawnSeconds",
+        "asksPeopleUntilSecondsBefore",
+        "comesWithinSeconds",
+        "climbsInFromWithinMetres",
+        "driver"
       ],
       "additionalProperties": false
     }
@@ -1016,7 +1201,9 @@
     "givingWay",
     "honking",
     "roadsideHalts",
-    "taxi"
+    "taxi",
+    "haltPlaces",
+    "gettingOnAndOff"
   ],
   "additionalProperties": false
 }

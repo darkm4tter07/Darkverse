@@ -580,7 +580,7 @@
             "type": "boolean"
           },
           "passengerSeats": {
-            "description": "Where passengers sit, for vehicles that carry them in traffic (traffic.json → taxi). Left out = no passengers.",
+            "description": "Where passengers sit, for vehicles that carry them in traffic (traffic.json → gettingOnAndOff). Left out = no passengers.",
             "type": "array",
             "items": {
               "type": "object",
@@ -610,6 +610,13 @@
                     "backward"
                   ]
                 },
+                "pose": {
+                  "type": "string",
+                  "enum": [
+                    "passenger",
+                    "pillion"
+                  ]
+                },
                 "note": {
                   "description": "Why this value is what it is. Not used by the game.",
                   "type": "string"
@@ -617,7 +624,8 @@
               },
               "required": [
                 "seat",
-                "facing"
+                "facing",
+                "pose"
               ],
               "additionalProperties": false
             }
@@ -626,6 +634,7 @@
             "type": "string",
             "enum": [
               "sitting",
+              "lowSeat",
               "astride",
               "pushing"
             ],

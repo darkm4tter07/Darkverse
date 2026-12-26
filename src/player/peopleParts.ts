@@ -3,8 +3,10 @@
 
 export const PEOPLE_FILE = 'models/people.glb';
 
-/** The skeleton, in the order the model numbers its bones. Left and right are the person's own. */
-export const BONES = ['hips', 'spine', 'head', 'armLeft', 'armRight', 'foreLeft', 'foreRight', 'thighLeft', 'thighRight', 'shinLeft', 'shinRight'] as const;
+/** The skeleton in the model file, in the order it numbers its bones. Left and right are the person's own. */
+export const MODEL_BONES = ['hips', 'spine', 'head', 'armLeft', 'armRight', 'foreLeft', 'foreRight', 'thighLeft', 'thighRight', 'shinLeft', 'shinRight'] as const;
+/** The hands get their bones when the model is loaded (hands.ts). */
+export const BONES = [...MODEL_BONES, 'handLeft', 'handRight'] as const;
 export type Bone = (typeof BONES)[number];
 export const BONE_PARENTS: Record<Bone, Bone | null> = {
   hips: null,
@@ -18,6 +20,8 @@ export const BONE_PARENTS: Record<Bone, Bone | null> = {
   thighRight: 'hips',
   shinLeft: 'thighLeft',
   shinRight: 'thighRight',
+  handLeft: 'foreLeft',
+  handRight: 'foreRight',
 };
 
 /** The parts a person is painted by. Each person gives every part a colour, or leaves it out (no cap, no bag). */

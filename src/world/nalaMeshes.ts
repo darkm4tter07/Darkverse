@@ -176,7 +176,7 @@ function crumpled(ball: THREE.BufferGeometry): THREE.BufferGeometry {
 
 // One simple shape per kind of litter, a metre across, resting on the ground; each bit stretches it to its own size.
 // Made once and shared: chunks come and go, and each would leave its own copy behind.
-const litterShapes = {
+export const litterShapes = {
   // Part buried, so a heap or a bush sits in the dirt instead of balancing on it.
   lump: crumpled(new THREE.IcosahedronGeometry(0.5, 1)).translate(0, 0.3, 0),
   scrap: new THREE.BoxGeometry(1, 1, 0.7).translate(0, 0.5, 0),

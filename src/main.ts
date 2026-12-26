@@ -182,7 +182,7 @@ await peopleAndAnimalsAreLoaded;
 // The people: the crowd wandering the walking network, and the quest characters standing where their quest files say.
 // People keep off the main roads; traffic keeps off the footpaths (generation-rules.json).
 const crowd = new Crowd(scene, readRoadNetwork(walkingNetwork, generationRules.pedestrianRoadKinds), manifest.buildingCount, footingAt);
-const traffic = new Traffic(scene, readRoadNetwork(walkingNetwork, generationRules.drivableRoadKinds, trafficRules.oneWay), takenVehicleIds, raisedGround.heightAt);
+const traffic = new Traffic(scene, readRoadNetwork(walkingNetwork, generationRules.drivableRoadKinds, trafficRules.oneWay), takenVehicleIds, raisedGround.heightAt, crowd, manifest.groundLitter);
 const animals = new StreetAnimals(scene, readRoadNetwork(walkingNetwork, generationRules.pedestrianRoadKinds), surfaceAt, (spot) =>
   chunkStreamer.buildingsNear(new THREE.Vector3(spot.x, 0, spot.z)).some((buildings) => buildings.some((building) => isInsidePolygon(spot.x, spot.z, pointsFromFlat(building.footprint)))),
 );
@@ -249,14 +249,22 @@ let figure: CharacterFigure | null = null;
 /** Draws the player with these looks; null takes the figure away (no character yet). */
 function showFigure(newLooks: CharacterLooks | null): void {
   if (figure) {
-    scene.remove(figure.group);
+    figure.group.removeFromParent();
     figure = null;
   }
   if (!newLooks) return;
   figure = buildCharacterFigure(newLooks);
-  scene.add(figure.group);
-  // A new figure starts standing; put it back in the driver's pose if the player is in a vehicle.
-  if (currentVehicle) figure.setPose(currentVehicle.profile.pose);
+  seatOrStandFigure();
+}
+
+/** On the driver's seat of the vehicle the player is in, or else on their feet in the street. */
+function seatOrStandFigure(): void {
+  if (!figure) return;
+  if (currentVehicle) currentVehicle.seatDriver(figure);
+  else {
+    figure.setPose(null);
+    scene.add(figure.group);
+  }
 }
 
 const collisionWorld = new CollisionWorld(manifest, takenVehicleIds);
@@ -587,26 +595,11 @@ function driveVehicle(vehicle: DrivableVehicle, secondsPassed: number): number |
 function placeFigure(): void {
   if (!figure) return;
   figure.group.visible = !currentVehicle?.profile.ridersAreHidden;
-  let leanRadians = 0;
-  if (currentVehicle) {
-    const seat = currentVehicle.driverSeat;
-    const [, seatUpMetres] = currentVehicle.profile.seat;
-    // On a seat the hips rest on it, so the feet are a hip-height below; a seat at ground level means standing (pushing).
-    // The seat bounces with the vehicle's body.
-    figure.group.position.copy(seat).setY(seatUpMetres > 0 ? seat.y + currentVehicle.rideHeightMetres - figure.hipHeightMetres : currentVehicle.position.y);
-    // In a turn the rider leans with the vehicle, about the line where its wheels touch the road.
-    if (seatUpMetres > 0) {
-      leanRadians = currentVehicle.leanRadians;
-      const forward = directionOfHeading(currentVehicle.headingDegrees);
-      const feetUpMetres = figure.group.position.y - currentVehicle.position.y;
-      figure.group.position.x += -forward.z * Math.sin(leanRadians) * feetUpMetres;
-      figure.group.position.z += forward.x * Math.sin(leanRadians) * feetUpMetres;
-    }
-  } else {
-    figure.group.position.copy(player.position).setY(player.position.y + player.airMetres);
-  }
+  // Driving, the figure is part of the vehicle's body and goes where that goes.
+  if (currentVehicle) return;
+  figure.group.position.copy(player.position).setY(player.position.y + player.airMetres);
   // The figure is built facing north; turning it by -heading points it the player's way.
-  figure.group.rotation.set(0, -THREE.MathUtils.degToRad(player.headingDegrees), -leanRadians, 'YXZ');
+  figure.group.rotation.set(0, -THREE.MathUtils.degToRad(player.headingDegrees), 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -664,7 +657,7 @@ function getInto(vehicle: DrivableVehicle): void {
   currentVehicle = vehicle;
   figure?.setSwimming(false);
   startEngine(vehicle.profile.engine);
-  figure?.setPose(vehicle.profile.pose);
+  seatOrStandFigure();
   setMode('drive');
   followCamera.goBehindTheVehicle(vehicle.headingDegrees, streetStyles.vehicles[vehicle.type].lengthMetres, vehicle.heightMetres);
 }
@@ -676,7 +669,8 @@ function getOut(vehicle: DrivableVehicle): void {
   stopEngine();
   vehicle.speed = 0;
   putPlayerAt(spot);
-  figure?.setPose(null);
+  vehicle.emptySeat();
+  seatOrStandFigure();
   startWalking();
 }
 
@@ -893,7 +887,7 @@ function loadPickedSave(contents: unknown): void {
   }
   goToSavedPlace();
   stopEngine();
-  figure?.setPose(currentVehicle?.profile.pose ?? null);
+  seatOrStandFigure();
   gameState.saveInBrowser();
   refreshStoryHud();
   notify(progression.text.saveLoaded);

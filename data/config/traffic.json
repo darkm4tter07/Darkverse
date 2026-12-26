@@ -163,20 +163,54 @@
     "heardWithinMetres": 45
   },
   "roadsideHalts": {
-    "note": "Vehicles of these kinds pull over to the left edge now and then, the rider staying on (a stop at a shop, a phone call), the way e-rickshaws do between fares: they drive for runSeconds, halt for waitSeconds, and set off again. The pull-over itself uses taxi → waitAtLaneShare and pullOverMetresPerSecond. The timings are a guess, not measured",
+    "note": "Vehicles of these kinds pull over to the left edge now and then, for a stop at a shop or a phone call, the way e-rickshaws do between fares: they drive for runSeconds, halt for waitSeconds, and set off again. The pull-over itself uses taxi → waitAtLaneShare and pullOverMetresPerSecond. The timings are a guess, not measured",
     "kinds": ["scooter", "motorbike", "auto-rickshaw"],
     "runSeconds": { "min": 90, "max": 300 },
     "waitSeconds": { "min": 10, "max": 40 }
   },
   "taxi": {
-    "note": "E-rickshaws work as shared taxis. Each one runs for runSeconds with a random number of passengers (min to max, driver not counted; max can't be more than the seats in driving.json → vehicles → e-rickshaw → passengerSeats), then pulls over to waitAtLaneShare (1 = the left edge), drops everyone and waits for waitSeconds with only the driver, then sets off with new passengers. startWaitingShare of them start out waiting",
+    "note": "E-rickshaws work as shared taxis. Each one runs for runSeconds, then pulls over to waitAtLaneShare (1 = the left edge), drops everyone (gettingOnAndOff), and waits for waitSeconds for new passengers. startWaitingShare of them start out waiting",
     "kind": "e-rickshaw",
-    "passengers": { "min": 1, "max": 4 },
-    "passengerTypes": ["aunty", "uncle", "kid", "college-student", "dadi", "dada"],
     "startWaitingShare": 0.35,
     "runSeconds": { "min": 40, "max": 110 },
     "waitSeconds": { "min": 15, "max": 45 },
     "waitAtLaneShare": 1,
-    "pullOverMetresPerSecond": 1.5
+    "pullOverMetresPerSecond": 2.2
+  },
+  "haltPlaces": {
+    "note": "Where a vehicle may pull over: at the road's edge (within alongsideMetres of it), pointing along the road (within alongsideDegrees), clearOfJunctionMetres from any junction, leaving leavesRoomMetres of the road free for others, and with a road people walk along within walkableStreetMetres, so that whoever gets down has somewhere to go. Never on a flyover. Until it finds such a place, with gapAheadMetres free ahead of it at the edge, it just drives on; then it moves over at sidewaysMetresPerSecond",
+    "gapAheadMetres": 9,
+    "sidewaysMetresPerSecond": 0.9,
+    "alongsideMetres": 0.3,
+    "alongsideDegrees": 12,
+    "clearOfJunctionMetres": 5,
+    "leavesRoomMetres": 1.6,
+    "walkableStreetMetres": 10
+  },
+  "gettingOnAndOff": {
+    "note": "What happens at a halt by the roadside, once the vehicle stands still. Passengers climb down one after the other and walk on; then people close by come over and climb in; the driver may get down as well. They are all people of the crowd. passengersByKind: chance that a vehicle has passengers at all, and then how many (no more than its seats in driving.json → passengerSeats). Everyone gets on and off on the left, away from the traffic, or behind the vehicle or on its right where a wall leaves no room",
+    "passengersByKind": {
+      "e-rickshaw": { "chance": 1, "count": { "min": 1, "max": 4 } },
+      "auto-rickshaw": { "chance": 0.75, "count": { "min": 1, "max": 2 } },
+      "scooter": { "chance": 0.35, "count": { "min": 1, "max": 1 } },
+      "motorbike": { "chance": 0.35, "count": { "min": 1, "max": 1 } }
+    },
+    "passengerTypes": ["aunty", "uncle", "kid", "college-student", "dadi", "dada"],
+    "climbSeconds": 1.3,
+    "sitsDownFromShare": 0.3,
+    "stepUpMetres": 0.14,
+    "secondsBetweenPeople": 0.6,
+    "standBesideMetres": 0.42,
+    "standingRoomMetres": 0.2,
+    "passengersComeFromWithinMetres": 14,
+    "staysDrawnSeconds": 15,
+    "asksPeopleUntilSecondsBefore": 5,
+    "comesWithinSeconds": 20,
+    "climbsInFromWithinMetres": 0.6,
+    "driver": {
+      "getsDownChance": 0.5,
+      "waitsAheadMetres": 0.9,
+      "comesBackSecondsBefore": 4
+    }
   }
 }

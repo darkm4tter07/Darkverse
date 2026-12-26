@@ -2094,6 +2094,19 @@ zoneOutlines.forEach((zone, zoneNumber) => {
 // Dump yards: zones of open ground covered in kachra
 // ---------------------------------------------------------------------------
 
+/** Does a heap or slab people can't walk through touch a parked vehicle? The heap bulges out further than its size (street-styles.json → lumpUnevenness). */
+const isSolidOnAVehicle = (kind: string, spot: WorldPoint, sizeMetres: number): boolean => {
+  const { solid, lumpUnevenness } = streetStyles.nala.litter;
+  if (!solid.kinds.includes(kind)) return false;
+  const heapReachMetres = (sizeMetres / 2) * (1 + lumpUnevenness);
+  return parkedVehicles.some((vehicle) => {
+    const { lengthMetres, widthMetres } = streetStyles.vehicles[vehicle.type];
+    const along = directionOfHeading(vehicle.headingDegrees);
+    const [front, back] = [lengthMetres / 2, -lengthMetres / 2].map((metres) => ({ x: vehicle.x + along.x * metres, z: vehicle.z + along.z * metres }));
+    return distanceToSegment(spot.x, spot.z, front, back) < heapReachMetres + widthMetres / 2;
+  });
+};
+
 const groundLitter: Record<string, number[]> = {};
 for (const zone of zoneOutlines) {
   if (!zone.dumpYard) continue;
@@ -2111,7 +2124,7 @@ for (const zone of zoneOutlines) {
       const spot = { x: roundToDecimetre(random.between(Math.min(...xs), Math.max(...xs))), z: roundToDecimetre(random.between(Math.min(...zs), Math.max(...zs))) };
       const sizeMetres = roundToCentimetre(random.between(kindRule.sizeMetres.min, kindRule.sizeMetres.max));
       const turnDegrees = Math.round(random.between(0, 360));
-      if (!isInsidePolygon(spot.x, spot.z, zone.points) || !isInsideMapBox(spot) || isOnABuilding(spot) || isInWater(spot) || isOnARoad(spot)) continue;
+      if (!isInsidePolygon(spot.x, spot.z, zone.points) || !isInsideMapBox(spot) || isOnABuilding(spot) || isInWater(spot) || isOnARoad(spot) || isSolidOnAVehicle(kind, spot, sizeMetres)) continue;
       spots.push(spot.x, spot.z, sizeMetres, turnDegrees);
       placed++;
     }
@@ -2755,6 +2768,7 @@ for (const piece of lowKerbPieces) {
 }
 const pavementOutlines = [...laidPavements, ...lowKerbPieces].map(outlineOfPiece);
 for (const { kind, x, z, sizeMetres, turnDegrees } of streetMess) {
+  if (isSolidOnAVehicle(kind, { x, z }, sizeMetres)) continue;
   // It lies on the ground, so a raised pavement would bury it.
   const reach = kind === 'plastic' ? 0 : sizeMetres / 2;
   if (pavementOutlines.some((outline) => [[0, 0], [reach, 0], [-reach, 0], [0, reach], [0, -reach]].some(([east, south]) => isInsidePolygon(x + east, z + south, outline)))) continue;

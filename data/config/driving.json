@@ -112,7 +112,11 @@
       "name": "Auto",
       "enterPrompt": "[F] Drive the auto",
       "seat": [0.25, 0.79, 0],
-      "pose": "sitting",
+      "passengerSeats": [
+        { "seat": [-0.6, 0.86, -0.26], "facing": "forward", "pose": "passenger", "note": "Rear bench, left" },
+        { "seat": [-0.6, 0.86, 0.26], "facing": "forward", "pose": "passenger", "note": "Rear bench, right" }
+      ],
+      "pose": "lowSeat",
       "handling": {
         "note": "Vikas set the top speed to 40 m/s (≈144 km/h), 20 Dec 2026; a real auto tops out around 11 m/s (40 km/h)",
         "topSpeedMetresPerSecond": 40,
@@ -276,8 +280,11 @@
     "scooter": {
       "name": "Scooty",
       "enterPrompt": "[F] Ride the {name}",
-      "seat": [-0.3, 0.9, 0],
-      "pose": "astride",
+      "seat": [-0.12, 0.88, 0],
+      "passengerSeats": [
+        { "seat": [-0.5, 0.89, 0], "facing": "forward", "pose": "pillion", "note": "Behind the rider" }
+      ],
+      "pose": "sitting",
       "handling": {
         "note": "Nippy in the galis; going backwards means paddling with your feet",
         "topSpeedMetresPerSecond": 12,
@@ -309,7 +316,10 @@
     "motorbike": {
       "name": "Bike",
       "enterPrompt": "[F] Ride the {name}",
-      "seat": [-0.35, 0.87, 0],
+      "seat": [-0.24, 0.87, 0],
+      "passengerSeats": [
+        { "seat": [-0.64, 0.9, 0], "facing": "forward", "pose": "pillion", "note": "Behind the rider" }
+      ],
       "pose": "astride",
       "handling": {
         "note": "The quickest thing in the colony",
@@ -344,12 +354,12 @@
       "enterPrompt": "[F] Drive the e-rickshaw",
       "seat": [0.4, 0.79, 0],
       "passengerSeats": [
-        { "seat": [-0.86, 0.77, 0.22], "facing": "forward", "note": "Rear bench, right" },
-        { "seat": [-0.86, 0.77, -0.22], "facing": "forward", "note": "Rear bench, left" },
-        { "seat": [-0.14, 0.77, 0.22], "facing": "backward", "note": "Front bench, facing the rear bench" },
-        { "seat": [-0.14, 0.77, -0.22], "facing": "backward" }
+        { "seat": [-0.86, 0.77, 0.22], "facing": "forward", "pose": "passenger", "note": "Rear bench, right" },
+        { "seat": [-0.86, 0.77, -0.22], "facing": "forward", "pose": "passenger", "note": "Rear bench, left" },
+        { "seat": [-0.14, 0.77, 0.22], "facing": "backward", "pose": "passenger", "note": "Front bench, facing the rear bench" },
+        { "seat": [-0.14, 0.77, -0.22], "facing": "backward", "pose": "passenger" }
       ],
-      "pose": "sitting",
+      "pose": "lowSeat",
       "handling": {
         "note": "Battery-powered: slow, quiet and wobbly in turns",
         "topSpeedMetresPerSecond": 7,
