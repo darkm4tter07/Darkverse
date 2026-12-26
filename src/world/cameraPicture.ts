@@ -59,6 +59,16 @@ const airShader = /* glsl */ `
   layout(location = 1) out vec4 hazeBefore;
   ${placeShader}
   ${skyShader}
+  // The dots here lie right on the border between dots of the distance picture. Left to rounding, some rows would read
+  // the wrong neighbour, take flat ground for a slope and shade it: grey stripes from edge to edge. So always the middle of a real dot.
+  vec2 onADistanceDot(vec2 spot) {
+    vec2 dots = vec2(textureSize(distancePicture, 0));
+    return (floor(spot * dots - 0.25) + 0.5) / dots;
+  }
+  vec3 seenAt(vec2 spot) {
+    vec2 onDot = onADistanceDot(spot);
+    return beforeCamera(onDot, metresAt(onDot));
+  }
   uniform vec2 dotSize;
   uniform float screenHeight;
   uniform sampler2DShadow sunShadows;
@@ -76,7 +86,7 @@ const airShader = /* glsl */ `
       float along = (float(index) + 0.5) / float(CORNER_SAMPLES);
       float angle = turn + float(index) * 2.3999632;
       vec2 there = vSpot + vec2(cos(angle) * dotSize.x / dotSize.y, sin(angle)) * reachOnScreen * along;
-      vec3 other = beforeCamera(there, metresAt(there)) - here;
+      vec3 other = seenAt(there) - here;
       float squared = dot(other, other);
       float near = max(0.0, 1.0 - squared / ${(cornerShade.reachMetres * cornerShade.reachMetres).toFixed(3)});
       blocked += near * max(0.0, dot(other, facing) - 0.012 * metres * 0.2 - 0.01) / (squared + 0.02) * sqrt(squared + 0.0001);
@@ -87,18 +97,19 @@ const airShader = /* glsl */ `
   #endif
 
   void main() {
-    float depth = texture(distancePicture, vSpot).r;
+    vec2 onDot = onADistanceDot(vSpot);
+    float depth = texture(distancePicture, onDot).r;
     bool isSky = isSkyDepth(depth);
     float metres = isSky ? 5000.0 : metresFromDepth(depth);
-    vec3 here = beforeCamera(vSpot, metres);
+    vec3 here = beforeCamera(onDot, metres);
     shadeAndMetres = vec4(1.0, metres, 0.0, 1.0);
     #ifdef CORNER_SAMPLES
       if (!isSky) {
         // Which way the surface faces, from its neighbours; the nearer of each pair, so an edge does not count as a slope.
-        vec3 right = beforeCamera(vSpot + vec2(dotSize.x, 0.0), metresAt(vSpot + vec2(dotSize.x, 0.0))) - here;
-        vec3 left = here - beforeCamera(vSpot - vec2(dotSize.x, 0.0), metresAt(vSpot - vec2(dotSize.x, 0.0)));
-        vec3 above = beforeCamera(vSpot + vec2(0.0, dotSize.y), metresAt(vSpot + vec2(0.0, dotSize.y))) - here;
-        vec3 below = here - beforeCamera(vSpot - vec2(0.0, dotSize.y), metresAt(vSpot - vec2(0.0, dotSize.y)));
+        vec3 right = seenAt(vSpot + vec2(dotSize.x, 0.0)) - here;
+        vec3 left = here - seenAt(vSpot - vec2(dotSize.x, 0.0));
+        vec3 above = seenAt(vSpot + vec2(0.0, dotSize.y)) - here;
+        vec3 below = here - seenAt(vSpot - vec2(0.0, dotSize.y));
         vec3 facing = normalize(cross(abs(right.z) < abs(left.z) ? right : left, abs(above.z) < abs(below.z) ? above : below));
         shadeAndMetres.x = cornerShade(here, facing, metres);
       }
