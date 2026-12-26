@@ -231,6 +231,37 @@ export const realityBlocksSchema = z.strictObject({
   ),
 });
 
+export const realityPlacesSchema = z.strictObject({
+  $schema: schemaPointer,
+  note,
+  galiName: z.string().includes('{number}').meta({ description: 'What a numbered gali is called; {number} is filled in.' }),
+  galiRowMetres: positiveMetres.meta({ description: 'Galis whose middles are this close, north to south, count as one row, numbered from west to east.' }),
+  regions: z
+    .array(
+      z.strictObject({
+        name: z.string().min(1),
+        town: z.string().min(1).meta({ description: 'What it is a part of; shown after its name.' }),
+        outline: z.array(latLon).min(3),
+        evidence,
+      }),
+    )
+    .min(1),
+  roads: z.array(
+    z.strictObject({
+      name: z.string().min(1),
+      osmWayIds: z.array(z.number().int()).min(1),
+      evidence,
+    }),
+  ),
+  galis: z.array(
+    z.strictObject({
+      number: z.string().min(1).meta({ description: 'The real number, e.g. "19" or "26A".' }),
+      osmWayIds: z.array(z.number().int()).min(1),
+      evidence,
+    }),
+  ),
+});
+
 export const realityZonesSchema = z.strictObject({
   $schema: schemaPointer,
   note,

@@ -1,0 +1,8 @@
+{
+  "$schema": "./schemas/place-names.schema.json",
+  "note": "The corner of the screen names the part of town when the player comes into a new one, as in GTA. Not the galis: those change every few steps. The names themselves are in data/reality/places.json",
+  "neighbourhood": "Molarband Extension",
+  "pastBorderMetres": 15,
+  "lookAgainSeconds": 0.5,
+  "showSeconds": 6
+}

@@ -71,6 +71,22 @@ export function drawStreetsAndBuildings(context: CanvasRenderingContext2D, manif
   }
 }
 
+/** A name in the middle of `spot`, in screen pixels, with a dark edge so that it reads over roads and houses. */
+export function drawName(context: CanvasRenderingContext2D, colours: MapColours, name: string, spot: { x: number; y: number }, turnRadians = 0): void {
+  context.save();
+  context.translate(spot.x, spot.y);
+  context.rotate(turnRadians);
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.lineJoin = 'round';
+  context.lineWidth = 4;
+  context.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+  context.strokeText(name, 0, 0);
+  context.fillStyle = colours.north;
+  context.fillText(name, 0, 0);
+  context.restore();
+}
+
 /** The player's arrow, centred on (x, y) in screen pixels; a turn of 0 points up the screen. */
 export function drawPlayerArrow(context: CanvasRenderingContext2D, colours: MapColours, x: number, y: number, turnDegrees: number): void {
   context.save();

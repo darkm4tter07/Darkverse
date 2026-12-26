@@ -19,6 +19,31 @@
       "minLength": 1,
       "description": "The file name an exported save gets."
     },
+    "themes": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "story",
+              "paint"
+            ]
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "additionalProperties": false
+      },
+      "description": "The looks of the screens, in the order Settings steps through them; everyone starts with the first."
+    },
     "title": {
       "type": "object",
       "properties": {
@@ -26,6 +51,9 @@
           "type": "string"
         },
         "startPrompt": {
+          "type": "string"
+        },
+        "startPromptOnPhones": {
           "type": "string"
         },
         "versionLine": {
@@ -42,6 +70,7 @@
       "required": [
         "placeLine",
         "startPrompt",
+        "startPromptOnPhones",
         "versionLine",
         "cameraTurnDegreesPerSecond"
       ],
@@ -95,7 +124,13 @@
                           "quitToMenu",
                           "toggleShadows",
                           "nextGraphicsLevel",
-                          "dayLength"
+                          "dayLength",
+                          "controls",
+                          "nextWalkWith",
+                          "nextSprintWith",
+                          "nextSteerWith",
+                          "nextButtonSize",
+                          "nextTheme"
                         ]
                       },
                       "label": {
@@ -150,7 +185,13 @@
                           "quitToMenu",
                           "toggleShadows",
                           "nextGraphicsLevel",
-                          "dayLength"
+                          "dayLength",
+                          "controls",
+                          "nextWalkWith",
+                          "nextSprintWith",
+                          "nextSteerWith",
+                          "nextButtonSize",
+                          "nextTheme"
                         ]
                       },
                       "label": {
@@ -205,7 +246,74 @@
                           "quitToMenu",
                           "toggleShadows",
                           "nextGraphicsLevel",
-                          "dayLength"
+                          "dayLength",
+                          "controls",
+                          "nextWalkWith",
+                          "nextSprintWith",
+                          "nextSteerWith",
+                          "nextButtonSize",
+                          "nextTheme"
+                        ]
+                      },
+                      "label": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "rows"
+              ],
+              "additionalProperties": false
+            },
+            "controls": {
+              "type": "object",
+              "properties": {
+                "heading": {
+                  "type": "string"
+                },
+                "lines": {
+                  "default": [],
+                  "description": "Paragraphs shown above the rows.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "rows": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "enum": [
+                          "continue",
+                          "newGame",
+                          "eraseAndStart",
+                          "settings",
+                          "credits",
+                          "back",
+                          "changeLooks",
+                          "exportSave",
+                          "importSave",
+                          "quitToMenu",
+                          "toggleShadows",
+                          "nextGraphicsLevel",
+                          "dayLength",
+                          "controls",
+                          "nextWalkWith",
+                          "nextSprintWith",
+                          "nextSteerWith",
+                          "nextButtonSize",
+                          "nextTheme"
                         ]
                       },
                       "label": {
@@ -260,7 +368,13 @@
                           "quitToMenu",
                           "toggleShadows",
                           "nextGraphicsLevel",
-                          "dayLength"
+                          "dayLength",
+                          "controls",
+                          "nextWalkWith",
+                          "nextSprintWith",
+                          "nextSteerWith",
+                          "nextButtonSize",
+                          "nextTheme"
                         ]
                       },
                       "label": {
@@ -285,6 +399,7 @@
             "main",
             "confirmNewGame",
             "settings",
+            "controls",
             "credits"
           ],
           "additionalProperties": false
@@ -414,6 +529,14 @@
             "type": "string"
           },
           "description": "One is picked at random each time."
+        },
+        "tipsOnPhones": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The same for touch screens, where there are no keys."
         }
       },
       "required": [
@@ -428,7 +551,8 @@
         "streetsShareOfBar",
         "beforeLastStepShare",
         "waitAtMostSeconds",
-        "tips"
+        "tips",
+        "tipsOnPhones"
       ],
       "additionalProperties": false
     },
@@ -518,7 +642,8 @@
                   "map",
                   "quests",
                   "inventory",
-                  "settings"
+                  "settings",
+                  "controls"
                 ]
               },
               "label": {
@@ -691,7 +816,13 @@
                   "quitToMenu",
                   "toggleShadows",
                   "nextGraphicsLevel",
-                  "dayLength"
+                  "dayLength",
+                  "controls",
+                  "nextWalkWith",
+                  "nextSprintWith",
+                  "nextSteerWith",
+                  "nextButtonSize",
+                  "nextTheme"
                 ]
               },
               "label": {
@@ -704,6 +835,48 @@
             ],
             "additionalProperties": false
           }
+        },
+        "controlsRows": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "enum": [
+                  "continue",
+                  "newGame",
+                  "eraseAndStart",
+                  "settings",
+                  "credits",
+                  "back",
+                  "changeLooks",
+                  "exportSave",
+                  "importSave",
+                  "quitToMenu",
+                  "toggleShadows",
+                  "nextGraphicsLevel",
+                  "dayLength",
+                  "controls",
+                  "nextWalkWith",
+                  "nextSprintWith",
+                  "nextSteerWith",
+                  "nextButtonSize",
+                  "nextTheme"
+                ]
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "label"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The Controls tab, which only touch screens have."
         }
       },
       "required": [
@@ -714,7 +887,8 @@
         "mapOpensAs",
         "quests",
         "inventory",
-        "settingsRows"
+        "settingsRows",
+        "controlsRows"
       ],
       "additionalProperties": false
     },
@@ -754,6 +928,7 @@
   "required": [
     "gameName",
     "saveFileName",
+    "themes",
     "title",
     "menu",
     "loading",

@@ -2,6 +2,8 @@
 
 import { fillIn, screens } from '../config/worldConfig';
 import { dayLengthLimits, dayLengthMinutes, setDayLengthMinutes } from '../game/dayLengthPreference';
+import { controlLabelValues } from '../game/controlPreferences';
+import { themeLabelValues } from '../game/themePreference';
 import { settingsLabelValues } from '../game/graphicsPreferences';
 
 /** A new element with a class and (plain) text. Buttons get type="button" so they never submit a form. */
@@ -43,7 +45,7 @@ export function buildRowList<RowId extends string>(rows: Array<{ id: RowId; labe
     lastPickedRowId = rowId;
     onPick(rowId);
   };
-  const labelOf = (row: { label: string }) => fillIn(row.label, { ...settingsLabelValues(), dayMinutes: dayLengthMinutes() });
+  const labelOf = (row: { label: string }) => fillIn(row.label, { ...settingsLabelValues(), ...controlLabelValues(), ...themeLabelValues(), dayMinutes: dayLengthMinutes() });
   let dayLengthSlider: HTMLInputElement | null = null;
   const buttons = rows.map((row, rowIndex) => {
     // The day-length row is a slider, not a button: there is nothing to "pick", only a value to drag.

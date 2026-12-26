@@ -65,11 +65,11 @@ function partGeometry(part: VehiclePart, axle = { alongMetres: 0, upMetres: 0 })
   let geometry: THREE.BufferGeometry;
   if (part.shape === 'wheel' || part.shape === 'bar') {
     geometry = new THREE.CylinderGeometry(height / 2, height / 2, width, vehicleDrawing.roundSides).rotateX(Math.PI / 2);
+  } else if (part.shape === 'ring') {
+    // A steering wheel: it faces along the vehicle, and the driver looks through it.
+    geometry = new THREE.TorusGeometry((height - length) / 2, length / 2, vehicleDrawing.steeringWheel.rimSides, vehicleDrawing.steeringWheel.aroundSides).rotateY(Math.PI / 2);
   } else if (part.shape === 'tube') {
     geometry = new THREE.CylinderGeometry(height / 2, height / 2, length, vehicleDrawing.roundSides).rotateZ(Math.PI / 2);
-  } else if (part.shape === 'ring') {
-    // Built lying in the up-and-along plane; turned to face the driver.
-    geometry = new THREE.TorusGeometry((height - length) / 2, length / 2, vehicleDrawing.grips.ringRoundSides, vehicleDrawing.roundSides).rotateY(Math.PI / 2);
   } else {
     geometry = new THREE.BoxGeometry(length, height, width);
     if (part.topInset) {

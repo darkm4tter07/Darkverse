@@ -27,28 +27,32 @@ export class MiniMap {
     this.framesUntilRedraw = character.miniMap.redrawEveryFrames;
 
     const { context, canvas, colours } = this;
-    const size = canvas.clientWidth;
+    const [width, height] = [canvas.clientWidth, canvas.clientHeight];
+    // A square map is drawn round, a wide one to its corners: the shape is the theme's (style.css, theme-story.css).
+    const isRound = width === height;
     const pixelRatio = window.devicePixelRatio;
     // Rounded, as the canvas rounds it: at a pixel ratio like 1.25 the sizes never matched and the canvas was rebuilt on every draw.
-    const canvasPixels = Math.round(size * pixelRatio);
-    if (canvas.width !== canvasPixels) {
-      canvas.width = canvasPixels;
-      canvas.height = canvasPixels;
+    const canvasWidth = Math.round(width * pixelRatio);
+    const canvasHeight = Math.round(height * pixelRatio);
+    if (canvas.width !== canvasWidth || canvas.height !== canvasHeight) {
+      canvas.width = canvasWidth;
+      canvas.height = canvasHeight;
     }
     const range = character.miniMap.rangeMetres;
-    const pixelsPerMetre = size / 2 / range;
+    const pixelsPerMetre = width / 2 / range;
 
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    context.clearRect(0, 0, size, size);
+    context.clearRect(0, 0, width, height);
     context.save();
     context.beginPath();
-    context.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+    if (isRound) context.arc(width / 2, height / 2, width / 2, 0, Math.PI * 2);
+    else context.rect(0, 0, width, height);
     context.clip();
     context.fillStyle = colours.ground;
-    context.fillRect(0, 0, size, size);
+    context.fillRect(0, 0, width, height);
 
     // From here on, draw in world metres: centred on the player, turned so the camera faces up.
-    context.translate(size / 2, size / 2);
+    context.translate(width / 2, height / 2);
     context.rotate((-cameraHeadingDegrees * Math.PI) / 180);
     context.scale(pixelsPerMetre, pixelsPerMetre);
     context.translate(-player.x, -player.z);
@@ -59,22 +63,21 @@ export class MiniMap {
 
     // Quest targets: turned like the map, and pulled in to the rim when further than the map shows.
     const turn = (-cameraHeadingDegrees * Math.PI) / 180;
-    const rimPixels = size / 2 - 8;
+    /** Pulls a place that lies outside the map in to its edge, in the same direction. */
+    const pullIn = (offsetX: number, offsetY: number, marginPixels: number): [number, number] => {
+      const [mostX, mostY] = [width / 2 - marginPixels, height / 2 - marginPixels];
+      const timesTooFar = isRound ? Math.hypot(offsetX, offsetY) / mostX : Math.max(Math.abs(offsetX) / mostX, Math.abs(offsetY) / mostY);
+      return timesTooFar > 1 ? [offsetX / timesTooFar, offsetY / timesTooFar] : [offsetX, offsetY];
+    };
     for (const target of targets) {
       const east = target.x - player.x;
       const south = target.z - player.z;
-      let offsetX = (east * Math.cos(turn) - south * Math.sin(turn)) * pixelsPerMetre;
-      let offsetY = (east * Math.sin(turn) + south * Math.cos(turn)) * pixelsPerMetre;
-      const distance = Math.hypot(offsetX, offsetY);
-      if (distance > rimPixels) {
-        offsetX *= rimPixels / distance;
-        offsetY *= rimPixels / distance;
-      }
-      drawQuestDot(context, colours, size / 2 + offsetX, size / 2 + offsetY);
+      const [offsetX, offsetY] = pullIn((east * Math.cos(turn) - south * Math.sin(turn)) * pixelsPerMetre, (east * Math.sin(turn) + south * Math.cos(turn)) * pixelsPerMetre, 8);
+      drawQuestDot(context, colours, width / 2 + offsetX, height / 2 + offsetY);
     }
 
     // The player's arrow, pointing the way they face relative to the camera.
-    drawPlayerArrow(context, colours, size / 2, size / 2, playerHeadingDegrees - cameraHeadingDegrees);
+    drawPlayerArrow(context, colours, width / 2, height / 2, playerHeadingDegrees - cameraHeadingDegrees);
 
     // An N on the rim, so north is always findable.
     const northAngle = (-cameraHeadingDegrees * Math.PI) / 180 - Math.PI / 2;
@@ -82,6 +85,7 @@ export class MiniMap {
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     context.fillStyle = colours.north;
-    context.fillText('N', size / 2 + Math.cos(northAngle) * (size / 2 - 10), size / 2 + Math.sin(northAngle) * (size / 2 - 10));
+    const [northX, northY] = pullIn(Math.cos(northAngle) * width, Math.sin(northAngle) * width, 10);
+    context.fillText('N', width / 2 + northX, height / 2 + northY);
   }
 }

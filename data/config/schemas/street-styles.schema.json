@@ -2953,6 +2953,30 @@
           "minimum": 6,
           "maximum": 9007199254740991
         },
+        "steeringWheel": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "rimSides": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 9007199254740991
+            },
+            "aroundSides": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "rimSides",
+            "aroundSides"
+          ],
+          "additionalProperties": false
+        },
         "trackShareOfWidth": {
           "type": "number",
           "minimum": 0,
@@ -2978,17 +3002,11 @@
               "type": "number",
               "minimum": -90,
               "maximum": 90
-            },
-            "ringRoundSides": {
-              "type": "integer",
-              "minimum": 3,
-              "maximum": 9007199254740991
             }
           },
           "required": [
             "fromBarEndMetres",
-            "aboveWheelMiddleDegrees",
-            "ringRoundSides"
+            "aboveWheelMiddleDegrees"
           ],
           "additionalProperties": false
         },
@@ -3037,6 +3055,7 @@
       "required": [
         "glass",
         "roundSides",
+        "steeringWheel",
         "trackShareOfWidth",
         "grips",
         "wheelSpokes"

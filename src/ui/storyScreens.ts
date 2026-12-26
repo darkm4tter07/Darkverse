@@ -2,7 +2,7 @@
 // short notices ("+₹20", "New quest: …"), the dialogue box and the quest-complete banner.
 // Text comes from data/config/screens.json and progression.json; item names from items.json.
 
-import { fillIn, items, progression, screens } from '../config/worldConfig';
+import { driving, fillIn, items, placeNames, progression, screens } from '../config/worldConfig';
 import type { LineOnScreen } from '../game/conversation';
 import type { GameEvent, GameState } from '../game/gameState';
 import type { Quest } from '../schema/storySchemas';
@@ -16,6 +16,10 @@ const objectiveBlock = document.querySelector<HTMLDivElement>('#objective')!;
 const objectiveQuest = document.querySelector<HTMLDivElement>('#objective-quest')!;
 const objectiveLine = document.querySelector<HTMLDivElement>('#objective-line')!;
 const objectiveDistance = document.querySelector<HTMLDivElement>('#objective-distance')!;
+const speedometer = document.querySelector<HTMLDivElement>('#speedometer')!;
+const speedNumber = document.querySelector<HTMLElement>('#speed-number')!;
+document.querySelector<HTMLElement>('#speed-unit')!.textContent = driving.text.speedUnit;
+const placeBlock = document.querySelector<HTMLDivElement>('#place')!;
 const noticeArea = document.querySelector<HTMLDivElement>('#notices')!;
 const dialogueBox = document.querySelector<HTMLElement>('#dialogue-box')!;
 const questCompleteBanner = document.querySelector<HTMLDivElement>('#quest-complete')!;
@@ -38,6 +42,31 @@ export function showObjectiveDistance(metres: number | null): void {
   const line = metres === null ? '' : fillIn(screens.hud.distance, { metres: Math.round(metres) });
   // Called every frame, so only touch the page when the number changes.
   if (objectiveDistance.textContent !== line) objectiveDistance.textContent = line;
+}
+
+/** The speedometer; null hides it. Backwards counts as speed too. */
+export function showSpeed(metresPerSecond: number | null): void {
+  if (speedometer.hidden !== (metresPerSecond === null)) speedometer.hidden = metresPerSecond === null;
+  if (metresPerSecond === null) return;
+  const KM_PER_HOUR_PER_METRE_PER_SECOND = 3.6;
+  const line = String(Math.round(Math.abs(metresPerSecond) * KM_PER_HOUR_PER_METRE_PER_SECOND));
+  if (speedNumber.textContent !== line) speedNumber.textContent = line;
+}
+
+let regionShown = '';
+let vehicleShown: string | null = null;
+/** Names the part of town when it changes, or the vehicle just got into; it fades by itself. */
+export function showPlace(place: { name: string; area: string | null }, vehicleName: string | null): void {
+  const isNewVehicle = vehicleName !== null && vehicleName !== vehicleShown;
+  const isNewRegion = place.name !== regionShown;
+  vehicleShown = vehicleName;
+  regionShown = place.name;
+  if (!isNewVehicle && !isNewRegion) return;
+  const [firstLine, secondLine] = isNewVehicle ? [vehicleName, place.name] : [place.name, place.area ?? ''];
+  const lines = [make('div', '', firstLine), make('div', 'place-area', secondLine)];
+  // New elements, so that the fading in style.css starts again.
+  placeBlock.replaceChildren(...lines);
+  for (const line of lines) line.style.animationDelay = `${placeNames.showSeconds}s`;
 }
 
 /** A short notice that fades out by itself. */

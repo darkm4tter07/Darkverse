@@ -5,7 +5,7 @@ import * as z from 'zod';
 import { note } from './common';
 
 /** What picking a menu row does. The game decides how (src/main.ts → runMenuAction). */
-export const menuAction = z.enum(['continue', 'newGame', 'eraseAndStart', 'settings', 'credits', 'back', 'changeLooks', 'exportSave', 'importSave', 'quitToMenu', 'toggleShadows', 'nextGraphicsLevel', 'dayLength']);
+export const menuAction = z.enum(['continue', 'newGame', 'eraseAndStart', 'settings', 'credits', 'back', 'changeLooks', 'exportSave', 'importSave', 'quitToMenu', 'toggleShadows', 'nextGraphicsLevel', 'dayLength', 'controls', 'nextWalkWith', 'nextSprintWith', 'nextSteerWith', 'nextButtonSize', 'nextTheme']);
 
 const menuRows = z.array(z.strictObject({ id: menuAction, label: z.string() })).min(1);
 
@@ -15,7 +15,7 @@ const menuPage = z.strictObject({
   rows: menuRows,
 });
 
-export const pauseTab = z.enum(['map', 'quests', 'inventory', 'settings']);
+export const pauseTab = z.enum(['map', 'quests', 'inventory', 'settings', 'controls']);
 
 /** The two ways the Map tab can show the colony: a flat plan seen from above, or the 3D world itself. */
 export const mapView = z.enum(['2d', '3d']);
@@ -26,9 +26,15 @@ export const screensSchema = z.strictObject({
   gameName: z.string().min(1).meta({ description: 'Shown on the title screen, the main menu and the browser tab.' }),
   saveFileName: z.string().min(1).meta({ description: 'The file name an exported save gets.' }),
 
+  themes: z
+    .array(z.strictObject({ id: z.enum(['story', 'paint']), label: z.string() }))
+    .min(1)
+    .meta({ description: 'The looks of the screens, in the order Settings steps through them; everyone starts with the first.' }),
+
   title: z.strictObject({
     placeLine: z.string(),
     startPrompt: z.string(),
+    startPromptOnPhones: z.string(),
     versionLine: z.string(),
     cameraTurnDegreesPerSecond: z.number(),
     note,
@@ -37,7 +43,7 @@ export const screensSchema = z.strictObject({
   menu: z.strictObject({
     hints: z.string(),
     confirmKey: z.string().meta({ description: 'The key drawn on the selected row of a menu.' }),
-    pages: z.strictObject({ main: menuPage, confirmNewGame: menuPage, settings: menuPage, credits: menuPage }),
+    pages: z.strictObject({ main: menuPage, confirmNewGame: menuPage, settings: menuPage, controls: menuPage, credits: menuPage }),
     settingWords: z.strictObject({ note, on: z.string(), off: z.string(), levelAfterReload: z.string() }).meta({ description: 'Words a settings row shows for the current choice.' }),
     lastSave: z.strictObject({
       label: z.string(),
@@ -64,6 +70,7 @@ export const screensSchema = z.strictObject({
     waitAtMostSeconds: z.number().positive().meta({ description: 'Pictures and trees that take longer than this turn up later, in the game.' }),
     note,
     tips: z.array(z.string()).min(1).meta({ description: 'One is picked at random each time.' }),
+    tipsOnPhones: z.array(z.string()).min(1).meta({ description: 'The same for touch screens, where there are no keys.' }),
   }),
 
   hud: z.strictObject({
@@ -108,6 +115,7 @@ export const screensSchema = z.strictObject({
     }),
     inventory: z.strictObject({ heading: z.string(), empty: z.string() }),
     settingsRows: menuRows,
+    controlsRows: menuRows.meta({ description: 'The Controls tab, which only touch screens have.' }),
   }),
 
   questComplete: z.strictObject({

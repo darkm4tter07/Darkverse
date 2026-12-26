@@ -165,6 +165,11 @@ export class MovingVehicleBody {
     return roadSurfaceMetres + this.lift.value;
   }
 
+  /** How far the seats are leaning to the right right now. */
+  get leanRadians(): number {
+    return this.rollRadians;
+  }
+
   /** Turns the wheels for `metres` of road covered; negative when reversing. */
   roll(metres: number): void {
     // Rolling forward (+x), the top of a wheel moves forward: a negative turn about the across axis.

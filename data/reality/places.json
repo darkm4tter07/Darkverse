@@ -1,0 +1,86 @@
+{
+  "$schema": "./schemas/places.schema.json",
+  "note": "What places are called. The map builder writes these names into the map, so after a change run npm run map:build. regions: rough areas; where two overlap the first one in the list wins. roads: names people use. Every other gali gets a number of its own, counted from north to south inside its region; these are the GAME'S numbers, not the real ones. When you know a real one, add it to galis with the number and the road's id (click the road in /layout.html): it then keeps that number and the counting leaves it out. Do not copy numbers from Google Maps or from the government's survey maps; they are for looking only",
+  "galiName": "Gali {number}",
+  "galiRowMetres": 25,
+  "regions": [
+    {
+      "name": "F Block",
+      "town": "Molarband Extension",
+      "outline": [{"lat": 28.486385, "lon": 77.310505}, {"lat": 28.486385, "lon": 77.316024}, {"lat": 28.484368, "lon": 77.316188}, {"lat": 28.481836, "lon": 77.316454}, {"lat": 28.481836, "lon": 77.31537}, {"lat": 28.481881, "lon": 77.315329}, {"lat": 28.482713, "lon": 77.314573}, {"lat": 28.483391, "lon": 77.313837}, {"lat": 28.486068, "lon": 77.310842}],
+      "evidence": ["Vikas's plan of 25 Dec 2026: C and D are on the 1st 60 Feet Road, E-1, E-2 and F on the 3rd, G on the 40 Feet Road. The crossing at 28.4863, 77.3144 is the one between E-2 and F", "A rough area, not a surveyed border: south of that crossing, between the by-pass and the nala", "That the block exists: polling station list of ward 181 Molarband, State Election Commission Delhi, 29 Oct 2022 (a public notice; it says nothing about where a block lies)"]
+    },
+    {
+      "name": "E-2 Block",
+      "town": "Molarband Extension",
+      "outline": [{"lat": 28.489071, "lon": 77.311067}, {"lat": 28.489071, "lon": 77.315748}, {"lat": 28.486385, "lon": 77.316024}, {"lat": 28.486385, "lon": 77.311016}],
+      "evidence": ["Vikas's plan of 25 Dec 2026: C and D are on the 1st 60 Feet Road, E-1, E-2 and F on the 3rd, G on the 40 Feet Road.", "A rough area, not a surveyed border: from the crossing with F Block up to the wide street at the north end of the 3rd 60 Feet Road", "That the block exists: polling station list of ward 181 Molarband, State Election Commission Delhi, 29 Oct 2022 (a public notice; it says nothing about where a block lies)"]
+    },
+    {
+      "name": "E-1 Block",
+      "town": "Molarband Extension",
+      "outline": [{"lat": 28.492191, "lon": 77.311129}, {"lat": 28.492191, "lon": 77.315431}, {"lat": 28.489071, "lon": 77.315748}, {"lat": 28.489071, "lon": 77.311067}],
+      "evidence": ["Vikas's plan of 25 Dec 2026: C and D are on the 1st 60 Feet Road, E-1, E-2 and F on the 3rd, G on the 40 Feet Road.", "A rough area, not a surveyed border: north of E-2", "That the block exists: polling station list of ward 181 Molarband, State Election Commission Delhi, 29 Oct 2022 (a public notice; it says nothing about where a block lies)"]
+    },
+    {
+      "name": "D Block",
+      "town": "Molarband Extension",
+      "outline": [{"lat": 28.493502, "lon": 77.309963}, {"lat": 28.493502, "lon": 77.311129}, {"lat": 28.492191, "lon": 77.311129}, {"lat": 28.489071, "lon": 77.311067}, {"lat": 28.486385, "lon": 77.311016}, {"lat": 28.486385, "lon": 77.310505}, {"lat": 28.486937, "lon": 77.309902}, {"lat": 28.487262, "lon": 77.309463}, {"lat": 28.48738, "lon": 77.309033}, {"lat": 28.487515, "lon": 77.309033}, {"lat": 28.488619, "lon": 77.30982}, {"lat": 28.489523, "lon": 77.309923}],
+      "evidence": ["Vikas's plan of 25 Dec 2026: C and D are on the 1st 60 Feet Road, E-1, E-2 and F on the 3rd, G on the 40 Feet Road.", "A rough area, not a surveyed border: between the 1st and the 2nd 60 Feet Road", "That the block exists: polling station list of ward 181 Molarband, State Election Commission Delhi, 29 Oct 2022 (a public notice; it says nothing about where a block lies)"]
+    },
+    {
+      "name": "C Block",
+      "town": "Molarband Extension",
+      "outline": [{"lat": 28.493502, "lon": 77.309156}, {"lat": 28.493502, "lon": 77.309963}, {"lat": 28.490247, "lon": 77.309923}, {"lat": 28.490247, "lon": 77.305374}, {"lat": 28.490391, "lon": 77.30517}, {"lat": 28.490536, "lon": 77.305885}, {"lat": 28.491377, "lon": 77.306805}, {"lat": 28.492688, "lon": 77.30793}],
+      "evidence": ["Vikas's plan of 25 Dec 2026: C and D are on the 1st 60 Feet Road, E-1, E-2 and F on the 3rd, G on the 40 Feet Road.", "A rough area, not a surveyed border: west of the 1st 60 Feet Road, north of G", "That the block exists: polling station list of ward 181 Molarband, State Election Commission Delhi, 29 Oct 2022 (a public notice; it says nothing about where a block lies)"]
+    },
+    {
+      "name": "G Block",
+      "town": "Molarband Extension",
+      "outline": [{"lat": 28.490247, "lon": 77.305068}, {"lat": 28.490247, "lon": 77.309923}, {"lat": 28.489523, "lon": 77.309923}, {"lat": 28.488619, "lon": 77.30982}, {"lat": 28.487515, "lon": 77.309033}, {"lat": 28.48738, "lon": 77.309033}, {"lat": 28.487479, "lon": 77.308696}, {"lat": 28.487533, "lon": 77.307367}, {"lat": 28.487488, "lon": 77.305313}, {"lat": 28.487488, "lon": 77.304966}],
+      "evidence": ["Vikas's plan of 25 Dec 2026: C and D are on the 1st 60 Feet Road, E-1, E-2 and F on the 3rd, G on the 40 Feet Road.", "A rough area, not a surveyed border: along the 40 Feet Road down to the by-pass", "That the block exists: polling station list of ward 181 Molarband, State Election Commission Delhi, 29 Oct 2022 (a public notice; it says nothing about where a block lies)"]
+    },
+    {
+      "name": "Sector 37",
+      "town": "Faridabad",
+      "outline": [{"lat": 28.487488, "lon": 77.305313}, {"lat": 28.487533, "lon": 77.307367}, {"lat": 28.487479, "lon": 77.308696}, {"lat": 28.48738, "lon": 77.309033}, {"lat": 28.487262, "lon": 77.309463}, {"lat": 28.486937, "lon": 77.309902}, {"lat": 28.486385, "lon": 77.310505}, {"lat": 28.486068, "lon": 77.310842}, {"lat": 28.483391, "lon": 77.313837}, {"lat": 28.482713, "lon": 77.314573}, {"lat": 28.481881, "lon": 77.315329}, {"lat": 28.479123, "lon": 77.315329}, {"lat": 28.479123, "lon": 77.306805}, {"lat": 28.483934, "lon": 77.306652}, {"lat": 28.485417, "lon": 77.305998}],
+      "evidence": ["OpenStreetMap way 188600074, moved up to the by-pass"]
+    },
+    {
+      "name": "Sector 27D",
+      "town": "Faridabad",
+      "outline": [{"lat": 28.487805, "lon": 77.300673}, {"lat": 28.487081, "lon": 77.304158}, {"lat": 28.487488, "lon": 77.304966}, {"lat": 28.487488, "lon": 77.305313}, {"lat": 28.485417, "lon": 77.305998}, {"lat": 28.483934, "lon": 77.306652}, {"lat": 28.479123, "lon": 77.306805}, {"lat": 28.479123, "lon": 77.300673}],
+      "evidence": ["OpenStreetMap way 188600067, stretched east to Sector 37"]
+    },
+    {
+      "name": "Meethapur",
+      "town": "South East Delhi",
+      "outline": [{"lat": 28.496306, "lon": 77.315084}, {"lat": 28.492191, "lon": 77.315431}, {"lat": 28.489071, "lon": 77.315748}, {"lat": 28.486385, "lon": 77.316024}, {"lat": 28.479123, "lon": 77.316617}, {"lat": 28.479123, "lon": 77.323158}, {"lat": 28.496306, "lon": 77.323158}],
+      "evidence": ["OpenStreetMap: the mata mandir at 28.4952, 77.3180 has the address Meethapur", "A rough area, not a surveyed border: everything east of the nala"]
+    },
+    {
+      "name": "Molarband Extension North",
+      "town": "South East Delhi",
+      "outline": [{"lat": 28.496306, "lon": 77.309156}, {"lat": 28.496306, "lon": 77.315084}, {"lat": 28.492191, "lon": 77.315431}, {"lat": 28.492191, "lon": 77.311129}, {"lat": 28.493502, "lon": 77.311129}, {"lat": 28.493502, "lon": 77.309156}],
+      "evidence": ["A name made up for the game: which block this is, is not known yet"]
+    },
+    {
+      "name": "Badarpur",
+      "town": "South East Delhi",
+      "outline": [{"lat": 28.496306, "lon": 77.300673}, {"lat": 28.496306, "lon": 77.309156}, {"lat": 28.493502, "lon": 77.309156}, {"lat": 28.492688, "lon": 77.30793}, {"lat": 28.491377, "lon": 77.306805}, {"lat": 28.490536, "lon": 77.305885}, {"lat": 28.490391, "lon": 77.30517}, {"lat": 28.490247, "lon": 77.305068}, {"lat": 28.487488, "lon": 77.304966}, {"lat": 28.487081, "lon": 77.304158}, {"lat": 28.487805, "lon": 77.300673}],
+      "evidence": ["OpenStreetMap: suburb node 939234829 and Police Station Badarpur lie here"]
+    }
+  ],
+  "roads": [
+    { "name": "By-pass Road", "osmWayIds": [1306306858, 1105780781, 1504444808, 103, 104, 106], "evidence": ["Vikas, 25 and 26 Dec 2026, in chat"] },
+    { "name": "Market Road", "osmWayIds": [188607949, 188607990, 188607995, 1248002826], "evidence": ["Vikas, 25 and 26 Dec 2026, in chat"] },
+    { "name": "1st 60 Feet Road", "osmWayIds": [188608000, 188607967], "evidence": ["Vikas, 25 and 26 Dec 2026, in chat"] },
+    { "name": "2nd 60 Feet Road", "osmWayIds": [188607982, 188607972, 1076016890], "evidence": ["Vikas, 25 and 26 Dec 2026, in chat"] },
+    { "name": "3rd 60 Feet Road", "osmWayIds": [188607992, 191222003, 191221855], "evidence": ["Vikas, 25 and 26 Dec 2026, in chat"] },
+    { "name": "40 Feet Road", "osmWayIds": [188607998], "evidence": ["Vikas's plan of 25 Dec 2026, which calls this line likely, not certain"] },
+    { "name": "Nala Road", "osmWayIds": [-188607999], "evidence": ["Vikas, 25 and 26 Dec 2026, in chat"] },
+    { "name": "MCD Toll Road", "osmWayIds": [188607999], "evidence": ["Vikas, 25 and 26 Dec 2026, in chat"] },
+    { "name": "Mathura Road", "osmWayIds": [170455027, 170455189, 188616223, 387683750, 581239046, 760525682, 843178843, 1164727873, 1164727874, 1184652573], "evidence": ["OpenStreetMap"] }
+  ],
+  "galis": []
+}

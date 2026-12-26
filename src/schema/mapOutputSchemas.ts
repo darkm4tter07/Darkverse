@@ -17,6 +17,7 @@ export const roadPieceSchema = z.strictObject({
     .enum(['reality', 'osm', 'observed', 'estimated', 'measured', 'rule'])
     .meta({ description: 'reality = hand correction, osm = width tag set by an OSM mapper, observed = marked by a person on the satellite picture, measured = from satellite outlines, rule = guessed from the OSM road type.' }),
   points: flatPoints.refine((numbers) => numbers.length >= 4, { message: 'A road piece needs at least 2 points' }),
+  name: z.string().optional().meta({ description: 'What people call it (data/reality/places.json); a road without one is only drawn.' }),
   lanes: z.number().int().positive().optional().meta({ description: 'Painted lanes; such a road is drawn as main-road tar whatever its kind.' }),
   isFlyover: z.literal(true).optional().meta({ description: 'It stands on pillars (manifest → flyovers draws it there): the maps show it, the ground does not.' }),
 });
@@ -150,6 +151,8 @@ export const chunkSchema = z.strictObject({
 
 export const areaSchema = z.strictObject({ kind: areaKind, name: z.string().optional(), outline: flatPoints });
 
+export const regionSchema = z.strictObject({ name: z.string(), town: z.string(), outline: flatPoints });
+
 /** A canal or stream mapped as a centre line with a width, not an outline. */
 export const waterLineSchema = z.strictObject({
   name: z.string().optional(),
@@ -248,6 +251,7 @@ export const manifestSchema = z.strictObject({
   // Parks and water are few and some are huge (the canal crosses every chunk), so
   // they're always loaded instead of being cut into chunks.
   areas: z.array(areaSchema),
+  regions: z.array(regionSchema).meta({ description: 'Named parts of town; where two overlap the first one wins.' }),
   waterLines: z.array(waterLineSchema),
   nala: nalaSchema.nullable().meta({ description: 'null = this map has no nala.' }),
   terrain: terrainSchema,
@@ -285,6 +289,7 @@ export type ChunkData = z.infer<typeof chunkSchema>;
 export type ParkedVehicle = z.infer<typeof parkedVehicleSchema>;
 export type RoadDetails = z.infer<typeof roadDetailsSchema>;
 export type Area = z.infer<typeof areaSchema>;
+export type Region = z.infer<typeof regionSchema>;
 export type WaterLine = z.infer<typeof waterLineSchema>;
 export type Nala = z.infer<typeof nalaSchema>;
 export type RaisedRoad = z.infer<typeof raisedRoadSchema>;

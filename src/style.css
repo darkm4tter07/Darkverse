@@ -1,17 +1,44 @@
-/* The look of every screen: dark glass panels, one amber accent, condensed uppercase headings.
+/* The fonts ship with the game: some phones and networks never reach a font server. The Hindi part has the rupee sign. */
+@import '@fontsource/khand/latin-500.css';
+@import '@fontsource/khand/latin-600.css';
+@import '@fontsource/khand/latin-700.css';
+@import '@fontsource/khand/devanagari-600.css';
+@import '@fontsource/khand/devanagari-700.css';
+@import '@fontsource/hind/latin-400.css';
+@import '@fontsource/hind/latin-500.css';
+@import '@fontsource/hind/latin-600.css';
+@import '@fontsource/hind/devanagari-400.css';
+@import '@fontsource/barlow/latin-500.css';
+@import '@fontsource/barlow/latin-600.css';
+@import '@fontsource/barlow/latin-700.css';
+@import '@fontsource/barlow-condensed/latin-600.css';
+@import '@fontsource/noto-sans-devanagari/devanagari-600.css';
+
+/* What every screen is made of, in the look of the "Road paint" theme. The "Story" theme changes that look in theme-story.css.
+   Road paint: Solid leaning shapes like lane markings, no outlines; white for what is always there,
+   the yellow of a Delhi auto for what can be done now, and a painted kerb for progress. Letters are Khand and Hind.
    Which parts show is decided by body[data-mode] (set by setMode in src/main.ts). */
 
 :root {
-  --ground: #0b0d10;
-  --text: #f2f3f5;
-  --text-soft: #d5d9df;
-  --muted: #a3aab4;
-  --accent: #f5b83d;
-  --line: rgba(255, 255, 255, 0.14);
-  --line-strong: rgba(255, 255, 255, 0.28);
-  --glass: rgba(10, 12, 16, 0.72);
-  --heading-font: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  --body-font: Inter, system-ui, sans-serif;
+  --ground: #1b1d20;
+  --text: #ffffff;
+  --text-soft: #dcdfe3;
+  --muted: #a9afb8;
+  /* The yellow of an auto's roof and its number plate. */
+  --accent: #ffc20e;
+  --brake: #d8371f;
+  --line: rgba(255, 255, 255, 0.16);
+  --patch: rgba(27, 29, 32, 0.62);
+  --glass: rgba(27, 29, 32, 0.94);
+  --heading-font: Khand, 'Arial Narrow', sans-serif;
+  --body-font: Hind, system-ui, sans-serif;
+  /* Every solid shape leans the same way, like paint on a road seen from the driver's seat. */
+  --lean: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  --kerb: repeating-linear-gradient(105deg, var(--accent) 0 12px, #1b1d20 12px 24px);
+  /* The camera cutout and the rounded corners of a phone. */
+  --cutout-left: env(safe-area-inset-left, 0px);
+  --cutout-right: env(safe-area-inset-right, 0px);
+  --cutout-bottom: env(safe-area-inset-bottom, 0px);
   /* How far screens keep their content from the edges. */
   --edge: 40px;
 }
@@ -23,7 +50,18 @@ body {
   overflow: hidden;
   background: var(--ground);
   color: var(--text);
-  font: 15px/1.4 var(--body-font);
+  font: 16px/1.4 var(--body-font);
+}
+
+/* Opened from an iPhone's home screen, the page is told it is shorter than the screen, which left a black strip along the bottom; only vh is right there. */
+html.from-home-screen,
+.from-home-screen body {
+  height: 100vh;
+}
+
+/* Makes everything fixed measure from the body instead of from that short window. */
+.from-home-screen body {
+  transform: translateZ(0);
 }
 
 *,
@@ -43,6 +81,16 @@ button {
   cursor: pointer;
 }
 
+/* Inside the edge: the leaning shapes would cut an outline off. */
+button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -5px;
+}
+
+:is(.on, .btn-main):focus-visible {
+  outline-color: var(--ground);
+}
+
 h1,
 p {
   margin: 0;
@@ -59,22 +107,15 @@ p {
 
 .panel {
   background: var(--glass);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 4px;
-  backdrop-filter: blur(14px);
 }
 
 .title {
-  font: 600 34px/1 var(--heading-font);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font: 600 40px/0.95 var(--heading-font);
 }
 
 .label {
   color: var(--accent);
-  font: 600 14px/1.2 var(--heading-font);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font: 600 18px/1.1 var(--heading-font);
 }
 
 .muted {
@@ -86,9 +127,10 @@ p {
 }
 
 .accent-line {
-  width: 64px;
-  height: 2px;
-  background: var(--accent);
+  width: 132px;
+  height: 9px;
+  background: var(--kerb);
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
 }
 
 .thin-line {
@@ -102,17 +144,15 @@ p {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 44px;
-  padding: 0 20px;
+  min-height: 48px;
+  padding: 0 26px;
   border: 0;
-  border-radius: 2px;
-  font: 600 18px/1 var(--heading-font);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  clip-path: var(--lean);
+  font: 600 22px/1 var(--heading-font);
 }
 
 .btn-main {
-  background: var(--text);
+  background: var(--accent);
   color: var(--ground);
 }
 
@@ -121,12 +161,11 @@ p {
 }
 
 .btn-quiet {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .btn-quiet:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.3);
 }
 
 /* A keyboard key, drawn from a [Key] marker in the data text (withKeycaps in src/ui/dom.ts). */
@@ -138,22 +177,21 @@ p {
   height: 22px;
   margin: 0 2px;
   padding: 0 6px;
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.2);
   font: 600 12px/1 var(--body-font);
   letter-spacing: 0;
   text-transform: none;
 }
 
 .bar {
-  height: 3px;
+  height: 8px;
   background: rgba(255, 255, 255, 0.2);
 }
 
 .bar > i {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--kerb);
 }
 
 /* A menu row; the selected one (.on) is the solid white one. */
@@ -169,31 +207,32 @@ p {
   justify-content: space-between;
   width: 100%;
   min-height: 48px;
-  padding: 0 16px;
+  padding: 4px 24px 0;
   border: 0;
-  border-left: 2px solid transparent;
+  clip-path: var(--lean);
   background: none;
-  color: #c9ced6;
-  font: 500 22px/1 var(--heading-font);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  color: var(--text-soft);
+  font: 600 26px/1 var(--heading-font);
   text-align: left;
 }
 
 .row .key {
   visibility: hidden;
-  border-color: rgba(11, 13, 16, 0.5);
 }
 
 .row.on {
-  background: var(--text);
-  border-left-color: var(--accent);
+  background: var(--accent);
   color: var(--ground);
-  font-weight: 600;
 }
 
 .row.on .key {
   visibility: visible;
+  background: rgba(27, 29, 32, 0.16);
+}
+
+/* Yellow on yellow would hide the slider. */
+.row.on input {
+  accent-color: var(--ground);
 }
 
 /* A settings row with a slider at its right end in place of the Enter key. */
@@ -215,7 +254,7 @@ p {
 /* The line of key hints at the bottom of a screen. */
 .screen-hints {
   position: absolute;
-  left: var(--edge);
+  left: calc(var(--edge) + var(--cutout-left));
   bottom: 18px;
   color: var(--muted);
   font-size: 12px;
@@ -271,14 +310,15 @@ body[data-world='ready'] #game {
 
 .title-block {
   position: absolute;
-  left: 64px;
+  left: calc(64px + var(--cutout-left));
   bottom: 96px;
 }
 
 .game-name {
   margin: 10px 0 18px;
-  font-size: clamp(56px, 11vw, 112px);
-  letter-spacing: 0.2em;
+  font-size: clamp(84px, 15vw, 168px);
+  font-weight: 700;
+  line-height: 0.78;
 }
 
 .title-prompt {
@@ -288,7 +328,7 @@ body[data-world='ready'] #game {
 
 .version-line {
   position: absolute;
-  left: 64px;
+  left: calc(64px + var(--cutout-left));
   bottom: 18px;
   color: var(--muted);
   font-size: 12px;
@@ -298,24 +338,35 @@ body[data-world='ready'] #game {
 
 .menu-game-name {
   position: absolute;
-  left: 64px;
+  left: calc(64px + var(--cutout-left));
   top: 48px;
-  font-size: 30px;
-  letter-spacing: 0.2em;
+  font-size: 44px;
 }
 
 .menu-nav {
   position: absolute;
-  left: 48px;
+  left: calc(48px + var(--cutout-left));
   top: 150px;
   width: min(340px, calc(100vw - 96px));
-  /* On a short screen the rows scroll rather than run under the key hints. */
   bottom: 64px;
-  overflow-y: auto;
-  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
 }
 
-.menu-nav > .label {
+/* On a short screen the page scrolls rather than run under the key hints. */
+.menu-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) transparent;
+}
+
+.menu-nav > .row {
+  flex: none;
+  margin-top: 8px;
+}
+
+.menu-scroll > .label {
   margin: 0 0 14px 16px;
 }
 
@@ -330,20 +381,19 @@ body[data-world='ready'] #game {
 }
 
 #menu-screen .screen-hints {
-  left: 64px;
+  left: calc(64px + var(--cutout-left));
 }
 
 .last-save {
   position: absolute;
-  right: var(--edge);
+  right: calc(var(--edge) + var(--cutout-right));
   bottom: 56px;
   width: 300px;
 }
 
 .last-save-name {
   margin-top: 8px;
-  font-size: 24px;
-  font-weight: 600;
+  font: 600 34px/1 var(--heading-font);
 }
 
 .last-save-stats {
@@ -365,13 +415,13 @@ body[data-world='ready'] #game {
 
 .creator-back {
   position: absolute;
-  left: var(--edge);
+  left: calc(var(--edge) + var(--cutout-left));
   top: 24px;
 }
 
 .creator-panel {
   position: absolute;
-  right: var(--edge);
+  right: calc(var(--edge) + var(--cutout-right));
   top: 50%;
   transform: translateY(-50%);
   width: min(580px, calc(100vw - 32px));
@@ -382,7 +432,7 @@ body[data-world='ready'] #game {
 
 .creator-panel > .title {
   margin-bottom: 14px;
-  font-size: 28px;
+  font-size: 36px;
 }
 
 .creator-row {
@@ -396,10 +446,8 @@ body[data-world='ready'] #game {
 .creator-caption {
   flex: none;
   width: 104px;
-  color: var(--muted);
-  font: 600 14px/1.2 var(--heading-font);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  color: var(--text-soft);
+  font: 500 19px/1.1 var(--heading-font);
 }
 
 .creator-name {
@@ -407,9 +455,9 @@ body[data-world='ready'] #game {
   min-width: 0;
   height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.04);
+  border: 0;
+  border-bottom: 3px solid #fff;
+  background: rgba(255, 255, 255, 0.12);
   color: var(--text);
   font: 15px var(--body-font);
 }
@@ -433,33 +481,32 @@ body[data-world='ready'] #game {
 
 .chip {
   min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 2px;
-  background: none;
+  padding: 3px 20px 0;
+  border: 0;
+  clip-path: var(--lean);
+  background: rgba(255, 255, 255, 0.14);
   color: var(--text-soft);
-  font-size: 14px;
-  font-weight: 500;
+  font: 500 20px/1 var(--heading-font);
 }
 
 .chip.on {
-  background: var(--text);
-  border-color: var(--text);
+  background: var(--accent);
   color: var(--ground);
+  font-weight: 600;
 }
 
 /* A colour swatch. The chosen one gets a dark gap and then an amber ring. */
 .sw {
-  width: 44px;
+  width: 52px;
   height: 44px;
-  border: 2px solid rgba(255, 255, 255, 0.18);
-  border-radius: 50%;
-  background-clip: padding-box;
+  border: 0;
+  clip-path: var(--lean);
 }
 
 .sw.on {
-  border-color: var(--ground);
-  box-shadow: 0 0 0 2px var(--accent);
+  /* The kerb along the foot shows on every colour, dark or light. */
+  border-bottom: 12px solid;
+  border-image: var(--kerb) 12;
 }
 
 .creator-buttons {
@@ -476,18 +523,18 @@ body[data-world='ready'] #game {
 
 .loading-heading {
   position: absolute;
-  left: 64px;
+  left: calc(64px + var(--cutout-left));
   top: 64px;
 }
 
 .loading-place {
   margin: 10px 0 8px;
-  font-size: 48px;
+  font-size: 64px;
 }
 
 .loading-tip {
   position: absolute;
-  left: 64px;
+  left: calc(64px + var(--cutout-left));
   bottom: 120px;
   width: min(440px, calc(100vw - 128px));
 }
@@ -500,8 +547,8 @@ body[data-world='ready'] #game {
 
 .loading-progress {
   position: absolute;
-  left: 64px;
-  right: 64px;
+  left: calc(64px + var(--cutout-left));
+  right: calc(64px + var(--cutout-right));
   bottom: 48px;
 }
 
@@ -565,26 +612,24 @@ body:not([data-mode='walk']) #stamina-bar {
 #mini-map {
   cursor: pointer;
   position: fixed;
-  left: 24px;
+  left: calc(24px + var(--cutout-left));
   top: 24px;
-  width: 124px;
-  height: 124px;
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  width: 132px;
+  height: 132px;
+  border: 5px solid var(--ground);
   border-radius: 50%;
 }
 
 #stats {
   position: fixed;
   top: 24px;
-  right: 136px;
+  right: calc(152px + var(--cutout-right));
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
 #money {
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 1.1;
+  font: 600 34px/0.9 var(--heading-font);
 }
 
 #clock,
@@ -594,14 +639,20 @@ body:not([data-mode='walk']) #stamina-bar {
   font-size: 11px;
 }
 
+/* Out of the way of everything a player looks at. */
+#frame-rate {
+  position: fixed;
+  right: 24px;
+  bottom: 12px;
+}
+
 #level-row {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 4px;
-  font: 600 14px/1 var(--heading-font);
-  letter-spacing: 0.12em;
+  font: 600 18px/1 var(--heading-font);
 }
 
 #xp-bar {
@@ -611,7 +662,7 @@ body:not([data-mode='walk']) #stamina-bar {
 #hud-buttons {
   position: fixed;
   top: 24px;
-  right: 24px;
+  right: calc(24px + var(--cutout-right));
   display: flex;
   gap: 8px;
 }
@@ -620,49 +671,103 @@ body:not([data-mode='walk']) #stamina-bar {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
+  width: 52px;
   height: 44px;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  border-radius: 50%;
-  background: rgba(10, 12, 16, 0.5);
-  backdrop-filter: blur(8px);
+  border: 0;
+  clip-path: var(--lean);
+  background: var(--patch);
 }
 
 .round:hover {
-  background: rgba(10, 12, 16, 0.8);
+  background: var(--accent);
+  color: var(--ground);
+}
+
+/* Solid figures, like the ones on road signs. */
+.picto {
+  fill: currentColor;
+}
+
+.picto .limb {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 6;
+  stroke-linejoin: round;
 }
 
 .round svg {
-  width: 22px;
-  height: 22px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  width: 24px;
+  height: 24px;
 }
 
 #objective {
   position: fixed;
-  top: 88px;
-  right: 24px;
-  width: 250px;
-  padding-right: 12px;
-  border-right: 2px solid var(--accent);
+  top: 108px;
+  right: calc(24px + var(--cutout-right));
+  max-width: 300px;
   text-align: right;
   pointer-events: none;
 }
 
 #objective-line {
-  margin-top: 4px;
-  font-weight: 500;
+  margin-top: 2px;
+  font: 500 22px/1.1 var(--heading-font);
 }
 
 #objective-distance {
-  color: var(--text-soft);
-  font-size: 13px;
+  /* An auto's number plate, always in one piece. */
+  flex: none;
+  display: inline-block;
+  white-space: nowrap;
+  margin-top: 6px;
+  padding: 3px 14px 0;
+  clip-path: var(--lean);
+  background: var(--accent);
+  color: var(--ground);
+  font: 700 20px/1.2 var(--heading-font);
   font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+
+#objective-distance:empty {
+  display: none;
+}
+
+/* Road paint has its speedometer there. */
+#place {
+  display: none;
+}
+
+#speedometer {
+  position: fixed;
+  right: calc(24px + var(--cutout-right));
+  bottom: 36px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  pointer-events: none;
+}
+
+#speed-number {
+  font: 700 84px/0.75 var(--heading-font);
+  /* Two digits wide, so the unit does not jump about at 10. */
+  min-width: 2ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+#speed-unit {
+  padding: 3px 12px 0;
+  clip-path: var(--lean);
+  background: var(--accent);
+  color: var(--ground);
+  font: 600 20px/1.2 var(--heading-font);
+  text-shadow: none;
+}
+
+body:not([data-mode='drive']) #speedometer {
+  display: none;
 }
 
 #prompt-area {
@@ -678,19 +783,22 @@ body:not([data-mode='walk']) #stamina-bar {
 }
 
 #interact-prompt {
-  font-weight: 500;
+  font: 600 24px/1.1 var(--heading-font);
   white-space: nowrap;
 }
 
 #interact-prompt .key {
+  height: 28px;
+  min-width: 28px;
+  font-size: 16px;
   margin-right: 6px;
   background: rgba(10, 12, 16, 0.5);
 }
 
 #stamina-bar {
-  width: 160px;
-  height: 3px;
-  background: rgba(255, 255, 255, 0.25);
+  width: 132px;
+  height: 7px;
+  background: var(--patch);
 }
 
 #stamina-fill {
@@ -700,105 +808,292 @@ body:not([data-mode='walk']) #stamina-bar {
   transition: background 0.3s;
 }
 
-/* Out of breath: amber until it has refilled enough to sprint again. */
+/* Out of breath: the kerb's stripes until it has refilled enough to sprint again. */
 #stamina-bar.is-winded #stamina-fill {
-  background: var(--accent);
+  background: var(--kerb);
 }
 
-/* Phone controls: joystick bottom left, buttons bottom right (built by src/player/playerInput.ts). */
+/* Phone controls (index.html, src/player/touchControls.ts), laid out like San Andreas on a phone. --size is the player's choice. */
 
-.joystick {
+#touch-controls {
+  --size: 1;
+  /* How solid the controls are while nobody touches them: the street matters more. */
+  --at-rest: 0.45;
+}
+
+#move-zone > div,
+.touch-button {
+  opacity: var(--at-rest);
+}
+
+/* What can be done right now has to catch the eye. */
+#talk-button,
+body:not([data-mode='drive']) #vehicle-button {
+  opacity: 0.8;
+}
+
+/* Under the thumb they turn solid, so it is clear that they were hit. */
+#touch-controls #move-zone > div.is-held,
+#touch-controls #move-zone > div:has(.is-held),
+#touch-controls .touch-button.is-held,
+#touch-controls .touch-button:active {
+  opacity: 0.95;
+}
+
+#move-zone {
   position: fixed;
-  left: 40px;
-  bottom: 32px;
-  width: 120px;
-  height: 120px;
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  border-radius: 50%;
-  background: rgba(10, 12, 16, 0.35);
+  left: 0;
+  /* Clear of the mini-map. */
+  top: 172px;
+  bottom: 0;
+  width: 42vw;
   touch-action: none;
 }
 
-.joystick-knob {
+#move-zone > div {
   position: absolute;
-  left: 35px;
-  top: 35px;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: rgba(242, 243, 245, 0.85);
+  left: calc(26px + var(--cutout-left));
+  bottom: calc(14px + var(--cutout-bottom));
+  display: none;
   pointer-events: none;
 }
 
-.action-button,
-.run-button,
-.jump-button,
-.crouch-button,
-.horn-button {
-  position: fixed;
-  width: 60px;
-  height: 60px;
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  border-radius: 50%;
-  background: rgba(10, 12, 16, 0.5);
-  backdrop-filter: blur(8px);
-  font: 600 14px/1 var(--heading-font);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  text-shadow: none;
-  touch-action: none;
+#move-zone svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: #fff;
+  /* White paint must also show against a white wall. */
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.75));
 }
 
-.action-button {
-  right: 40px;
-  bottom: 96px;
-  width: 76px;
-  height: 76px;
-  border: 0;
-  background: var(--text);
-  color: var(--ground);
-  font-size: 16px;
-}
-
-.run-button {
-  right: 128px;
-  bottom: 36px;
-}
-
-.jump-button {
-  right: 204px;
-  bottom: 36px;
-}
-
-.crouch-button {
-  right: 128px;
-  bottom: 108px;
-  font-size: 11px;
-  letter-spacing: 0;
-}
-
-/* These two do nothing in a vehicle. */
-body[data-mode='drive'] :is(.jump-button, .crouch-button) {
+#move-zone .disc {
   display: none;
 }
 
-.horn-button {
-  right: 48px;
-  bottom: 184px;
+#move-zone .is-held {
+  fill: var(--accent);
+}
+
+/* On foot: the stick or the arrows. In a vehicle: arrows, the slider or the wheel. */
+body:not([data-mode='drive']) #touch-controls[data-walk-with='stick'] #walk-stick,
+body:not([data-mode='drive']) #touch-controls[data-walk-with='arrows'] #walk-arrows,
+body[data-mode='drive'] #touch-controls[data-steer-with='arrows'] #steer-arrows,
+body[data-mode='drive'] #touch-controls[data-steer-with='slider'] #steer-slider,
+body[data-mode='drive'] #touch-controls[data-steer-with='wheel'] #steer-wheel {
+  display: block;
+}
+
+#walk-stick {
+  width: calc(124px * var(--size));
+  height: calc(124px * var(--size));
+}
+
+.knob {
+  position: absolute;
+  left: 32%;
+  top: 32%;
+  width: 36%;
+  height: 36%;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.7);
+}
+
+.is-held > .knob {
+  background: var(--accent);
+}
+
+#walk-arrows {
+  width: calc(158px * var(--size));
+  height: calc(158px * var(--size));
+}
+
+#steer-arrows {
+  width: calc(214px * var(--size));
+  height: calc(94px * var(--size));
+}
+
+#steer-wheel {
+  width: calc(150px * var(--size));
+  height: calc(150px * var(--size));
+}
+
+/* A strip of road with its two edge lines. */
+#steer-slider {
+  width: calc(190px * var(--size));
+  height: calc(58px * var(--size));
+  clip-path: var(--lean);
+  background: linear-gradient(#fff 0 4px, var(--patch) 4px calc(100% - 4px), #fff calc(100% - 4px));
+}
+
+#steer-slider .knob {
+  left: 41%;
+  top: 18%;
+  width: 18%;
+  height: 64%;
+  border-radius: 0;
+  clip-path: var(--lean);
+}
+
+.touch-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(64px * var(--size));
+  height: calc(58px * var(--size));
+  padding: 0;
+  border: 0;
+  clip-path: var(--lean);
+  background: var(--patch);
+  color: #fff;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.touch-button svg {
+  display: block;
+  width: calc(38px * var(--size));
+  height: calc(38px * var(--size));
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.75));
+}
+
+.touch-button.is-held,
+.touch-button:active {
+  background: #fff;
+  color: var(--ground);
+}
+
+/* The one used most is the biggest, in the corner where the thumb rests. */
+#sprint-button {
+  width: calc(98px * var(--size));
+  height: calc(82px * var(--size));
+}
+
+#sprint-button svg {
+  width: calc(58px * var(--size));
+  height: calc(58px * var(--size));
+}
+
+#touch-controls[data-sprint-with='push'] #sprint-button {
+  display: none;
+}
+
+.on-foot-buttons,
+.pedals,
+.offered-buttons {
+  position: fixed;
+  right: calc(18px + var(--cutout-right));
+  bottom: calc(14px + var(--cutout-bottom));
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+/* What can be done here and now is yellow, above the rest. */
+.offered-buttons {
+  bottom: calc(26px + 82px * var(--size) + var(--cutout-bottom));
+}
+
+#talk-button,
+#vehicle-button {
+  width: calc(78px * var(--size));
+  height: calc(62px * var(--size));
+  background: var(--accent);
+  color: var(--ground);
+}
+
+#vehicle-button .get-in svg {
+  width: calc(54px * var(--size));
+}
+
+#talk-button:active,
+#vehicle-button:active {
+  background: #fff;
+}
+
+.pedals,
+body[data-mode='drive'] .on-foot-buttons,
+.get-out,
+body[data-mode='drive'] .get-in {
+  display: none;
+}
+
+body[data-mode='drive'] .pedals {
+  display: flex;
+  touch-action: none;
+}
+
+body[data-mode='drive'] .get-out {
+  display: block;
+}
+
+body[data-mode='drive'] .offered-buttons {
+  bottom: calc(26px + 104px * var(--size) + var(--cutout-bottom));
+}
+
+body[data-mode='drive'] #vehicle-button {
+  background: var(--patch);
+  color: #fff;
+}
+
+#gas-button,
+#brake-button {
+  width: calc(88px * var(--size));
+  height: calc(104px * var(--size));
+  font: 600 calc(26px * var(--size)) / 1 var(--heading-font);
+  text-shadow: none;
+  text-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+}
+
+#gas-button {
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--ground);
+}
+
+#brake-button {
+  height: calc(78px * var(--size));
+  background: var(--brake);
+}
+
+#gas-button.is-held,
+#brake-button.is-held {
+  background: var(--accent);
+  color: var(--ground);
 }
 
 @media (pointer: coarse) {
+  /* iPhones zoom into a box with smaller letters than this, and stay zoomed in for the whole game. */
+  input {
+    font-size: 16px !important;
+  }
+
   /* On phones the buttons say it; the keyboard line would only confuse. */
   #interact-prompt {
     display: none;
   }
 
-  /* Blurring what is behind a button means re-blurring the moving game picture every frame, which phones do slowly. */
-  .panel,
-  .round,
-  .horn-button {
-    backdrop-filter: none;
+  /* The pedals have the corner; the middle of the bottom edge is free. */
+  #speedometer {
+    right: auto;
+    left: 50%;
+    bottom: calc(16px + var(--cutout-bottom));
+    transform: translateX(-50%);
+  }
+  #speed-number {
+    font-size: 60px;
+  }
+
+  #menu-screen .menu-nav {
+    bottom: calc(14px + var(--cutout-bottom));
+  }
+
+  /* No keyboard, no keys to explain; and the thumbs need the corner where the speed is written. */
+  .key,
+  .screen-hints,
+  #frame-rate {
+    display: none;
   }
 }
 
@@ -824,9 +1119,7 @@ body[data-mode='paused'] #notices {
 
 .notice {
   color: var(--accent);
-  font: 600 18px/1.2 var(--heading-font);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font: 600 26px/1.1 var(--heading-font);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
   white-space: nowrap;
   transition: opacity 0.6s;
@@ -858,7 +1151,7 @@ body[data-mode='paused'] #notices {
 
 .dialogue-text {
   margin: 8px 0 14px;
-  font-size: 19px;
+  font-size: 17px;
 }
 
 .dialogue-choices {
@@ -875,8 +1168,7 @@ body[data-mode='paused'] #notices {
   min-height: 44px;
   padding: 6px 14px;
   border: 0;
-  border-left: 2px solid rgba(255, 255, 255, 0.25);
-  background: none;
+  background: rgba(255, 255, 255, 0.1);
   color: var(--text-soft);
   font-weight: 500;
   text-align: left;
@@ -885,15 +1177,14 @@ body[data-mode='paused'] #notices {
 .say:hover,
 .say:focus-visible {
   outline: 0;
-  background: var(--text);
-  border-left-color: var(--accent);
+  background: var(--accent);
   color: var(--ground);
   font-weight: 600;
 }
 
 .say:hover .key,
 .say:focus-visible .key {
-  border-color: rgba(11, 13, 16, 0.5);
+  background: rgba(27, 29, 32, 0.16);
 }
 
 /* ---- Quest complete: a dark band across the middle ---- */
@@ -918,11 +1209,10 @@ body[data-mode='paused'] #notices {
 
 .quest-complete-band > .title {
   margin-top: 12px;
-  font-size: 46px;
+  font-size: 60px;
 }
 
 .quest-complete-band > .accent-line {
-  width: 56px;
   margin: 18px 0 16px;
 }
 
@@ -953,34 +1243,31 @@ body[data-mode='paused'] #notices {
   left: 50%;
   bottom: 56px;
   transform: translateX(-50%);
-  background: rgba(10, 12, 16, 0.6);
-  font-size: 16px;
+  background: var(--accent);
+  color: var(--ground);
 }
 
 /* ---- Pause menu ---- */
 
 .pause-header {
   position: absolute;
-  left: var(--edge);
-  right: var(--edge);
+  left: calc(var(--edge) + var(--cutout-left));
+  right: calc(var(--edge) + var(--cutout-right));
   top: 20px;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--line);
 }
 
 .tab {
   min-height: 44px;
-  margin: 0 28px -1px 0;
-  padding: 0 4px;
+  margin-right: 6px;
+  padding: 4px 20px 0;
   border: 0;
-  border-bottom: 2px solid transparent;
+  clip-path: var(--lean);
   background: none;
-  color: var(--muted);
-  font: 500 20px/1 var(--heading-font);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  color: var(--text-soft);
+  font: 600 24px/1 var(--heading-font);
 }
 
 .tab:hover {
@@ -988,22 +1275,19 @@ body[data-mode='paused'] #notices {
 }
 
 .tab.on {
-  border-bottom-color: var(--accent);
-  color: var(--text);
-  font-weight: 600;
+  background: var(--accent);
+  color: var(--ground);
 }
 
 .resume-button {
-  min-height: 36px;
-  margin-bottom: 6px;
-  padding: 0 12px;
-  font-size: 15px;
+  min-height: 44px;
+  padding: 4px 20px 0;
 }
 
 .pause-body {
   position: absolute;
-  left: var(--edge);
-  right: var(--edge);
+  left: calc(var(--edge) + var(--cutout-left));
+  right: calc(var(--edge) + var(--cutout-right));
   top: 96px;
   bottom: 52px;
   display: flex;
@@ -1031,9 +1315,8 @@ body[data-pause-tab='map'] .pause-header {
   left: 0;
   right: 0;
   top: 0;
-  padding: 20px var(--edge) 0;
+  padding: 14px calc(var(--edge) + var(--cutout-right)) 14px calc(var(--edge) + var(--cutout-left));
   background: rgba(8, 10, 13, 0.92);
-  border-bottom-color: var(--line-strong);
   pointer-events: auto;
   text-shadow: none;
 }
@@ -1053,24 +1336,20 @@ body[data-pause-tab='map'] .pause-body {
   top: 84px;
   transform: translateX(-50%);
   display: flex;
-  padding: 4px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: rgba(10, 12, 16, 0.88);
+  background: var(--ground);
+  clip-path: var(--lean);
   pointer-events: auto;
   text-shadow: none;
 }
 
 .map-view-button {
-  min-height: 36px;
-  padding: 0 20px;
+  min-height: 42px;
+  padding: 4px 24px 0;
   border: 0;
-  border-radius: 999px;
+  clip-path: var(--lean);
   background: none;
   color: var(--text-soft);
-  font: 600 16px/1 var(--heading-font);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font: 600 20px/1 var(--heading-font);
 }
 
 .map-view-button:hover {
@@ -1109,8 +1388,7 @@ body[data-map-view='2d'] #location-panel {
 .quest-row {
   min-height: 60px;
   margin-top: 10px;
-  font-size: 19px;
-  letter-spacing: 0.06em;
+  font-size: 22px;
 }
 
 .quest-detail {
@@ -1193,7 +1471,7 @@ body[data-map-view='2d'] #location-panel {
 }
 
 .quest-reward-row .btn {
-  font-size: 16px;
+  font-size: 20px;
 }
 
 /* Inventory tab */
@@ -1227,7 +1505,7 @@ body[data-map-view='2d'] #location-panel {
 #location-panel {
   display: none;
   position: fixed;
-  left: var(--edge);
+  left: calc(var(--edge) + var(--cutout-left));
   bottom: 52px;
   width: min(320px, calc(100vw - 80px));
   color: var(--text-soft);
@@ -1248,8 +1526,8 @@ body[data-pause-tab='map'] #location-panel {
   height: 36px;
   margin-top: 8px;
   padding: 0 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: 2px;
+  border: 0;
+  border-bottom: 3px solid #fff;
   background: rgba(10, 12, 16, 0.6);
   color: var(--text);
   font: 13px var(--body-font);
@@ -1268,7 +1546,7 @@ body[data-pause-tab='map'] #location-panel {
 #attribution {
   display: none;
   position: fixed;
-  right: 24px;
+  right: calc(24px + var(--cutout-right));
   bottom: 18px;
   max-width: 60vw;
   color: var(--muted);
@@ -1305,9 +1583,7 @@ body[data-pause-tab='map'] #attribution {
     justify-content: center;
     padding: 32px;
     background: var(--ground);
-    font: 600 24px/1.3 var(--heading-font);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    font: 600 22px/1.3 var(--heading-font);
     text-align: center;
   }
 }
@@ -1319,28 +1595,29 @@ body[data-pause-tab='map'] #attribution {
     --edge: 20px;
   }
   .title-block {
-    left: 32px;
+    left: calc(32px + var(--cutout-left));
     bottom: 56px;
   }
   .game-name {
-    font-size: 56px;
+    font-size: 104px;
   }
   .version-line,
   .menu-game-name,
   #menu-screen .screen-hints {
-    left: 32px;
+    left: calc(32px + var(--cutout-left));
   }
   .menu-game-name {
-    top: 20px;
-    font-size: 24px;
+    top: 16px;
+    font-size: 34px;
   }
   .menu-nav {
-    left: 16px;
+    bottom: 44px;
+    left: calc(16px + var(--cutout-left));
     top: 64px;
   }
   .row {
-    min-height: 44px;
-    font-size: 19px;
+    min-height: 46px;
+    font-size: 24px;
   }
   .last-save {
     bottom: 40px;
@@ -1350,7 +1627,7 @@ body[data-pause-tab='map'] #attribution {
     top: 12px;
   }
   .creator-panel {
-    right: 12px;
+    right: calc(12px + var(--cutout-right));
     width: min(440px, calc(100vw - 150px));
     max-height: calc(100vh - 16px);
     padding: 12px 16px;
@@ -1358,48 +1635,76 @@ body[data-pause-tab='map'] #attribution {
   .creator-row {
     min-height: 50px;
   }
+  /* The choices scroll; the way into the game never leaves the screen. */
+  .creator-buttons {
+    position: sticky;
+    bottom: -12px;
+    margin: 8px -16px -12px;
+    padding: 10px 16px 12px;
+    background: rgba(16, 19, 24, 0.96);
+  }
   .loading-heading {
-    left: 32px;
+    left: calc(32px + var(--cutout-left));
     top: 24px;
   }
   .loading-place {
-    font-size: 36px;
+    font-size: 52px;
   }
   .loading-tip {
-    left: 32px;
+    left: calc(32px + var(--cutout-left));
     bottom: 84px;
   }
   .loading-progress {
-    left: 32px;
-    right: 32px;
+    left: calc(32px + var(--cutout-left));
+    right: calc(32px + var(--cutout-right));
     bottom: 28px;
   }
+  /* A phone shows only what the player needs while playing; the rest is in the pause menu. */
   #mini-map {
-    left: 12px;
+    left: calc(16px + var(--cutout-left));
     top: 12px;
-    width: 96px;
-    height: 96px;
+    width: 84px;
+    height: 84px;
+    border-width: 4px;
   }
-  #stats,
+  #level-row,
+  #clock,
+  #frame-rate,
+  #objective-quest {
+    display: none;
+  }
   #hud-buttons {
     top: 12px;
-  }
-  #hud-buttons {
-    right: 12px;
+    right: calc(16px + var(--cutout-right));
   }
   #stats {
-    right: 120px;
+    top: 22px;
+    right: calc(140px + var(--cutout-right));
+  }
+  #money {
+    font-size: 28px;
   }
   #objective {
-    top: 68px;
-    right: 12px;
-    width: 210px;
+    top: 20px;
+    left: calc(112px + var(--cutout-left));
+    right: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 46vw;
+    text-align: left;
+  }
+  #objective-line {
+    margin: 0;
+  }
+  #notices {
+    top: 60px;
+  }
+  #move-zone {
+    top: 104px;
   }
   #prompt-area {
     bottom: 12px;
-  }
-  .joystick {
-    bottom: 20px;
   }
   #dialogue-box {
     bottom: 8px;
@@ -1414,13 +1719,17 @@ body[data-pause-tab='map'] #attribution {
     padding: 28px 16px;
   }
   .quest-complete-band > .title {
-    font-size: 32px;
+    font-size: 48px;
   }
   #quest-complete > .btn {
     bottom: 16px;
   }
   .pause-header {
     top: 4px;
+  }
+  .tab {
+    margin-right: 2px;
+    padding: 4px 14px 0;
   }
   body[data-pause-tab='map'] .pause-header {
     padding-top: 4px;

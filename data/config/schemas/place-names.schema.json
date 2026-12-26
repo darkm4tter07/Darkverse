@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "neighbourhood": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Shown where no region of data/reality/places.json reaches."
+    },
+    "pastBorderMetres": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Only this far past the border is the player in the next region; without it the name would flip back and forth on a road that is the border."
+    },
+    "lookAgainSeconds": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "How often the place is looked up while moving."
+    },
+    "showSeconds": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "How long a new name stays up before it fades."
+    }
+  },
+  "required": [
+    "neighbourhood",
+    "pastBorderMetres",
+    "lookAgainSeconds",
+    "showSeconds"
+  ],
+  "additionalProperties": false
+}

@@ -1,7 +1,9 @@
 // Reads what the player is asking for: keyboard (WASD/arrows, Shift to run), mouse or
-// finger drag to turn the camera, scroll to zoom, and an on-screen joystick on phones.
+// finger drag to turn the camera, scroll to zoom, and on phones the controls in touchControls.ts.
 
 import { character } from '../config/worldConfig';
+import { isTouchScreen } from '../game/controlPreferences';
+import { TouchControls } from './touchControls';
 
 export interface Movement {
   /** -1 (back) to 1 (forward), relative to where the camera faces. */
@@ -19,24 +21,22 @@ export interface CameraChanges {
 
 // How much a drag of one pixel turns the camera: character.json → camera.dragDegreesPerPixel.
 const DEGREES_PER_PIXEL = character.camera.dragDegreesPerPixel;
-const JOYSTICK_RADIUS_PIXELS = character.movement.joystickReachPixels;
 
 export class PlayerInput {
   enabled = true;
   private readonly keysDown = new Set<string>();
-  private joystick = { forward: 0, right: 0 };
-  private runButtonHeld = false;
+  /** Through the player's eyes a click hands the mouse to the game, and moving it looks around, until Esc. */
+  private mouseMayLook = false;
+  /** The thumbs' controls; null where there is no touch screen. */
+  readonly touch: TouchControls | null = null;
   private pending: CameraChanges = { turnDegrees: 0, tiltDegrees: 0, zoomFactor: 1 };
-  // One-press actions (F to get in or out, E to talk, H for the horn, Space to jump, C to crouch), kept until the game asks for them.
+  // One-press actions (F to get in or out, E to talk, H for the horn, Space to jump, C to crouch, V for the view), kept until the game asks for them.
   private actionPressed = false;
   private talkPressed = false;
   private hornPressed = false;
   private jumpPressed = false;
   private crouchPressed = false;
-  // On phones one button does both: it talks when the prompt is about talking, otherwise gets in or out.
-  private actionButtonTalks = false;
-  private actionButton: HTMLButtonElement | null = null;
-  private hornButton: HTMLButtonElement | null = null;
+  private viewPressed = false;
 
   constructor(canvas: HTMLCanvasElement, touchControls: HTMLElement) {
     window.addEventListener('keydown', (event) => {
@@ -52,6 +52,7 @@ export class PlayerInput {
       if (event.code === 'KeyH') this.hornPressed = true;
       if (event.code === 'Space') this.jumpPressed = true;
       if (event.code === 'KeyC') this.crouchPressed = true;
+      if (event.code === 'KeyV') this.viewPressed = true;
     });
     window.addEventListener('keyup', (event) => this.keysDown.delete(event.code));
     // Letting go of the window (alt-tab) shouldn't leave a key stuck "down".
@@ -60,13 +61,19 @@ export class PlayerInput {
     let dragging: { pointerId: number; x: number; y: number } | null = null;
     canvas.addEventListener('pointerdown', (event) => {
       if (!this.enabled) return;
+      if (document.pointerLockElement === canvas) return;
       dragging = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
       canvas.setPointerCapture(event.pointerId);
+      // Only after setPointerCapture, which fails once the mouse is asked for. Some browsers refuse the mouse, or do so shortly after Esc; dragging works then.
+      if (this.mouseMayLook) void Promise.resolve(canvas.requestPointerLock()).catch(() => undefined);
     });
     canvas.addEventListener('pointermove', (event) => {
+      if (document.pointerLockElement === canvas) {
+        if (this.enabled) this.look(event.movementX, event.movementY, character.camera.firstPerson.lookDegreesPerPixel);
+        return;
+      }
       if (!dragging || event.pointerId !== dragging.pointerId) return;
-      this.pending.turnDegrees += (event.clientX - dragging.x) * DEGREES_PER_PIXEL.turn;
-      this.pending.tiltDegrees += (event.clientY - dragging.y) * DEGREES_PER_PIXEL.tilt;
+      this.look(event.clientX - dragging.x, event.clientY - dragging.y, event.pointerType === 'touch' ? DEGREES_PER_PIXEL.finger : DEGREES_PER_PIXEL.mouse);
       dragging = { ...dragging, x: event.clientX, y: event.clientY };
     });
     const stopDragging = () => (dragging = null);
@@ -82,90 +89,33 @@ export class PlayerInput {
       { passive: false },
     );
 
-    if (window.matchMedia('(pointer: coarse)').matches) this.buildTouchControls(touchControls);
+    if (isTouchScreen) {
+      this.touch = new TouchControls(touchControls, {
+        jump: () => (this.jumpPressed = true),
+        crouch: () => (this.crouchPressed = true),
+        talk: () => (this.talkPressed = true),
+        vehicle: () => (this.actionPressed = true),
+        horn: () => (this.hornPressed = true),
+        view: () => (this.viewPressed = true),
+        look: (pixelsRight, pixelsDown) => this.look(pixelsRight, pixelsDown, DEGREES_PER_PIXEL.finger),
+      });
+    }
   }
 
-  /** On phones: a joystick bottom-left, and the run, jump and crouch buttons bottom-right. */
-  private buildTouchControls(container: HTMLElement): void {
-    container.hidden = false;
-    const base = document.createElement('div');
-    base.className = 'joystick';
-    const knob = document.createElement('div');
-    knob.className = 'joystick-knob';
-    base.append(knob);
-
-    const runButton = document.createElement('button');
-    runButton.className = 'run-button';
-    runButton.textContent = character.text.runButton;
-    const onFootButton = (className: string, label: string, onPress: () => void) => {
-      const button = document.createElement('button');
-      button.className = className;
-      button.textContent = label;
-      button.addEventListener('pointerdown', onPress);
-      return button;
-    };
-    const jumpButton = onFootButton('jump-button', character.text.jumpButton, () => (this.jumpPressed = true));
-    const crouchButton = onFootButton('crouch-button', character.text.crouchButton, () => (this.crouchPressed = true));
-    container.append(base, runButton, jumpButton, crouchButton);
-
-    const moveKnob = (event: PointerEvent) => {
-      const bounds = base.getBoundingClientRect();
-      let offsetX = event.clientX - (bounds.left + bounds.width / 2);
-      let offsetY = event.clientY - (bounds.top + bounds.height / 2);
-      const distance = Math.hypot(offsetX, offsetY);
-      if (distance > JOYSTICK_RADIUS_PIXELS) {
-        offsetX *= JOYSTICK_RADIUS_PIXELS / distance;
-        offsetY *= JOYSTICK_RADIUS_PIXELS / distance;
-      }
-      knob.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
-      this.joystick = { forward: -offsetY / JOYSTICK_RADIUS_PIXELS, right: offsetX / JOYSTICK_RADIUS_PIXELS };
-    };
-    const releaseKnob = () => {
-      knob.style.transform = '';
-      this.joystick = { forward: 0, right: 0 };
-    };
-    base.addEventListener('pointerdown', (event) => {
-      base.setPointerCapture(event.pointerId);
-      moveKnob(event);
-    });
-    base.addEventListener('pointermove', (event) => {
-      if (base.hasPointerCapture(event.pointerId)) moveKnob(event);
-    });
-    base.addEventListener('pointerup', releaseKnob);
-    base.addEventListener('pointercancel', releaseKnob);
-
-    runButton.addEventListener('pointerdown', () => (this.runButtonHeld = true));
-    for (const eventName of ['pointerup', 'pointercancel', 'pointerleave']) runButton.addEventListener(eventName, () => (this.runButtonHeld = false));
-
-    // Get in / get out, and the horn: shown only when they apply (see showActionButton / showHornButton).
-    this.actionButton = document.createElement('button');
-    this.actionButton.className = 'action-button';
-    this.actionButton.hidden = true;
-    this.actionButton.addEventListener('pointerdown', () => {
-      if (this.actionButtonTalks) this.talkPressed = true;
-      else this.actionPressed = true;
-    });
-    this.hornButton = document.createElement('button');
-    this.hornButton.className = 'horn-button';
-    this.hornButton.hidden = true;
-    this.hornButton.addEventListener('pointerdown', () => (this.hornPressed = true));
-    container.append(this.actionButton, this.hornButton);
+  /** Called every frame: whether the player sees through their own eyes now and is not in a menu. */
+  letMouseLook(mayLook: boolean): void {
+    this.mouseMayLook = mayLook && this.touch === null;
+    if (!this.mouseMayLook && document.pointerLockElement) document.exitPointerLock();
   }
 
-  /** On phones: the action button with this label, or hidden when `label` is null. `talks` makes it act like E instead of F. */
-  showActionButton(label: string | null, talks = false): void {
-    this.actionButtonTalks = talks;
-    if (!this.actionButton) return;
-    this.actionButton.hidden = label === null;
-    // Called every frame, so only touch the page when the label changes.
-    if (label !== null && this.actionButton.textContent !== label) this.actionButton.textContent = label;
+  /** True while the mouse should be the game's. */
+  get isMouseWanted(): boolean {
+    return this.mouseMayLook;
   }
 
-  /** On phones: the horn button with this label, or hidden when `label` is null. */
-  showHornButton(label: string | null): void {
-    if (!this.hornButton) return;
-    this.hornButton.hidden = label === null;
-    if (label !== null && this.hornButton.textContent !== label) this.hornButton.textContent = label;
+  private look(pixelsRight: number, pixelsDown: number, degreesPerPixel: { turn: number; tilt: number }): void {
+    this.pending.turnDegrees += pixelsRight * degreesPerPixel.turn;
+    this.pending.tiltDegrees += pixelsDown * degreesPerPixel.tilt;
   }
 
   /** True once per press of F (or the get-in/out button). */
@@ -203,15 +153,23 @@ export class PlayerInput {
     return pressed && this.enabled;
   }
 
+  /** True once per press of V (or the camera button). */
+  takeViewPress(): boolean {
+    const pressed = this.viewPressed;
+    this.viewPressed = false;
+    return pressed && this.enabled;
+  }
+
   readMovement(): Movement {
     if (!this.enabled) return { forward: 0, right: 0, running: false };
     const pressed = (...codes: string[]) => codes.some((code) => this.keysDown.has(code));
     const keyboardForward = (pressed('KeyW', 'ArrowUp') ? 1 : 0) - (pressed('KeyS', 'ArrowDown') ? 1 : 0);
     const keyboardRight = (pressed('KeyD', 'ArrowRight') ? 1 : 0) - (pressed('KeyA', 'ArrowLeft') ? 1 : 0);
+    const thumbs = this.touch?.read() ?? { forward: 0, right: 0, running: false };
     return {
-      forward: Math.max(-1, Math.min(1, keyboardForward + this.joystick.forward)),
-      right: Math.max(-1, Math.min(1, keyboardRight + this.joystick.right)),
-      running: pressed('ShiftLeft', 'ShiftRight') || this.runButtonHeld,
+      forward: Math.max(-1, Math.min(1, keyboardForward + thumbs.forward)),
+      right: Math.max(-1, Math.min(1, keyboardRight + thumbs.right)),
+      running: pressed('ShiftLeft', 'ShiftRight') || thumbs.running,
     };
   }
 
