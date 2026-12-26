@@ -326,6 +326,11 @@ body[data-world='ready'] #game {
   color: var(--text-soft);
 }
 
+.title-update {
+  margin-top: 8px;
+  color: var(--accent);
+}
+
 .version-line {
   position: absolute;
   left: calc(64px + var(--cutout-left));
@@ -1123,6 +1128,22 @@ body[data-mode='paused'] #notices {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
   white-space: nowrap;
   transition: opacity 0.6s;
+}
+
+.update-offer {
+  padding: 7px 14px;
+  border: 0;
+  background: rgba(0, 0, 0, 0.72);
+  color: var(--text);
+  font: 600 16px/1.2 var(--heading-font);
+  white-space: nowrap;
+  cursor: pointer;
+  /* The notices around it let clicks through to the game. */
+  pointer-events: auto;
+}
+
+.update-offer:hover {
+  color: var(--accent);
 }
 
 .notice.is-leaving {

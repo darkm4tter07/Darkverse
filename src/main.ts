@@ -6,12 +6,14 @@
 // Settings and every word on screen come from data/config/ (see src/config/worldConfig.ts);
 // quests from data/story/.
 
+import { gameFileAddress } from './config/gameFiles';
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { cameraLook, character, traffic as trafficRules, colourHex, driving, drivingProfileOf, fillIn, generationRules, palettes, placeNames, progression, scene as sceneSettings, screens, sky as skySettings, streetStyles, vehicleNameOf, npcSpawns, streetAnimals } from './config/worldConfig';
 import { Conversation, dialogueFor } from './game/conversation';
 import { GameState } from './game/gameState';
 import { graphicsNow, keepSmooth, startSmoothAgain } from './game/frameRateKeeper';
+import { rememberThisBuild, whenNewerBuildIsOut } from './game/gameUpdates';
 import { startupShare } from './game/startupWork';
 import { isTouchScreen, pickNextControl } from './game/controlPreferences';
 import { pickNextTheme, showTheme } from './game/themePreference';
@@ -44,8 +46,8 @@ import { FullMap } from './ui/fullMap';
 import { MiniMap } from './ui/miniMap';
 import { handlePauseKey, hidePauseMenu, showPauseMenu, type PauseCallbacks } from './ui/pauseMenu';
 import { exportSaveFile, pickSaveFile } from './ui/saveFiles';
-import { handleMenuKey, hideLoadingScreen, hideMenu, hideTitleScreen, showLoadingProgress, showLoadingScreen, showMenu, showTitleScreen, type LastSave } from './ui/startScreens';
-import { announce, hideDialogue, hideQuestComplete, notify, showDialogue, showObjective, showObjectiveDistance, showQuestComplete, showPlace, showSpeed, showStats } from './ui/storyScreens';
+import { handleMenuKey, hideLoadingScreen, hideMenu, hideTitleScreen, hideTitleUpdate, showLoadingProgress, showLoadingScreen, showMenu, showTitleScreen, type LastSave } from './ui/startScreens';
+import { announce, hideDialogue, hideQuestComplete, notify, offerUpdate, showDialogue, showObjective, showObjectiveDistance, showQuestComplete, showPlace, showSpeed, showStats } from './ui/storyScreens';
 import { ChunkStreamer } from './world/chunkStreamer';
 import { buildAreasMesh, buildPavedGroundMesh, buildBanksMesh, buildGroundMesh } from './world/meshBuilders';
 import { isInsidePolygon, pointsFromFlat } from './world/geometry';
@@ -144,8 +146,8 @@ showTitleScreen(() => {
 
 // Asked for first and waited for below, so the map downloads at the same time.
 const peopleAndAnimalsAreLoaded = Promise.all([loadPeople(), loadAnimals()]);
-const walkingNetworkAnswer = fetch(`${import.meta.env.BASE_URL}chunks/walking-network.json`);
-const manifest = manifestSchema.parse(await (await fetch(`${import.meta.env.BASE_URL}chunks/manifest.json`)).json());
+const walkingNetworkAnswer = fetch(gameFileAddress('chunks/walking-network.json'));
+const manifest = manifestSchema.parse(await (await fetch(gameFileAddress('chunks/manifest.json'))).json());
 // The nala is dug into the ground: the one place in the map that isn't at street level.
 const nalaShape = manifest.nala ? new NalaShape(manifest.nala) : null;
 
@@ -920,6 +922,12 @@ function autosave(secondsPassed: number): void {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden' && looks) saveGame();
 });
+whenNewerBuildIsOut(() =>
+  offerUpdate(() => {
+    if (looks) saveGame();
+    location.reload();
+  }),
+);
 
 // ---------------------------------------------------------------------------
 // The main menu, the character creator and the loading screen
@@ -1070,6 +1078,7 @@ function updateLoading(): void {
   showLoadingProgress(programs === 'ready' ? share : Math.min(share, screens.loading.beforeLastStepShare));
   if (share < 1 || programs !== 'ready') return;
   hideLoadingScreen();
+  rememberThisBuild();
   startPlaying();
   if (looks) notify(fillIn(screens.hud.welcome, { name: looks.name }));
   if (loweredGraphics && !hasToldOfLoweredGraphics) notify(fillIn(screens.hud.graphicsLowered, loweredGraphics));
@@ -1237,6 +1246,7 @@ refreshStoryHud();
 followCamera.goBehindThePlayer(player.headingDegrees);
 followCamera.snapTo(player.position, chunkStreamer.buildingsNear(player.position));
 isWorldReady = true;
+hideTitleUpdate();
 
 // A #lat,lon,... link skips the title and opens the map there, so comparison links keep working.
 const savedView = readViewFromAddress();

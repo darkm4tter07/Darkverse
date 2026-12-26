@@ -4,6 +4,7 @@
 // the card as one small picture of numbers: a row per person. The shader reads its row from there.
 // Figures are posed in characterModel.ts; which level is used how far away is in character.json → figure → drawing.
 
+import { gameFileAddress } from '../config/gameFiles';
 import * as THREE from 'three';
 import { character, scene as sceneSettings } from '../config/worldConfig';
 import { surfaceMaterial, surfaceNumber } from '../world/surfaces';
@@ -149,7 +150,7 @@ everyone.name = 'people';
 
 /** Fetches the model file; nobody can be built before this has finished. Tries again for as long as it takes: without people there is no game. */
 export async function loadPeople(): Promise<void> {
-  const address = `${import.meta.env.BASE_URL}${PEOPLE_FILE}`;
+  const address = gameFileAddress(PEOPLE_FILE);
   let modelFile: GLTF | null = null;
   while (!modelFile) {
     try {

@@ -1,6 +1,7 @@
 // Keeps only the chunks near the camera in memory. This is what lets the map grow
 // later without every player loading all of it.
 
+import { gameFileAddress } from '../config/gameFiles';
 import * as THREE from 'three';
 import { chunkSchema, type Building, type ChunkData, type MapManifest } from '../schema/mapOutputSchemas';
 import { buildBuildingsGroup, doorBulbSpots } from './buildingMeshes';
@@ -307,7 +308,7 @@ export class ChunkStreamer {
   private async load(key: string): Promise<void> {
     this.chunksBeingFetched.add(key);
     try {
-      const response = await fetch(`${import.meta.env.BASE_URL}chunks/${key}.json`);
+      const response = await fetch(gameFileAddress(`chunks/${key}.json`));
       if (!response.ok) throw new Error(`The server answered ${response.status}`);
       // Checked against the schema so a broken map file fails loudly here, not as odd drawing later.
       const chunk = chunkSchema.parse(await response.json());

@@ -2,6 +2,7 @@
 // Drag to pan, scroll or pinch to zoom. The player's arrow and the quest dot are the mini-map's.
 // The streets and buildings are read from the same chunk files the 3D world uses, the first time the map opens.
 
+import { gameFileAddress } from '../config/gameFiles';
 import { character } from '../config/worldConfig';
 import { chunkSchema, type MapManifest } from '../schema/mapOutputSchemas';
 import { centreOf, pointsFromFlat } from '../world/geometry';
@@ -148,7 +149,7 @@ export class FullMap {
     if (this.hasStartedLoading) return;
     this.hasStartedLoading = true;
     for (const chunkKey of this.manifest.chunkKeys) {
-      void fetch(`${import.meta.env.BASE_URL}chunks/${chunkKey}.json`)
+      void fetch(gameFileAddress(`chunks/${chunkKey}.json`))
         .then((response) => response.json())
         .then((chunkFile) => {
           const chunk = chunkSchema.parse(chunkFile);

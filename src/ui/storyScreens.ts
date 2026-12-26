@@ -77,6 +77,13 @@ export function notify(message: string): void {
   window.setTimeout(() => notice.remove(), 3200);
 }
 
+/** Stays above the other notices until the player picks it. */
+export function offerUpdate(onPick: () => void): void {
+  const button = make('button', 'update-offer', screens.updates.available);
+  button.addEventListener('click', onPick);
+  noticeArea.prepend(button);
+}
+
 /** Turns what happened in the game into notices. */
 export function announce(events: GameEvent[]): void {
   for (const event of events) {

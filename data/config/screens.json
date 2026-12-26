@@ -18,6 +18,13 @@
     "note": "The camera slowly circles the player behind the title and the main menu"
   },
 
+  "updates": {
+    "note": "New versions of the game. downloading: on the title and the loading screen, for whoever had an older version the last time they played. available: a button at the top of the screen once a newer one is out while they play; it saves and refreshes the page, which never happens by itself",
+    "downloading": "Downloading new update",
+    "available": "New update available · Refresh to get it",
+    "checkEveryMinutes": 5
+  },
+
   "menu": {
     "hints": "[↑] [↓] Select    [Enter] Confirm    [Esc] Back",
     "confirmKey": "Enter",
