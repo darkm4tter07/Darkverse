@@ -6,6 +6,7 @@
 // Settings and every word on screen come from data/config/ (see src/config/worldConfig.ts);
 // quests from data/story/.
 
+import { gameFileAddress } from './config/gameFiles';
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { cameraLook, character, traffic as trafficRules, colourHex, driving, drivingProfileOf, fillIn, generationRules, palettes, placeNames, progression, scene as sceneSettings, screens, sky as skySettings, streetStyles, vehicleNameOf, npcSpawns, streetAnimals } from './config/worldConfig';
@@ -142,8 +143,8 @@ showTitleScreen(() => {
 
 // Asked for first and waited for below, so the map downloads at the same time.
 const peopleAndAnimalsAreLoaded = Promise.all([loadPeople(), loadAnimals()]);
-const walkingNetworkAnswer = fetch(`${import.meta.env.BASE_URL}chunks/walking-network.json`);
-const manifest = manifestSchema.parse(await (await fetch(`${import.meta.env.BASE_URL}chunks/manifest.json`)).json());
+const walkingNetworkAnswer = fetch(gameFileAddress('chunks/walking-network.json'));
+const manifest = manifestSchema.parse(await (await fetch(gameFileAddress('chunks/manifest.json'))).json());
 // The nala is dug into the ground: the one place in the map that isn't at street level.
 const nalaShape = manifest.nala ? new NalaShape(manifest.nala) : null;
 

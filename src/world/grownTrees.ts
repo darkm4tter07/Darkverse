@@ -3,6 +3,7 @@
 // They were grown beforehand by tools/grow-trees.ts with ez-tree; the rest of the map's trees keep their simple shape
 // (meshBuilders.ts). Numbers: data/config/street-styles.json → trees → grown.
 
+import { gameFileAddress } from '../config/gameFiles';
 import * as THREE from 'three';
 import { colourHex, streetStyles } from '../config/worldConfig';
 import { SeededRandom } from './seededRandom';
@@ -105,7 +106,7 @@ export class GrownTrees {
   }
 
   private async load(renderer: THREE.WebGLRenderer): Promise<void> {
-    const { scene } = await loadModelFile(`${import.meta.env.BASE_URL}${TREES_FILE}`);
+    const { scene } = await loadModelFile(gameFileAddress(TREES_FILE));
     const shapeOf = (name: string) => (scene.getObjectByName(name) as THREE.Mesh | undefined)?.geometry;
     this.meshes = rules.trees.map((_, tree) => {
       const [wood, leaves] = [shapeOf(`tree-${tree}-wood`), shapeOf(`tree-${tree}-leaves`)];

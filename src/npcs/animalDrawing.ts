@@ -2,6 +2,7 @@
 // two shapes: `<kind>Standing`, with bones in its legs, neck and tail so it can walk, and `<kind>Lying`.
 // Both files that make it are in tools/models/people-and-animals/. Each animal is one draw call.
 
+import { gameFileAddress } from '../config/gameFiles';
 import * as THREE from 'three';
 import { clone as cloneWithBones } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { colourHex, streetAnimals } from '../config/worldConfig';
@@ -20,7 +21,7 @@ const paintedShapes = new Map<string, THREE.BufferGeometry>();
 
 /** Call once before any animal is drawn. */
 export async function loadAnimals(): Promise<void> {
-  const file = await loadModelFile(`${import.meta.env.BASE_URL}${ANIMALS_FILE}`);
+  const file = await loadModelFile(gameFileAddress(ANIMALS_FILE));
   for (const shape of file.scene.children) shapes.set(shape.name, shape);
   for (const kindId of Object.keys(streetAnimals.kinds)) {
     for (const stance of ['Standing', 'Lying']) if (!shapes.has(`${kindId}${stance}`)) throw new Error(`${ANIMALS_FILE} has no shape called ${kindId}${stance}`);

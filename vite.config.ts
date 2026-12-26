@@ -13,6 +13,8 @@ const FILES_SAVED_BY_LAYOUT_VIEW = [
 export default defineConfig(({ command }) => ({
   // GitHub Pages serves the site from /Darkverse/; the dev server stays at /.
   base: command === 'build' ? '/Darkverse/' : '/',
+  // See src/config/gameFiles.ts.
+  define: { BUILD_ID: JSON.stringify(command === 'build' ? Date.now().toString(36) : 'dev') },
   plugins: [
     {
       name: 'device-report',
