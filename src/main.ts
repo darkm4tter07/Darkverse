@@ -13,6 +13,7 @@ import { cameraLook, character, traffic as trafficRules, colourHex, driving, dri
 import { Conversation, dialogueFor } from './game/conversation';
 import { GameState } from './game/gameState';
 import { graphicsNow, keepSmooth, startSmoothAgain } from './game/frameRateKeeper';
+import { rememberThisBuild, whenNewerBuildIsOut } from './game/gameUpdates';
 import { startupShare } from './game/startupWork';
 import { isTouchScreen, pickNextControl } from './game/controlPreferences';
 import { pickNextTheme, showTheme } from './game/themePreference';
@@ -44,8 +45,8 @@ import { FullMap } from './ui/fullMap';
 import { MiniMap } from './ui/miniMap';
 import { handlePauseKey, hidePauseMenu, showPauseMenu, type PauseCallbacks } from './ui/pauseMenu';
 import { exportSaveFile, pickSaveFile } from './ui/saveFiles';
-import { handleMenuKey, hideLoadingScreen, hideMenu, hideTitleScreen, showLoadingProgress, showLoadingScreen, showMenu, showTitleScreen, type LastSave } from './ui/startScreens';
-import { announce, hideDialogue, hideQuestComplete, notify, showDialogue, showObjective, showObjectiveDistance, showQuestComplete, showPlace, showSpeed, showStats } from './ui/storyScreens';
+import { handleMenuKey, hideLoadingScreen, hideMenu, hideTitleScreen, hideTitleUpdate, showLoadingProgress, showLoadingScreen, showMenu, showTitleScreen, type LastSave } from './ui/startScreens';
+import { announce, hideDialogue, hideQuestComplete, notify, offerUpdate, showDialogue, showObjective, showObjectiveDistance, showQuestComplete, showPlace, showSpeed, showStats } from './ui/storyScreens';
 import { ChunkStreamer } from './world/chunkStreamer';
 import { buildAreasMesh, buildPavedGroundMesh, buildBanksMesh, buildGroundMesh } from './world/meshBuilders';
 import { isInsidePolygon, pointsFromFlat } from './world/geometry';
@@ -919,6 +920,12 @@ function autosave(secondsPassed: number): void {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden' && looks) saveGame();
 });
+whenNewerBuildIsOut(() =>
+  offerUpdate(() => {
+    if (looks) saveGame();
+    location.reload();
+  }),
+);
 
 // ---------------------------------------------------------------------------
 // The main menu, the character creator and the loading screen
@@ -1068,6 +1075,7 @@ function updateLoading(): void {
   showLoadingProgress(programs === 'ready' ? share : Math.min(share, screens.loading.beforeLastStepShare));
   if (share < 1 || programs !== 'ready') return;
   hideLoadingScreen();
+  rememberThisBuild();
   startPlaying();
   if (looks) notify(fillIn(screens.hud.welcome, { name: looks.name }));
 }
@@ -1233,6 +1241,7 @@ refreshStoryHud();
 followCamera.goBehindThePlayer(player.headingDegrees);
 followCamera.snapTo(player.position, chunkStreamer.buildingsNear(player.position));
 isWorldReady = true;
+hideTitleUpdate();
 
 // A #lat,lon,... link skips the title and opens the map there, so comparison links keep working.
 const savedView = readViewFromAddress();

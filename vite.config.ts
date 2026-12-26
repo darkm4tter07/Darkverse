@@ -8,14 +8,23 @@ const FILES_SAVED_BY_LAYOUT_VIEW = [
   { address: '/painted-roads', file: 'data/reality/painted-roads.json', listName: 'strokes', schema: paintedRoadsSchema },
 ];
 
+// Every build gets its own: see src/config/gameFiles.ts.
+const buildId = Date.now().toString(36);
+
 // Only while developing: a phone can't show its console, so the game posts its
 // measurements to /device-report and they are printed in the dev server's log.
 export default defineConfig(({ command }) => ({
   // GitHub Pages serves the site from /Darkverse/; the dev server stays at /.
   base: command === 'build' ? '/Darkverse/' : '/',
-  // See src/config/gameFiles.ts.
-  define: { BUILD_ID: JSON.stringify(command === 'build' ? Date.now().toString(36) : 'dev') },
+  define: { BUILD_ID: JSON.stringify(command === 'build' ? buildId : 'dev') },
   plugins: [
+    {
+      // For the game to see that a newer build is out (src/game/gameUpdates.ts).
+      name: 'build-number',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'build.json', source: JSON.stringify({ build: buildId }) });
+      },
+    },
     {
       name: 'device-report',
       configureServer(server) {

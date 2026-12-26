@@ -40,6 +40,13 @@ export const screensSchema = z.strictObject({
     note,
   }),
 
+  updates: z.strictObject({
+    note,
+    downloading: z.string().meta({ description: 'In place of loading → status, when the game that is loading is newer than the one played last.' }),
+    available: z.string().meta({ description: 'The button that refreshes the page to get a newer version.' }),
+    checkEveryMinutes: z.number().positive().meta({ description: 'How often the game asks the server whether a newer version is out.' }),
+  }),
+
   menu: z.strictObject({
     hints: z.string(),
     confirmKey: z.string().meta({ description: 'The key drawn on the selected row of a menu.' }),

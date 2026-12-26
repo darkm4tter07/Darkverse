@@ -3,6 +3,7 @@
 
 import { fillIn, progression, screens } from '../config/worldConfig';
 import { isTouchScreen } from '../game/controlPreferences';
+import { isNewUpdate } from '../game/gameUpdates';
 import type { MenuAction, MenuPageId } from '../schema/screenSchemas';
 import { buildRowList, make, withKeycaps, type RowList } from './dom';
 
@@ -14,16 +15,28 @@ const loadingScreen = document.querySelector<HTMLDivElement>('#loading-screen')!
 // Title
 // ---------------------------------------------------------------------------
 
+// Up while the title waits for the map: until then Enter does nothing.
+let titleUpdateLine: HTMLElement | null = null;
+
 export function showTitleScreen(onStart: () => void): void {
   const { title } = screens;
   const startPrompt = make('p', 'title-prompt');
   startPrompt.append(withKeycaps(isTouchScreen ? title.startPromptOnPhones : title.startPrompt));
   const block = make('div', 'title-block');
   block.append(make('div', 'label', title.placeLine), make('h1', 'title game-name', screens.gameName), make('div', 'accent-line'), startPrompt);
+  if (isNewUpdate()) {
+    titleUpdateLine = make('p', 'title-update', screens.updates.downloading);
+    block.append(titleUpdateLine);
+  }
 
   titleScreen.replaceChildren(make('div', 'shade-soft'), block, make('div', 'version-line', title.versionLine));
   titleScreen.hidden = false;
   titleScreen.onclick = onStart;
+}
+
+/** The game can be started now. */
+export function hideTitleUpdate(): void {
+  titleUpdateLine?.remove();
 }
 
 export function hideTitleScreen(): void {
@@ -114,6 +127,7 @@ export function handleMenuKey(event: KeyboardEvent): void {
 let loadingStatus: HTMLElement | null = null;
 let loadingPercent: HTMLElement | null = null;
 let loadingFill: HTMLElement | null = null;
+const loadingWords = () => (isNewUpdate() ? screens.updates.downloading : screens.loading.status);
 
 export function showLoadingScreen(): void {
   const { loading } = screens;
@@ -124,7 +138,7 @@ export function showLoadingScreen(): void {
   const tips = isTouchScreen ? loading.tipsOnPhones : loading.tips;
   tip.append(make('div', 'label', loading.tipLabel), make('p', '', tips[Math.floor(Math.random() * tips.length)]));
 
-  loadingStatus = make('span', '', loading.status);
+  loadingStatus = make('span', '', loadingWords());
   loadingPercent = make('span');
   const statusRow = make('div', 'loading-status');
   statusRow.append(loadingStatus, loadingPercent);
@@ -143,7 +157,7 @@ export function showLoadingScreen(): void {
 export function showLoadingProgress(share: number): void {
   if (!loadingStatus || !loadingPercent || !loadingFill) return;
   const percent = Math.round(share * 100);
-  loadingStatus.textContent = share >= 1 ? screens.loading.statusReady : screens.loading.status;
+  loadingStatus.textContent = share >= 1 ? screens.loading.statusReady : loadingWords();
   loadingPercent.textContent = fillIn(screens.loading.percent, { percent });
   loadingFill.style.width = `${percent}%`;
 }

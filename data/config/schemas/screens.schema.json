@@ -76,6 +76,34 @@
       ],
       "additionalProperties": false
     },
+    "updates": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "downloading": {
+          "type": "string",
+          "description": "In place of loading → status, when the game that is loading is newer than the one played last."
+        },
+        "available": {
+          "type": "string",
+          "description": "The button that refreshes the page to get a newer version."
+        },
+        "checkEveryMinutes": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How often the game asks the server whether a newer version is out."
+        }
+      },
+      "required": [
+        "downloading",
+        "available",
+        "checkEveryMinutes"
+      ],
+      "additionalProperties": false
+    },
     "menu": {
       "type": "object",
       "properties": {
@@ -930,6 +958,7 @@
     "saveFileName",
     "themes",
     "title",
+    "updates",
     "menu",
     "loading",
     "hud",
