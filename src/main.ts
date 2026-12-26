@@ -754,6 +754,8 @@ function getInto(vehicle: DrivableVehicle): void {
   seatOrStandFigure();
   setMode('drive');
   followVehicle(vehicle);
+  // Saved at once: after a crash the player is not back in, or out of, a vehicle from a minute ago.
+  saveGame();
 }
 
 function getOut(vehicle: DrivableVehicle): void {
@@ -766,6 +768,7 @@ function getOut(vehicle: DrivableVehicle): void {
   vehicle.emptySeat();
   seatOrStandFigure();
   startWalking();
+  saveGame();
 }
 
 function startWalking(): void {
@@ -921,7 +924,11 @@ function autosave(secondsPassed: number): void {
 }
 // Closing or hiding the tab saves too, so the last minute isn't lost. Nothing to save before there's a character.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden' && looks) saveGame();
+  const isHidden = document.visibilityState === 'hidden';
+  // Played on in another tab meanwhile: this one must not write its older game over that, and starts again from the newer one.
+  if (gameState.wasSavedInAnotherTab()) {
+    if (!isHidden) location.reload();
+  } else if (isHidden && looks) saveGame();
 });
 whenNewerBuildIsOut(() =>
   offerUpdate(() => {
@@ -1398,10 +1405,7 @@ renderer.setAnimationLoop(() => {
       }
       if (currentVehicle.isSunk) {
         // The engine has drowned in the nala. The vehicle rolls on a little, deeper in; once it has stopped the driver is out, swimming.
-        if (movingHeading === null || wantsToGetOut) {
-          getOut(currentVehicle);
-          saveGame();
-        }
+        if (movingHeading === null || wantsToGetOut) getOut(currentVehicle);
       } else {
         showPrompt(driving.text.exitPrompt);
         input.touch?.offerButtons({ vehicle: driving.text.exitButton, horn: driving.text.hornButton });
