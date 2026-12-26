@@ -18,7 +18,8 @@
           "main",
           "local",
           "gali",
-          "footpath"
+          "footpath",
+          "dirt"
         ]
       },
       "additionalProperties": {
@@ -30,7 +31,8 @@
         "main",
         "local",
         "gali",
-        "footpath"
+        "footpath",
+        "dirt"
       ]
     },
     "areaColours": {
@@ -40,7 +42,9 @@
         "enum": [
           "park",
           "water",
-          "wetland"
+          "wetland",
+          "paved",
+          "cement"
         ]
       },
       "additionalProperties": {
@@ -51,7 +55,9 @@
       "required": [
         "park",
         "water",
-        "wetland"
+        "wetland",
+        "paved",
+        "cement"
       ]
     },
     "groundColour": {
@@ -105,7 +111,7 @@
         "solidThicknessMetres": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "How thick a fence is for bumping into. It is drawn flat."
+          "description": "How thick a fence is for bumping into, unless its kind says so itself (thicknessMetres)."
         },
         "kinds": {
           "type": "object",
@@ -115,6 +121,11 @@
           "additionalProperties": {
             "type": "object",
             "properties": {
+              "thicknessMetres": {
+                "description": "How thick a wall is drawn. Left out = one flat picture, which is enough for a fence of bars.",
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
               "note": {
                 "description": "Why this value is what it is. Not used by the game.",
                 "type": "string"
@@ -123,6 +134,11 @@
                 "type": "number",
                 "exclusiveMinimum": 0,
                 "description": "From its foot to the top rail."
+              },
+              "footMetres": {
+                "description": "How high its foot is: for a railing that stands on top of a wall. Left out = on the ground.",
+                "type": "number",
+                "exclusiveMinimum": 0
               },
               "postEveryMetres": {
                 "type": "number",
@@ -160,10 +176,40 @@
                 "minLength": 1,
                 "description": "A colour name from data/config/palettes.json."
               },
+              "triangles": {
+                "description": "Given = the upper part of the bars is painted this colour in hanging triangles, each two panels wide, with every second post in postColour.",
+                "type": "object",
+                "properties": {
+                  "colour": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A colour name from data/config/palettes.json."
+                  },
+                  "postColour": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A colour name from data/config/palettes.json."
+                  }
+                },
+                "required": [
+                  "colour",
+                  "postColour"
+                ],
+                "additionalProperties": false
+              },
               "fillColour": {
                 "description": "Given = a solid wall of this colour behind the posts and rails. Left out = see-through between the bars.",
                 "type": "string",
                 "minLength": 1
+              },
+              "fillFinish": {
+                "description": "brick = the wall behind the posts shows its bricks, in place of fillColour.",
+                "type": "string",
+                "enum": [
+                  "plaster",
+                  "brick",
+                  "tiles"
+                ]
               }
             },
             "required": [
@@ -232,6 +278,53 @@
       ],
       "additionalProperties": false
     },
+    "signs": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "font": {
+          "type": "string"
+        },
+        "dotsPerMetre": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How many dots of the picture there are to a metre of board."
+        },
+        "pictureWidthDots": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "letterHeightShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Height of the letters as a share of their line; a long line is drawn smaller so it fits."
+        },
+        "widestLineShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "thicknessMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "font",
+        "dotsPerMetre",
+        "pictureWidthDots",
+        "letterHeightShare",
+        "widestLineShare",
+        "thicknessMetres"
+      ],
+      "additionalProperties": false
+    },
     "roadsideThings": {
       "type": "object",
       "properties": {
@@ -253,10 +346,15 @@
               },
               "solidAlongMetres": {
                 "type": "number",
-                "exclusiveMinimum": 0,
-                "description": "The size of the part nobody can walk or drive through, along its long side."
+                "minimum": 0,
+                "description": "The size of the part nobody can walk or drive through, along its long side. 0 = nothing of it is within reach."
               },
               "solidAcrossMetres": {
+                "type": "number",
+                "minimum": 0
+              },
+              "openingMetres": {
+                "description": "For a gate that stands open: this much in the middle is free to walk and drive through.",
                 "type": "number",
                 "exclusiveMinimum": 0
               },
@@ -291,14 +389,21 @@
                     },
                     "bottomMetres": {
                       "type": "number",
-                      "minimum": 0,
-                      "description": "How high its underside is above the ground."
+                      "description": "How high its underside is above the ground; negative = it goes on into the ground, for a base standing on a slope."
                     },
                     "offsetAlongMetres": {
                       "description": "How far its middle is from the thing’s middle, along the long side. Left out = 0.",
                       "type": "number"
                     },
                     "offsetAcrossMetres": {
+                      "type": "number"
+                    },
+                    "turnDegrees": {
+                      "description": "Swung round the middle of the whole thing, offset and all, seen from above: for parts that spread out in all directions.",
+                      "type": "number"
+                    },
+                    "tiltDegrees": {
+                      "description": "Turned round its own middle, one end of its long side up: for a curve built from short straight pieces.",
                       "type": "number"
                     }
                   },
@@ -411,12 +516,422 @@
         "sinkNote": {
           "description": "Why this value is what it is. Not used by the game.",
           "type": "string"
+        },
+        "longestTerrainPieceMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Away from banks the land only slopes gently, so roads and ground are cut into pieces no longer than this."
         }
       },
       "required": [
         "squareMetres",
         "longestFlatPieceMetres",
-        "sinkMetres"
+        "sinkMetres",
+        "longestTerrainPieceMetres"
+      ],
+      "additionalProperties": false
+    },
+    "footbridges": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "shownWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Drawn only when the player is this close to some part of it: thousands of thin bars nobody can make out from further away."
+        },
+        "steelColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "deckColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "deckThicknessMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "beamMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How thick the steel beams along both edges of the deck are."
+        },
+        "stepHeightMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "railing": {
+          "type": "object",
+          "properties": {
+            "thicknessMetres": {
+              "description": "How thick a wall is drawn. Left out = one flat picture, which is enough for a fence of bars.",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "From its foot to the top rail."
+            },
+            "footMetres": {
+              "description": "How high its foot is: for a railing that stands on top of a wall. Left out = on the ground.",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "postEveryMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "postWidthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "postColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "railThicknessMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "railColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "barEveryMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "How far apart the thin upright bars stand. The same as postEveryMetres = no bars, only posts and rails."
+            },
+            "barWidthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "barColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "triangles": {
+              "description": "Given = the upper part of the bars is painted this colour in hanging triangles, each two panels wide, with every second post in postColour.",
+              "type": "object",
+              "properties": {
+                "colour": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A colour name from data/config/palettes.json."
+                },
+                "postColour": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A colour name from data/config/palettes.json."
+                }
+              },
+              "required": [
+                "colour",
+                "postColour"
+              ],
+              "additionalProperties": false
+            },
+            "fillColour": {
+              "description": "Given = a solid wall of this colour behind the posts and rails. Left out = see-through between the bars.",
+              "type": "string",
+              "minLength": 1
+            },
+            "fillFinish": {
+              "description": "brick = the wall behind the posts shows its bricks, in place of fillColour.",
+              "type": "string",
+              "enum": [
+                "plaster",
+                "brick",
+                "tiles"
+              ]
+            }
+          },
+          "required": [
+            "heightMetres",
+            "postEveryMetres",
+            "postWidthMetres",
+            "postColour",
+            "railThicknessMetres",
+            "railColour",
+            "barEveryMetres",
+            "barWidthMetres",
+            "barColour"
+          ],
+          "additionalProperties": false
+        },
+        "roof": {
+          "type": "object",
+          "properties": {
+            "topColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "undersideColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "thicknessMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "postEveryMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "postMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "topColour",
+            "undersideColour",
+            "thicknessMetres",
+            "postEveryMetres",
+            "postMetres"
+          ],
+          "additionalProperties": false
+        },
+        "braces": {
+          "type": "object",
+          "properties": {
+            "onKinds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "span",
+                  "ramp",
+                  "stairs"
+                ],
+                "description": "span = the level part over the road, ramp = a slope (or the turn of one), stairs = steps where it slopes."
+              }
+            },
+            "metres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "onKinds",
+            "metres"
+          ],
+          "additionalProperties": false,
+          "description": "The diagonal steel between the roof posts."
+        },
+        "column": {
+          "type": "object",
+          "properties": {
+            "metres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "footingMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "footingHeightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "footingColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            }
+          },
+          "required": [
+            "metres",
+            "footingMetres",
+            "footingHeightMetres",
+            "footingColour"
+          ],
+          "additionalProperties": false,
+          "description": "The columns; those that carry the span over a road stand on a block of cement."
+        }
+      },
+      "required": [
+        "shownWithinMetres",
+        "steelColour",
+        "deckColour",
+        "deckThicknessMetres",
+        "beamMetres",
+        "stepHeightMetres",
+        "railing",
+        "roof",
+        "braces",
+        "column"
+      ],
+      "additionalProperties": false
+    },
+    "flyovers": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "shownWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A flyover is drawn only when the player is this close to some part of it; further off it is a hairline on the horizon."
+        },
+        "deckColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "concreteColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "deckThicknessMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "parapet": {
+          "type": "object",
+          "properties": {
+            "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "thicknessMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "pieceMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "The wall is built in pieces about this long; one that would stand on another flyover’s road is left out."
+            }
+          },
+          "required": [
+            "heightMetres",
+            "thicknessMetres",
+            "pieceMetres"
+          ],
+          "additionalProperties": false
+        },
+        "pillar": {
+          "type": "object",
+          "properties": {
+            "widthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "depthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "widthMetres",
+            "depthMetres"
+          ],
+          "additionalProperties": false
+        },
+        "crossbeam": {
+          "type": "object",
+          "properties": {
+            "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "shareOfRoadWidth": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            }
+          },
+          "required": [
+            "heightMetres",
+            "shareOfRoadWidth"
+          ],
+          "additionalProperties": false
+        },
+        "tracks": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "fromMiddleMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "bedWidthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "bedHeightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "bedColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "railGaugeMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "railWidthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "railHeightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "railColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            }
+          },
+          "required": [
+            "fromMiddleMetres",
+            "bedWidthMetres",
+            "bedHeightMetres",
+            "bedColour",
+            "railGaugeMetres",
+            "railWidthMetres",
+            "railHeightMetres",
+            "railColour"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "shownWithinMetres",
+        "deckColour",
+        "concreteColour",
+        "deckThicknessMetres",
+        "parapet",
+        "pillar",
+        "crossbeam",
+        "tracks"
       ],
       "additionalProperties": false
     },
@@ -486,6 +1001,12 @@
         "litter": {
           "type": "object",
           "properties": {
+            "lumpUnevenness": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "How far a heap or bush is pushed in and out of a plain ball."
+            },
             "note": {
               "description": "Why this value is what it is. Not used by the game.",
               "type": "string"
@@ -534,6 +1055,7 @@
             }
           },
           "required": [
+            "lumpUnevenness",
             "kinds"
           ],
           "additionalProperties": false
@@ -576,7 +1098,8 @@
               "main",
               "local",
               "gali",
-              "footpath"
+              "footpath",
+              "dirt"
             ]
           }
         },
@@ -608,7 +1131,8 @@
                   "main",
                   "local",
                   "gali",
-                  "footpath"
+                  "footpath",
+                  "dirt"
                 ]
               },
               "additionalProperties": {
@@ -619,7 +1143,8 @@
                 "main",
                 "local",
                 "gali",
-                "footpath"
+                "footpath",
+                "dirt"
               ]
             }
           },
@@ -630,6 +1155,129 @@
           ],
           "additionalProperties": false
         },
+        "laneLines": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "colour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "widthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "dashMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "gapMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "edgeInsetMetres": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "colour",
+            "widthMetres",
+            "dashMetres",
+            "gapMetres",
+            "edgeInsetMetres"
+          ],
+          "additionalProperties": false,
+          "description": "The white paint on roads that have lanes (roads.json → roads → lanes): dashes between the lanes, a line along both edges."
+        },
+        "edgeDust": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "colour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "everyMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "strength": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false,
+              "description": "How thick it lies at the edge: 0 = not at all, 1 = the road cannot be seen."
+            },
+            "roadKinds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "main",
+                  "local",
+                  "gali",
+                  "footpath",
+                  "dirt"
+                ]
+              }
+            },
+            "ontoRoadShareOfWidth": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false,
+              "description": "How far in the dust reaches, as a share of the width of the road; picked anew every everyMetres."
+            },
+            "pastRoadMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "aboveRoadMetres": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "colour",
+            "everyMetres",
+            "strength",
+            "roadKinds",
+            "ontoRoadShareOfWidth",
+            "pastRoadMetres",
+            "aboveRoadMetres"
+          ],
+          "additionalProperties": false,
+          "description": "Dust blown over the edges of the roads, thick at the edge and fading out unevenly towards the middle."
+        },
         "wear": {
           "type": "object",
           "propertyNames": {
@@ -639,6 +1287,7 @@
               "local",
               "gali",
               "footpath",
+              "dirt",
               "ground"
             ]
           },
@@ -962,6 +1611,7 @@
             "local",
             "gali",
             "footpath",
+            "dirt",
             "ground"
           ]
         }
@@ -971,6 +1621,8 @@
         "texturePixels",
         "drawOrder",
         "shoulder",
+        "laneLines",
+        "edgeDust",
         "wear"
       ],
       "additionalProperties": false
@@ -1164,6 +1816,106 @@
               "exclusiveMinimum": 0,
               "description": "The kerb is painted in bands about this long."
             },
+            "kerbstoneMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "How wide the painted stone along each edge is. What is left between the two is dirt."
+            },
+            "dirt": {
+              "type": "object",
+              "properties": {
+                "note": {
+                  "description": "Why this value is what it is. Not used by the game.",
+                  "type": "string"
+                },
+                "minWidthMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "A strip narrower than this is kerb only."
+                },
+                "belowKerbMetres": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "colours": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A colour name from data/config/palettes.json."
+                  }
+                },
+                "scattered": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "colours": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "A colour name from data/config/palettes.json."
+                        }
+                      },
+                      "perPiece": {
+                        "type": "object",
+                        "properties": {
+                          "min": {
+                            "type": "number"
+                          },
+                          "max": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "min",
+                          "max"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "sizeMetres": {
+                        "type": "object",
+                        "properties": {
+                          "min": {
+                            "type": "number"
+                          },
+                          "max": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "min",
+                          "max"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "heightMetres": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      }
+                    },
+                    "required": [
+                      "colours",
+                      "perPiece",
+                      "sizeMetres",
+                      "heightMetres"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "What lies on it: patches of grass, bits of litter. perPiece = how many on each straight piece (generation-rules.json → roadDetails → dividers → pieceLengthMetres)."
+                }
+              },
+              "required": [
+                "minWidthMetres",
+                "belowKerbMetres",
+                "colours",
+                "scattered"
+              ],
+              "additionalProperties": false
+            },
             "kerbColours": {
               "minItems": 1,
               "type": "array",
@@ -1177,6 +1929,11 @@
             "railing": {
               "type": "object",
               "properties": {
+                "thicknessMetres": {
+                  "description": "How thick a wall is drawn. Left out = one flat picture, which is enough for a fence of bars.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
                 "note": {
                   "description": "Why this value is what it is. Not used by the game.",
                   "type": "string"
@@ -1185,6 +1942,11 @@
                   "type": "number",
                   "exclusiveMinimum": 0,
                   "description": "From its foot to the top rail."
+                },
+                "footMetres": {
+                  "description": "How high its foot is: for a railing that stands on top of a wall. Left out = on the ground.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "postEveryMetres": {
                   "type": "number",
@@ -1222,10 +1984,40 @@
                   "minLength": 1,
                   "description": "A colour name from data/config/palettes.json."
                 },
+                "triangles": {
+                  "description": "Given = the upper part of the bars is painted this colour in hanging triangles, each two panels wide, with every second post in postColour.",
+                  "type": "object",
+                  "properties": {
+                    "colour": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    },
+                    "postColour": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    }
+                  },
+                  "required": [
+                    "colour",
+                    "postColour"
+                  ],
+                  "additionalProperties": false
+                },
                 "fillColour": {
                   "description": "Given = a solid wall of this colour behind the posts and rails. Left out = see-through between the bars.",
                   "type": "string",
                   "minLength": 1
+                },
+                "fillFinish": {
+                  "description": "brick = the wall behind the posts shows its bricks, in place of fillColour.",
+                  "type": "string",
+                  "enum": [
+                    "plaster",
+                    "brick",
+                    "tiles"
+                  ]
                 }
               },
               "required": [
@@ -1245,6 +2037,8 @@
           "required": [
             "kerbHeightMetres",
             "kerbBandLengthMetres",
+            "kerbstoneMetres",
+            "dirt",
             "kerbColours",
             "railing"
           ],
@@ -1318,6 +2112,68 @@
             "slabColours"
           ],
           "additionalProperties": false
+        },
+        "pavements": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Above the road. People step up onto it; every vehicle is stopped by it."
+            },
+            "kerbBandMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "jointSlackMetres": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Pieces of pavement lie end to end with hair cracks between them; this far over its end a wheel still rolls on the same pavement."
+            },
+            "kerbColours": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "description": "The bands painted on the kerb, one after the other."
+            },
+            "slabMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "slabColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "jointColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "jointMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "heightMetres",
+            "kerbBandMetres",
+            "jointSlackMetres",
+            "kerbColours",
+            "slabMetres",
+            "slabColour",
+            "jointColour",
+            "jointMetres"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -1325,7 +2181,8 @@
         "manholes",
         "potholes",
         "dividers",
-        "drains"
+        "drains",
+        "pavements"
       ],
       "additionalProperties": false
     },
@@ -1387,10 +2244,182 @@
           "minimum": 0,
           "maximum": 3
         },
+        "farCanopyDetail": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "The same for trees far away: a quarter of the triangles for each step down."
+        },
+        "farBeyondChunks": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Trees more than this many chunks away get the simpler shape."
+        },
+        "canopyLobes": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "offset": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "radius": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "offset",
+              "radius"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The balls of leaves that make up a canopy, as shares of its radius. Every tree uses them, each turned a different way."
+        },
+        "canopyUnevenness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How far the leaves are pushed in and out at random, so a canopy is not a smooth ball."
+        },
+        "canopyUndersideBrightness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How bright the bottom of a canopy is compared with its top."
+        },
         "trunkSides": {
           "type": "integer",
           "minimum": 3,
           "maximum": 9007199254740991
+        },
+        "grown": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "withinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "drawnAtMost": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "lookAgainAfterMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Which trees are nearest is worked out again after the player has moved this far."
+            },
+            "sinkMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "mostTriangles": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "npm run trees:grow stops if a tree is heavier than this."
+            },
+            "changesToAll": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {},
+              "description": "Settings of ez-tree laid over every preset below."
+            },
+            "trees": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "preset": {
+                    "type": "string",
+                    "description": "A preset of ez-tree, e.g. Ash Medium."
+                  },
+                  "seed": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "changes": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "preset",
+                  "seed",
+                  "changes"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "leafletPairs": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "leafPicturePixels": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "leavesInFarPicture": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "farPictureRepeats": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "maskBelow": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Alpha mask: dots of the leaf picture less solid than this are left out."
+            }
+          },
+          "required": [
+            "withinMetres",
+            "drawnAtMost",
+            "lookAgainAfterMetres",
+            "sinkMetres",
+            "mostTriangles",
+            "changesToAll",
+            "trees",
+            "leafletPairs",
+            "leafPicturePixels",
+            "leavesInFarPicture",
+            "farPictureRepeats",
+            "maskBelow"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -1401,7 +2430,13 @@
         "canopyRadiusShareOfHeight",
         "canopyFlattening",
         "canopyDetail",
-        "trunkSides"
+        "farCanopyDetail",
+        "farBeyondChunks",
+        "canopyLobes",
+        "canopyUnevenness",
+        "canopyUndersideBrightness",
+        "trunkSides",
+        "grown"
       ],
       "additionalProperties": false
     },
@@ -1700,6 +2735,158 @@
       ],
       "additionalProperties": false
     },
+    "standIns": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "sides": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 9007199254740991,
+          "description": "From how many sides each model is photographed on its left; the right side is the same, mirrored."
+        },
+        "emptyEdgeShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Left empty round each picture, or its neighbour would show at the edge from far away."
+        },
+        "shadeTestPastEdgeMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Whether a card is in the shade is asked this far beside it towards the sun, clear of its own shadow."
+        },
+        "maskBelow": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Dots of a picture less solid than this are left out."
+        },
+        "vehicles": {
+          "type": "object",
+          "properties": {
+            "fromLengths": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "fromAtLeastMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "picturePixels": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "fromLengths",
+            "fromAtLeastMetres",
+            "picturePixels"
+          ],
+          "additionalProperties": false
+        },
+        "heaps": {
+          "type": "object",
+          "properties": {
+            "picturePixels": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "withinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "picturePixels",
+            "withinMetres"
+          ],
+          "additionalProperties": false
+        },
+        "trees": {
+          "type": "object",
+          "properties": {
+            "picturePixels": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "crownMiddleShareOfHeight": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Leaves are lit as if the crown were a ball round this height."
+            },
+            "singleLeafLightShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "How much each leaf’s own direction still counts."
+            }
+          },
+          "required": [
+            "picturePixels",
+            "crownMiddleShareOfHeight",
+            "singleLeafLightShare"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "sides",
+        "emptyEdgeShare",
+        "shadeTestPastEdgeMetres",
+        "maskBelow",
+        "vehicles",
+        "heaps",
+        "trees"
+      ],
+      "additionalProperties": false
+    },
     "vehicleDrawing": {
       "type": "object",
       "properties": {
@@ -1707,10 +2894,42 @@
           "description": "Why this value is what it is. Not used by the game.",
           "type": "string"
         },
+        "glass": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "colour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "opacity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            }
+          },
+          "required": [
+            "colour",
+            "opacity"
+          ],
+          "additionalProperties": false,
+          "description": "Every part of this colour is a see-through window."
+        },
         "roundSides": {
           "type": "integer",
           "minimum": 6,
           "maximum": 9007199254740991
+        },
+        "trackShareOfWidth": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How far apart the left and right wheels are, as a share of the vehicle’s width."
         },
         "roundSidesNote": {
           "description": "Why this value is what it is. Not used by the game.",
@@ -1759,7 +2978,9 @@
         }
       },
       "required": [
+        "glass",
         "roundSides",
+        "trackShareOfWidth",
         "wheelSpokes"
       ],
       "additionalProperties": false
@@ -1799,6 +3020,11 @@
             ],
             "additionalProperties": false,
             "description": "The size the parts below were drawn at. A model that uses this body is stretched from here to its own size."
+          },
+          "seatUpMetres": {
+            "description": "How high the driver’s hips are, at the drawn size. Left out = as driving.json says for its kind.",
+            "type": "number",
+            "exclusiveMinimum": 0
           },
           "parts": {
             "minItems": 1,
@@ -2087,9 +3313,12 @@
     "roundJointSides",
     "fences",
     "stillPeople",
+    "signs",
     "roadsideThings",
     "sheds",
     "raisedGround",
+    "footbridges",
+    "flyovers",
     "nala",
     "roadSurface",
     "roadDetails",
@@ -2098,6 +3327,7 @@
     "streetLamps",
     "headlights",
     "wires",
+    "standIns",
     "vehicleDrawing",
     "vehicleBodies",
     "vehicles"

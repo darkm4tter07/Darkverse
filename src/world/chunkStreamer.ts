@@ -4,31 +4,98 @@
 import * as THREE from 'three';
 import { chunkSchema, type Building, type ChunkData, type MapManifest } from '../schema/mapOutputSchemas';
 import { buildBuildingsGroup, doorBulbSpots } from './buildingMeshes';
-import { buildRoadsMesh, buildTreesGroup, buildWaterTanksMesh } from './meshBuilders';
-import { buildRoadDetailsGroup } from './roadDetails';
+import { buildCloseUpDetailsMesh } from './closeUpDetails';
+import { buildRoadsMesh, buildTreesGroup, buildWaterTanksMesh, shapeCanopiesFor, shapeWaterTanksFor } from './meshBuilders';
+import { buildLitterGroup, heapModel } from './nalaMeshes';
+import { nearOnlyIn, type NearOnly } from './nearOnly';
+import { buildRoadDetails } from './roadDetails';
+import { buildRoadDustMesh, type RoadSurface } from './roadDust';
 import { buildFencesGroup, buildRoadsideThingsMesh } from './roadside';
 import { buildStillPeopleGroup } from '../npcs/stillPeople';
-import { buildDoorBulbLightMesh, buildParkedVehiclesGroup, buildPolesMesh, buildShedsMesh, buildStreetLampsGroup, buildWiresLines } from './streetFurniture';
+import { buildSignsMesh, disposeSigns } from './signs';
+import { buildDoorBulbLightMesh, buildParkedVehicles, buildPolesMesh, buildShedsMesh, buildStreetLampsGroup, buildWiresLines, type ParkedSpot, type ParkedVehicles } from './streetFurniture';
 import type { RaisedGround } from './raisedGround';
-import { chunkGridPosition, chunkKeyAt } from './projection';
+import { distanceToSegment, pointsFromFlat } from './geometry';
+import { buildPavementsMesh } from './pavements';
+import { chunkGridPosition, chunkKeyAt, type WorldPoint } from './projection';
+import { buildingStyles, scene as sceneSettings, streetStyles } from '../config/worldConfig';
+import { freeInstanceSurfaces } from './surfaces';
+import { GrownTrees, type TreeSpot } from './grownTrees';
+import { StandIns, type ModelPart, type StandIn } from './standIns';
+import { vehicleShape } from './vehicleModels';
+
+const { standIns: standInRules, trees: treeStyle } = streetStyles;
+const WHOLE_MAP = 'whole map';
+// Out of sight below everything. Not a game decision.
+const UNDERGROUND_METRES = 3000;
+const vehicleTypes = Object.keys(streetStyles.vehicles);
+
+/** What a vehicle's picture is taken of. */
+function partsToPhotograph(type: string): ModelPart[] {
+  const { paintedParts, otherParts, glassParts } = vehicleShape(type);
+  const parts: ModelPart[] = [];
+  if (paintedParts) parts.push({ geometry: paintedParts, isTinted: true });
+  for (const geometry of [otherParts, glassParts]) if (geometry) parts.push({ geometry, isTinted: false });
+  return parts;
+}
+
+/** Whether a spot lies on one of a chunk's roads: what lies there lies on the road's surface, a few centimetres above the ground. */
+function isOnARoad(chunk: ChunkData, x: number, z: number): boolean {
+  return chunk.roads.some((road) => {
+    const line = pointsFromFlat(road.points);
+    return line.some((start, index) => index + 1 < line.length && distanceToSegment(x, z, start, line[index + 1]) <= road.widthMetres / 2);
+  });
+}
 
 export class ChunkStreamer {
   private readonly existingKeys: Set<string>;
+  private readonly paving: WorldPoint[][];
   private readonly loadedChunks = new Map<string, THREE.Group>();
   // The map data of each loaded chunk, e.g. for the player to bump into buildings.
   private readonly loadedChunkData = new Map<string, ChunkData>();
-  private readonly parkedVehicleGroups = new Map<string, THREE.Group>();
+  private readonly parkedVehicles = new Map<string, ParkedVehicles>();
+  private readonly farVehicles: StandIns;
+  // Ledges, pipes, awnings and the like: too small to see from far off, so only shown on the nearest chunks.
+  private readonly closeUpDetails = new Map<string, THREE.Group>();
+  private readonly treeCanopies = new Map<string, THREE.InstancedMesh>();
+  private readonly treeSpots = new Map<string, TreeSpot[]>();
+  /** What is only drawn near the player, by chunk; under WHOLE_MAP what belongs to no chunk. */
+  private readonly nearOnly = new Map<string, NearOnly[]>();
+  private readonly farHeaps: StandIns;
+  private readonly simpleTrees = new Map<string, THREE.Group>();
+  private readonly grownTrees: GrownTrees;
+  // What is near and what is far is only worked out again after the player has moved a little, or something came or went.
+  private readonly lookedFrom = new THREE.Vector3(Infinity, 0, 0);
+  private wasSeenFromAbove = false;
+  private readonly waterTanks = new Map<string, THREE.InstancedMesh>();
+  private readonly signs = new Map<string, THREE.Mesh>();
   private readonly chunksBeingFetched = new Set<string>();
+  // Chunks that failed to load, with the clock time (ms) before which they are not asked for again.
+  private readonly failedChunksRetryAt = new Map<string, number>();
+  /** Everything to be loaded: what is shown and a ring round it that is built out of sight, before the player gets there. */
   private wantedKeys = new Set<string>();
+  private shownKeys = new Set<string>();
+  /** Built, but still on their way to the graphics card: drawn once far under the ground, or the first look at them would stutter. */
+  private readonly warmingUp = new Map<string, { framesLeft: number; culled: THREE.Object3D[] }>();
+  /** While playing, streets are built one at a time; behind the loading screen as fast as they come. */
+  private buildsOneAtATime = false;
+  private lastBuild: Promise<void> = Promise.resolve();
 
   /** `takenVehicleIds`: parked vehicles the player has taken, which no longer belong in their chunk. */
   constructor(
+    renderer: THREE.WebGLRenderer,
     private readonly scene: THREE.Scene,
     manifest: MapManifest,
     private readonly takenVehicleIds: ReadonlySet<string>,
     private readonly raisedGround: RaisedGround,
+    private readonly roadSurfaces: RoadSurface[],
   ) {
     this.existingKeys = new Set(manifest.chunkKeys);
+    this.farVehicles = new StandIns(renderer, vehicleTypes.map(partsToPhotograph), standInRules.vehicles.picturePixels, 'car-paint');
+    this.farHeaps = new StandIns(renderer, [heapModel], standInRules.heaps.picturePixels, 'rubbish');
+    this.grownTrees = new GrownTrees(renderer, () => this.lookAgain());
+    scene.add(this.farVehicles.mesh, this.farHeaps.mesh, this.grownTrees.group);
+    this.paving = manifest.areas.filter((area) => area.kind === 'paved').map((area) => pointsFromFlat(area.outline));
   }
 
   get loadedCount(): number {
@@ -39,8 +106,63 @@ export class ChunkStreamer {
   get loadedShare(): number {
     if (this.wantedKeys.size === 0) return 0;
     let loadedWantedCount = 0;
-    for (const key of this.wantedKeys) if (this.loadedChunks.has(key)) loadedWantedCount += 1;
+    // A chunk that failed counts as done: one broken file must not hold the player on the loading screen.
+    for (const key of this.wantedKeys) if ((this.loadedChunks.has(key) && !this.warmingUp.has(key)) || this.failedChunksRetryAt.has(key)) loadedWantedCount += 1;
     return loadedWantedCount / this.wantedKeys.size;
+  }
+
+  /** Whether everything that should be seen is there; the ring round it may still be under way. */
+  get isAllShown(): boolean {
+    return this.shownKeys.size > 0 && [...this.shownKeys].every((key) => this.loadedChunks.has(key) || this.failedChunksRetryAt.has(key));
+  }
+
+  /** Adds something that belongs to no chunk, such as the nala; its small things are drawn only near the player as well. */
+  addWholeMapThing(group: THREE.Group): void {
+    this.scene.add(group);
+    this.nearOnly.set(WHOLE_MAP, [...(this.nearOnly.get(WHOLE_MAP) ?? []), ...nearOnlyIn(group)]);
+    this.lookAgain();
+  }
+
+  private lookAgain(): void {
+    this.lookedFrom.x = Infinity;
+  }
+
+  /**
+   * Near `spot` the parked vehicles and trees are real shapes, further away cards with a picture of them.
+   * `isSeenFromAbove`: on the map, where a standing card would show its edge, everything keeps a shape.
+   */
+  drawNearAndFar(spot: THREE.Vector3, isSeenFromAbove: boolean): void {
+    if (spot.distanceTo(this.lookedFrom) < treeStyle.grown.lookAgainAfterMetres && isSeenFromAbove === this.wasSeenFromAbove) return;
+    this.lookedFrom.copy(spot);
+    this.wasSeenFromAbove = isSeenFromAbove;
+
+    const { fromLengths, fromAtLeastMetres } = standInRules.vehicles;
+    const isNear = (vehicle: ParkedSpot) => isSeenFromAbove || Math.hypot(vehicle.x - spot.x, vehicle.z - spot.z) < Math.max(fromAtLeastMetres, vehicle.lengthMetres * fromLengths);
+    const farVehicles: StandIn[] = [];
+    for (const [key, parked] of this.parkedVehicles) {
+      if (!this.shownKeys.has(key)) continue;
+      parked.drawOnly(isNear);
+      for (const vehicle of parked.spots) {
+        if (isNear(vehicle)) continue;
+        // As vehicleTurnOnGround() turns the real one.
+        const turnRadians = THREE.MathUtils.degToRad(90 - vehicle.headingDegrees);
+        farVehicles.push({ model: vehicleTypes.indexOf(vehicle.type), x: vehicle.x, y: vehicle.y, z: vehicle.z, turnRadians, scale: 1, tint: vehicle.colour });
+      }
+    }
+    this.farVehicles.show(farVehicles);
+
+    const farHeaps: StandIn[] = [];
+    for (const [key, things] of this.nearOnly) {
+      if (key !== WHOLE_MAP && !this.shownKeys.has(key)) continue;
+      for (const thing of things) {
+        thing.showNear(isSeenFromAbove ? null : spot);
+        if (!isSeenFromAbove && thing.cardsFor) for (const card of thing.cardsFor(spot)) if (Math.hypot(card.x - spot.x, card.z - spot.z) < standInRules.heaps.withinMetres) farHeaps.push(card);
+      }
+    }
+    this.farHeaps.show(farHeaps);
+
+    const isDrawingAll = this.grownTrees.update(spot, [...this.treeSpots].flatMap(([key, spots]) => (this.shownKeys.has(key) ? spots : [])), isSeenFromAbove);
+    for (const trees of this.simpleTrees.values()) trees.visible = !isDrawingAll;
   }
 
   /** The buildings in the chunk at `point` and the eight around it, chunk by chunk: what can block a camera near there. */
@@ -58,50 +180,108 @@ export class ChunkStreamer {
 
   private addParkedVehicles(key: string, chunkGroup: THREE.Group, chunk: ChunkData): void {
     const stillParked = chunk.parkedVehicles.filter((vehicle) => !this.takenVehicleIds.has(vehicle.id));
-    const vehicles = buildParkedVehiclesGroup(stillParked, this.raisedGround.heightAt);
+    const vehicles = buildParkedVehicles(stillParked, this.raisedGround.heightAt);
     if (!vehicles) return;
-    chunkGroup.add(vehicles);
-    this.parkedVehicleGroups.set(key, vehicles);
+    chunkGroup.add(vehicles.group);
+    this.parkedVehicles.set(key, vehicles);
   }
 
   /** Redraws a chunk's parked vehicles, e.g. after the player takes one of them. */
   refreshParkedVehicles(chunk: ChunkData): void {
     const chunkGroup = this.loadedChunks.get(chunk.key);
     if (!chunkGroup) return;
-    const old = this.parkedVehicleGroups.get(chunk.key);
+    const old = this.parkedVehicles.get(chunk.key)?.group;
     if (old) {
       chunkGroup.remove(old);
       // The joined shape was made for this chunk alone, so it goes with it.
       old.traverse((object) => {
         if (object instanceof THREE.Mesh) object.geometry.dispose();
       });
-      this.parkedVehicleGroups.delete(chunk.key);
+      this.parkedVehicles.delete(chunk.key);
     }
     this.addParkedVehicles(chunk.key, chunkGroup, chunk);
+    this.lookAgain();
   }
 
-  /** The map data of every chunk currently loaded. */
-  get loadedChunksData(): Iterable<ChunkData> {
+  /** Also of those made ready out of sight: for what must reach every copy, such as a vehicle that was taken. */
+  get allLoadedChunksData(): Iterable<ChunkData> {
     return this.loadedChunkData.values();
   }
 
-  /** Call often (every frame is fine): it only does work when the wanted set changes. */
-  update(centre: THREE.Vector3, radiusInChunks: number): void {
+  /** The map data of every chunk that is shown. */
+  get loadedChunksData(): Iterable<ChunkData> {
+    return [...this.loadedChunkData].flatMap(([key, chunk]) => (this.shownKeys.has(key) ? [chunk] : []));
+  }
+
+  /**
+   * Call every frame. `spareChunks`: how wide a ring beyond that is made ready out of sight.
+   * `isPlaying`: then streets are built one at a time, so that no frame has to build several.
+   */
+  update(centre: THREE.Vector3, radiusInChunks: number, spareChunks = 0, isPlaying = false): void {
+    this.buildsOneAtATime = isPlaying;
     const { column: centreColumn, row: centreRow } = chunkGridPosition(chunkKeyAt(centre.x, centre.z));
     const wanted = new Set<string>();
-    for (let column = centreColumn - radiusInChunks; column <= centreColumn + radiusInChunks; column++) {
-      for (let row = centreRow - radiusInChunks; row <= centreRow + radiusInChunks; row++) {
+    const shown = new Set<string>();
+    const reach = radiusInChunks + spareChunks;
+    for (let column = centreColumn - reach; column <= centreColumn + reach; column++) {
+      for (let row = centreRow - reach; row <= centreRow + reach; row++) {
         const key = `${column}_${row}`;
-        if (this.existingKeys.has(key)) wanted.add(key);
+        if (!this.existingKeys.has(key)) continue;
+        wanted.add(key);
+        if (Math.max(Math.abs(column - centreColumn), Math.abs(row - centreRow)) <= radiusInChunks) shown.add(key);
       }
     }
     this.wantedKeys = wanted;
+    if (shown.size !== this.shownKeys.size || [...shown].some((key) => !this.shownKeys.has(key))) this.lookAgain();
+    this.shownKeys = shown;
+    this.finishWarmingUp();
+    for (const [key, group] of this.loadedChunks) group.visible = shown.has(key) || this.warmingUp.has(key);
 
-    for (const key of wanted) {
-      if (!this.loadedChunks.has(key) && !this.chunksBeingFetched.has(key)) void this.load(key);
+    // What is seen comes before what is only made ready.
+    for (const key of [...shown, ...wanted]) {
+      if (this.loadedChunks.has(key) || this.chunksBeingFetched.has(key)) continue;
+      // Without this wait a chunk that cannot load (no signal, a broken file) would be asked for again every frame.
+      if ((this.failedChunksRetryAt.get(key) ?? 0) > performance.now()) continue;
+      void this.load(key);
     }
     for (const key of [...this.loadedChunks.keys()]) {
       if (!wanted.has(key)) this.unload(key);
+    }
+    const chunksAway = (key: string) => {
+      const { column, row } = chunkGridPosition(key);
+      return Math.max(Math.abs(column - centreColumn), Math.abs(row - centreRow));
+    };
+    for (const [key, details] of this.closeUpDetails) details.visible = this.warmingUp.has(key) || chunksAway(key) <= buildingStyles.closeUpDetails.visibleWithinChunks;
+    for (const [key, canopies] of this.treeCanopies) shapeCanopiesFor(canopies, chunksAway(key) > streetStyles.trees.farBeyondChunks);
+    for (const [key, tanks] of this.waterTanks) shapeWaterTanksFor(tanks, chunksAway(key) > buildingStyles.waterTank.farBeyondChunks);
+  }
+
+  /** Resolves in a frame of its own. */
+  private waitForTurnToBuild(): Promise<void> {
+    this.lastBuild = this.lastBuild.then(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
+    return this.lastBuild;
+  }
+
+  /** Sends a new chunk to the graphics card at once: it is drawn for a moment, wherever the camera looks, but deep under the ground. */
+  private warmUp(key: string, group: THREE.Group): void {
+    const culled: THREE.Object3D[] = [];
+    group.traverse((part) => {
+      if (!part.frustumCulled) return;
+      part.frustumCulled = false;
+      culled.push(part);
+    });
+    group.position.y = -UNDERGROUND_METRES;
+    this.warmingUp.set(key, { framesLeft: 2, culled });
+  }
+
+  private finishWarmingUp(): void {
+    for (const [key, warming] of this.warmingUp) {
+      warming.framesLeft -= 1;
+      if (warming.framesLeft > 0) continue;
+      for (const part of warming.culled) part.frustumCulled = true;
+      const group = this.loadedChunks.get(key);
+      if (group) group.position.y = 0;
+      this.warmingUp.delete(key);
     }
   }
 
@@ -109,8 +289,10 @@ export class ChunkStreamer {
     this.chunksBeingFetched.add(key);
     try {
       const response = await fetch(`${import.meta.env.BASE_URL}chunks/${key}.json`);
+      if (!response.ok) throw new Error(`The server answered ${response.status}`);
       // Checked against the schema so a broken map file fails loudly here, not as odd drawing later.
       const chunk = chunkSchema.parse(await response.json());
+      if (this.buildsOneAtATime) await this.waitForTurnToBuild();
       // The camera may have moved on while this was downloading.
       if (!this.wantedKeys.has(key)) return;
 
@@ -118,15 +300,34 @@ export class ChunkStreamer {
       group.name = `chunk ${key}`;
       // Everything stands on the ground, which is not level on the banks of the raised roads.
       const groundHeightAt = this.raisedGround.heightAt;
-      group.add(buildRoadsMesh(chunk.roads, this.raisedGround));
-      const roadDetails = buildRoadDetailsGroup(chunk.roadDetails, groundHeightAt);
-      if (roadDetails) group.add(roadDetails);
+      group.add(buildRoadsMesh(chunk.roads, this.roadSurfaces, this.raisedGround));
+      const roadDetails = buildRoadDetails(chunk.roadDetails, groundHeightAt);
+      for (const mesh of roadDetails.standing) group.add(mesh);
+      const pavements = buildPavementsMesh(chunk, groundHeightAt);
+      if (pavements) group.add(pavements);
       const buildings = buildBuildingsGroup(chunk.buildings, groundHeightAt);
       if (buildings) group.add(buildings);
+      // Shown only near the player: what sticks out of the walls, dust, rubble, bumps and holes on the roads, and people in their shops.
+      const closeUpDetails = buildLitterGroup(chunk.streetMess, (x, z) => groundHeightAt(x, z) + (isOnARoad(chunk, x, z) ? streetStyles.surfaceHeightsMetres.road : 0));
+      const houseDetails = buildCloseUpDetailsMesh(chunk.buildings, groundHeightAt);
+      if (houseDetails) closeUpDetails.add(houseDetails);
+      const roadDust = buildRoadDustMesh(chunk.roads, this.roadSurfaces, this.paving, this.raisedGround);
+      if (roadDust) closeUpDetails.add(roadDust);
+      for (const mesh of roadDetails.flat) closeUpDetails.add(mesh);
+      group.add(closeUpDetails);
+      this.closeUpDetails.set(key, closeUpDetails);
       const waterTanks = buildWaterTanksMesh(chunk.buildings, groundHeightAt);
-      if (waterTanks) group.add(waterTanks);
+      if (waterTanks) {
+        group.add(waterTanks);
+        this.waterTanks.set(key, waterTanks);
+      }
       const trees = buildTreesGroup(chunk.trees, groundHeightAt);
-      if (trees) group.add(trees);
+      if (trees) {
+        group.add(trees.group);
+        this.treeCanopies.set(key, trees.canopies);
+        this.treeSpots.set(key, trees.spots);
+        this.simpleTrees.set(key, trees.group);
+      }
       const poles = buildPolesMesh(chunk.poles, groundHeightAt);
       if (poles) group.add(poles);
       const streetLamps = buildStreetLampsGroup(chunk.poles, groundHeightAt);
@@ -141,15 +342,25 @@ export class ChunkStreamer {
       if (fences) group.add(fences);
       const roadsideThings = buildRoadsideThingsMesh(chunk.roadsideThings, groundHeightAt);
       if (roadsideThings) group.add(roadsideThings);
+      const signs = buildSignsMesh(chunk.signs, groundHeightAt);
+      if (signs) {
+        group.add(signs);
+        this.signs.set(key, signs);
+      }
       const stillPeople = buildStillPeopleGroup(chunk.stillPeople, groundHeightAt);
-      if (stillPeople) group.add(stillPeople);
+      if (stillPeople) closeUpDetails.add(stillPeople);
       this.addParkedVehicles(key, group, chunk);
 
       this.scene.add(group);
       this.loadedChunks.set(key, group);
       this.loadedChunkData.set(key, chunk);
+      this.nearOnly.set(key, nearOnlyIn(group));
+      this.warmUp(key, group);
+      this.failedChunksRetryAt.delete(key);
+      this.lookAgain();
     } catch (error) {
       console.error(`Chunk ${key} failed to load`, error);
+      this.failedChunksRetryAt.set(key, performance.now() + sceneSettings.chunkLoading.retryFailedAfterSeconds * 1000);
     } finally {
       this.chunksBeingFetched.delete(key);
     }
@@ -160,11 +371,26 @@ export class ChunkStreamer {
     this.scene.remove(group);
     // Only geometries belong to the chunk. Materials and the shapes used for instances are shared, so they stay.
     group.traverse((object) => {
-      if (object instanceof THREE.InstancedMesh) object.dispose();
+      if (object instanceof THREE.InstancedMesh) {
+        freeInstanceSurfaces(object);
+        object.dispose();
+      }
       else if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments) object.geometry.dispose();
     });
     this.loadedChunks.delete(key);
     this.loadedChunkData.delete(key);
-    this.parkedVehicleGroups.delete(key);
+    this.parkedVehicles.delete(key);
+    this.lookAgain();
+    this.closeUpDetails.delete(key);
+    this.treeCanopies.delete(key);
+    this.treeSpots.delete(key);
+    this.simpleTrees.delete(key);
+    this.nearOnly.delete(key);
+    this.warmingUp.delete(key);
+    this.waterTanks.delete(key);
+    // The one thing with a material of its own: the picture with this chunk's writing.
+    const signs = this.signs.get(key);
+    if (signs) disposeSigns(signs);
+    this.signs.delete(key);
   }
 }

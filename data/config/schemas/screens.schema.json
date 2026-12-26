@@ -388,6 +388,21 @@
           "type": "number",
           "minimum": 0
         },
+        "streetsShareOfBar": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "beforeLastStepShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "waitAtMostSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Pictures and trees that take longer than this turn up later, in the game."
+        },
         "note": {
           "description": "Why this value is what it is. Not used by the game.",
           "type": "string"
@@ -410,6 +425,9 @@
         "statusReady",
         "percent",
         "minimumSeconds",
+        "streetsShareOfBar",
+        "beforeLastStepShare",
+        "waitAtMostSeconds",
         "tips"
       ],
       "additionalProperties": false

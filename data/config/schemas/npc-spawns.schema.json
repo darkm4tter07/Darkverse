@@ -110,6 +110,336 @@
     "crowd": {
       "type": "object",
       "properties": {
+        "trips": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "metres": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false,
+              "description": "How far off the next place to go may be, as the crow flies."
+            },
+            "turnBackCostMetres": {
+              "type": "number",
+              "minimum": 0,
+              "description": "People take a way this much longer rather than turn straight round."
+            },
+            "alreadyThereShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "The share of people who are standing about somewhere when first seen."
+            },
+            "standClearOfJunctionMetres": {
+              "type": "number",
+              "minimum": 0,
+              "description": "How far from the roads meeting at a junction people stand."
+            },
+            "goesTo": {
+              "type": "object",
+              "properties": {
+                "everyoneElse": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "enum": [
+                          "seller",
+                          "meetingPlace",
+                          "doorstep"
+                        ]
+                      },
+                      "weight": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "note": {
+                        "description": "Why this value is what it is. Not used by the game.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "weight"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "everyoneElse"
+              ],
+              "additionalProperties": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string",
+                      "enum": [
+                        "seller",
+                        "meetingPlace",
+                        "doorstep"
+                      ]
+                    },
+                    "weight": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "note": {
+                      "description": "Why this value is what it is. Not used by the game.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "weight"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "description": "Where each kind of person (ids from npc-types.json) goes, by weight; everyoneElse for kinds not listed."
+            },
+            "doorstepRoadKinds": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "main",
+                  "local",
+                  "gali",
+                  "footpath",
+                  "dirt"
+                ]
+              },
+              "description": "The kinds of road people live on."
+            },
+            "doorstepSeconds": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "meetingPlaces": {
+              "type": "object",
+              "properties": {
+                "everySoManiethJunction": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "One junction in this many is a place where people stand and talk."
+                },
+                "seconds": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number"
+                    },
+                    "max": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "max"
+                  ],
+                  "additionalProperties": false
+                },
+                "atMostPeople": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 9007199254740991,
+                  "description": "More than this do not fit in one ring; the next one stands apart."
+                },
+                "standApartMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "How wide the ring they stand in is."
+                },
+                "joinWithinMetres": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "joinChance": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "A share from 0 (never) to 1 (always)."
+                },
+                "startWithinMetres": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "everySoManiethJunction",
+                "seconds",
+                "atMostPeople",
+                "standApartMetres",
+                "joinWithinMetres",
+                "joinChance",
+                "startWithinMetres"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "metres",
+            "turnBackCostMetres",
+            "alreadyThereShare",
+            "standClearOfJunctionMetres",
+            "goesTo",
+            "doorstepRoadKinds",
+            "doorstepSeconds",
+            "meetingPlaces"
+          ],
+          "additionalProperties": false
+        },
+        "pace": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "walkMetresPerSecond": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "secondsToFullPace": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "slowDownWithinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "arriveAtShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "settleSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "standingBelowEffort": {
+              "type": "number",
+              "minimum": 0
+            },
+            "mostEffort": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "walkMetresPerSecond",
+            "secondsToFullPace",
+            "slowDownWithinMetres",
+            "arriveAtShare",
+            "settleSeconds",
+            "standingBelowEffort",
+            "mostEffort"
+          ],
+          "additionalProperties": false
+        },
+        "makeWayForPlayer": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "withinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "metresPerSecond": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "withinMetres",
+            "metresPerSecond"
+          ],
+          "additionalProperties": false
+        },
+        "dodge": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "fasterThanMetresPerSecond": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "withinSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "clearByMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "metresPerSecond": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "fasterThanMetresPerSecond",
+            "withinSeconds",
+            "clearByMetres",
+            "metresPerSecond"
+          ],
+          "additionalProperties": false
+        },
         "stopForPlayerMetres": {
           "type": "number",
           "exclusiveMinimum": 0,
@@ -192,15 +522,35 @@
               "maximum": 1,
               "description": "Walking but covering less than this share of a normal step counts as being blocked."
             },
-            "turnBackAfterSeconds": {
+            "giveUpAfterSeconds": {
               "type": "number",
               "exclusiveMinimum": 0,
-              "description": "Blocked for this long, they turn and walk back the way they came."
+              "description": "Blocked for this long, they try the other side of the road."
+            },
+            "trySidesTimes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "After this many tries on one stretch of road they turn back and go somewhere else."
+            },
+            "squeezeSeconds": {
+              "type": "number",
+              "minimum": 0,
+              "description": "On the last try they squeeze between the parked vehicles for this long."
+            },
+            "squeezeSizeShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "How big parked things count while squeezing past them."
             }
           },
           "required": [
             "belowShareOfPace",
-            "turnBackAfterSeconds"
+            "giveUpAfterSeconds",
+            "trySidesTimes",
+            "squeezeSeconds",
+            "squeezeSizeShare"
           ],
           "additionalProperties": false
         },
@@ -213,6 +563,56 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "description": "A person only checks parked vehicles and poles this close to them for walking into."
+        },
+        "following": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "spaceMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "withinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "besideMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "sameWayWithinDegrees": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 180
+            },
+            "strength": {
+              "type": "number",
+              "minimum": 0
+            },
+            "sharpness": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "slowestShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            }
+          },
+          "required": [
+            "spaceMetres",
+            "withinMetres",
+            "besideMetres",
+            "sameWayWithinDegrees",
+            "strength",
+            "sharpness",
+            "slowestShare"
+          ],
+          "additionalProperties": false
         },
         "personalSpace": {
           "type": "object",
@@ -281,6 +681,11 @@
               "exclusiveMinimum": 0,
               "description": "This close to the spot they chose to stand on counts as being there."
             },
+            "standHereAfterBlockedSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A customer kept from their spot by something solid for this long stands where they got to. Keep it below blocked.giveUpAfterSeconds."
+            },
             "atSellers": {
               "type": "object",
               "properties": {
@@ -299,6 +704,11 @@
                   "type": "number",
                   "exclusiveMinimum": 0,
                   "description": "How far from the seller the customer stands, on the side they came from."
+                },
+                "inFrontOfShopsMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "The same for a shopkeeper inside a shop, straight out to the front: far enough to be outside the shop."
                 },
                 "seconds": {
                   "type": "object",
@@ -322,6 +732,7 @@
                 "noticeWithinMetres",
                 "stopChance",
                 "standAwayMetres",
+                "inFrontOfShopsMetres",
                 "seconds"
               ],
               "additionalProperties": false
@@ -370,6 +781,7 @@
             "notAgainForSeconds",
             "makeWayOnRoadsNarrowerThanMetres",
             "arriveWithinMetres",
+            "standHereAfterBlockedSeconds",
             "atSellers",
             "toChat"
           ],
@@ -550,6 +962,10 @@
         }
       },
       "required": [
+        "trips",
+        "pace",
+        "makeWayForPlayer",
+        "dodge",
         "stopForPlayerMetres",
         "bodyWidthMetres",
         "strideMetres",
@@ -561,6 +977,7 @@
         "blocked",
         "catchUpSpeedShare",
         "noticeSolidThingsWithinMetres",
+        "following",
         "personalSpace",
         "stops",
         "stepAsideForVehiclesMetres",

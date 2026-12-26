@@ -1,0 +1,328 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "picturePixels": {
+      "type": "integer",
+      "minimum": 64,
+      "maximum": 1024
+    },
+    "kinds": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z-]+$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "description": "Why this value is what it is. Not used by the game.",
+            "type": "string"
+          },
+          "tileMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "The picture repeats after this far."
+          },
+          "bumpMetres": {
+            "type": "number",
+            "minimum": 0,
+            "description": "From its deepest to its highest point: the normal map."
+          },
+          "shadeVariation": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "How much lighter and darker the colour gets."
+          },
+          "roughness": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "0 = a mirror, 1 = dull like chalk."
+          },
+          "roughnessVariation": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "A share from 0 (never) to 1 (always)."
+          },
+          "metalness": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "A share from 0 (never) to 1 (always)."
+          },
+          "mirror": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 4,
+            "description": "How strongly it mirrors the surroundings, 1 = as its roughness says."
+          },
+          "glowThrough": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "How much sunlight comes through from behind (subsurface scattering)."
+          },
+          "glowTint": {
+            "description": "The colour light takes on inside. Left out = the surface’s own.",
+            "type": "string",
+            "minLength": 1
+          },
+          "rustShare": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "How much of it has rusted."
+          },
+          "grime": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Dark rain streaks down upright surfaces."
+          },
+          "soaksUpWater": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "How much darker it gets in the rain."
+          },
+          "reliefMetres": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Only for the ground: how deep it looks from close by (displacement)."
+          },
+          "picture": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pattern": {
+                  "type": "string",
+                  "enum": [
+                    "clouds",
+                    "grains",
+                    "cells",
+                    "cracks",
+                    "weave",
+                    "folds",
+                    "ridges",
+                    "scratches"
+                  ],
+                  "description": "clouds = soft lumps, grains = sand, cells = pebbles, cracks = a net of cracks, weave = threads, folds = cloth folds, ridges = long grain running up, scratches = fine lines."
+                },
+                "across": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "How many of them fit across the picture."
+                },
+                "strength": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1,
+                  "description": "Below 0 = pressed in instead of standing out."
+                },
+                "into": {
+                  "type": "string",
+                  "enum": [
+                    "both",
+                    "height",
+                    "shade"
+                  ],
+                  "description": "Whether it shapes the surface, only colours it, or both."
+                }
+              },
+              "required": [
+                "pattern",
+                "across",
+                "strength",
+                "into"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "tileMetres",
+          "bumpMetres",
+          "shadeVariation",
+          "roughness",
+          "roughnessVariation",
+          "metalness",
+          "mirror",
+          "glowThrough",
+          "rustShare",
+          "grime",
+          "soaksUpWater",
+          "reliefMetres",
+          "picture"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "rustColour": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A colour name from data/config/palettes.json."
+    },
+    "relief": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "reachMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "steps": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "reachMetres",
+        "steps"
+      ],
+      "additionalProperties": false
+    },
+    "wet": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "dryPuddleShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "rainPuddleShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "soakSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How long rain takes to wet the streets."
+        },
+        "drySeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How long they take to dry."
+        },
+        "dryWetness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "darkenTo": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "wetRoughness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "puddleColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        }
+      },
+      "required": [
+        "dryPuddleShare",
+        "rainPuddleShare",
+        "soakSeconds",
+        "drySeconds",
+        "dryWetness",
+        "darkenTo",
+        "wetRoughness",
+        "puddleColour"
+      ],
+      "additionalProperties": false
+    },
+    "glow": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "sharpness": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shadowPushMetres": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "sharpness",
+        "strength",
+        "shadowPushMetres"
+      ],
+      "additionalProperties": false
+    },
+    "drawnHeights": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "metresFromDeepestToFurthest": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "metresFromDeepestToFurthest"
+      ],
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "description": "A share from 0 (never) to 1 (always)."
+      }
+    }
+  },
+  "required": [
+    "picturePixels",
+    "kinds",
+    "rustColour",
+    "relief",
+    "wet",
+    "glow",
+    "drawnHeights"
+  ],
+  "additionalProperties": false
+}

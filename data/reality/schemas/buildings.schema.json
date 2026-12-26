@@ -10,6 +10,72 @@
       "description": "Why this value is what it is. Not used by the game.",
       "type": "string"
     },
+    "traced": {
+      "description": "Roofs outlined by hand on the satellite picture, where the open outlines are missing or in the wrong place.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "buildingId": {
+            "type": "string",
+            "pattern": "^(overture-|osm-|traced-)",
+            "description": "The building whose outline this replaces, or a new name that starts with \"traced-\" for a roof no open source has."
+          },
+          "outline": {
+            "minItems": 3,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "lat": {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                },
+                "lon": {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                }
+              },
+              "required": [
+                "lat",
+                "lon"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The corners of the roof, going round it. Where there is a corridor: the corners of the rooms behind it."
+          },
+          "corridorWalls": {
+            "description": "Walls with an open corridor in front on every floor: the number of the corner each starts at, counting from 0.",
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "evidence": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What this correction is based on: a photo, a measurement, local knowledge. Where and when."
+          }
+        },
+        "required": [
+          "name",
+          "buildingId",
+          "outline",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
     "buildings": {
       "type": "array",
       "items": {
@@ -57,11 +123,108 @@
                 "minLength": 1,
                 "description": "A colour name from data/config/palettes.json."
               },
+              "balconies": {
+                "type": "boolean"
+              },
+              "balconyRailing": {
+                "type": "string",
+                "enum": [
+                  "bars",
+                  "block-wall"
+                ],
+                "description": "bars = iron bars; block-wall = a low wall of concrete blocks with square holes."
+              },
+              "bareBrickSides": {
+                "type": "boolean"
+              },
+              "builtOutFromFloor": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "wallFinish": {
+                "description": "Left out = the usual one for this colour (generation-rules.json → buildings → wallColours), or plaster.",
+                "type": "string",
+                "enum": [
+                  "plaster",
+                  "brick",
+                  "tiles"
+                ]
+              },
+              "upperWallColour": {
+                "description": "The walls from the first floor up, where they are not like the ground floor.",
+                "type": "string",
+                "minLength": 1
+              },
+              "floorHeightMetres": {
+                "description": "From one floor to the next, for a house that is lower or higher than usual.",
+                "type": "number",
+                "minimum": 2,
+                "maximum": 4.5
+              },
+              "wornShare": {
+                "description": "How much of the plaster has fallen off the front, showing cement and bricks: 0 = none, 1 = everywhere it can. Such a house gets no fresh painted bands.",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "doorColour": {
+                "description": "The front door.",
+                "type": "string",
+                "minLength": 1
+              },
+              "stoneSlabs": {
+                "description": "A stone step and a stone bench in front of the door.",
+                "type": "boolean"
+              },
               "shopFront": {
                 "type": "boolean"
+              },
+              "frontFacesDegrees": {
+                "description": "Its front is the longest wall that faces about this way (0 = north, 90 = east). For a building too far from any road for the builder to tell.",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 360
               }
             },
             "additionalProperties": false
+          },
+          "sources": {
+            "type": "object",
+            "properties": {
+              "floors": {
+                "type": "string",
+                "enum": [
+                  "owner",
+                  "picture",
+                  "estimated",
+                  "guessed"
+                ],
+                "description": "owner = the owner said so, picture = seen in a picture of the place, estimated = worked out from open data (e.g. a height raster), guessed = picked by the map builder."
+              },
+              "looks": {
+                "type": "string",
+                "enum": [
+                  "owner",
+                  "picture",
+                  "estimated",
+                  "guessed"
+                ],
+                "description": "owner = the owner said so, picture = seen in a picture of the place, estimated = worked out from open data (e.g. a height raster), guessed = picked by the map builder."
+              },
+              "use": {
+                "type": "string",
+                "enum": [
+                  "owner",
+                  "picture",
+                  "estimated",
+                  "guessed"
+                ],
+                "description": "owner = the owner said so, picture = seen in a picture of the place, estimated = worked out from open data (e.g. a height raster), guessed = picked by the map builder."
+              }
+            },
+            "additionalProperties": false,
+            "description": "Where each fact in set comes from: floors, looks (the colours, balconies and bare brick), use (shop or home)."
           },
           "evidence": {
             "minItems": 1,
@@ -76,6 +239,7 @@
           "name",
           "where",
           "set",
+          "sources",
           "evidence"
         ],
         "additionalProperties": false

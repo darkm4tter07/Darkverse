@@ -14,7 +14,7 @@ type ThudSettings = DrivingConfig['bumps']['thud'];
 let audio: AudioContext | null = null;
 
 /** Browsers only allow sound after the player has pressed something; every caller here follows a key or tap. */
-function audioContext(): AudioContext {
+export function audioContext(): AudioContext {
   audio ??= new AudioContext();
   // A tab in the background may have suspended it.
   if (audio.state === 'suspended') void audio.resume();
@@ -31,7 +31,7 @@ interface RunningEngine {
 let running: RunningEngine | null = null;
 
 /** One second of white noise, looped, as the raw material for the rattle. */
-function noiseSource(context: AudioContext): AudioBufferSourceNode {
+export function noiseSource(context: AudioContext): AudioBufferSourceNode {
   const buffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
   const samples = buffer.getChannelData(0);
   for (let index = 0; index < samples.length; index++) samples[index] = Math.random() * 2 - 1;

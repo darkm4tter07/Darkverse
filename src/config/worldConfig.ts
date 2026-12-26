@@ -3,6 +3,7 @@
 // those JSON files, checked against its schema first.
 
 import * as z from 'zod';
+import cameraLookFile from '../../data/config/camera-look.json';
 import buildingStylesFile from '../../data/config/building-styles.json';
 import characterFile from '../../data/config/character.json';
 import drivingFile from '../../data/config/driving.json';
@@ -18,6 +19,7 @@ import skyFile from '../../data/config/sky.json';
 import screensFile from '../../data/config/screens.json';
 import streetAnimalsFile from '../../data/config/street-animals.json';
 import streetStylesFile from '../../data/config/street-styles.json';
+import surfacesFile from '../../data/config/surfaces.json';
 import trafficFile from '../../data/config/traffic.json';
 import validationRulesFile from '../../data/config/validation-rules.json';
 import {
@@ -32,6 +34,7 @@ import {
   trafficSchema,
   validationRulesSchema,
 } from '../schema/configSchemas';
+import { cameraLookSchema, surfacesSchema } from '../schema/lookSchemas';
 import { screensSchema } from '../schema/screenSchemas';
 import { skySchema } from '../schema/skySchemas';
 import { itemsSchema, npcSpawnsSchema, npcTypesSchema, progressionSchema, streetAnimalsSchema } from '../schema/storySchemas';
@@ -45,6 +48,8 @@ export function parseDataFile<Schema extends z.ZodType>(fileName: string, schema
 
 export const mapArea = parseDataFile('data/config/map-area.json', mapAreaSchema, mapAreaFile);
 export const palettes = parseDataFile('data/config/palettes.json', palettesSchema, palettesFile);
+export const surfaces = parseDataFile('data/config/surfaces.json', surfacesSchema, surfacesFile);
+export const cameraLook = parseDataFile('data/config/camera-look.json', cameraLookSchema, cameraLookFile);
 export const generationRules = parseDataFile('data/config/generation-rules.json', generationRulesSchema, generationRulesFile);
 export const buildingStyles = parseDataFile('data/config/building-styles.json', buildingStylesSchema, buildingStylesFile);
 export const streetStyles = parseDataFile('data/config/street-styles.json', streetStylesSchema, streetStylesFile);

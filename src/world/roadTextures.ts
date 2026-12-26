@@ -6,9 +6,10 @@
 // road's own colour, so white means "show the road colour here".
 
 import * as THREE from 'three';
-import { colourHex, streetStyles } from '../config/worldConfig';
+import { colourHex, palettes, streetStyles } from '../config/worldConfig';
 import type { SurfaceKind, SurfaceWear } from '../schema/configSchemas';
 import { SeededRandom } from './seededRandom';
+import { surfaceMaterial, type SurfaceMaterial } from './surfaces';
 
 const { tileMetres, texturePixels, wear: wearBySurface } = streetStyles.roadSurface;
 const pixelsPerMetre = texturePixels / tileMetres;
@@ -160,18 +161,21 @@ function repeatingTexture(canvas: HTMLCanvasElement, colorSpace: THREE.ColorSpac
   return texture;
 }
 
+/** What a road or the ground is made of: whatever its colour is made of. */
+const kindOfSurface = (surface: SurfaceKind): string => palettes.colours[surface === 'ground' ? streetStyles.groundColour : streetStyles.roadColours[surface]].surface ?? 'dirt';
+
 /**
  * The material for one kind of surface. Roads pass `vertexColors` (each road piece carries
  * its own colour); the ground passes a plain `color`.
  */
-export function createSurfaceMaterial(surface: SurfaceKind, colouring: { vertexColors: true } | { color: THREE.Color }): THREE.MeshLambertMaterial {
+export function createSurfaceMaterial(surface: SurfaceKind, colouring: { vertexColors: true } | { color: THREE.Color }): SurfaceMaterial {
   const wear = wearBySurface[surface];
   const canvas = document.createElement('canvas');
   canvas.width = texturePixels;
   canvas.height = texturePixels;
   drawWear(canvas.getContext('2d')!, surface, wear);
 
-  const material = new THREE.MeshLambertMaterial({ ...colouring, map: repeatingTexture(canvas, THREE.SRGBColorSpace) });
+  const material = surfaceMaterial(kindOfSurface(surface), { ...colouring, map: repeatingTexture(canvas, THREE.SRGBColorSpace) }, { isGround: true });
   if (wear.bumpScale > 0) {
     // The same picture read as heights (dark = lower), so cracks and joints catch the sun.
     // Height data must not be colour-corrected, hence its own texture with no colour space.

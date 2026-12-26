@@ -10,13 +10,21 @@ const crossingRules = npcSpawns.crowd.crossing;
 
 /** A vehicle as someone at the roadside sees it: where it is, which way it's going and how fast. */
 export interface VehicleOnTheMove {
+  /** The same for one vehicle every time it is asked for. */
+  id: string;
   x: number;
   z: number;
   /** Unit direction of travel (backwards for one that is reversing). */
   travelX: number;
   travelZ: number;
   metresPerSecond: number;
+  lengthMetres: number;
   widthMetres: number;
+}
+
+/** A horn being blown: from where, and which way the vehicle points. */
+export interface HornBlown extends WorldPoint {
+  headingDegrees: number;
 }
 
 /** A hand held out to the traffic, as drivers see it. */

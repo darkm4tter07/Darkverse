@@ -5,12 +5,13 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import type * as z from 'zod';
 import { parseDataFile } from '../src/config/worldConfig';
-import { measuredRoadPositionsSchema, measuredRoadWidthsSchema, observedRoadWidthsSchema, paintedRoadsSchema, realityBuildingsSchema, realityRoadsSchema, realityRoadsideSchema, realityZonesSchema } from '../src/schema/realitySchemas';
+import { measuredRoadPositionsSchema, measuredRoadWidthsSchema, observedRoadWidthsSchema, paintedRoadsSchema, realityBlocksSchema, realityBuildingsSchema, realityRoadsSchema, realityRoadsideSchema, realityZonesSchema } from '../src/schema/realitySchemas';
 
 export const DATA_FILES = {
   osm: 'data/sources/osm/area.json',
   satelliteBuildings: 'data/sources/overture/buildings.json',
   landCover: 'data/sources/landcover/worldcover.json',
+  terrain: 'data/sources/terrain/terrain.json',
   realityRoads: 'data/reality/roads.json',
   realityBuildings: 'data/reality/buildings.json',
   realityZones: 'data/reality/zones.json',
@@ -20,6 +21,7 @@ export const DATA_FILES = {
   observedRoadWidths: 'data/reality/observed-road-widths.json',
   paintedRoads: 'data/reality/painted-roads.json',
   areaSurvey: 'data/reality/area-survey.json',
+  realityBlocks: 'data/reality/blocks.json',
   mapOutputFolder: 'public/chunks',
 } as const;
 
@@ -34,13 +36,21 @@ async function readChecked<Schema extends z.ZodType>(path: string, schema: Schem
 }
 
 export async function readReality() {
+  const buildingsFile = await readChecked(DATA_FILES.realityBuildings, realityBuildingsSchema, { buildings: [] });
   const roadsFile = await readChecked(DATA_FILES.realityRoads, realityRoadsSchema, { roads: [] });
   return {
     roads: roadsFile.roads,
+    addedRoads: roadsFile.added ?? [],
     roadSplits: roadsFile.splits ?? [],
     roadDividers: roadsFile.dividers ?? [],
     raisedRoads: roadsFile.raised ?? [],
-    buildings: (await readChecked(DATA_FILES.realityBuildings, realityBuildingsSchema, { buildings: [] })).buildings,
+    flyovers: roadsFile.flyovers ?? [],
+    viaducts: roadsFile.viaducts ?? [],
+    footbridges: roadsFile.footbridges ?? [],
+    roadsLeftOut: roadsFile.leftOut ?? [],
+    buildings: buildingsFile.buildings,
+    tracedRoofs: buildingsFile.traced ?? [],
+    blocks: (await readChecked(DATA_FILES.realityBlocks, realityBlocksSchema, { blocks: [] })).blocks,
     zones: (await readChecked(DATA_FILES.realityZones, realityZonesSchema, { zones: [] })).zones,
     roadside: await readChecked(DATA_FILES.realityRoadside, realityRoadsideSchema, { fences: [], treeRows: [], things: [] }),
     measuredRoadWidths: (await readChecked(DATA_FILES.measuredRoadWidths, measuredRoadWidthsSchema, { measuredAt: '', roads: [] })).roads,
@@ -51,12 +61,13 @@ export async function readReality() {
 }
 
 /**
- * The OSM roads a person has set by hand in data/reality/roads.json: given a width, cut, raised, or paired
- * across a divider. The survey leaves these alone: it neither moves them nor cuts them into stretches.
+ * The OSM roads a person has set by hand in data/reality/roads.json: given a width, moved, cut, raised, or paired
+ * across a divider. (A road that is only given a kind or a shop chance still takes its width and place from
+ * the paint or the survey.) The survey leaves these alone: it neither moves them nor cuts them into stretches.
  */
 export function roadsSetByHand(reality: Awaited<ReturnType<typeof readReality>>): Set<number> {
   return new Set([
-    ...reality.roads.flatMap((correction) => correction.osmWayIds),
+    ...reality.roads.filter((correction) => correction.widthMetres !== undefined || correction.shiftLeftMetres !== undefined).flatMap((correction) => correction.osmWayIds),
     ...reality.roadSplits.flatMap((split) => [split.osmWayId, split.partAfterGetsWayId]),
     ...reality.roadDividers.flatMap((divider) => divider.betweenOsmWayIds),
     ...reality.raisedRoads.map((raised) => raised.osmWayId),
@@ -69,4 +80,9 @@ export function roadsSetByHand(reality: Awaited<ReturnType<typeof readReality>>)
  */
 export function stretchWayId(osmWayId: number, stretchNumber: number): number {
   return stretchNumber === 0 ? osmWayId : -(osmWayId * 100 + stretchNumber);
+}
+
+/** The OSM road a stretch was cut from (the undo of stretchWayId); a real OSM id comes back as it is. */
+export function osmWayIdOfStretch(wayId: number): number {
+  return wayId < 0 ? Math.floor(-wayId / 100) : wayId;
 }

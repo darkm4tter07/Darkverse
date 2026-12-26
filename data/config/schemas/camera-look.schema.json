@@ -1,0 +1,489 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "film": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "exposure": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "nightExposure": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "nightBetweenSunDegrees": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "exposure",
+        "nightExposure",
+        "nightBetweenSunDegrees"
+      ],
+      "additionalProperties": false
+    },
+    "cornerShade": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "reachMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0
+        },
+        "samples": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "fadesOutMetres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "reachMetres",
+        "strength",
+        "samples",
+        "fadesOutMetres"
+      ],
+      "additionalProperties": false
+    },
+    "haze": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "thicknessPerMetre": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Share of the light lost per metre at street level."
+        },
+        "weatherPower": {
+          "type": "number",
+          "minimum": 0
+        },
+        "heightMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "It is about a third as thick this much higher up."
+        },
+        "reachMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "patchMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "patchiness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "driftMetresPerSecond": {
+          "type": "number",
+          "minimum": 0
+        },
+        "sunShare": {
+          "type": "number",
+          "minimum": 0
+        },
+        "skyShare": {
+          "type": "number",
+          "minimum": 0
+        },
+        "forwardScatter": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.95,
+          "description": "How much brighter haze is towards the sun."
+        }
+      },
+      "required": [
+        "thicknessPerMetre",
+        "weatherPower",
+        "heightMetres",
+        "reachMetres",
+        "patchMetres",
+        "patchiness",
+        "driftMetresPerSecond",
+        "sunShare",
+        "skyShare",
+        "forwardScatter"
+      ],
+      "additionalProperties": false
+    },
+    "sky": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "highSkySpread": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "horizonSpread": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sunGlow": {
+          "type": "number",
+          "minimum": 0
+        },
+        "evening": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "nearSunColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "awayFromSunColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "nearSunStrength": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "awayFromSunStrength": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "spread": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "goneAtSunDegrees": {
+              "type": "number"
+            },
+            "strongestBelowSunDegrees": {
+              "type": "number"
+            },
+            "nightAtSunDegrees": {
+              "type": "number"
+            },
+            "hiddenByCloudShare": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false,
+              "description": "Clouds covering this much of the sky begin to hide the glow, and hide it all."
+            }
+          },
+          "required": [
+            "nearSunColour",
+            "awayFromSunColour",
+            "nearSunStrength",
+            "awayFromSunStrength",
+            "spread",
+            "goneAtSunDegrees",
+            "strongestBelowSunDegrees",
+            "nightAtSunDegrees",
+            "hiddenByCloudShare"
+          ],
+          "additionalProperties": false
+        },
+        "clouds": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "picturePixels": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "kilometres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "softness": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "lightStepKilometres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "shadeStrength": {
+              "type": "number",
+              "minimum": 0
+            },
+            "litBrightness": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "undersideBrightness": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "driftKilometresPerSecond": {
+              "type": "number",
+              "minimum": 0
+            },
+            "hazeOverThem": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "picturePixels",
+            "kilometres",
+            "softness",
+            "lightStepKilometres",
+            "shadeStrength",
+            "litBrightness",
+            "undersideBrightness",
+            "driftKilometresPerSecond",
+            "hazeOverThem"
+          ],
+          "additionalProperties": false
+        },
+        "highClouds": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "kilometres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "strength": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "driftKilometresPerSecond": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "kilometres",
+            "strength",
+            "driftKilometresPerSecond"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "highSkySpread",
+        "horizonSpread",
+        "sunGlow",
+        "evening",
+        "clouds",
+        "highClouds"
+      ],
+      "additionalProperties": false
+    },
+    "mirrors": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "reachMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "steps": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "lowestShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How much a puddle mirrors when looked straight down on."
+        },
+        "rippleStrength": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "reachMetres",
+        "steps",
+        "lowestShare",
+        "rippleStrength"
+      ],
+      "additionalProperties": false
+    },
+    "surroundings": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0
+        },
+        "redrawEverySeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "skylineDegrees": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "skylineBrightness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        }
+      },
+      "required": [
+        "strength",
+        "redrawEverySeconds",
+        "skylineDegrees",
+        "skylineBrightness"
+      ],
+      "additionalProperties": false
+    },
+    "motionBlur": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "fastFromMetresPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "fullFromMetresPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "shutterSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "fromAboveRoadMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "samples": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "longestShareOfScreen": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "vehiclesAtMost": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Only this many, the nearest ones: each costs a little."
+        }
+      },
+      "required": [
+        "fastFromMetresPerSecond",
+        "fullFromMetresPerSecond",
+        "shutterSeconds",
+        "fromAboveRoadMetres",
+        "samples",
+        "longestShareOfScreen",
+        "vehiclesAtMost"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "film",
+    "cornerShade",
+    "haze",
+    "sky",
+    "mirrors",
+    "surroundings",
+    "motionBlur"
+  ],
+  "additionalProperties": false
+}

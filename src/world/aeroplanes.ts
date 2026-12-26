@@ -7,6 +7,7 @@ import { colourHex, sky } from '../config/worldConfig';
 import type { WorldPoint } from './projection';
 import { SeededRandom } from './seededRandom';
 import { directionOfHeading } from './viewAngles';
+import { surfaceMaterial } from './surfaces';
 
 const { aeroplanes: rules } = sky;
 
@@ -39,7 +40,7 @@ export class Aeroplanes {
   // Fresh each time the game is opened: there is no reason for the same flights every session.
   private readonly random = new SeededRandom(`${sky.seed}:aeroplanes:${Date.now()}`);
   private readonly shape = buildShape();
-  private readonly bodyMaterial = new THREE.MeshLambertMaterial({ color: new THREE.Color(colourHex(rules.shape.bodyColour)) });
+  private readonly bodyMaterial = surfaceMaterial('car-paint', { color: new THREE.Color(colourHex(rules.shape.bodyColour)) }, { moves: true });
   private readonly lightShape = new THREE.SphereGeometry(rules.light.sizeMetres / 2);
   private readonly lightMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(colourHex(rules.light.colour)) });
   // The first one comes sooner than the usual wait, so there's something to see soon after starting.

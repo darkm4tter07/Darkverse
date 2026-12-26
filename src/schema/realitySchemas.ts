@@ -2,16 +2,34 @@
 // Whatever is set here beats both the generation rules and the measured values.
 
 import * as z from 'zod';
-import { colourName, latLon, metres, note, positiveMetres, range, roadKind, schemaPointer, share, weighted } from './common';
+import { balconyRailing, colourName, factSource, footbridgeDeckKind, latLon, metres, note, positiveMetres, range, roadKind, schemaPointer, share, wallFinish, weighted } from './common';
 
 const evidence = z
   .array(z.string())
   .min(1)
   .meta({ description: 'What this correction is based on: a photo, a measurement, local knowledge. Where and when.' });
 
+const footbridgePath = z
+  .array(z.strictObject({ ...latLon.shape, heightMetres: metres }))
+  .min(2)
+  .meta({ description: 'From point to point down its middle; heightMetres is above the ground under it.' });
+
 export const realityRoadsSchema = z.strictObject({
   $schema: schemaPointer,
   note,
+  added: z
+    .array(
+      z.strictObject({
+        name: z.string(),
+        wayId: z.number().int().positive().max(999).meta({ description: 'The number this road is known by everywhere, in place of an OSM id. Real OSM ids here have nine digits, so a small one never clashes.' }),
+        highway: z.string().meta({ description: 'What OSM would tag it: one of generation-rules.json → roadTypes. It gives the road its kind, and its width where there is no paint.' }),
+        line: z.array(latLon).min(2).meta({ description: 'Roughly where it runs. The builder then moves it onto the paint in painted-roads.json and takes its width from there.' }),
+        joinLaneEndsWithinMetres: metres.meta({ description: 'A lane that stops this close to it, with nothing else at that end, is lengthened to meet it. A road that crosses it is always joined to it.' }),
+        evidence,
+      }),
+    )
+    .optional()
+    .meta({ description: 'Roads OSM does not have. Each is named here on purpose: paint with no road near it never becomes a road by itself.' }),
   splits: z
     .array(
       z.strictObject({
@@ -33,6 +51,11 @@ export const realityRoadsSchema = z.strictObject({
       z.strictObject({
         name: z.string(),
         betweenOsmWayIds: z.array(z.number().int()).length(2).meta({ description: 'The two carriageways. The divider runs midway between them.' }),
+        withRailing: z.boolean().optional().meta({ description: 'false = only a low kerb that people step over and vehicles do not. Left out = a higher one with a railing.' }),
+        openings: z
+          .array(z.strictObject({ at: latLon, lengthMetres: positiveMetres }))
+          .optional()
+          .meta({ description: 'Places where the divider is broken for U-turns: the middle of the opening and how long it is. Where a road crosses, it is left open by itself, but only as wide as that road.' }),
         evidence,
       }),
     )
@@ -55,6 +78,59 @@ export const realityRoadsSchema = z.strictObject({
     )
     .optional()
     .meta({ description: 'Roads that stand higher than the ground around them. How their banks slope is in generation-rules.json → raisedRoads.' }),
+  flyovers: z
+    .array(
+      z.strictObject({
+        name: z.string(),
+        osmWayId: z.number().int(),
+        heightMetres: positiveMetres.meta({ description: 'How far the road stands above the ground under it, along its level part.' }),
+        heightSource: factSource,
+        rampUpMetres: metres.meta({ description: 'It climbs from the ground over this length from the way’s first point. 0 = it is already up there: it carries on from another flyover, or from outside the map.' }),
+        rampDownMetres: metres.meta({ description: 'The same at the way’s last point: how long it takes to come down to the ground.' }),
+        evidence,
+      }),
+    )
+    .optional()
+    .meta({ description: 'Roads on pillars, with room for traffic underneath. Pillars and samples: generation-rules.json → flyovers.' }),
+  viaducts: z
+    .array(
+      z.strictObject({
+        name: z.string(),
+        osmWayIds: z.array(z.number().int()).min(1).max(2).meta({ description: 'The track, or the two tracks that share one viaduct.' }),
+        heightMetres: positiveMetres.meta({ description: 'How far the tracks are above the ground.' }),
+        widthMetres: positiveMetres,
+        heightSource: factSource,
+        evidence,
+      }),
+    )
+    .optional()
+    .meta({ description: 'Railway lines on pillars: the metro. Only to look at, nobody gets up there.' }),
+  footbridges: z
+    .array(
+      z.strictObject({
+        name: z.string(),
+        heightSource: factSource,
+        decks: z
+          .array(z.strictObject({ what: z.string(), kind: footbridgeDeckKind, widthMetres: positiveMetres, path: footbridgePath }))
+          .min(1)
+          .meta({ description: 'Everything people walk on. One deck may pass over another, never over itself: a folded ramp is one deck per run and one per turn.' }),
+        roofs: z.array(z.strictObject({ what: z.string(), over: footbridgeDeckKind, widthMetres: positiveMetres, path: footbridgePath })),
+        evidence,
+      }),
+    )
+    .optional()
+    .meta({ description: 'Bridges for people over a road. The player can walk up and across. Columns: generation-rules.json → footbridges.' }),
+  leftOut: z
+    .array(
+      z.strictObject({
+        name: z.string(),
+        osmWayIds: z.array(z.number().int()).min(1),
+        onlyUpTo: latLon.optional().meta({ description: 'Leave out only the part from the way’s first point up to its point nearest to this; the rest stays.' }),
+        evidence,
+      }),
+    )
+    .optional()
+    .meta({ description: 'Roads OSM has that are not there, or that added has in a better place.' }),
   roads: z.array(
     z.strictObject({
       name: z.string(),
@@ -65,10 +141,20 @@ export const realityRoadsSchema = z.strictObject({
         .optional()
         .meta({ description: 'Moves the road sideways off the line OSM drew: this far to the left of the direction OSM drew it in (negative = to the right). For a one-way road, which keeps left here, left is away from the divider.' }),
       kind: roadKind.optional(),
+      lanes: z.number().int().min(1).max(6).optional().meta({ description: 'How many lanes are painted on it. Given = drawn as grey tar like a main road, whatever its kind, with lines between the lanes and along both edges.' }),
+      withPoles: z.boolean().optional().meta({ description: 'true = electric poles along this road although its kind has none (generation-rules.json → poles → onRoadKinds).' }),
+      pavementOn: z.enum(['left', 'right', 'both', 'none']).optional().meta({ description: 'A raised pavement along this road too, on this side of the direction OSM drew it in. Main roads have one on both sides without this.' }),
       shopChance: share.optional().meta({ description: 'How likely a house facing this road has a shop on its ground floor.' }),
       parkedVehicleGapMetres: range
         .optional()
         .meta({ description: 'How far apart vehicles stand parked along this road, in place of the usual gap for its kind (generation-rules.json → parkedVehicles). A big gap = a nearly clear road.' }),
+      parkedVehicleTypes: z.array(weighted(z.string())).min(1).optional().meta({ description: 'The kinds of vehicle that stand along this road, in place of the usual mix for its kind.' }),
+      parkedVehiclesOn: z.enum(['left', 'right']).optional().meta({ description: 'They stand on this side only, seen in the direction OSM drew the road in. Left out = on both.' }),
+      poles: z
+        .strictObject({ on: z.enum(['left', 'right']), pastRoadEdgeMetres: metres })
+        .optional()
+        .meta({ description: 'Which side its electric poles stand on, seen in the direction OSM drew the road in, and how far past its edge: for a road with a kerb on one side and a grill on the other.' }),
+      yardMetres: positiveMetres.optional().meta({ description: 'Open ground between this road and the first houses, on top of the usual gap: the messy yard before a row of huts.' }),
       clearBuildingsStandingOnRoad: z
         .boolean()
         .optional()
@@ -81,6 +167,18 @@ export const realityRoadsSchema = z.strictObject({
 export const realityBuildingsSchema = z.strictObject({
   $schema: schemaPointer,
   note,
+  traced: z
+    .array(
+      z.strictObject({
+        name: z.string(),
+        buildingId: z.string().regex(/^(overture-|osm-|traced-)/).meta({ description: 'The building whose outline this replaces, or a new name that starts with "traced-" for a roof no open source has.' }),
+        outline: z.array(latLon).min(3).meta({ description: 'The corners of the roof, going round it. Where there is a corridor: the corners of the rooms behind it.' }),
+        corridorWalls: z.array(z.number().int().nonnegative()).optional().meta({ description: 'Walls with an open corridor in front on every floor: the number of the corner each starts at, counting from 0.' }),
+        evidence,
+      }),
+    )
+    .optional()
+    .meta({ description: 'Roofs outlined by hand on the satellite picture, where the open outlines are missing or in the wrong place.' }),
   buildings: z.array(
     z.strictObject({
       name: z.string(),
@@ -94,8 +192,40 @@ export const realityBuildingsSchema = z.strictObject({
         floors: z.number().int().positive().optional(),
         wallColour: colourName.optional(),
         roofColour: colourName.optional(),
+        balconies: z.boolean().optional(),
+        balconyRailing: balconyRailing.optional(),
+        bareBrickSides: z.boolean().optional(),
+        builtOutFromFloor: z.number().int().positive().optional(),
+        wallFinish: wallFinish.optional().meta({ description: 'Left out = the usual one for this colour (generation-rules.json → buildings → wallColours), or plaster.' }),
+        upperWallColour: colourName.optional().meta({ description: 'The walls from the first floor up, where they are not like the ground floor.' }),
+        floorHeightMetres: z.number().min(2).max(4.5).optional().meta({ description: 'From one floor to the next, for a house that is lower or higher than usual.' }),
+        wornShare: share.optional().meta({ description: 'How much of the plaster has fallen off the front, showing cement and bricks: 0 = none, 1 = everywhere it can. Such a house gets no fresh painted bands.' }),
+        doorColour: colourName.optional().meta({ description: 'The front door.' }),
+        stoneSlabs: z.boolean().optional().meta({ description: 'A stone step and a stone bench in front of the door.' }),
         shopFront: z.boolean().optional(),
+        frontFacesDegrees: z.number().min(0).max(360).optional().meta({ description: 'Its front is the longest wall that faces about this way (0 = north, 90 = east). For a building too far from any road for the builder to tell.' }),
       }),
+      sources: z
+        .strictObject({ floors: factSource.optional(), looks: factSource.optional(), use: factSource.optional() })
+        .meta({ description: 'Where each fact in set comes from: floors, looks (the colours, balconies and bare brick), use (shop or home).' }),
+      evidence,
+    })
+      .refine((correction) => (correction.set.floors === undefined) === (correction.sources.floors === undefined), { message: 'sources.floors goes with set.floors' })
+      .refine(({ set, sources }) => [set.wallColour, set.roofColour, set.balconies, set.balconyRailing, set.bareBrickSides, set.builtOutFromFloor, set.wallFinish, set.upperWallColour, set.floorHeightMetres, set.wornShare, set.doorColour, set.stoneSlabs].every((look) => look === undefined) === (sources.looks === undefined), {
+        message: 'sources.looks goes with set.wallColour, roofColour, balconies, balconyRailing, bareBrickSides, builtOutFromFloor, wallFinish, upperWallColour, floorHeightMetres, wornShare, doorColour or stoneSlabs',
+      })
+      .refine((correction) => (correction.set.shopFront === undefined) === (correction.sources.use === undefined), { message: 'sources.use goes with set.shopFront' }),
+  ),
+});
+
+export const realityBlocksSchema = z.strictObject({
+  $schema: schemaPointer,
+  note,
+  blocks: z.array(
+    z.strictObject({
+      name: z.string(),
+      outline: z.array(latLon).min(3),
+      finishedOn: z.iso.date().nullable().meta({ description: 'The day the block was finished, e.g. 2026-12-31; null while it is being worked on. In a finished block the map builder may not invent a house.' }),
       evidence,
     }),
   ),
@@ -131,6 +261,7 @@ export const realityZonesSchema = z.strictObject({
         })
         .optional()
         .meta({ description: 'Fill the zone with rows of parked vehicles and tin sheds (generation-rules.json → parkingGrounds).' }),
+      ground: z.enum(['park', 'paved', 'cement']).optional().meta({ description: 'What the ground is here, if not bare earth: park = grass, paved = a hard surface like a road (a toll plaza), cement = a plain cement floor (a school yard).' }),
       dumpYard: z.boolean().optional().meta({ description: 'true = cover the zone in garbage (generation-rules.json → dumpYards).' }),
       evidence,
     }),
@@ -166,6 +297,23 @@ export const realityRoadsideSchema = z.strictObject({
       evidence,
     }),
   ),
+  signs: z
+    .array(
+      z.strictObject({
+        name: z.string(),
+        lines: z.array(z.string().min(1)).min(1).meta({ description: 'What is written on it, line by line. Only what a business or an office put up for all to read: no phone numbers, no private people.' }),
+        at: latLon.meta({ description: 'The middle of the board.' }),
+        headingDegrees: z.number().meta({ description: 'Compass direction the writing faces: 0 = north, 90 = east.' }),
+        bottomMetres: metres.meta({ description: 'How high its lower edge is above the ground.' }),
+        widthMetres: positiveMetres,
+        heightMetres: positiveMetres,
+        boardColour: colourName,
+        letteringColour: colourName,
+        evidence,
+      }),
+    )
+    .optional()
+    .meta({ description: 'Boards and writing on walls. How they are painted is in data/config/street-styles.json → signs.' }),
   people: z
     .array(
       z.strictObject({
@@ -219,6 +367,7 @@ export const paintedRoadsSchema = z.strictObject({
     z.strictObject({
       tool: z.enum(['marker', 'eraser']).meta({ description: 'marker lays paint down; eraser rubs out whatever paint is under it.' }),
       widthMetres: positiveMetres.meta({ description: 'How wide the round brush was, on the ground.' }),
+      isEstimated: z.literal(true).optional().meta({ description: 'Set when trees or shadow hid the road’s edges, so the width is a judgement. Left out = the edges could be seen.' }),
       line: z
         .array(z.number())
         .min(2)
@@ -266,5 +415,19 @@ export type RealityBuildings = z.infer<typeof realityBuildingsSchema>;
 export type RealityZones = z.infer<typeof realityZonesSchema>;
 export type MeasuredRoadWidths = z.infer<typeof measuredRoadWidthsSchema>;
 export type MeasuredRoadPositions = z.infer<typeof measuredRoadPositionsSchema>;
+/** data/sources/terrain/terrain.json, written by tools/download-terrain.ts: radar heights above sea level, roofs and treetops included. */
+export const terrainSourceSchema = z
+  .strictObject({
+    source: z.string(),
+    west: z.number(),
+    north: z.number(),
+    degreesPerColumn: z.number().positive(),
+    degreesPerRow: z.number().positive(),
+    columns: z.number().int().positive(),
+    rows: z.number().int().positive(),
+    heightsMetres: z.array(z.number()).meta({ description: 'Row by row from the north-west corner.' }),
+  })
+  .refine((terrain) => terrain.heightsMetres.length === terrain.columns * terrain.rows, { message: 'heightsMetres needs one height for every square' });
+
 export type ObservedRoadWidths = z.infer<typeof observedRoadWidthsSchema>;
 export type PaintedRoads = z.infer<typeof paintedRoadsSchema>;

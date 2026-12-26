@@ -28,6 +28,11 @@
             "exclusiveMinimum": 0,
             "description": "How wide the round brush was, on the ground."
           },
+          "isEstimated": {
+            "description": "Set when trees or shadow hid the road’s edges, so the width is a judgement. Left out = the edges could be seen.",
+            "type": "boolean",
+            "const": true
+          },
           "line": {
             "minItems": 2,
             "type": "array",

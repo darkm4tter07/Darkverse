@@ -1,10 +1,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
+import { observedRoadWidthsSchema, paintedRoadsSchema } from './src/schema/realitySchemas';
 
-/** The files the 2D layout view saves: the address it uses, the file, and the list inside the file that it replaces. */
+/** The files the 2D layout view saves: the address it uses, the file, the list inside the file that it replaces, and the schema the file must still pass after a change. */
 const FILES_SAVED_BY_LAYOUT_VIEW = [
-  { address: '/observed-road-widths', file: 'data/reality/observed-road-widths.json', listName: 'spots' },
-  { address: '/painted-roads', file: 'data/reality/painted-roads.json', listName: 'strokes' },
+  { address: '/observed-road-widths', file: 'data/reality/observed-road-widths.json', listName: 'spots', schema: observedRoadWidthsSchema },
+  { address: '/painted-roads', file: 'data/reality/painted-roads.json', listName: 'strokes', schema: paintedRoadsSchema },
 ];
 
 // Only while developing: a phone can't show its console, so the game posts its
@@ -31,7 +32,7 @@ export default defineConfig(({ command }) => ({
       // on the satellite picture through these addresses. A browser page cannot write a project file itself.
       name: 'saved-by-layout-view',
       configureServer(server) {
-        for (const { address, file, listName } of FILES_SAVED_BY_LAYOUT_VIEW) {
+        for (const { address, file, listName, schema } of FILES_SAVED_BY_LAYOUT_VIEW) {
           server.middlewares.use(address, (request, response) => {
             if (request.method !== 'POST') {
               response.setHeader('Content-Type', 'application/json');
@@ -43,11 +44,28 @@ export default defineConfig(({ command }) => ({
             let sentChange = '';
             request.on('data', (piece) => (sentChange += piece));
             request.on('end', () => {
+              const refuse = (status: number, reason: string) => {
+                response.statusCode = status;
+                response.end(reason);
+              };
+              // The dev server is open to the whole wifi (--host): only the layout view itself may change a data file, not some other page open in the browser.
+              const sentFrom = request.headers.origin;
+              if (sentFrom && sentFrom !== `http://${request.headers.host}` && sentFrom !== `https://${request.headers.host}`) return refuse(403, 'Only the layout view may save here');
               const kept = JSON.parse(readFileSync(file, 'utf8'));
-              const change: { add?: unknown; takeBackLast?: boolean } = JSON.parse(sentChange);
+              let change: { add?: unknown; takeBackLast?: boolean };
+              try {
+                change = JSON.parse(sentChange);
+              } catch {
+                // Thrown here it would stop the whole dev server.
+                return refuse(400, 'The change sent is not JSON');
+              }
+              if (typeof change !== 'object' || change === null) return refuse(400, 'The change sent is not an object');
               const items: unknown[] = kept[listName];
               if (change.add !== undefined) items.push(change.add);
               if (change.takeBackLast) items.pop();
+              // A wrong item written to the file would break the map builder and the layout view on their next read.
+              const checked = schema.safeParse(kept);
+              if (!checked.success) return refuse(400, `The change does not fit ${file}: ${checked.error.message}`);
               // One item per line, so a day's work reads as a list and its diff stays small.
               const itemLines = items.map((item) => `    ${JSON.stringify(item)}`).join(',\n');
               const listBlock = items.length > 0 ? `[\n${itemLines}\n  ]` : '[]';

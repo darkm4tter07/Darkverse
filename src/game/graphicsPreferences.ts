@@ -29,15 +29,22 @@ function levelWithId(levelId: string | undefined): GraphicsLevel | undefined {
 }
 
 const saved = savedPreferences();
-const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
+// The map tools share some of the game's code and run without a browser: the plainest level will do there.
+const isInBrowser = typeof window !== 'undefined';
+const isTouchDevice = isInBrowser && window.matchMedia('(pointer: coarse)').matches;
+// For testing: ?graphics=low in the address, like ?hour and ?weather (sky.json). It is not remembered.
+const levelInAddress = isInBrowser ? levelWithId(new URLSearchParams(window.location.search).get('graphics') ?? undefined) : undefined;
 // A saved level that scene.json no longer has falls back to the device's start level.
-let currentLevel = levelWithId(saved.levelId) ?? levelWithId(isTouchDevice ? startLevel.touchDevices : startLevel.computers)!;
-let shadowsOn = saved.shadows ?? currentLevel.shadows;
+let currentLevel = !isInBrowser ? levels[0] : levelInAddress ?? levelWithId(saved.levelId) ?? levelWithId(isTouchDevice ? startLevel.touchDevices : startLevel.computers)!;
+let shadowsOn = (levelInAddress ? undefined : saved.shadows) ?? currentLevel.shadows;
 
 /** Smooth edges can't be switched while the page is open, so this is the level's value from when it loaded. */
 export const smoothEdgesAtPageLoad = currentLevel.smoothEdges;
+/** The same for bumps, shine and wet streets: every material is made once, when the page loads. */
+export const richSurfacesAtPageLoad = currentLevel.richSurfaces;
 
 function remember(): void {
+  if (levelInAddress) return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ levelId: currentLevel.id, shadows: shadowsOn }));
   } catch {
@@ -68,7 +75,7 @@ export function toggleShadows(): void {
 /** What a settings row's label can show, e.g. "Shadows: {shadows}" (screens.json). */
 export function settingsLabelValues(): Record<string, string> {
   const words = screens.menu.settingWords;
-  const needsReload = currentLevel.smoothEdges !== smoothEdgesAtPageLoad;
+  const needsReload = currentLevel.smoothEdges !== smoothEdgesAtPageLoad || currentLevel.richSurfaces !== richSurfacesAtPageLoad;
   return {
     graphics: needsReload ? fillIn(words.levelAfterReload, { level: currentLevel.name }) : currentLevel.name,
     shadows: shadowsOn ? words.on : words.off,

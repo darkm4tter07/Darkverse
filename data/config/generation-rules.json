@@ -17,20 +17,55 @@
     "residential": { "kind": "gali", "widthMetres": 3.5, "housesAlongside": true, "note": "Guess. Measured widths (data/reality/measured-road-widths.json) replace it where the satellite outlines allow. Was 4.5 until 22 Dec 2026: of the 99 galis whose measurement can be believed, 81 come out at 3 to 4 m, and the satellite picture shows the same narrow lanes, so 4.5 drew the unmeasured galis wider than their neighbours" },
     "living_street": { "kind": "gali", "widthMetres": 3.5, "housesAlongside": true },
     "service": { "kind": "gali", "widthMetres": 3.5, "housesAlongside": true },
-    "track": { "kind": "gali", "widthMetres": 3, "housesAlongside": false },
+    "track": { "kind": "dirt", "widthMetres": 3, "housesAlongside": false },
     "pedestrian": { "kind": "footpath", "widthMetres": 3, "housesAlongside": false },
     "footway": { "kind": "footpath", "widthMetres": 2, "housesAlongside": false },
     "path": { "kind": "footpath", "widthMetres": 1.5, "housesAlongside": false },
     "steps": { "kind": "footpath", "widthMetres": 2, "housesAlongside": false }
   },
 
-  "shopChanceByRoadKind": { "main": 0.4, "local": 0.4, "gali": 0.08, "footpath": 0.4 },
+  "shopChanceByRoadKind": { "main": 0.4, "local": 0.4, "gali": 0.08, "footpath": 0.4, "dirt": 0.08 },
 
   "clearedRoads": {
-    "note": "For roads marked clearBuildingsStandingOnRoad in data/reality/roads.json. Was 0.1, which left 3 slivers (4-8% of a footprint) on the 3rd 60 Feet Road; Vikas asked to drop those too (20 Dec 2026), so 0.03",
-    "dropWhenShareOnRoadAtLeast": 0.03
+    "note": "For roads marked clearBuildingsStandingOnRoad in data/reality/roads.json. Was 0.1, which left 3 slivers (4-8% of a footprint) on the 3rd 60 Feet Road; Vikas asked to drop those too (20 Dec 2026), so 0.03. The same share counts for a house under or through a flyover. dropWhenCoversMiddleMetres is for every road a person painted because they could see it in the picture: an outline that covers its middle for this long is in the wrong place, and would block the road",
+    "dropWhenShareOnRoadAtLeast": 0.03,
+    "dropWhenCoversMiddleMetres": 1
   },
   "gapBetweenRoadAndHouseMetres": 0.3,
+  "trimOffRoads": { "keepAtLeastShareOfGround": 0.6, "keepFromSquareMetres": 12, "note": "Vikas, 25 Dec 2026: houses must not come onto the road. A real outline that lies over one is cut back to its edge; if less than this is left, the outline is left out and the plot may get a made-up house" },
+  "houseWalls": {
+    "note": "Vikas, 25 Dec 2026: houses have no gap between them unless there is a gali or an empty plot. First walls move out to meet the neighbour across small gaps, then the strips that are left along the roads get a narrow house (leftoverPlots), then the last gaps behind the houses are closed. Along a lane narrower than vergeFromRoadWidthMetres a house comes right up to the lane; a wider road keeps its strip of dirt",
+    "closeGapsUpToMetres": 4,
+    "closeLastGapsUpToMetres": 7,
+    "vergeFromRoadWidthMetres": 6,
+    "clearOfRoadMetres": 0.15,
+    "mostOverlapSquareMetres": 0.3
+  },
+  "leftoverPlots": { "shortestFrontageMetres": 3, "minDepthMetres": 4.2, "lookEveryMetres": 0.5 },
+  "emptyPlots": {
+    "note": "Vikas, 25 Dec 2026: here and there is an empty plot. A few have just a broken boundary wall, a few not even that, and most are used as a dump yard. How many there are is a guess. The pieces of wall are kinds from street-styles.json → fences; null = that piece has fallen",
+    "share": 0.05,
+    "pockets": { "shortestFrontageMetres": 2.4, "minDepthMetres": 3.5, "note": "What is still open along a road after all houses are placed is an empty plot too, from this size up" },
+    "walls": {
+      "shareOfPlots": 0.55,
+      "pieceLengthMetres": 1.6,
+      "clearOfFrontsMetres": 1.5,
+      "kinds": [
+        { "value": "plot-wall", "weight": 5 },
+        { "value": "plot-wall-broken", "weight": 3 },
+        { "value": null, "weight": 3 }
+      ]
+    },
+    "dump": {
+      "shareOfPlots": 0.8,
+      "kinds": {
+        "garbage-heap": { "perHundredSquareMetres": 9, "sizeMetres": { "min": 0.7, "max": 2.4 } },
+        "plastic": { "perHundredSquareMetres": 45, "sizeMetres": { "min": 0.15, "max": 0.45 } },
+        "broken-brick": { "perHundredSquareMetres": 14, "sizeMetres": { "min": 0.12, "max": 0.3 } },
+        "bush": { "perHundredSquareMetres": 4, "sizeMetres": { "min": 0.5, "max": 1.4 } }
+      }
+    }
+  },
   "canalBankClearanceMetres": 12,
   "waterwayWidthsMetres": { "canal": 10, "river": 10, "drain": 3 },
   "nala": {
@@ -134,15 +169,22 @@
       ]
     },
     "frontWallReachMetres": 6,
+    "touchesRoadWithinMetres": 2.5,
     "stairRoom": { "share": 0.6, "minRoofAreaSquareMetres": 30, "note": "The small room over the staircase (mumty) on most roofs; small roofs have no space for one" },
-    "balconies": { "share": 0.55, "laundryShare": 0.4, "minFrontageMetres": 2.5, "note": "Balconies on every upper floor of the road-facing wall; laundry on some of them" }
+    "balconies": { "share": 0.55, "laundryShare": 0.4, "minFrontageMetres": 2.5, "blockWallShare": 0.4, "note": "Balconies on every upper floor of the road-facing wall; laundry on some of them. blockWallShare is a guess: a wall of blocks with square holes is as common here as iron bars" },
+    "cornerHouses": { "widerRoadAtLeastTimes": 1.3, "note": "A house with a second wall on a road at least this many times wider than the one its front is nearest to is turned to face the wider one" },
+    "builtOut": { "share": 0.3, "fromFloor": 2, "note": "Of the houses with block-wall balconies: the upper floors are built out over the street in bare brick, up to the edge of the balcony, with a deep opening left. Seen on many unfinished houses here; the share is a guess" },
+    "bareBrickSides": { "share": 0.45, "note": "A guess. Many houses here are plastered and painted only on the street side; the side and back walls are left as bare brick" }
   },
 
   "poles": {
     "note": "Concrete electric poles along one side of each gali, with cables from pole to pole and down to the houses. The DSSDI colony maps show 11 kV lines along nearly every gali here",
     "onRoadKinds": ["local", "gali"],
     "minRoadWidthMetres": 3,
-    "insetFromRoadEdgeMetres": 0.4,
+    "pastRoadEdgeMetres": 0.16,
+    "pastRoadEdgeNote": "Vikas, 25 Dec 2026: no pole stands on the road. It is squeezed in between the road and the house walls (gapBetweenRoadAndHouseMetres)",
+    "lookAlongMetres": [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8, 9, -9, 10, -10, 11, -11, 12, -12],
+    "clearOfBalconiesMetres": 0.15,
     "spacingMetres": { "min": 25, "max": 35 },
     "heightMetres": { "min": 7, "max": 9 },
     "cablesBetweenPoles": { "min": 2, "max": 5 },
@@ -150,8 +192,8 @@
     "houseConnectionReachMetres": 14
   },
 
-  "pedestrianRoadKinds": ["gali", "local", "footpath"],
-  "drivableRoadKinds": ["main", "local", "gali"],
+  "pedestrianRoadKinds": ["gali", "local", "footpath", "dirt"],
+  "drivableRoadKinds": ["main", "local", "gali", "dirt"],
   "roadClearance": {
     "note": "The map builder measures, every checkEveryMetres along each stretch of road, how far the nearest building wall really is from the middle. Traffic only drives where that gap is wide enough (traffic.json → fleet → minRoadHalfWidthMetres)",
     "checkEveryMetres": 1
@@ -181,7 +223,18 @@
           { "value": "handcart", "weight": 0.5 }
         ]
       },
-      "footpath": null
+      "footpath": null,
+      "dirt": {
+        "gapMetres": { "min": 7, "max": 22 },
+        "types": [
+          { "value": "auto-rickshaw", "weight": 3 },
+          { "value": "car", "weight": 3 },
+          { "value": "e-rickshaw", "weight": 2 },
+          { "value": "handcart", "weight": 1.5 },
+          { "value": "motorbike", "weight": 1.5 },
+          { "value": "scooter", "weight": 1 }
+        ]
+      }
     },
     "twoWheelersOnlyBelowRoadWidthMetres": 4.5,
     "keepClearOfRoadEndsMetres": 6,
@@ -224,11 +277,12 @@
     "note": "For the fences, tree rows and single things placed by hand in data/reality/roadside.json. Trees in a row use the sizes in trees below. After changing anything here run npm run map:build",
     "fencePieceLengthMetres": 4,
     "fenceOpenBeyondRoadEdgeMetres": 0.5,
-    "keepClearOfFencesMetres": 0.6
+    "keepClearOfFencesMetres": 0.6,
+    "keepClearOfPeopleMetres": 1.2
   },
 
   "shopkeepers": {
-    "note": "Shopkeepers sitting on a stool in front of their open shop, facing the street, as all along the market road (Street View, Apr 2022, look-only). They stay put; how they are drawn is in street-styles.json → stillPeople. After changing anything here run npm run map:build",
+    "note": "Shopkeepers inside their open shops, behind the counter, looking out at the street. They sat on a stool in front until 25 Dec 2026, when Vikas asked why people sit out on the road. They stay put; how they are drawn is in street-styles.json → stillPeople. After changing anything here run npm run map:build",
     "shareOfShopFronts": 0.3,
     "types": [
       { "value": "uncle", "weight": 5 },
@@ -236,12 +290,37 @@
       { "value": "dada", "weight": 2 },
       { "value": "dadi", "weight": 1 }
     ],
-    "outFromShopFrontMetres": 0.7,
-    "alongFrontShare": { "min": 0.25, "max": 0.75 },
-    "mayStandIntoRoadMetres": 0.5,
+    "insideShopMetres": 1.12,
+    "alongShopShare": { "min": 0.25, "max": 0.5 },
+    "sittingShare": 0.5,
     "keepParkedVehiclesClearMetres": 1.2
   },
 
+  "streetMess": {
+    "note": "Building rubble, broken bricks and stone slabs lying along the roads, as on nearly every street here where something is always being built. The amounts and places are guesses; tune by eye. Nothing here is solid, so nobody gets stuck on a brick. After changing anything here run npm run map:build",
+    "roadKinds": ["local", "gali", "dirt"],
+    "garbage": {
+      "note": "Vikas, 25 Dec 2026, in chat: the outer lane of the by-pass, on the side of the colony, is mostly dirty and has animals. How much is a guess, judged by eye. Heaps lie along the edges, flat things all over",
+      "roadKinds": ["dirt"],
+      "minRoadWidthMetres": 5,
+      "kinds": {
+        "garbage-heap": { "perHundredMetres": 14, "sizeMetres": { "min": 0.8, "max": 2.6 }, "acrossShare": { "min": 0.95, "max": 1.4 } },
+        "plastic": { "perHundredMetres": 90, "sizeMetres": { "min": 0.12, "max": 0.4 }, "acrossShare": { "min": 0.3, "max": 1.4 } },
+        "gobar": { "perHundredMetres": 9, "sizeMetres": { "min": 0.25, "max": 0.45 }, "acrossShare": { "min": 0.1, "max": 1.2 } },
+        "bush": { "perHundredMetres": 4, "sizeMetres": { "min": 0.6, "max": 1.4 }, "acrossShare": { "min": 1.1, "max": 1.5 } }
+      }
+    },
+    "byRoadWidth": [
+      { "fromWidthMetres": 0, "perHundredMetres": 1.5, "sizeMetres": { "min": 0.4, "max": 0.9 } },
+      { "fromWidthMetres": 6, "perHundredMetres": 6, "sizeMetres": { "min": 0.9, "max": 2.4 } }
+    ],
+    "pastRoadEdgeMetres": { "min": -0.3, "max": 1.6 },
+    "kinds": [
+      { "value": "rubble-heap", "weight": 3 },
+      { "value": "stone-slab", "weight": 1 }
+    ],
+    "bits": { "onKind": "rubble-heap", "kind": "broken-brick", "count": { "min": 8, "max": 18 }, "sizeMetres": { "min": 0.1, "max": 0.3 }, "withinHeapSizes": 0.85 }
+  },
   "dumpYards": {
     "note": "For zones marked dumpYard in data/reality/zones.json: open ground covered in kachra. Each kind must also be in street-styles.json → nala → litter → kinds, which says how it is drawn (the nala's banks use the same kinds, in smaller sizes). After changing anything here run npm run map:build",
     "kinds": {
@@ -252,6 +331,33 @@
     }
   },
 
+  "terrain": {
+    "note": "How the slope of the land is worked out from data/sources/terrain/terrain.json (Copernicus GLO-30, 30 m squares, npm run map:download-terrain). Its heights are of roofs and treetops as well as streets, so around each point of the net only the low end of the heights is taken, and neighbours are blended. The result is an estimate, good to a metre or two: it gives the long slope from the highway down to the canal, not the bumps in a gali. Street level where the player starts is 0",
+    "squareMetres": 200,
+    "lowestShare": 0.1,
+    "smoothOverMetres": 160,
+    "netEveryMetres": 50,
+    "beyondMapMetres": 100
+  },
+  "flyovers": {
+    "note": "How the roads on pillars are built; which ones and how high is in data/reality/roads.json → flyovers",
+    "sampleEveryMetres": 20,
+    "pillarsEveryMetres": 25,
+    "wallFromMetres": 0.5,
+    "solidBelowMetres": 3,
+    "pillarClearOfRoadsMetres": 1,
+    "noHousesWithinMetres": 12,
+    "noHousesNote": "Vikas, 25 Dec 2026: why are there houses between the flyovers? No house is made up this close to the side of a flyover or of the metro line; real outlines stay"
+  },
+  "footbridges": {
+    "note": "Foot-over-bridges; where they stand is in data/reality/roads.json → footbridges",
+    "sampleEveryMetres": 8,
+    "columnsEveryMetres": 7,
+    "columnClearOfRoadsMetres": 0.5,
+    "solidFromMetres": 0.15,
+    "solidUpToMetres": 2.6,
+    "keepClearMetres": 1
+  },
   "raisedRoads": {
     "note": "For roads marked raised in data/reality/roads.json: the road stands on a low bank. The ground is at full height under the road and a little past its edges, then slopes down to street level; a gali that leaves the road runs down the same slope. After changing anything here run npm run map:build",
     "sampleEveryMetres": 2,
@@ -269,7 +375,8 @@
         "main": { "gapMetres": { "min": 110, "max": 220 }, "paintedShare": 0.8 },
         "local": { "gapMetres": { "min": 60, "max": 130 }, "paintedShare": 0.45 },
         "gali": { "gapMetres": { "min": 45, "max": 120 }, "paintedShare": 0.12 },
-        "footpath": null
+        "footpath": null,
+        "dirt": null
       },
       "minRoadWidthMetres": 2.5,
       "keepClearOfRoadEndsMetres": 8
@@ -280,7 +387,8 @@
         "main": { "gapMetres": { "min": 30, "max": 55 } },
         "local": { "gapMetres": { "min": 25, "max": 45 } },
         "gali": { "gapMetres": { "min": 22, "max": 45 } },
-        "footpath": null
+        "footpath": null,
+        "dirt": null
       },
       "sidewaysShareOfHalfWidth": 0.45,
       "keepClearOfRoadEndsMetres": 3
@@ -290,7 +398,8 @@
         "main": { "gapMetres": { "min": 35, "max": 90 } },
         "local": { "gapMetres": { "min": 18, "max": 50 } },
         "gali": { "gapMetres": { "min": 25, "max": 70 } },
-        "footpath": null
+        "footpath": null,
+        "dirt": { "gapMetres": { "min": 8, "max": 22 } }
       },
       "lengthMetres": { "min": 0.6, "max": 1.8 },
       "widthMetres": { "min": 0.4, "max": 1.1 },
@@ -302,17 +411,27 @@
       "pieceLengthMetres": 4,
       "kerbWidthMetres": { "min": 0.5, "max": 3 },
       "furthestApartMetres": 20,
-      "openBeyondCrossingMetres": 1
+      "openBeyondCrossingMetres": 1,
+      "lowKerbAtMostMetres": 3,
+      "lamps": { "note": "Street View of Apr 2026, looked at from one spot on the by-pass, 25 Dec 2026 (look-only, Vikas asked for it): a row of tall two-armed lamps along the divider. How far apart is a guess", "kind": "highway-lamp", "everyMetres": 32 }
     },
     "drains": {
-      "note": "Side drains run along the edge of galis and the market road, on one side of a narrow road and both sides of a wide one. They are cut where another road joins. Stretches in front of doors and shops are covered with slabs; coveredShare is how much of the length that is",
-      "onRoadKinds": ["gali", "local"],
+      "note": "Side drains run along the edge of galis and the market road, on one side of a narrow road and both sides of a wide one. They are cut where another road joins. Stretches in front of doors and shops are covered with slabs; coveredShare is how much of the length that is. Vikas, 25 Dec 2026: the inner roads have nothing like this, so no road kind has them now; add one to onRoadKinds to bring them back",
+      "onRoadKinds": [],
       "minRoadWidthMetres": 3,
       "bothSidesFromRoadWidthMetres": 6,
       "centreInsetFromRoadEdgeMetres": 0.32,
       "pieceLengthMetres": 3,
       "coveredShare": 0.5,
       "piecesPerStretch": { "min": 1, "max": 4 }
+    },
+    "pavements": {
+      "note": "Vikas, 25 Dec 2026: the main roads have raised pavements; a vehicle cannot get up on them, people can. They run along both sides and stop for every side road, house and flyover pillar, and at the toll plaza",
+      "onRoadKinds": ["main"],
+      "widthMetres": 1.8,
+      "pieceLengthMetres": 2.5,
+      "clearOfOtherRoadsMetres": 0.6,
+      "clearOfPillarsMetres": 1.8
     }
   },
 
@@ -325,7 +444,7 @@
     "spotBelongsWithinMetres": 8
   },
   "paintedRoads": {
-    "note": "For the road surface a person paints over the satellite picture (data/reality/painted-roads.json). brush: the marker and eraser in the layout view start startMetres wide and change by stepMetres per key press, between smallestMetres and widestMetres. The builder lays the paint on a grid of cellMetres squares, then looks across each OSM road every lookEveryMetres, up to lookSidewaysUpToMetres to each side, for the strip of paint on or nearest to the road's line: its width is the road's width there and its middle is where the road should run. The strip counts for the road only if its near edge is within stripBelongsWithinMetres of the road's line; otherwise it is some other road's paint. A look whose paint runs past the reach (a crossing road) is left out. Looks are taken together in pieces about pieceMetres long (the middle value of at least looksNeededPerPiece looks), so one shaky bit of painting does not show. A road point is moved onto the middle of the paint, but never further than furthestMoveMetres. Roads set in roads.json are left as they are.",
+    "note": "For the road surface a person paints over the satellite picture (data/reality/painted-roads.json). brush: the marker and eraser in the layout view start startMetres wide and change by stepMetres per key press, between smallestMetres and widestMetres. The builder lays the paint on a grid of cellMetres squares, then looks across each OSM road every lookEveryMetres, up to lookSidewaysUpToMetres to each side, for the strip of paint on or nearest to the road's line: its width is the road's width there and its middle is where the road should run. The strip counts for the road only if its near edge is within stripBelongsWithinMetres of the road's line; otherwise it is some other road's paint. A look whose paint runs past the reach (a crossing road) is left out. Looks are taken together in pieces about pieceMetres long (the middle value of at least looksNeededPerPiece looks), so one shaky bit of painting does not show. A road point is moved onto the middle of the paint, but never further than furthestMoveMetres. Between OSM's own points, where the paint's middle is still addPointWhenOffMetres or more off the line, the road gets an extra point (not within addPointNoNearerThanMetres of another). Where the painted width changes by newStretchFromDifferenceMetres a new stretch with its own width begins. Roads set in roads.json are left as they are.",
     "brush": { "startMetres": 3, "stepMetres": 0.5, "smallestMetres": 0.5, "widestMetres": 20 },
     "cellMetres": 0.25,
     "lookEveryMetres": 2,
@@ -333,7 +452,10 @@
     "stripBelongsWithinMetres": 4,
     "pieceMetres": 10,
     "looksNeededPerPiece": 3,
-    "furthestMoveMetres": 8
+    "furthestMoveMetres": 8,
+    "addPointWhenOffMetres": 0.25,
+    "addPointNoNearerThanMetres": 4,
+    "newStretchFromDifferenceMetres": 0.8
   },
   "roadWidthMeasurement": {
     "note": "Used by npm run map:survey: the width of a road is the gap between building fronts on its two sides, as traced from satellite images. Tested 20 Dec 2026: a 9 m reach measures the market road at 10.3 and 12.0 m (Street View says about 11 m); 15 m made galis too wide by reaching past houses the tracing missed, 7 m couldn't see across the market road. The satellite outlines are only accurate to 1-2 m, so widths under 3 m are treated as measuring errors. 22 Dec 2026: now looks across each road every 2 m instead of every 8, so more galis have enough looks to be measured. percentile went from 0.3 to 0.1 the same day: at 0.3 a road was wider than the gap at 3 looks in 10, which left 603 real buildings standing partly on a road; at 0.1 it is 459, and the market road still measures 11.3 m",

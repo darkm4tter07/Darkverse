@@ -1,7 +1,7 @@
 // Schemas for the hand-edited files in data/config/. One schema per file.
 
 import * as z from 'zod';
-import { areaKind, colourName, latLon, metres, note, positiveMetres, range, roadKind, schemaPointer, share, sharesByHour, wallFinish, weighted } from './common';
+import { areaKind, colourName, footbridgeDeckKind, latLon, metres, note, positiveMetres, range, roadKind, schemaPointer, share, sharesByHour, wallFinish, weighted } from './common';
 
 // ---------------------------------------------------------------------------
 // map-area.json: which real place the game covers
@@ -37,7 +37,7 @@ export const palettesSchema = z.strictObject({
   note,
   colours: z.record(
     z.string().regex(/^[a-z0-9-]+$/, 'Colour names use lowercase letters, digits and dashes'),
-    z.strictObject({ hex: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a 6-digit hex colour like #a0583f'), note }),
+    z.strictObject({ hex: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a 6-digit hex colour like #a0583f'), surface: z.string().optional().meta({ description: 'What things of this colour are made of: a kind from surfaces.json. Left out = whatever the thing it is on is made of.' }), note }),
   ),
 });
 
@@ -57,9 +57,39 @@ export const generationRulesSchema = z.strictObject({
   shopChanceByRoadKind: z.record(roadKind, share),
   clearedRoads: z.strictObject({
     dropWhenShareOnRoadAtLeast: share.meta({ description: 'A real building is dropped from a cleared road when at least this share of its footprint stands on the road.' }),
+    dropWhenCoversMiddleMetres: positiveMetres.meta({ description: 'A real building is dropped when at least this many metres of the middle of a painted road run through it.' }),
     note,
   }),
   gapBetweenRoadAndHouseMetres: metres,
+  trimOffRoads: z
+    .strictObject({ keepAtLeastShareOfGround: share, keepFromSquareMetres: positiveMetres, note })
+    .meta({ description: 'Real outlines that lie over a road are cut back to its edge. One with less than this left over is left out.' }),
+  houseWalls: z.strictObject({
+    note,
+    closeGapsUpToMetres: metres.meta({ description: 'House walls move out to meet the neighbour across gaps up to this wide.' }),
+    closeLastGapsUpToMetres: metres.meta({ description: 'The same once more, after the strips left along the roads have been built on.' }),
+    vergeFromRoadWidthMetres: metres,
+    clearOfRoadMetres: metres.meta({ description: 'A moved wall may come this close to a road. A little less than gapBetweenRoadAndHouseMetres, or a corner beside a slightly bent lane could never close.' }),
+    mostOverlapSquareMetres: metres.meta({ description: 'A moved house that covers more than this of a neighbour goes back to where it was.' }),
+  }),
+  leftoverPlots: z
+    .strictObject({ shortestFrontageMetres: positiveMetres, minDepthMetres: positiveMetres, lookEveryMetres: positiveMetres })
+    .meta({ description: 'The smallest plots that still get a house on the second pass along the roads; the rest is as in plots.' }),
+  emptyPlots: z.strictObject({
+    note,
+    share: share.meta({ description: 'How many of the plots the builder would put a made-up house on stay empty.' }),
+    pockets: z.strictObject({ shortestFrontageMetres: positiveMetres, minDepthMetres: positiveMetres, note }),
+    walls: z.strictObject({
+      shareOfPlots: share,
+      pieceLengthMetres: positiveMetres,
+      clearOfFrontsMetres: metres.meta({ description: 'No piece this close to the front of a house.' }),
+      kinds: z.array(weighted(z.string().nullable())).min(1).meta({ description: 'What each piece of the boundary is: a kind from street-styles.json → fences, or null where it has fallen.' }),
+    }),
+    dump: z.strictObject({
+      shareOfPlots: share,
+      kinds: z.record(z.string(), z.strictObject({ perHundredSquareMetres: z.number().nonnegative(), sizeMetres: range })).meta({ description: 'Each needs a look in street-styles.json → nala → litter → kinds.' }),
+    }),
+  }),
   canalBankClearanceMetres: metres,
   waterwayWidthsMetres: z
     .record(z.string(), positiveMetres)
@@ -136,14 +166,27 @@ export const generationRulesSchema = z.strictObject({
     roofColours: z.array(weighted(colourName)).min(1),
     waterTanks: z.strictObject({ shareOfRoofs: share, colours: z.array(weighted(colourName)).min(1), note }),
     frontWallReachMetres: metres.meta({ description: 'A wall of a real outline counts as its front (balconies, wires) when it is this close to a road edge.' }),
+    touchesRoadWithinMetres: metres.meta({ description: 'A building with a corner this close to a road edge touches that road: it takes the road\'s shop chance, and buildings.json corrections by facing road match it. At most frontWallReachMetres.' }),
     stairRoom: z.strictObject({ share, minRoofAreaSquareMetres: positiveMetres, note }).meta({ description: 'The small room over the staircase on most roofs (mumty).' }),
-    balconies: z.strictObject({ share, laundryShare: share, minFrontageMetres: positiveMetres, note }),
+    balconies: z.strictObject({
+      share,
+      laundryShare: share,
+      minFrontageMetres: positiveMetres,
+      blockWallShare: share.meta({ description: 'How many houses with balconies have a wall of concrete blocks with square holes in front instead of iron bars.' }),
+      note,
+    }),
+    cornerHouses: z.strictObject({ widerRoadAtLeastTimes: z.number().min(1), note }),
+    builtOut: z.strictObject({ share, fromFloor: z.number().int().positive(), note }),
+    bareBrickSides: z.strictObject({ share, note }).meta({ description: 'Plastered and tiled houses that are painted only where they face a road.' }),
   }),
   poles: z.strictObject({
     note,
     onRoadKinds: z.array(roadKind),
     minRoadWidthMetres: positiveMetres,
-    insetFromRoadEdgeMetres: metres,
+    pastRoadEdgeMetres: metres.meta({ description: 'How far past the edge of the road the middle of a pole stands. Less than gapBetweenRoadAndHouseMetres, or it would stand in a house.' }),
+    pastRoadEdgeNote: note,
+    lookAlongMetres: z.array(z.number()).min(1).meta({ description: 'Where a pole goes if its own spot is taken, on another road or under a balcony: so many metres further along (or back), the first that is free.' }),
+    clearOfBalconiesMetres: metres,
     spacingMetres: range,
     heightMetres: range,
     cablesBetweenPoles: range.meta({ description: 'How many cables run from one pole to the next; picked per span.' }),
@@ -188,16 +231,52 @@ export const generationRulesSchema = z.strictObject({
     note,
     fencePieceLengthMetres: positiveMetres.meta({ description: 'A fence is stored as straight pieces about this long, so it can follow sloping ground and be cut where a road crosses.' }),
     fenceOpenBeyondRoadEdgeMetres: metres.meta({ description: 'Where a road crosses a fence line, the gap is the road’s width plus this much on each side.' }),
+    keepClearOfPeopleMetres: metres.meta({ description: 'No house comes this close to a person or thing placed by hand.' }),
     keepClearOfFencesMetres: metres.meta({ description: 'Generated houses, trees and parked vehicles keep this far from a fence line.' }),
   }),
   shopkeepers: z.strictObject({
     note,
-    shareOfShopFronts: share.meta({ description: 'What share of ground-floor shops have their shopkeeper sitting out front.' }),
+    shareOfShopFronts: share.meta({ description: 'What share of ground-floor shops have their shopkeeper in one of the open shops.' }),
     types: z.array(weighted(z.string())).min(1).meta({ description: 'Who sits there: ids from npc-types.json and how common each is.' }),
-    outFromShopFrontMetres: metres.meta({ description: 'How far in front of the shop wall the stool stands.' }),
-    alongFrontShare: range.meta({ description: 'Where along the shop front the stool stands: 0 = one corner of the front, 1 = the other.' }),
-    mayStandIntoRoadMetres: metres.meta({ description: 'The stool may stand this far onto the road surface at most; a shop whose front is further into the road gets no shopkeeper out front.' }),
+    insideShopMetres: metres.meta({ description: 'How far in from the front they are: behind the counter, before the shelves (building-styles.json → shopGroundFloor → inside).' }),
+    alongShopShare: range.meta({ description: 'Where in the width of the shop: 0 = its left side, 1 = its right side, seen from the street.' }),
+    sittingShare: share.meta({ description: 'How many sit on a stool; the rest stand.' }),
     keepParkedVehiclesClearMetres: metres.meta({ description: 'No vehicle is parked closer than this to someone who stays put (a shopkeeper, a vendor).' }),
+  }),
+  streetMess: z.strictObject({
+    note,
+    roadKinds: z.array(roadKind).meta({ description: 'A road kind left out stays clean.' }),
+    garbage: z
+      .strictObject({
+        note,
+        roadKinds: z.array(roadKind),
+        minRoadWidthMetres: metres.meta({ description: 'Narrower roads of these kinds stay without it.' }),
+        kinds: z.record(
+          z.string(),
+          z.strictObject({
+            perHundredMetres: z.number().nonnegative().meta({ description: 'How many along 100 m of road, both sides together.' }),
+            sizeMetres: range,
+            acrossShare: range.meta({ description: 'How far from the middle of the road, as a share of half its width: 0 = the middle, 1 = the edge, more = past it.' }),
+          }),
+        ),
+      })
+      .meta({ description: 'Kachra lying along the roads that nobody sweeps, on top of the building rubble. Each kind needs a look in street-styles.json → nala → litter → kinds.' }),
+    byRoadWidth: z
+      .array(
+        z.strictObject({
+          fromWidthMetres: metres,
+          perHundredMetres: z.number().nonnegative().meta({ description: 'How many heaps or slabs lie along 100 m of road, both sides together.' }),
+          sizeMetres: range,
+        }),
+      )
+      .min(1)
+      .refine((steps) => steps[0].fromWidthMetres === 0 && steps.every((step, index) => index === 0 || step.fromWidthMetres > steps[index - 1].fromWidthMetres), { message: 'Start at 0 and go up' })
+      .meta({ description: 'The last entry that starts at or below the width of the road holds.' }),
+    pastRoadEdgeMetres: z.strictObject({ min: z.number(), max: z.number() }).meta({ description: 'How far past the edge of the road the middle of a heap lies. Less than 0 = on the road.' }),
+    kinds: z.array(weighted(z.string())).min(1).meta({ description: 'What may lie there; each needs a look in street-styles.json → nala → litter → kinds.' }),
+    bits: z
+      .strictObject({ onKind: z.string(), kind: z.string(), count: range, sizeMetres: range, withinHeapSizes: z.number().positive() })
+      .meta({ description: 'Small pieces scattered on and around each thing of onKind, up to withinHeapSizes times its own size from its middle.' }),
   }),
   dumpYards: z.strictObject({
     note,
@@ -208,6 +287,33 @@ export const generationRulesSchema = z.strictObject({
         sizeMetres: range,
       }),
     ),
+  }),
+  terrain: z.strictObject({
+    note,
+    squareMetres: positiveMetres.meta({ description: 'The lowest heights are looked for in a square this big around each point.' }),
+    lowestShare: share.meta({ description: 'The height taken is higher than only this share of the square: the streets, not the roofs.' }),
+    smoothOverMetres: positiveMetres.meta({ description: 'How widely neighbouring points are blended.' }),
+    netEveryMetres: positiveMetres.meta({ description: 'How far apart the points of the finished net are.' }),
+    beyondMapMetres: metres.meta({ description: 'The net reaches this far past the map box.' }),
+  }),
+  flyovers: z.strictObject({
+    note,
+    sampleEveryMetres: positiveMetres,
+    pillarsEveryMetres: positiveMetres,
+    wallFromMetres: positiveMetres.meta({ description: 'From this height on the sides of a ramp can’t be walked or driven through.' }),
+    solidBelowMetres: positiveMetres.meta({ description: 'A ramp lower than this is closed at its sides, with earth inside; above it the road stands on pillars and is open underneath.' }),
+    noHousesWithinMetres: metres,
+    noHousesNote: note,
+    pillarClearOfRoadsMetres: metres.meta({ description: 'No pillar stands on a road that passes under, or this close to its edge.' }),
+  }),
+  footbridges: z.strictObject({
+    note,
+    sampleEveryMetres: positiveMetres.meta({ description: 'A long ramp is cut into pieces no longer than this, so it follows the slope of the land under it.' }),
+    columnsEveryMetres: positiveMetres,
+    columnClearOfRoadsMetres: metres.meta({ description: 'No column stands on a road, or this close to its edge.' }),
+    solidFromMetres: positiveMetres.meta({ description: 'Whoever is on the ground bumps into a ramp or stairs from this height on; lower than this they step onto it.' }),
+    solidUpToMetres: positiveMetres.meta({ description: 'Higher than this there is room to pass underneath.' }),
+    keepClearMetres: metres.meta({ description: 'No tree, pole, parked vehicle or rubbish this close to it.' }),
   }),
   raisedRoads: z.strictObject({
     note,
@@ -245,6 +351,8 @@ export const generationRulesSchema = z.strictObject({
       kerbWidthMetres: range,
       furthestApartMetres: positiveMetres,
       openBeyondCrossingMetres: metres,
+      lowKerbAtMostMetres: positiveMetres.meta({ description: 'How wide the low kerb without a railing gets at most (roads.json → dividers → withRailing).' }),
+      lamps: z.strictObject({ note, kind: z.string().min(1).meta({ description: 'A kind from street-styles.json → roadsideThings → kinds; its long side goes across the road.' }), everyMetres: positiveMetres }),
     }),
     drains: z.strictObject({
       note,
@@ -255,6 +363,14 @@ export const generationRulesSchema = z.strictObject({
       pieceLengthMetres: positiveMetres.meta({ description: 'A drain is saved as short straight pieces of this length, each one open or covered.' }),
       coveredShare: share,
       piecesPerStretch: range.meta({ description: 'How many pieces in a row stay open or stay covered before it is picked again.' }),
+    }),
+    pavements: z.strictObject({
+      note,
+      onRoadKinds: z.array(roadKind),
+      widthMetres: positiveMetres,
+      pieceLengthMetres: positiveMetres.meta({ description: 'Saved as short straight pieces of this length, so it can stop for a side road or a house.' }),
+      clearOfOtherRoadsMetres: metres,
+      clearOfPillarsMetres: metres,
     }),
   }),
   landCover: z.strictObject({
@@ -280,6 +396,9 @@ export const generationRulesSchema = z.strictObject({
     pieceMetres: positiveMetres.meta({ description: 'Looks are taken together in pieces about this long, each giving one width and one middle.' }),
     looksNeededPerPiece: z.number().int().positive().meta({ description: 'A piece with fewer looks that found paint than this is not used.' }),
     furthestMoveMetres: positiveMetres.meta({ description: 'The furthest a road point is moved to reach the middle of the paint.' }),
+    addPointWhenOffMetres: positiveMetres.meta({ description: 'Where the middle of the paint lies this far off the road’s line, the road gets a point of its own there.' }),
+    addPointNoNearerThanMetres: positiveMetres.meta({ description: 'No such point this close to one the road already has.' }),
+    newStretchFromDifferenceMetres: positiveMetres.meta({ description: 'Where the painted width changes by this much, a new stretch with its own width begins.' }),
   }),
   roadWidthMeasurement: z.strictObject({
     note,
@@ -314,6 +433,12 @@ export const generationRulesSchema = z.strictObject({
 
 const box = z.strictObject({ leftMetres: metres, bottomMetres: metres, widthMetres: positiveMetres, heightMetres: positiveMetres });
 
+/** A machine on a wall: how often, and its size [along the wall, up, out from it]. */
+const wallUnit = z.strictObject({ shareOfWindows: share, sizeMetres: z.tuple([positiveMetres, positiveMetres, positiveMetres]), colour: colourName, grilleColour: colourName });
+
+/** A spot on a wall where plaster may fall off, and how far the patch may reach from its middle. */
+const patchPlace = z.strictObject({ along: metres, up: metres, reachAlong: positiveMetres, reachUp: positiveMetres });
+
 export const buildingStylesSchema = z.strictObject({
   $schema: schemaPointer,
   note,
@@ -322,14 +447,28 @@ export const buildingStylesSchema = z.strictObject({
   texturePixelsPerMetre: z.number().int().positive(),
   upperFloor: z.strictObject({
     slabEdge: z.strictObject({ heightMetres: metres, colour: colourName }),
-    window: z.strictObject({
-      widthMetres: positiveMetres,
-      heightMetres: positiveMetres,
-      sillHeightMetres: metres,
+    windowFrame: z.strictObject({
       frameMetres: metres,
       glassColour: colourName,
+      skyGlassColour: colourName,
+      skyShareOfPane: share.meta({ description: 'How much of a pane, from its top, mirrors the sky.' }),
       frameColour: colourName,
     }),
+    windowKinds: z
+      .array(
+        z.strictObject({
+          name: z.string(),
+          weight: z.number().positive().meta({ description: 'How common this kind is.' }),
+          widthMetres: positiveMetres,
+          heightMetres: positiveMetres,
+          sillHeightMetres: metres,
+          panes: z.number().int().positive(),
+          hasGrill: z.boolean(),
+          curtainColours: z.array(colourName).meta({ description: 'Empty = no curtains.' }),
+        }),
+      )
+      .min(1)
+      .meta({ description: 'The windows and balcony doors mixed along the upper floors. The pattern repeats every nightLights → windows → patternBays by patternFloors.' }),
     grill: z.strictObject({ barEveryMetres: positiveMetres, barWidthMetres: positiveMetres, colour: colourName }),
     ledge: z.strictObject({
       overhangMetres: metres,
@@ -340,9 +479,21 @@ export const buildingStylesSchema = z.strictObject({
       shadowColour: colourName,
     }),
   }),
+  wallFitting: z.strictObject({ note, blankUnderMetres: metres }),
+  grime: z.strictObject({
+    note,
+    streaksPerWindow: range,
+    streakWidthMetres: range,
+    streakLengthMetres: range,
+    streakDarkness: range,
+    splashHeightMetres: metres,
+    splashDarkness: share,
+  }),
   homeGroundFloor: z.strictObject({
+    bays: z.array(z.enum(['door', 'window', 'gate'])).min(1).meta({ description: 'What stands side by side along a house’s ground floor, repeating. Start with a door: a narrow house shows only the first.' }),
     plinth: z.strictObject({ heightMetres: metres, colour: colourName }),
-    door: box.extend({ frameMetres: metres, openingColour: colourName, paintColour: colourName }),
+    door: box.extend({ frameMetres: metres, openingColour: colourName, paintColours: z.array(colourName).min(1) }),
+    gate: box.extend({ colour: colourName, barColour: colourName, barEveryMetres: positiveMetres }).meta({ description: 'The wide iron gate a scooter is wheeled through.' }),
     window: box.extend({ glassColour: colourName, grillColour: colourName }),
     ledge: box.extend({ colour: colourName }),
   }),
@@ -355,18 +506,60 @@ export const buildingStylesSchema = z.strictObject({
       ribEveryMetres: positiveMetres,
       ribDarkness: share,
       boxDarkness: share,
-      colours: z.array(colourName).min(1).meta({ description: 'One shop bay per colour, side by side, so neighbouring shops differ.' }),
     }),
     signboard: z.strictObject({
       gapAboveShutterMetres: metres,
       sideGapMetres: metres,
       heightMetres: positiveMetres,
-      colours: z.array(colourName).min(1),
-      letteringColour: colourName,
-      lettering: z.array(box.extend({ opacity: share })).meta({ description: 'Blocks that read as writing from a distance, placed from the board’s bottom-left.' }),
+      standsOutMetres: metres.meta({ description: 'How far the board stands out from the wall over an open shop.' }),
+      font: z.string(),
+      nameHeightShare: share.meta({ description: 'Height of the lettering as a share of the board; a long name is drawn smaller so it fits.' }),
     }),
+    texturePixelsPerMetre: z.number().int().positive().meta({ description: 'Sharper than the house walls, so the names can be read.' }),
+    openHours: z.strictObject({ from: z.number().min(0).max(24), to: z.number().min(0).max(24) }).meta({ description: 'Hours of the game clock.' }),
+    openShare: share.meta({ description: 'The share of shops on the road that open at all; the rest keep their shutter down.' }),
+    inside: z.strictObject({
+      note,
+      depthMetres: positiveMetres,
+      needsBuildingDepthMetres: positiveMetres.meta({ description: 'A shop in a shallower building than this stays shut: its back wall would stick out behind.' }),
+      sideDarkness: share,
+      ceilingDarkness: share,
+      counter: z.strictObject({ heightMetres: positiveMetres, depthMetres: positiveMetres, widthShare: share, backFromFrontMetres: metres, colour: colourName }),
+      crates: z.strictObject({ count: z.number().int().positive(), heightMetres: range, depthMetres: positiveMetres, colour: colourName }),
+      shelfColour: colourName,
+      glowByDay: share.meta({ description: 'How strongly the lights inside show by day.' }),
+      glowAtNight: share,
+      signGlowShare: share.meta({ description: 'How bright a lit signboard is compared with the inside of the shop.' }),
+    }),
+    shops: z
+      .array(
+        z.strictObject({
+          name: z.string().min(1).meta({ description: 'Painted on the board. Keep it general: never the name of a real shop.' }),
+          boardColour: colourName,
+          letteringColour: colourName,
+          shutterColour: colourName,
+          wallColour: colourName,
+          shelves: z.number().int().positive(),
+          itemWidthMetres: range,
+          goodsColours: z.array(colourName).min(1),
+          shutterAdvert: z
+            .strictObject({ lines: z.array(z.string().min(1)).min(1).max(3), colour: colourName })
+            .optional()
+            .meta({ description: 'Painted across the closed shutter. Keep it general: never a real brand, person or phone number.' }),
+          front: z.enum(['crates', 'counter']).meta({ description: 'What stands at the front of the open shop.' }),
+          crateColours: z.array(colourName).meta({ description: 'What is heaped in the crates.' }),
+        }),
+      )
+      .min(1)
+      .meta({ description: 'The kinds of shop, side by side in one picture; each building starts at a different one.' }),
   }),
-  waterTank: z.strictObject({ radiusMetres: positiveMetres, heightMetres: positiveMetres, sides: z.number().int().min(3) }),
+  waterTank: z.strictObject({
+    radiusMetres: positiveMetres,
+    heightMetres: positiveMetres,
+    sides: z.number().int().min(3),
+    farSides: z.number().int().min(3).meta({ description: 'The same for tanks more than farBeyondChunks chunks away.' }),
+    farBeyondChunks: z.number().int().nonnegative(),
+  }),
   finishes: z.strictObject({
     brick: z.strictObject({
       note,
@@ -394,12 +587,98 @@ export const buildingStylesSchema = z.strictObject({
     slabThicknessMetres: positiveMetres,
     slabColour: colourName,
     railing: z.strictObject({ heightMetres: positiveMetres, barEveryMetres: positiveMetres, barWidthMetres: positiveMetres, colour: colourName }),
+    blockWall: z
+      .strictObject({
+        note,
+        heightMetres: positiveMetres,
+        holeEveryMetres: positiveMetres.meta({ description: 'From one hole to the next in a row. Every other row is shifted by half of this, as bricks are laid.' }),
+        holeWidthMetres: positiveMetres,
+        holeHeightMetres: positiveMetres,
+        rowEveryMetres: positiveMetres,
+        holesFromBottomMetres: metres,
+        rowsOfHoles: z.number().int().positive(),
+        bleached: z.strictObject({ towards: colourName, share }).meta({ description: 'The wall is bare or sun-bleached cement more than paint: its colour is the house colour moved this far towards another.' }),
+        copingHeightMetres: positiveMetres,
+        copingOutMetres: metres,
+      })
+      .meta({ description: 'The other kind of balcony front: a low wall of concrete blocks with square holes, in the colour of the house, the full width of the front.' }),
+    builtOut: z
+      .strictObject({ note, endPanelShare: share.meta({ description: 'How much of the front is solid brick at each end; the opening is between.' }), beamMetres: positiveMetres, brickTint: colourName, blockWallColour: colourName, bricksStandOutMetres: positiveMetres })
+      .meta({ description: 'Upper floors built out to the edge of the balcony (generation-rules.json → buildings → builtOut).' }),
     laundry: z.strictObject({
       colours: z.array(colourName).min(1),
       itemsPerBalcony: range,
       itemWidthMetres: range,
       itemDropMetres: range,
     }),
+  }),
+  corridor: z
+    .strictObject({
+      note,
+      depthMetres: positiveMetres,
+      band: z.strictObject({ belowFloorMetres: metres, aboveFloorMetres: metres, aboveRoofMetres: metres, colour: colourName }).meta({ description: 'The thick painted edge along the outside of every floor and of the roof.' }),
+      floorColour: colourName,
+      railingColour: colourName,
+      pillars: z.strictObject({ everyMetres: positiveMetres, widthMetres: positiveMetres, colours: z.array(colourName).min(1) }),
+      lowerWall: z.strictObject({ heightMetres: positiveMetres, colour: colourName, lineMetres: positiveMetres, lineColour: colourName }).meta({ description: 'The ground floor wall up to hip height, and the line of paint on top of it.' }),
+      doors: z.strictObject({ everyMetres: positiveMetres, widthMetres: positiveMetres, heightMetres: positiveMetres, colour: colourName }),
+      boards: z.strictObject({ widthMetres: positiveMetres, heightMetres: positiveMetres, bottomMetres: metres, colours: z.array(colourName).min(1) }).meta({ description: 'Boards between the doors on the ground floor.' }),
+    })
+    .meta({ description: 'Open corridors in front of the rooms, one above the other: a school (buildings.json → traced → corridorWalls).' }),
+  oldHouses: z.strictObject({
+    note,
+    patch: z.strictObject({
+      corners: z.number().int().min(5),
+      smallestCornerShare: share.meta({ description: 'How ragged the edge is: 1 = round.' }),
+      outMetres: positiveMetres.meta({ description: 'How far in front of the wall it is drawn, so the two do not flicker.' }),
+      cementColour: colourName,
+      bricksShowShare: share.meta({ description: 'In how many patches the bricks show; in the others only the cement under the paint.' }),
+      bricksSizeShare: share,
+    }),
+    patchPlaces: z
+      .strictObject({ door: z.array(patchPlace), gate: z.array(patchPlace), window: z.array(patchPlace), upperFloor: z.array(patchPlace) })
+      .meta({ description: 'Where plaster may fall off in one bay of the ground floor (by what stands in the bay) and of an upper floor: clear of doors and windows.' }),
+    door: z.strictObject({ outMetres: positiveMetres, plankMetres: positiveMetres, plankGapDarkness: share }),
+    stoneSlabs: z.strictObject({
+      colours: z.array(colourName).length(2).meta({ description: 'The slab people sit on, and what it lies on.' }),
+      outMetres: positiveMetres,
+      stepHeightMetres: positiveMetres,
+      benchHeightMetres: positiveMetres,
+      benchLengthMetres: positiveMetres,
+      legMetres: positiveMetres,
+      topMetres: positiveMetres,
+    }),
+    looseBricks: z.strictObject({ count: range, sizeMetres: z.array(positiveMetres).length(3), outMetres: range, colours: z.array(colourName).min(1) }).meta({ description: 'Along the foot of the front; count is for a house that is worn all over. sizeMetres: length, height, width.' }),
+  }),
+  closeUpDetails: z.strictObject({
+    note,
+    visibleWithinChunks: z.number().int().nonnegative(),
+    windowLedge: z.strictObject({ outMetres: positiveMetres, thicknessMetres: positiveMetres }),
+    trim: z.strictObject({ shareOfBuildings: share, outMetres: positiveMetres, heightMetres: positiveMetres, colours: z.array(colourName).min(1) }).meta({ description: 'A painted band along the front at every floor and on top of the parapet.' }),
+    pillars: z.strictObject({ shareOfTrimmed: share, widthMetres: positiveMetres }).meta({ description: 'Upright bands in the trim colour at both ends of the front.' }),
+    drainPipe: z.strictObject({ shareOfBuildings: share, thicknessMetres: positiveMetres, fromCornerMetres: metres, colours: z.array(colourName).min(1) }),
+    cooler: wallUnit.meta({ description: 'The tin desert cooler standing in front of a window.' }),
+    standColour: colourName.meta({ description: 'The iron bracket a cooler or air conditioner sits on.' }),
+    airConditioner: wallUnit.meta({ description: 'The outdoor unit of an air conditioner, beside a window.' }),
+    awning: z.strictObject({
+      shareOfShops: share,
+      outMetres: positiveMetres,
+      bottomHeightMetres: positiveMetres.meta({ description: 'Of its outer edge: high enough to walk under.' }),
+      dropMetres: metres.meta({ description: 'How much lower the outer edge is than the wall edge.' }),
+      valanceMetres: metres,
+      stripes: z.number().int().positive(),
+      colourPairs: z.array(z.tuple([colourName, colourName])).min(1),
+    }),
+    roofPillars: z.strictObject({
+      shareOfBuildings: share,
+      widthMetres: positiveMetres,
+      aboveParapetMetres: metres,
+      colour: colourName,
+      rodsMetres: positiveMetres,
+      rodThicknessMetres: positiveMetres,
+      rodColour: colourName,
+    }),
+    tvDish: z.strictObject({ shareOfBuildings: share, radiusMetres: positiveMetres, poleMetres: positiveMetres, pointsToDegrees: z.number(), tiltUpDegrees: z.number(), colour: colourName }),
   }),
   nightLights: z.strictObject({
     note,
@@ -438,6 +717,7 @@ const vehicleBody = z.strictObject({
   drawnAt: z
     .strictObject({ lengthMetres: positiveMetres, widthMetres: positiveMetres, heightMetres: positiveMetres })
     .meta({ description: 'The size the parts below were drawn at. A model that uses this body is stretched from here to its own size.' }),
+  seatUpMetres: positiveMetres.optional().meta({ description: 'How high the driver’s hips are, at the drawn size. Left out = as driving.json says for its kind.' }),
   parts: z.array(vehiclePart).min(1),
 });
 
@@ -488,8 +768,10 @@ export type SurfaceKind = z.infer<typeof surfaceKind>;
  * upright bars between a top and a bottom rail. Used for the highway divider and for every kind of fence.
  */
 const railingLook = z.strictObject({
+  thicknessMetres: positiveMetres.optional().meta({ description: 'How thick a wall is drawn. Left out = one flat picture, which is enough for a fence of bars.' }),
   note,
   heightMetres: positiveMetres.meta({ description: 'From its foot to the top rail.' }),
+  footMetres: positiveMetres.optional().meta({ description: 'How high its foot is: for a railing that stands on top of a wall. Left out = on the ground.' }),
   postEveryMetres: positiveMetres,
   postWidthMetres: positiveMetres,
   postColour: colourName,
@@ -498,7 +780,12 @@ const railingLook = z.strictObject({
   barEveryMetres: positiveMetres.meta({ description: 'How far apart the thin upright bars stand. The same as postEveryMetres = no bars, only posts and rails.' }),
   barWidthMetres: positiveMetres,
   barColour: colourName,
+  triangles: z
+    .strictObject({ colour: colourName, postColour: colourName })
+    .optional()
+    .meta({ description: 'Given = the upper part of the bars is painted this colour in hanging triangles, each two panels wide, with every second post in postColour.' }),
   fillColour: colourName.optional().meta({ description: 'Given = a solid wall of this colour behind the posts and rails. Left out = see-through between the bars.' }),
+  fillFinish: wallFinish.optional().meta({ description: 'brick = the wall behind the posts shows its bricks, in place of fillColour.' }),
 });
 
 export const streetStylesSchema = z.strictObject({
@@ -512,7 +799,7 @@ export const streetStylesSchema = z.strictObject({
   roundJointSides: z.number().int().min(3),
   fences: z.strictObject({
     note,
-    solidThicknessMetres: positiveMetres.meta({ description: 'How thick a fence is for bumping into. It is drawn flat.' }),
+    solidThicknessMetres: positiveMetres.meta({ description: 'How thick a fence is for bumping into, unless its kind says so itself (thicknessMetres).' }),
     kinds: z.record(z.string(), railingLook).meta({ description: 'Every kind of fence or wall that data/reality/roadside.json may ask for.' }),
   }),
   stillPeople: z.strictObject({
@@ -524,6 +811,15 @@ export const streetStylesSchema = z.strictObject({
     }),
     solidWidthMetres: positiveMetres.meta({ description: 'How wide a square the player and vehicles cannot pass through, round each person who stays put.' }),
   }),
+  signs: z.strictObject({
+    note,
+    font: z.string(),
+    dotsPerMetre: positiveMetres.meta({ description: 'How many dots of the picture there are to a metre of board.' }),
+    pictureWidthDots: z.number().int().positive(),
+    letterHeightShare: share.meta({ description: 'Height of the letters as a share of their line; a long line is drawn smaller so it fits.' }),
+    widestLineShare: share,
+    thicknessMetres: positiveMetres,
+  }),
   roadsideThings: z.strictObject({
     note,
     kinds: z
@@ -531,8 +827,9 @@ export const streetStylesSchema = z.strictObject({
         z.string(),
         z.strictObject({
           note,
-          solidAlongMetres: positiveMetres.meta({ description: 'The size of the part nobody can walk or drive through, along its long side.' }),
-          solidAcrossMetres: positiveMetres,
+          solidAlongMetres: metres.meta({ description: 'The size of the part nobody can walk or drive through, along its long side. 0 = nothing of it is within reach.' }),
+          solidAcrossMetres: metres,
+          openingMetres: positiveMetres.optional().meta({ description: 'For a gate that stands open: this much in the middle is free to walk and drive through.' }),
           parts: z
             .array(
               z.strictObject({
@@ -541,9 +838,11 @@ export const streetStylesSchema = z.strictObject({
                 alongMetres: positiveMetres.meta({ description: 'Its size along the thing’s long side.' }),
                 upMetres: positiveMetres.meta({ description: 'Its height.' }),
                 acrossMetres: positiveMetres,
-                bottomMetres: metres.meta({ description: 'How high its underside is above the ground.' }),
+                bottomMetres: z.number().meta({ description: 'How high its underside is above the ground; negative = it goes on into the ground, for a base standing on a slope.' }),
                 offsetAlongMetres: z.number().optional().meta({ description: 'How far its middle is from the thing’s middle, along the long side. Left out = 0.' }),
                 offsetAcrossMetres: z.number().optional(),
+                turnDegrees: z.number().optional().meta({ description: 'Swung round the middle of the whole thing, offset and all, seen from above: for parts that spread out in all directions.' }),
+                tiltDegrees: z.number().optional().meta({ description: 'Turned round its own middle, one end of its long side up: for a curve built from short straight pieces.' }),
               }),
             )
             .min(1)
@@ -568,6 +867,31 @@ export const streetStylesSchema = z.strictObject({
     longestFlatPieceMetres: positiveMetres.meta({ description: 'On a bank, road surfaces are cut into triangles with no side longer than this.' }),
     sinkMetres: metres.meta({ description: 'The bank is drawn this far below its true height.' }),
     sinkNote: note,
+    longestTerrainPieceMetres: positiveMetres.meta({ description: 'Away from banks the land only slopes gently, so roads and ground are cut into pieces no longer than this.' }),
+  }),
+  footbridges: z.strictObject({
+    note,
+    shownWithinMetres: positiveMetres.meta({ description: 'Drawn only when the player is this close to some part of it: thousands of thin bars nobody can make out from further away.' }),
+    steelColour: colourName,
+    deckColour: colourName,
+    deckThicknessMetres: positiveMetres,
+    beamMetres: positiveMetres.meta({ description: 'How thick the steel beams along both edges of the deck are.' }),
+    stepHeightMetres: positiveMetres,
+    railing: railingLook,
+    roof: z.strictObject({ topColour: colourName, undersideColour: colourName, thicknessMetres: positiveMetres, postEveryMetres: positiveMetres, postMetres: positiveMetres }),
+    braces: z.strictObject({ onKinds: z.array(footbridgeDeckKind), metres: positiveMetres }).meta({ description: 'The diagonal steel between the roof posts.' }),
+    column: z.strictObject({ metres: positiveMetres, footingMetres: positiveMetres, footingHeightMetres: positiveMetres, footingColour: colourName }).meta({ description: 'The columns; those that carry the span over a road stand on a block of cement.' }),
+  }),
+  flyovers: z.strictObject({
+    note,
+    shownWithinMetres: positiveMetres.meta({ description: 'A flyover is drawn only when the player is this close to some part of it; further off it is a hairline on the horizon.' }),
+    deckColour: colourName,
+    concreteColour: colourName,
+    deckThicknessMetres: positiveMetres,
+    parapet: z.strictObject({ heightMetres: positiveMetres, thicknessMetres: positiveMetres, pieceMetres: positiveMetres.meta({ description: 'The wall is built in pieces about this long; one that would stand on another flyover’s road is left out.' }) }),
+    pillar: z.strictObject({ widthMetres: positiveMetres, depthMetres: positiveMetres }),
+    crossbeam: z.strictObject({ heightMetres: positiveMetres, shareOfRoadWidth: share }),
+      tracks: z.strictObject({ note, fromMiddleMetres: positiveMetres, bedWidthMetres: positiveMetres, bedHeightMetres: positiveMetres, bedColour: colourName, railGaugeMetres: positiveMetres, railWidthMetres: positiveMetres, railHeightMetres: positiveMetres, railColour: colourName }),
   }),
   nala: z
     .strictObject({
@@ -583,6 +907,7 @@ export const streetStylesSchema = z.strictObject({
         crumbledColour: colourName,
       }),
       litter: z.strictObject({
+        lumpUnevenness: share.meta({ description: 'How far a heap or bush is pushed in and out of a plain ball.' }),
         note,
         kinds: z
           .record(
@@ -606,6 +931,21 @@ export const streetStylesSchema = z.strictObject({
       .refine((kinds) => roadKind.options.every((kind) => kinds.filter((listed) => listed === kind).length === 1), { message: 'List every road kind exactly once' }),
     drawOrderNote: note,
     shoulder: z.strictObject({ note, colour: colourName, heightMetres: metres, extraWidthMetres: z.record(roadKind, metres) }),
+    laneLines: z
+      .strictObject({ note, colour: colourName, widthMetres: positiveMetres, dashMetres: positiveMetres, gapMetres: positiveMetres, edgeInsetMetres: metres })
+      .meta({ description: 'The white paint on roads that have lanes (roads.json → roads → lanes): dashes between the lanes, a line along both edges.' }),
+    edgeDust: z
+      .strictObject({
+        note,
+        colour: colourName,
+        everyMetres: positiveMetres,
+        strength: range.meta({ description: 'How thick it lies at the edge: 0 = not at all, 1 = the road cannot be seen.' }),
+        roadKinds: z.array(roadKind),
+        ontoRoadShareOfWidth: range.meta({ description: 'How far in the dust reaches, as a share of the width of the road; picked anew every everyMetres.' }),
+        pastRoadMetres: metres,
+        aboveRoadMetres: metres,
+      })
+      .meta({ description: 'Dust blown over the edges of the roads, thick at the edge and fading out unevenly towards the middle.' }),
     wear: z.record(surfaceKind, surfaceWear),
   }),
   roadDetails: z.strictObject({
@@ -639,6 +979,14 @@ export const streetStylesSchema = z.strictObject({
       note,
       kerbHeightMetres: positiveMetres,
       kerbBandLengthMetres: positiveMetres.meta({ description: 'The kerb is painted in bands about this long.' }),
+      kerbstoneMetres: positiveMetres.meta({ description: 'How wide the painted stone along each edge is. What is left between the two is dirt.' }),
+      dirt: z.strictObject({
+        note,
+        minWidthMetres: positiveMetres.meta({ description: 'A strip narrower than this is kerb only.' }),
+        belowKerbMetres: metres,
+        colours: z.array(colourName).min(1),
+        scattered: z.array(z.strictObject({ colours: z.array(colourName).min(1), perPiece: range, sizeMetres: range, heightMetres: positiveMetres })).meta({ description: 'What lies on it: patches of grass, bits of litter. perPiece = how many on each straight piece (generation-rules.json → roadDetails → dividers → pieceLengthMetres).' }),
+      }),
       kerbColours: z.array(colourName).min(1).meta({ description: 'The bands of paint take these in turn.' }),
       railing: railingLook,
     }),
@@ -655,6 +1003,16 @@ export const streetStylesSchema = z.strictObject({
       slabHeightMetres: positiveMetres,
       slabColours: z.array(colourName).min(1),
     }),
+    pavements: z.strictObject({
+      note,
+      heightMetres: positiveMetres.meta({ description: 'Above the road. People step up onto it; every vehicle is stopped by it.' }),
+      kerbBandMetres: positiveMetres, jointSlackMetres: metres.meta({ description: 'Pieces of pavement lie end to end with hair cracks between them; this far over its end a wheel still rolls on the same pavement.' }),
+      kerbColours: z.array(colourName).min(1).meta({ description: 'The bands painted on the kerb, one after the other.' }),
+      slabMetres: positiveMetres,
+      slabColour: colourName,
+      jointColour: colourName,
+      jointMetres: positiveMetres,
+    }),
   }),
   trees: z.strictObject({
     trunkColour: colourName,
@@ -664,7 +1022,30 @@ export const streetStylesSchema = z.strictObject({
     canopyRadiusShareOfHeight: share,
     canopyFlattening: share,
     canopyDetail: z.number().int().min(0).max(3),
+    farCanopyDetail: z.number().int().min(0).max(3).meta({ description: 'The same for trees far away: a quarter of the triangles for each step down.' }),
+    farBeyondChunks: z.number().int().nonnegative().meta({ description: 'Trees more than this many chunks away get the simpler shape.' }),
+    canopyLobes: z
+      .array(z.strictObject({ offset: z.tuple([z.number(), z.number(), z.number()]), radius: z.number().positive() }))
+      .min(1)
+      .meta({ description: 'The balls of leaves that make up a canopy, as shares of its radius. Every tree uses them, each turned a different way.' }),
+    canopyUnevenness: share.meta({ description: 'How far the leaves are pushed in and out at random, so a canopy is not a smooth ball.' }),
+    canopyUndersideBrightness: share.meta({ description: 'How bright the bottom of a canopy is compared with its top.' }),
     trunkSides: z.number().int().min(3),
+    grown: z.strictObject({
+      note,
+      withinMetres: positiveMetres,
+      drawnAtMost: z.number().int().positive(),
+      lookAgainAfterMetres: positiveMetres.meta({ description: 'Which trees are nearest is worked out again after the player has moved this far.' }),
+      sinkMetres: metres,
+      mostTriangles: z.number().int().positive().meta({ description: 'npm run trees:grow stops if a tree is heavier than this.' }),
+      changesToAll: z.record(z.string(), z.unknown()).meta({ description: 'Settings of ez-tree laid over every preset below.' }),
+      trees: z.array(z.strictObject({ preset: z.string().meta({ description: 'A preset of ez-tree, e.g. Ash Medium.' }), seed: z.number().int(), changes: z.record(z.string(), z.unknown()) })).min(1),
+      leafletPairs: z.number().int().positive(),
+      leafPicturePixels: z.number().int().positive(),
+      leavesInFarPicture: z.number().int().positive(),
+      farPictureRepeats: z.number().positive(),
+      maskBelow: share.meta({ description: 'Alpha mask: dots of the leaf picture less solid than this are left out.' }),
+    }),
   }),
   poles: z.strictObject({ radiusMetres: z.strictObject({ top: positiveMetres, bottom: positiveMetres }), sides: z.number().int().min(3), colour: colourName }),
   streetLamps: z.strictObject({
@@ -705,9 +1086,25 @@ export const streetStylesSchema = z.strictObject({
     pointsPerSpan: z.number().int().min(2),
     cableSpacingMetres: positiveMetres,
   }),
+  standIns: z.strictObject({
+    note,
+    sides: z.number().int().min(2).meta({ description: 'From how many sides each model is photographed on its left; the right side is the same, mirrored.' }),
+    emptyEdgeShare: share.meta({ description: 'Left empty round each picture, or its neighbour would show at the edge from far away.' }),
+    shadeTestPastEdgeMetres: metres.meta({ description: 'Whether a card is in the shade is asked this far beside it towards the sun, clear of its own shadow.' }),
+    maskBelow: share.meta({ description: 'Dots of a picture less solid than this are left out.' }),
+    vehicles: z.strictObject({ fromLengths: z.number().positive(), fromAtLeastMetres: positiveMetres, picturePixels: z.tuple([z.number().int().positive(), z.number().int().positive()]) }),
+    heaps: z.strictObject({ picturePixels: z.tuple([z.number().int().positive(), z.number().int().positive()]), withinMetres: positiveMetres }),
+    trees: z.strictObject({
+      picturePixels: z.tuple([z.number().int().positive(), z.number().int().positive()]),
+      crownMiddleShareOfHeight: share.meta({ description: 'Leaves are lit as if the crown were a ball round this height.' }),
+      singleLeafLightShare: share.meta({ description: 'How much each leaf’s own direction still counts.' }),
+    }),
+  }),
   vehicleDrawing: z.strictObject({
     note,
+    glass: z.strictObject({ note, colour: colourName, opacity: share }).meta({ description: 'Every part of this colour is a see-through window.' }),
     roundSides: z.number().int().min(6),
+    trackShareOfWidth: share.meta({ description: 'How far apart the left and right wheels are, as a share of the vehicle’s width.' }),
     roundSidesNote: note,
     wheelSpokes: z.strictObject({ note, bars: z.number().int().min(1), colour: colourName, lengthShare: share, thicknessMetres: positiveMetres, standsProudMetres: metres }),
   }),
@@ -741,14 +1138,43 @@ export const sceneSchema = z.strictObject({
     colour: colourName,
     intensity: z.number().nonnegative(),
     shadowMapSize: z.number().int().positive(),
-    shadowNormalBias: z.number().nonnegative(),
+    shadowNormalBiasDots: z.number().nonnegative().meta({ description: 'How far shadow tests are pushed off each surface, in dots of the shadow picture.' }),
     shadowReachMetres: range,
     note,
   }),
-  chunkLoading: z.strictObject({ radiusPerViewDistance: z.number().positive(), radiusChunks: range, note }),
+  smallThings: z.strictObject({ note, litterWithinMetres: positiveMetres, heapsWithinMetres: positiveMetres, houseDetailsWithinMetres: positiveMetres, dustWithinMetres: positiveMetres }),
+  chunkLoading: z.strictObject({
+    radiusPerViewDistance: z.number().positive(),
+    radiusChunks: range,
+    retryFailedAfterSeconds: z.number().positive().meta({ description: 'How long to wait before asking again for a chunk that failed to load.' }),
+    note,
+  }),
   graphics: z
     .strictObject({
       note,
+      keepSmooth: z.strictObject({
+        note,
+        tooFewFramesPerSecond: z.number().positive(),
+        smoothFramesPerSecond: z.number().positive(),
+        asGoodAsBestShare: share,
+        stepsHelpedShare: z.number().min(1),
+        tryStepsAgainBelowShare: share,
+        lookEverySeconds: z.number().positive(),
+        tryBetterAfterSeconds: z.number().positive(),
+        hitchSeconds: z.number().positive().meta({ description: 'A single frame longer than this is not counted.' }),
+        hitchesThatCount: z.number().int().positive().meta({ description: 'This many of them in a row are no hitch any more: the computer is that slow.' }),
+        behindAnotherTabSeconds: z.number().positive().meta({ description: 'Frames longer than this mean the browser holds the page back, and are not counted.' }),
+        tryStepsAgainAfterSeconds: z.number().positive(),
+        steps: z.array(
+          z.strictObject({
+            sharpnessShare: share.meta({ description: 'Of the sharpness of the player’s level.' }),
+            camera: z
+              .strictObject({ cornerShade: z.boolean(), hazeSteps: z.number().int().nonnegative(), mirrors: z.boolean(), motionBlur: z.boolean() })
+              .partial()
+              .meta({ description: 'false = off, whatever the level says; left out = as the level says.' }),
+          }),
+        ),
+      }),
       startLevel: z.strictObject({ computers: z.string(), touchDevices: z.string() }).meta({ description: 'The level id used until the player picks one.' }),
       levels: z
         .array(
@@ -758,6 +1184,16 @@ export const sceneSchema = z.strictObject({
             maxPixelRatio: z.number().positive().meta({ description: 'Sharpness cap: screen pixels drawn per point, at most.' }),
             shadows: z.boolean().meta({ description: 'Where the Shadows switch starts when this level is picked.' }),
             smoothEdges: z.boolean().meta({ description: 'Antialiasing: softens the stair-step look of slanted edges. Starts after a reload.' }),
+            richSurfaces: z.boolean().meta({ description: 'Bumps, shine, stains, rust and wet streets (surfaces.json). Off = flat colours, for phones. Starts after a reload.' }),
+            spareChunks: z.number().int().nonnegative(),
+            camera: z
+              .strictObject({
+                cornerShade: z.boolean(),
+                hazeSteps: z.number().int().nonnegative().meta({ description: 'How finely the haze is worked out; 0 = none.' }),
+                mirrors: z.boolean(),
+                motionBlur: z.boolean(),
+              })
+              .meta({ description: 'What the camera does (camera-look.json). All off = the picture is shown as drawn, only in film colours.' }),
             drawnAtMostPeople: z.number().int().positive().meta({ description: 'Only this many people, the nearest ones, are drawn and walk at a time.' }),
           }),
         )
@@ -779,6 +1215,7 @@ export const characterSchema = z.strictObject({
   $schema: schemaPointer,
   note,
   options: z.strictObject({
+    outfits: z.array(labelledOption).min(1).meta({ description: 'Each id is an outfit modelled by tools/models/people-and-animals/people.py.' }),
     bodyTypes: z.array(labelledOption.extend({ heightMetres: positiveMetres, widthScale: z.number().positive() })).min(1),
     skinColours: z.array(colourName).min(1),
     hairStyles: z.array(labelledOption.extend({ shape: z.enum(['short', 'long', 'none', 'cap']) })).min(1),
@@ -787,6 +1224,7 @@ export const characterSchema = z.strictObject({
     trouserColours: z.array(colourName).min(1),
   }),
   defaults: z.strictObject({
+    outfit: z.string(),
     bodyType: z.string(),
     skinColour: colourName,
     hairStyle: z.string(),
@@ -799,16 +1237,45 @@ export const characterSchema = z.strictObject({
   creatorViewShiftShare: z.number().min(0).max(0.5),
   figure: z
     .strictObject({
-      legShareOfHeight: share,
-      torsoShareOfHeight: share,
-      armShareOfHeight: share,
-      headRadiusShareOfHeight: share,
-      hipWidthShareOfHeight: share,
-      shoulderWidthShareOfHeight: share,
       shoeColour: colourName,
       eyeColour: colourName,
-      swingRadians: z.number().positive().meta({ description: 'How far arms and legs swing while walking.' }),
+      eyeWhiteColour: colourName,
+      lipsColour: colourName,
+      capColour: colourName,
+      accentColour: colourName.meta({ description: 'Collar, dupatta or blouse of anyone who has no colour of their own for it: the player.' }),
+      headSizeFollowsHeight: share,
+      seatSinkMetres: metres,
+      feetAboveGroundMetres: metres,
       raisedHandRadians: z.number().positive().meta({ description: 'How far out to the side an arm is lifted to show a hand to traffic; 1.57 is level with the shoulder.' }),
+      drawing: z.strictObject({
+        note,
+        levels: z.array(z.strictObject({ model: z.enum(['near', 'mid', 'far', 'tiny']), upToMetres: positiveMetres, castsShadow: z.boolean() })).min(1),
+        unseenBeyondMetres: positiveMetres,
+      }),
+      standing: z.strictObject({
+        note,
+        swayRadians: z.number().nonnegative(),
+        swaySeconds: z.number().positive(),
+        lookRadians: z.number().nonnegative(),
+        lookSeconds: z.number().positive(),
+        gestureRadians: z.number().nonnegative(),
+        gestureSeconds: z.number().positive(),
+        nodRadians: z.number().nonnegative(),
+      }),
+      walk: z.strictObject({
+        note,
+        swingRadians: z.number().positive(),
+        swingGrowsPerEffort: z.number().nonnegative(),
+        kneeShareOfSwing: z.number().nonnegative(),
+        armShareOfSwing: z.number().nonnegative(),
+        elbowRadians: z.number().nonnegative().meta({ description: 'How far the elbows are bent at a walk.' }),
+        elbowGrowsPerEffort: z.number().nonnegative(),
+        armsOutRadians: z.number().nonnegative().meta({ description: 'How far the arms hang out from the sides.' }),
+        twistRadians: z.number().nonnegative().meta({ description: 'How far the shoulders turn against the hips.' }),
+        leanIntoRadians: z.number().nonnegative(),
+        leanPerEffortRadians: z.number().nonnegative().meta({ description: 'How far the body leans forward for each step of effort above walking.' }),
+        bobMetres: metres.meta({ description: 'How far the body dips with every step.' }),
+      }),
       swimming: z
         .strictObject({
           leanRadians: z.number().positive().max(1.57).meta({ description: 'How far the body leans forward while swimming; 1.57 is flat on the water.' }),
@@ -816,18 +1283,22 @@ export const characterSchema = z.strictObject({
           note,
         })
         .meta({ description: 'The swimming pose (front crawl).' }),
+      jumping: z.strictObject({ frontThighRadians: z.number(), frontKneeRadians: z.number(), backThighRadians: z.number(), backKneeRadians: z.number(), armRadians: z.number(), armsOutRadians: z.number(), note }),
+      crouching: z.strictObject({ thighRadians: z.number(), kneeRadians: z.number(), leanRadians: z.number(), swingShare: share, note }),
       poses: z
         .record(
           z.enum(['sitting', 'astride', 'pushing', 'resting']),
           z.strictObject({
             legRadians: z.number().nullable().meta({ description: 'How far the legs turn forward from hanging straight down; null = keep walking.' }),
+            kneeRadians: z.number().nonnegative().meta({ description: 'How far the knees fold back; ignored while the legs keep walking.' }),
+            elbowRadians: z.number().nonnegative(),
             armRadians: z.number().meta({ description: 'How far the arms reach forward (to a handlebar or cart handles).' }),
           }),
         )
         .meta({ description: 'Driving poses, and resting: someone sitting still on a stool, like a shopkeeper out front. A positive turn swings a hanging limb forward.' }),
       note,
     })
-    .meta({ description: 'The shape of the player figure, as shares of its height.' }),
+    .meta({ description: 'How people look and move.' }),
   movement: z.strictObject({
     walkMetresPerSecond: positiveMetres,
     runMetresPerSecond: positiveMetres.meta({ description: 'A jog: the speed while holding sprint with no stamina left.' }),
@@ -843,6 +1314,18 @@ export const characterSchema = z.strictObject({
     turnDegreesPerSecond: z.number().positive(),
     collisionRadiusMetres: positiveMetres,
     strideMetres: positiveMetres.meta({ description: 'How far one step carries the player; sets how fast the legs swing.' }),
+    speedUpMetresPerSecondSquared: z.number().positive().meta({ description: 'How quickly the player gets up to speed; stopping is at once.' }),
+    limbsSettleSeconds: z.number().positive().meta({ description: 'How long arms and legs take to go from standing to walking and back.' }),
+    joystickReachPixels: z.number().positive().meta({ description: 'On a phone: how far the joystick knob is dragged from its middle for full speed.' }),
+    jump: z
+      .strictObject({
+        note,
+        heightMetres: positiveMetres.meta({ description: 'How high the feet get.' }),
+        gravityMetresPerSecondSquared: z.number().positive(),
+        legsUpMetres: metres.meta({ description: 'What is this much higher than the feet is still cleared.' }),
+      })
+      .meta({ description: 'Jumping, with the space bar.' }),
+    crouch: z.strictObject({ note, speedShare: share, secondsToBend: z.number().positive(), cameraDownMetres: metres }).meta({ description: 'Crouching, with C.' }),
     slopes: z
       .strictObject({
         note,
@@ -885,6 +1368,7 @@ export const characterSchema = z.strictObject({
     dragDegreesPerPixel: z
       .strictObject({ turn: z.number().positive(), tilt: z.number().positive() })
       .meta({ description: 'How far the camera turns (left-right) and tilts (up-down) per pixel of mouse or finger drag.' }),
+    wheelZoomPerPixel: z.number().positive().meta({ description: 'How fast the mouse wheel zooms: the distance is multiplied by e^(this × pixels scrolled).' }),
     closestToWallMetres: metres.meta({ description: 'When a building is between camera and player, the camera moves in to this far in front of it.' }),
     chunkRadius: z.number().int().positive(),
     note,
@@ -935,6 +1419,7 @@ const vehicleProfile = z.strictObject({
   name: z.string().meta({ description: 'What the vehicle is called on screen.' }),
   enterPrompt: z.string().meta({ description: 'Shown when the player is next to one. {name} = the model’s name.' }),
   seat: alongUpAcross.meta({ description: 'Where the driver’s hips go; up = 0 means standing on the ground (e.g. pushing a thela).' }),
+  ridersAreHidden: z.boolean().optional().meta({ description: 'Nobody can see in through the glass, so whoever sits inside is not drawn.' }),
   passengerSeats: z
     .array(z.strictObject({ seat: alongUpAcross, facing: z.enum(['forward', 'backward']), note }))
     .optional()
@@ -986,7 +1471,23 @@ export const drivingSchema = z.strictObject({
       noseDownDegreesPerSecond: z.number().positive(),
     })
     .meta({ description: 'What happens to a vehicle driven into the nala.' }),
-  camera: z.strictObject({ distanceMetres: positiveMetres, tiltDegrees: z.number().min(5).max(85), lookAtHeightMetres: metres, swingBehindDegreesPerSecond: z.number().nonnegative(), note }),
+  grip: z.strictObject({
+    note,
+    sidewaysMetresPerSecondSquared: z.number().positive(),
+    pullAtTopSpeedShare: share,
+  }),
+  crash: z.strictObject({ note, headOnFromShare: share, scrapeSlowdownShare: z.number().nonnegative(), deflectDegreesPerSecond: z.number().nonnegative() }),
+  gettingOut: z.strictObject({ note, belowMetresPerSecond: z.number().positive() }),
+  bodyLean: z.strictObject({
+    note,
+    twoWheelers: z.array(z.string()).meta({ description: 'Kinds of vehicle (street-styles.json) that lean into a turn.' }),
+    twoWheelerMaxDegrees: z.number().min(0).max(50),
+    rollDegreesPerG: z.number().nonnegative(),
+    pitchDegreesPerG: z.number().nonnegative(),
+    pitchMaxDegrees: z.number().nonnegative(),
+    settleSeconds: z.number().positive(),
+  }),
+  camera: z.strictObject({ distanceMetres: positiveMetres, timesItsLength: z.number().positive(), tiltDegrees: z.number().min(5).max(85), lookAtHeightMetres: metres, swingBehindDegreesPerSecond: z.number().nonnegative(), note }),
   bumps: z.strictObject({
     note,
     potholeDepthMetres: positiveMetres,
@@ -1006,6 +1507,19 @@ export const drivingSchema = z.strictObject({
       maxKickMetresPerSecond: metres,
       speedLostSharePerSpeed: share,
       maxSpeedLostShare: share,
+    }),
+    kerbs: z.strictObject({
+      note,
+      climbShareOfWheelRadius: share,
+      speedLostShareUp: share,
+      speedLostShareDown: share,
+      speedLostSharePerSpeed: share,
+      maxSpeedLostShare: share,
+      kickMetresPerSecondPerSpeed: metres,
+      maxKickMetresPerSecond: metres,
+      quietestThud: share.meta({ description: 'How loud the thump is at a crawl; at speed it is as loud as on a breaker.' }),
+      slowOnTopMetresPerSecond: positiveMetres,
+      slowOnTopByMetresPerSecondSquared: z.number().positive(),
     }),
     cameraShakeShare: share,
     cameraShakeNote: note,
@@ -1057,6 +1571,11 @@ export const trafficSchema = z.strictObject({
     drawnAtMostVehicles: z.number().int().positive().meta({ description: 'Only this many vehicles, the nearest ones, are drawn and drive at a time.' }),
     recheckEverySeconds: z.number().positive(),
     newVehiclesPerFrame: z.number().int().positive().meta({ description: 'At most this many vehicles are built in one frame.' }),
+    unseenMovesEverySeconds: z.number().positive(),
+    unseenPaceShare: share,
+    joinOnlyBeyondMetres: metres,
+    staysDrawnMetres: metres,
+    joinGapMetres: metres,
   }),
   fleet: z
     .array(
@@ -1090,12 +1609,28 @@ export const trafficSchema = z.strictObject({
     sideGapMetres: metres,
     holdSeconds: z.number().positive(),
     rethinkWhenBlockedSeconds: z.number().positive(),
-    changeSharePerSecond: z.number().positive().meta({ description: 'How fast a vehicle drifts from one lane to another.' }),
+    waitBeforeGoingRoundSeconds: z.number().nonnegative(),
+    sidewaysShareOfSpeed: share,
+    sidewaysMetresPerSecond: z.strictObject({ min: z.number().positive(), max: z.number().positive() }),
+  }),
+  oneWay: z.strictObject({
+    note,
+    turnRoundWithinMetres: positiveMetres,
+    wideEnoughHalfWidthMetres: positiveMetres,
+    backOffLengths: z.number().positive().meta({ description: 'With a wall at its nose on a one-way road, a vehicle backs this many of its lengths and tries again, instead of reversing to the last junction.' }),
   }),
   steering: z.strictObject({
     note,
     aimAheadMetres: positiveMetres,
+    aimAheadSeconds: z.number().positive(),
+    aimAheadAtMostMetres: positiveMetres,
+    roundCornerTimesRoom: z.number().nonnegative(),
+    wheelbaseShare: share,
+    mostWheelTurnDegrees: z.number().min(5).max(80),
+    shuffleMetresPerSecond: z.number().nonnegative().meta({ description: 'Standing or crawling, a vehicle turns as if it rolled this fast: a driver shuffling back and forth.' }),
+    easeOffMetresPerSecondSquared: z.number().positive(),
     arriveWithinMetres: positiveMetres,
+    arriveWithinHalfWidths: z.number().positive().meta({ description: 'On a narrow road the turn into the next one starts this many half-widths before the corner instead.' }),
     turnDegreesPerSecond: z.number().positive(),
     turnShareWhenStopped: share.meta({ description: 'A stopped vehicle can still turn this share as fast, so it can get itself pointing the right way.' }),
     fullTurnAtMetresPerSecond: metresPerSecond,
@@ -1106,6 +1641,7 @@ export const trafficSchema = z.strictObject({
     note,
     accelerationMetresPerSecondSquared: z.number().positive(),
     brakingMetresPerSecondSquared: z.number().positive(),
+    gentleBrakingMetresPerSecondSquared: z.number().positive(),
     overBumpMetresPerSecond: metresPerSecond,
     slowForBumpWithinMetres: positiveMetres,
   }),
@@ -1113,16 +1649,40 @@ export const trafficSchema = z.strictObject({
     note,
     sideGapMetres: metres,
     stopGapMetres: positiveMetres,
+    squeezeNote: note,
+    squeezeAfterSeconds: z.number().nonnegative(),
+    squeezeSideGapMetres: metres,
+    squeezeMetresPerSecond: z.number().positive(),
     lookAheadMetres: positiveMetres,
     standingStillBelowMetresPerSecond: metresPerSecond.meta({ description: 'Slower than this counts as standing: others go round it, and it starts counting as stuck.' }),
+    patienceTimesForPeople: z.number().min(1),
     giveUpAfterSeconds: range,
+  }),
+  crossingTraffic: z.strictObject({
+    note,
+    lookAheadMetres: positiveMetres,
+    reachedWithinSeconds: z.number().positive(),
+    stopShortMetres: metres,
+    slowestMetresPerSecond: z.number().positive(),
+  }),
+  trips: z.strictObject({
+    note,
+    metres: range.meta({ description: 'How far off the next place to go may be, as the crow flies.' }),
+    otherRoadsCostTimes: z.number().min(1).meta({ description: 'How much longer a road of a kind the vehicle does not favour counts as.' }),
+    turnBackCostMetres: metres,
+    blockedRoadCostMetres: metres,
+    blockedRoadSeconds: z.number().nonnegative(),
+    tries: z.number().int().positive(),
   }),
   reversing: z.strictObject({
     note,
     metresPerSecond: metresPerSecond,
     turnsRoundIfRoadIsLengthTimes: z.number().positive().meta({ description: 'A road this many times wider than the vehicle is long has room for it to turn round; on anything narrower it reverses out.' }),
+    longVehiclesTurnRoundIfRoadIsLengthTimes: z.record(vehicleKind, z.number().positive()).meta({ description: 'The same for the kinds named here, in place of the number for everyone.' }),
     driveOffIfTurnUnderDegrees: z.number().positive().max(180).meta({ description: 'Backing up to a junction, it drives off forwards down a road that needs no more of a turn than this; otherwise it keeps reversing.' }),
     wallWithinMetres: metres.meta({ description: 'A building wall this close in front of its nose counts as driven into: it stops and reverses out.' }),
+    wedgedWithinSeconds: z.number().positive().meta({ description: 'Stopped by a wall again so soon after the last time, it is wedged between two.' }),
+    scrapesForSeconds: z.number().positive(),
   }),
   givingWay: z.strictObject({
     note,

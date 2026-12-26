@@ -5,11 +5,13 @@
 import * as THREE from 'three';
 import { driving, streetStyles, drivingProfileOf } from '../config/worldConfig';
 import type { ChunkData } from '../schema/mapOutputSchemas';
+import type { FootbridgeWalkways } from '../world/footbridges';
 import type { WorldPoint } from '../world/projection';
 import { MovingVehicleBody } from '../world/movingVehicle';
 import type { Ground } from '../world/nalaShape';
 import { groundTiltUnder, type GroundHeight, type GroundTilt } from '../world/raisedGround';
-import { vehicleTurnOnGround } from '../world/vehicleModels';
+import { driverSeatOf, vehicleTurnOnGround } from '../world/vehicleModels';
+import { pavementHeightAt } from '../world/pavements';
 import { roadHeightAt, roadHeightBetween } from '../world/roadBumps';
 import { directionOfHeading } from '../world/viewAngles';
 import { circlesCovering, rectangle, type Circle, type CollisionWorld } from './collision';
@@ -22,12 +24,23 @@ function moveTowards(value: number, target: number, step: number): number {
   return value < target ? Math.min(target, value + step) : Math.max(target, value - step);
 }
 
+// Higher above the ground than this, a vehicle is on a flyover or its ramp. Not a game decision.
+const ON_A_DECK_ABOVE_METRES = 0.3;
+// Where along its radius a wheel is checked against a kerb's edge, back and front. Not a game decision.
+const WHEEL_TOUCHES_AT = [-0.85, -0.5, 0, 0.5, 0.85];
+
 export class DrivableVehicle {
   readonly group: THREE.Group;
   private readonly body: MovingVehicleBody;
   // Bumps: whether it was on one last frame, and how hard the latest one was hit (0 = none waiting to be heard).
   private wasOnBump = false;
   private joltWaiting = 0;
+  // For how many steps in a row it has been against something: a glancing hit costs speed once, not again every frame.
+  private stepsTouching = 0;
+  /** The highest kerb its wheels get up onto. */
+  private readonly climbsKerbsOfMetres: number;
+  /** How high the kerb under each axle was one frame ago; null until it is on the ground for the first time. */
+  private kerbUnderAxles: number[] | null = null;
   readonly position: THREE.Vector3;
   headingDegrees: number;
   /** Metres per second along the heading; negative when reversing. */
@@ -61,6 +74,7 @@ export class DrivableVehicle {
     // The model faces east (its front is +x); it's moved and turned each frame.
     this.body = new MovingVehicleBody(type, colour);
     this.group = this.body.group;
+    this.climbsKerbsOfMetres = Math.min(...this.body.axles.map((axle) => axle.radiusMetres)) * driving.bumps.kerbs.climbShareOfWheelRadius;
     this.position = new THREE.Vector3(spot.x, 0, spot.z);
     this.headingDegrees = headingDegrees;
 
@@ -92,7 +106,7 @@ export class DrivableVehicle {
   onTheMove(): VehicleOnTheMove {
     const facing = directionOfHeading(this.headingDegrees);
     const travelSign = this.speed < 0 ? -1 : 1;
-    return { x: this.position.x, z: this.position.z, travelX: facing.x * travelSign, travelZ: facing.z * travelSign, metresPerSecond: Math.abs(this.speed), widthMetres: this.model.widthMetres };
+    return { id: this.id, x: this.position.x, z: this.position.z, travelX: facing.x * travelSign, travelZ: facing.z * travelSign, metresPerSecond: Math.abs(this.speed), lengthMetres: this.model.lengthMetres, widthMetres: this.model.widthMetres };
   }
 
   /** The slope it is travelling over, as rise over distance: positive going uphill, whether forwards or in reverse. 0 on the flat. */
@@ -103,6 +117,11 @@ export class DrivableVehicle {
   /** How high the body rides above the ground, bounce included: the driver and the camera go with it. */
   get rideHeightMetres(): number {
     return this.body.rideHeightMetres;
+  }
+
+  /** How far the body and the driver lean to the right, in a turn. */
+  get leanRadians(): number {
+    return this.body.leanRadians;
   }
 
   /** How hard a bump was just hit, 0 to 1, or 0 if none was; asking clears it, so each hit is heard once. */
@@ -128,11 +147,11 @@ export class DrivableVehicle {
   }
 
   get driverSeat(): THREE.Vector3 {
-    return this.pointOnVehicle(this.profile.seat);
+    return this.pointOnVehicle(driverSeatOf(this.type, this.profile.seat));
   }
 
   /** Where to step out: beside the driver's seat on either side, else behind; the first that's clear. */
-  findExitSpot(collisionWorld: CollisionWorld, playerRadius: number, chunks: ChunkData[], otherVehicles: WorldPoint[][]): WorldPoint {
+  findExitSpot(collisionWorld: CollisionWorld, playerRadius: number, chunks: ChunkData[], otherVehicles: WorldPoint[][], footbridges: FootbridgeWalkways): WorldPoint & { y?: number } {
     const sideways = this.model.widthMetres / 2 + driving.exitGapMetres;
     const [seatAlong] = this.profile.seat;
     const candidates: Array<[number, number, number]> = [
@@ -140,13 +159,15 @@ export class DrivableVehicle {
       [seatAlong, 0, -sideways],
       [-(this.model.lengthMetres / 2 + driving.exitGapMetres), 0, 0],
     ];
+    // On a footbridge there may be a railing right beside the seat; then they get off where the vehicle stands.
+    if (footbridges.isOn(this.position)) return candidates.map((offset) => this.pointOnVehicle(offset)).find((spot) => footbridges.hasFloorAt(spot, playerRadius)) ?? this.position;
     let lastTried: WorldPoint = this.position;
     for (const offset of candidates) {
       const spot = this.pointOnVehicle(offset);
       const settled = collisionWorld.resolve(spot, playerRadius, chunks, [this.outline, ...otherVehicles]);
       lastTried = settled;
-      // Clear means the collision barely had to move the player.
-      if (Math.hypot(settled.x - spot.x, settled.z - spot.z) < 0.3) return settled;
+      // Clear means the collision moved the player less than their own radius: a spot really in the way pushes them further.
+      if (Math.hypot(settled.x - spot.x, settled.z - spot.z) < playerRadius) return settled;
     }
     return lastTried;
   }
@@ -155,7 +176,7 @@ export class DrivableVehicle {
    * One frame of driving: `wish.forward` is throttle (or brake/reverse), `wish.right` is steering.
    * Returns how far it moved, so a pushing figure can step in time.
    */
-  drive(secondsPassed: number, wish: Movement, collisionWorld: CollisionWorld, chunks: ChunkData[], otherVehicles: WorldPoint[][], ground: Ground): number {
+  drive(secondsPassed: number, wish: Movement, collisionWorld: CollisionWorld, chunks: ChunkData[], otherVehicles: WorldPoint[][], ground: Ground, footbridges: FootbridgeWalkways): number {
     const handling = this.profile.handling;
     // A sunk vehicle answers nothing: it only rolls to a stop.
     const throttle = this.isSunk ? 0 : wish.forward;
@@ -163,7 +184,10 @@ export class DrivableVehicle {
     this.speed -= driving.slopes.pullMetresPerSecondSquared * Math.sin(this.tilt.noseUpRadians) * secondsPassed;
     if (throttle > 0.05) {
       // Pressing forward while rolling backwards brakes first.
-      this.speed += (this.speed < 0 ? handling.brakingMetresPerSecondSquared : handling.accelerationMetresPerSecondSquared * throttle) * secondsPassed;
+      // The nearer to top speed, the less the engine has left to give.
+      const shareOfTopSpeed = Math.min(1, Math.max(0, this.speed) / handling.topSpeedMetresPerSecond);
+      const pullShare = 1 - (1 - driving.grip.pullAtTopSpeedShare) * shareOfTopSpeed ** 2;
+      this.speed += (this.speed < 0 ? handling.brakingMetresPerSecondSquared : handling.accelerationMetresPerSecondSquared * throttle * pullShare) * secondsPassed;
     } else if (throttle < -0.05) {
       this.speed -= (this.speed > 0 ? handling.brakingMetresPerSecondSquared : handling.accelerationMetresPerSecondSquared * -throttle) * secondsPassed;
     } else {
@@ -182,23 +206,89 @@ export class DrivableVehicle {
     this.steerDegrees = moveTowards(this.steerDegrees, wish.right * handling.maxSteerDegrees, handling.steerDegreesPerSecond * secondsPassed);
     // Bicycle model: how fast it turns depends on speed and steering angle; in reverse it turns the other way, as real ones do.
     const turnRadiansPerSecond = (this.speed * Math.tan(THREE.MathUtils.degToRad(this.steerDegrees))) / handling.wheelbaseMetres;
-    // Capped, or at high speed even a small steer would whip the vehicle round.
-    const turnDegreesPerSecond = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(turnRadiansPerSecond), -handling.maxTurnDegreesPerSecond, handling.maxTurnDegreesPerSecond);
+    // Capped by the vehicle's own limit and by what its tyres can hold: the faster it goes, the wider it has to turn.
+    const gripDegreesPerSecond = THREE.MathUtils.radToDeg(driving.grip.sidewaysMetresPerSecondSquared / Math.max(0.1, Math.abs(this.speed)));
+    const mostTurn = Math.min(handling.maxTurnDegreesPerSecond, gripDegreesPerSecond);
+    const turnDegreesPerSecond = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(turnRadiansPerSecond), -mostTurn, mostTurn);
     this.headingDegrees = (this.headingDegrees + turnDegreesPerSecond * secondsPassed + 360) % 360;
 
     const before = this.position.clone();
     const forward = directionOfHeading(this.headingDegrees);
-    this.position.x += forward.x * this.speed * secondsPassed;
-    this.position.z += forward.z * this.speed * secondsPassed;
-    this.pushOutOfObstacles(collisionWorld, chunks, otherVehicles);
+    const metresThisFrame = this.speed * secondsPassed;
+    // In steps no longer than its own half-width: one long jump at speed would land past a thin wall or fence without ever touching it.
+    const stepCount = Math.max(1, Math.ceil(Math.abs(metresThisFrame) / this.collisionCircles[0].radiusMetres));
+    for (let stepNumber = 0; stepNumber < stepCount; stepNumber++) {
+      const speedBeforeStep = this.speed;
+      const beforeStep = this.position.clone();
+      const wasOnFootbridge = footbridges.isOn(this.position);
+      this.position.x += (forward.x * metresThisFrame) / stepCount;
+      this.position.z += (forward.z * metresThisFrame) / stepCount;
+      this.pushOutOfObstacles(collisionWorld, chunks, otherVehicles, footbridges, Math.abs(metresThisFrame) / stepCount, secondsPassed / stepCount);
+      // Wedged into a corner of the railings it could be squeezed out past them; nobody rides off a footbridge.
+      if (wasOnFootbridge && !footbridges.hasFloorAt(this.position)) {
+        this.position.copy(beforeStep);
+        this.speed = 0;
+      }
+      // A crash turned it round: the rest of this frame's move would push it back into what it hit.
+      if (this.speed * speedBeforeStep <= 0) break;
+    }
     this.settleOnGround(secondsPassed, ground);
     this.syncModel();
 
     const movedMetres = Math.hypot(this.position.x - before.x, this.position.z - before.z);
     this.body.roll(movedMetres * Math.sign(this.speed));
-    this.feelBumps(before, chunks);
-    this.body.rideOver(secondsPassed, (alongMetres) => roadHeightAt(this.pointOnVehicle([alongMetres, 0, 0]), chunks));
+    const chunksWithBumps = this.chunksWithBumpsUnderIt(chunks);
+    this.feelBumps(before, chunksWithBumps);
+    this.feelKerbs(secondsPassed, chunksWithBumps);
+    this.body.leanWithDriving(secondsPassed, this.speed, this.headingDegrees);
+    this.rideOver(secondsPassed, chunksWithBumps);
     return movedMetres;
+  }
+
+  /** The breakers and potholes on the map are all in roads on the ground, so up on a deck there are none. */
+  private chunksWithBumpsUnderIt(chunks: ChunkData[]): ChunkData[] {
+    return this.position.y - this.groundHeightAt(this.position.x, this.position.z) > ON_A_DECK_ABOVE_METRES ? [] : chunks;
+  }
+
+  /** Each wheel at the height of what it stands on: a breaker, a pothole or a kerb. */
+  private rideOver(secondsPassed: number, chunks: ChunkData[]): void {
+    const isByAKerb = this.body.axles.some(({ alongMetres }) => [-1, 0, 1].some((side) => this.kerbHeightAt([alongMetres, 0, (side * this.model.widthMetres) / 2], chunks) > 0));
+    this.body.rideOver(
+      secondsPassed,
+      (alongMetres, acrossMetres, wheelRadius) => {
+        // A round wheel meets the edge of a kerb before its middle is over it, and rolls up it.
+        const kerbMetres = Math.max(
+          ...WHEEL_TOUCHES_AT.map((share) => this.kerbHeightAt([alongMetres + share * wheelRadius, 0, acrossMetres], chunks) - wheelRadius * (1 - Math.sqrt(1 - share * share))),
+        );
+        return kerbMetres > 0 ? kerbMetres : roadHeightAt(this.pointOnVehicle([alongMetres, 0, acrossMetres]), chunks);
+      },
+      isByAKerb,
+    );
+  }
+
+  /** How high the top of a kerb or pavement is above the road at a spot [along, up, across] of the vehicle; 0 where there is none. */
+  private kerbHeightAt(spot: [number, number, number], chunks: ChunkData[]): number {
+    return Math.max(0, pavementHeightAt(this.pointOnVehicle(spot), chunks) - streetStyles.surfaceHeightsMetres.road);
+  }
+
+  /** Bumping up or down a kerb: each axle throws the body and costs speed, even at a crawl. On top it is slow going. */
+  private feelKerbs(secondsPassed: number, chunks: ChunkData[]): void {
+    const kerbs = driving.bumps.kerbs;
+    const kerbNow = this.body.axles.map(({ alongMetres }) => this.kerbHeightAt([alongMetres, 0, 0], chunks));
+    const kerbBefore = this.kerbUnderAxles ?? kerbNow;
+    this.kerbUnderAxles = kerbNow;
+    kerbNow.forEach((heightMetres, axle) => {
+      const stepMetres = heightMetres - kerbBefore[axle];
+      if (Math.abs(stepMetres) < 0.01) return;
+      const speed = Math.abs(this.speed);
+      this.body.kick(Math.sign(stepMetres) * Math.min(kerbs.maxKickMetresPerSecond, speed * kerbs.kickMetresPerSecondPerSpeed));
+      const lostShare = (stepMetres > 0 ? kerbs.speedLostShareUp : kerbs.speedLostShareDown) + speed * kerbs.speedLostSharePerSpeed;
+      this.speed *= 1 - Math.min(kerbs.maxSpeedLostShare, lostShare);
+      this.joltWaiting = THREE.MathUtils.clamp(speed / driving.bumps.thud.fullVolumeAtSpeedMetresPerSecond, kerbs.quietestThud, 1);
+    });
+    if (kerbNow.some((heightMetres) => heightMetres > 0) && Math.abs(this.speed) > kerbs.slowOnTopMetresPerSecond) {
+      this.speed = moveTowards(this.speed, Math.sign(this.speed) * kerbs.slowOnTopMetresPerSecond, kerbs.slowOnTopByMetresPerSecondSquared * secondsPassed);
+    }
   }
 
   /** Driving onto a breaker or into a pothole too fast: the body is thrown, and some speed is lost. */
@@ -218,13 +308,22 @@ export class DrivableVehicle {
     this.wasOnBump = isOnBump;
   }
 
-  /** Keeps the vehicle out of buildings and other vehicles; hitting something head on bounces it back a little. */
-  pushOutOfObstacles(collisionWorld: CollisionWorld, chunks: ChunkData[], otherVehicles: WorldPoint[][]): void {
+  /**
+   * Keeps the vehicle out of buildings and other vehicles. `stepMetres` is how far it just moved, over `stepSeconds`:
+   * how much of that was pushed straight back tells a head-on crash from a scrape along a wall.
+   */
+  pushOutOfObstacles(collisionWorld: CollisionWorld, chunks: ChunkData[], otherVehicles: WorldPoint[][], footbridges: FootbridgeWalkways, stepMetres = 0, stepSeconds = 0): void {
     const forward = directionOfHeading(this.headingDegrees);
     const totalPush = { x: 0, z: 0 };
+    // Up on a flyover there are no kerbs, whatever runs underneath. A vehicle that already stands on a pavement may drive off it.
+    const isOnADeck = this.position.y - this.groundHeightAt(this.position.x, this.position.z) > ON_A_DECK_ABOVE_METRES;
+    const climbsKerbsOfMetres = isOnADeck ? Infinity : Math.max(this.climbsKerbsOfMetres, this.kerbHeightAt([0, 0, 0], chunks) + 0.001);
+    // On a footbridge only the bridge itself is in the way, not the cars and railings of the road under it.
+    const isOnFootbridge = footbridges.isOn(this.position);
+    const inTheWay = [...otherVehicles, ...footbridges.inTheWayOfWheels(this.position)];
     for (const circle of this.collisionCircles) {
       const centre = { x: this.position.x + forward.x * circle.alongMetres, z: this.position.z + forward.z * circle.alongMetres };
-      const settled = collisionWorld.resolve(centre, circle.radiusMetres, chunks, otherVehicles);
+      const settled = collisionWorld.resolve(centre, circle.radiusMetres, isOnFootbridge ? [] : chunks, inTheWay, climbsKerbsOfMetres);
       const pushX = settled.x - centre.x;
       const pushZ = settled.z - centre.z;
       this.position.x += pushX;
@@ -235,7 +334,25 @@ export class DrivableVehicle {
     // Pushed back against the way it was going: that was a crash, not a scrape.
     const movingDirection = Math.sign(this.speed);
     const pushAgainstMotion = -(totalPush.x * forward.x + totalPush.z * forward.z) * movingDirection;
-    if (pushAgainstMotion > 0.01) this.speed = -this.speed * this.profile.handling.bounceOnCrash;
+    if (stepMetres <= 0) return;
+    if (pushAgainstMotion <= 0) {
+      this.stepsTouching = 0;
+      return;
+    }
+    // 1 = straight into it, 0 = along it. As a share of the step, so it is the same on a fast and a slow computer.
+    const headOnShare = Math.min(1, pushAgainstMotion / stepMetres);
+    this.stepsTouching++;
+    const { headOnFromShare, scrapeSlowdownShare, deflectDegreesPerSecond } = driving.crash;
+    if (headOnShare >= headOnFromShare) {
+      this.speed = -this.speed * this.profile.handling.bounceOnCrash;
+      return;
+    }
+    // The step that first touches is only partly in the wall, so it can't tell yet how squarely it hit; the next one can.
+    if (this.stepsTouching === 1) return;
+    // A glancing hit: the wall turns the vehicle along itself. The right of the heading is (-forward.z, forward.x).
+    const pushedToTheRight = (totalPush.x * -forward.z + totalPush.z * forward.x) * movingDirection;
+    this.headingDegrees = (this.headingDegrees + Math.sign(pushedToTheRight) * deflectDegreesPerSecond * stepSeconds + 360) % 360;
+    this.speed *= this.stepsTouching === 2 ? 1 - headOnShare : Math.max(0, 1 - scrapeSlowdownShare * (1 + headOnShare * 5) * stepSeconds);
   }
 
   /**
@@ -254,6 +371,17 @@ export class DrivableVehicle {
     if (this.isSunk) this.noseDownDegrees = Math.min(water.sunkNoseDownDegrees, this.noseDownDegrees + water.noseDownDegreesPerSecond * secondsPassed);
   }
 
+  /** How high its roof is above the road. */
+  get heightMetres(): number {
+    return new THREE.Box3().setFromObject(this.group).max.y - this.position.y;
+  }
+
+  /** Nobody drives it any more: its body comes back up from the last braking or turn. */
+  straightenUp(secondsPassed: number, chunks: ChunkData[]): void {
+    this.body.leanWithDriving(secondsPassed, 0, this.headingDegrees);
+    this.rideOver(secondsPassed, this.chunksWithBumpsUnderIt(chunks));
+  }
+
   /** Puts the vehicle straight onto the ground, already settled: for one just loaded from a save, which must not sink all over again. */
   restOnGround(ground: Ground): void {
     this.position.y = ground.heightMetres;
@@ -263,7 +391,8 @@ export class DrivableVehicle {
 
   syncModel(): void {
     this.group.position.copy(this.position);
-    this.tilt = groundTiltUnder(this.groundHeightAt, this.position.x, this.position.z, this.headingDegrees, this.model.lengthMetres, this.model.widthMetres);
+    // Asked from the vehicle's own height, so on a flyover it lies along the deck and under one along the ground.
+    this.tilt = groundTiltUnder((x, z) => this.groundHeightAt(x, z, this.position.y), this.position.x, this.position.z, this.headingDegrees, this.model.lengthMetres, this.model.widthMetres);
     // A sunk vehicle's nose dips further, on top of whatever the ground does.
     this.group.rotation.copy(vehicleTurnOnGround(this.headingDegrees, this.tilt, THREE.MathUtils.degToRad(this.noseDownDegrees)));
   }

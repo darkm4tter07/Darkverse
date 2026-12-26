@@ -76,6 +76,7 @@ export function openCharacterCreator(startingLooks: CharacterLooks, isNewCharact
 
   const rows = [
     choiceRow(text.bodyTypeLabel, idsOf(options.bodyTypes), () => looks.bodyType, asWord(options.bodyTypes), (value) => (looks.bodyType = value)),
+    choiceRow(text.outfitLabel, idsOf(options.outfits), () => looks.outfit, asWord(options.outfits), (value) => (looks.outfit = value)),
     choiceRow(text.skinColourLabel, options.skinColours, () => looks.skinColour, asSwatch, (value) => (looks.skinColour = value)),
     choiceRow(text.hairStyleLabel, idsOf(options.hairStyles), () => looks.hairStyle, asWord(options.hairStyles), (value) => (looks.hairStyle = value)),
     choiceRow(text.hairColourLabel, options.hairColours, () => looks.hairColour, asSwatch, (value) => (looks.hairColour = value)),
@@ -87,6 +88,7 @@ export function openCharacterCreator(startingLooks: CharacterLooks, isNewCharact
   randomiseButton.addEventListener('click', () => {
     // Everything but the name.
     looks.bodyType = pickAtRandom(idsOf(options.bodyTypes));
+    looks.outfit = pickAtRandom(idsOf(options.outfits));
     looks.skinColour = pickAtRandom(options.skinColours);
     looks.hairStyle = pickAtRandom(idsOf(options.hairStyles));
     looks.hairColour = pickAtRandom(options.hairColours);

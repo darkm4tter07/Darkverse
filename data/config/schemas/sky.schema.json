@@ -128,6 +128,11 @@
                 "minLength": 1,
                 "description": "A colour name from data/config/palettes.json."
               },
+              "highSkyColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Straight up; skyColour is half way, fogColour at the horizon."
+              },
               "fogColour": {
                 "type": "string",
                 "minLength": 1,
@@ -155,6 +160,7 @@
             "required": [
               "hour",
               "skyColour",
+              "highSkyColour",
               "fogColour",
               "sunlightColour",
               "ambientSkyColour",
@@ -373,6 +379,18 @@
                 "maximum": 1,
                 "description": "How hard it rains: 0 is dry, 1 is every drop in weather.rain.drops."
               },
+              "cloudShare": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How much of the sky heaped clouds cover."
+              },
+              "highCloudShare": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "How thick the thin clouds far above them are."
+              },
               "note": {
                 "description": "Why this value is what it is. Not used by the game.",
                 "type": "string"
@@ -388,7 +406,9 @@
               "fogReachShare",
               "discShare",
               "starsShare",
-              "rainShare"
+              "rainShare",
+              "cloudShare",
+              "highCloudShare"
             ],
             "additionalProperties": false
           }
@@ -456,6 +476,252 @@
         "changeOverSeconds",
         "kinds",
         "rain"
+      ],
+      "additionalProperties": false
+    },
+    "birds": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "goneBeyondMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sizeShare": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "No two birds are the same size or keep the same pace."
+        },
+        "paceShare": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "swayShareOfSpread": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "stayDownAboveRainShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "windMetresPerSecond": {
+          "type": "number",
+          "minimum": 0
+        },
+        "kinds": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "flocks": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "birdsPerFlock": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "additionalProperties": false
+              },
+              "hours": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 24,
+                      "description": "Hour of the game day, e.g. 18.5 is half past six in the evening."
+                    },
+                    "to": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 24,
+                      "description": "Hour of the game day, e.g. 18.5 is half past six in the evening."
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "When they are in the air, by the game clock."
+              },
+              "colour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "wingSpanMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "heightMetres": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "additionalProperties": false
+              },
+              "withinMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "circleMetres": {
+                "description": "How wide their circles are. Left out = they fly straight across.",
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "additionalProperties": false
+              },
+              "metresPerSecond": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "leanDegrees": {
+                "type": "number",
+                "minimum": 0
+              },
+              "spreadMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "spreadUpShare": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "A share from 0 (never) to 1 (always)."
+              },
+              "fliesAlone": {
+                "type": "boolean"
+              },
+              "wings": {
+                "type": "object",
+                "properties": {
+                  "flapsPerSecond": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "flapSeconds": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "glideSeconds": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "flapDegrees": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "glideDegrees": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "flapsPerSecond",
+                  "flapSeconds",
+                  "glideSeconds",
+                  "flapDegrees",
+                  "glideDegrees"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "flocks",
+              "birdsPerFlock",
+              "hours",
+              "colour",
+              "wingSpanMetres",
+              "heightMetres",
+              "withinMetres",
+              "metresPerSecond",
+              "leanDegrees",
+              "spreadMetres",
+              "spreadUpShare",
+              "fliesAlone",
+              "wings"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "goneBeyondMetres",
+        "sizeShare",
+        "paceShare",
+        "swayShareOfSpread",
+        "stayDownAboveRainShare",
+        "windMetresPerSecond",
+        "kinds"
       ],
       "additionalProperties": false
     },
@@ -622,6 +888,7 @@
     "moon",
     "stars",
     "weather",
+    "birds",
     "aeroplanes"
   ],
   "additionalProperties": false

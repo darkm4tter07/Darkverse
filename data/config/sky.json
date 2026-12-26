@@ -19,18 +19,20 @@
       "fadeWithinDegreesOfHorizon": 7
     },
     "moods": [
-      { "hour": 0, "skyColour": "night-sky", "fogColour": "night-haze", "sunlightColour": "low-sun", "ambientSkyColour": "night-ambient", "ambientIntensity": 0.55 },
-      { "hour": 5, "skyColour": "night-sky", "fogColour": "night-haze", "sunlightColour": "low-sun", "ambientSkyColour": "night-ambient", "ambientIntensity": 0.55 },
-      { "hour": 6.2, "skyColour": "dawn-sky", "fogColour": "dawn-sky", "sunlightColour": "low-sun", "ambientSkyColour": "sky-light", "ambientIntensity": 0.9, "note": "Sunrise" },
-      { "hour": 8, "skyColour": "delhi-haze", "fogColour": "delhi-haze", "sunlightColour": "sunlight", "ambientSkyColour": "sky-light", "ambientIntensity": 1.4 },
-      { "hour": 16.5, "skyColour": "delhi-haze", "fogColour": "delhi-haze", "sunlightColour": "sunlight", "ambientSkyColour": "sky-light", "ambientIntensity": 1.4 },
-      { "hour": 18.3, "skyColour": "dusk-sky", "fogColour": "dusk-sky", "sunlightColour": "low-sun", "ambientSkyColour": "sky-light", "ambientIntensity": 0.9, "note": "Sunset" },
-      { "hour": 19.5, "skyColour": "night-sky", "fogColour": "night-haze", "sunlightColour": "low-sun", "ambientSkyColour": "night-ambient", "ambientIntensity": 0.55 }
+      { "hour": 0, "skyColour": "night-sky", "highSkyColour": "high-night-sky", "fogColour": "night-haze", "sunlightColour": "low-sun", "ambientSkyColour": "night-ambient", "ambientIntensity": 0.55 },
+      { "hour": 5, "skyColour": "night-sky", "highSkyColour": "high-night-sky", "fogColour": "night-haze", "sunlightColour": "low-sun", "ambientSkyColour": "night-ambient", "ambientIntensity": 0.55 },
+      { "hour": 6.2, "skyColour": "dawn-sky", "highSkyColour": "high-dawn-sky", "fogColour": "dawn-haze", "sunlightColour": "low-sun", "ambientSkyColour": "sky-light", "ambientIntensity": 0.9, "note": "Sunrise" },
+      { "hour": 8, "skyColour": "clear-sky", "highSkyColour": "high-day-sky", "fogColour": "delhi-haze", "sunlightColour": "sunlight", "ambientSkyColour": "sky-light", "ambientIntensity": 2.05 },
+      { "hour": 16.3, "skyColour": "clear-sky", "highSkyColour": "high-day-sky", "fogColour": "delhi-haze", "sunlightColour": "sunlight", "ambientSkyColour": "sky-light", "ambientIntensity": 2.05 },
+      { "hour": 17.5, "skyColour": "late-sky", "highSkyColour": "high-late-sky", "fogColour": "late-haze", "sunlightColour": "late-sun", "ambientSkyColour": "sky-light", "ambientIntensity": 1.6, "note": "The light turns golden, the sky stays blue" },
+      { "hour": 18.3, "skyColour": "dusk-sky", "highSkyColour": "high-dusk-sky", "fogColour": "dusk-haze", "sunlightColour": "low-sun", "ambientSkyColour": "sky-light", "ambientIntensity": 0.95, "note": "Sunset" },
+      { "hour": 18.9, "skyColour": "afterglow-sky", "highSkyColour": "high-afterglow-sky", "fogColour": "afterglow-haze", "sunlightColour": "low-sun", "ambientSkyColour": "sky-light", "ambientIntensity": 0.6 },
+      { "hour": 19.7, "skyColour": "night-sky", "highSkyColour": "high-night-sky", "fogColour": "night-haze", "sunlightColour": "low-sun", "ambientSkyColour": "night-ambient", "ambientIntensity": 0.55 }
     ]
   },
 
-  "sun": { "discColour": "sun-disc", "discDegrees": 5 },
-  "moon": { "discColour": "moon-disc", "discDegrees": 4, "lightColour": "moonlight", "lightIntensity": 0.7 },
+  "sun": { "discColour": "sun-disc", "discDegrees": 2.6 },
+  "moon": { "discColour": "moon-disc", "discDegrees": 3, "lightColour": "moonlight", "lightIntensity": 0.7 },
   "stars": {
     "note": "They start to show once the sun is firstSeenSunDegreesBelowHorizon under the horizon and are all out at allOutSunDegreesBelowHorizon. None are drawn lower than lowestDegrees, where haze and rooftops would hide them anyway",
     "count": 700,
@@ -43,17 +45,17 @@
   },
 
   "weather": {
-    "note": "The weather changes by itself: each kind lasts a random time from lastsSeconds, then the next is picked by commonness and blends in over changeOverSeconds. For each kind: greySkyShare washes the sky's colour out to grey, skyBrightnessShare darkens it, lightShare dims the sun or moon, fogReachShare shortens how far you can see (1 = scene.json fog distances), discShare is how clearly the sun or moon shows, starsShare how many stars get through, rainShare how hard it rains (0 = dry)",
+    "note": "The weather changes by itself: each kind lasts a random time from lastsSeconds, then the next is picked by commonness and blends in over changeOverSeconds. For each kind: greySkyShare washes the sky's colour out to grey, skyBrightnessShare darkens it, lightShare dims the sun or moon, fogReachShare shortens how far you can see (1 = scene.json fog distances), discShare is how clearly the sun or moon shows, starsShare how many stars get through, rainShare how hard it rains (0 = dry), cloudShare how much of the sky heaped clouds cover, highCloudShare how thick the thin high ones are",
     "startKind": "clear",
     "lastsSeconds": { "min": 150, "max": 420 },
     "changeOverSeconds": 25,
     "kinds": [
-      { "id": "clear", "name": "Clear", "commonness": 5, "greySkyShare": 0, "skyBrightnessShare": 1, "lightShare": 1, "fogReachShare": 1, "discShare": 1, "starsShare": 1, "rainShare": 0 },
-      { "id": "hazy", "name": "Hazy", "commonness": 4, "greySkyShare": 0.35, "skyBrightnessShare": 0.95, "lightShare": 0.8, "fogReachShare": 0.45, "discShare": 0.6, "starsShare": 0.4, "rainShare": 0 },
-      { "id": "overcast", "name": "Cloudy", "commonness": 2, "greySkyShare": 0.85, "skyBrightnessShare": 0.78, "lightShare": 0.4, "fogReachShare": 0.7, "discShare": 0, "starsShare": 0, "rainShare": 0 },
-      { "id": "drizzle", "name": "Drizzle", "commonness": 1, "greySkyShare": 0.9, "skyBrightnessShare": 0.7, "lightShare": 0.35, "fogReachShare": 0.5, "discShare": 0, "starsShare": 0, "rainShare": 0.35 },
-      { "id": "rain", "name": "Rain", "commonness": 1.5, "greySkyShare": 1, "skyBrightnessShare": 0.58, "lightShare": 0.25, "fogReachShare": 0.3, "discShare": 0, "starsShare": 0, "rainShare": 1 },
-      { "id": "smog", "name": "Smog", "commonness": 1, "greySkyShare": 0.9, "skyBrightnessShare": 0.85, "lightShare": 0.45, "fogReachShare": 0.07, "discShare": 0.2, "starsShare": 0, "rainShare": 0, "note": "A Delhi winter morning: you can barely see the end of the gali" }
+      { "id": "clear", "name": "Clear", "commonness": 5, "greySkyShare": 0, "skyBrightnessShare": 1, "lightShare": 1, "fogReachShare": 1, "discShare": 1, "starsShare": 1, "rainShare": 0, "cloudShare": 0.44, "highCloudShare": 0.4 },
+      { "id": "hazy", "name": "Hazy", "commonness": 4, "greySkyShare": 0.35, "skyBrightnessShare": 0.95, "lightShare": 0.8, "fogReachShare": 0.45, "discShare": 0.6, "starsShare": 0.4, "rainShare": 0, "cloudShare": 0.36, "highCloudShare": 0.3 },
+      { "id": "overcast", "name": "Cloudy", "commonness": 2, "greySkyShare": 0.85, "skyBrightnessShare": 0.78, "lightShare": 0.4, "fogReachShare": 0.7, "discShare": 0, "starsShare": 0, "rainShare": 0, "cloudShare": 0.93, "highCloudShare": 0.3 },
+      { "id": "drizzle", "name": "Drizzle", "commonness": 1, "greySkyShare": 0.9, "skyBrightnessShare": 0.7, "lightShare": 0.35, "fogReachShare": 0.5, "discShare": 0, "starsShare": 0, "rainShare": 0.35, "cloudShare": 0.96, "highCloudShare": 0 },
+      { "id": "rain", "name": "Rain", "commonness": 1.5, "greySkyShare": 1, "skyBrightnessShare": 0.58, "lightShare": 0.25, "fogReachShare": 0.3, "discShare": 0, "starsShare": 0, "rainShare": 1, "cloudShare": 1, "highCloudShare": 0 },
+      { "id": "smog", "name": "Smog", "commonness": 1, "greySkyShare": 0.9, "skyBrightnessShare": 0.85, "lightShare": 0.45, "fogReachShare": 0.07, "discShare": 0.2, "starsShare": 0, "rainShare": 0, "cloudShare": 0, "highCloudShare": 0, "note": "A Delhi winter morning: you can barely see the end of the gali" }
     ],
     "rain": {
       "note": "Streaks falling in a box around the camera, which follows it. drops is how many at rainShare 1",
@@ -65,6 +67,36 @@
       "driftEastMetresPerSecond": 2,
       "colour": "rain-streak",
       "opacity": 0.5
+    }
+  },
+
+  "birds": {
+    "note": "Black kites (cheel) circle over Delhi nearly all day, pigeons go round over the roofs in tight flocks, and crows cross the sky in loose lines morning and evening (look-only: photos of Delhi's sky, 26 Dec 2026; the numbers are guesses, tune by eye). flocks: at most this many near the player at a time. withinMetres: circling kinds appear this near; the others pass this near. wings: a few beats for flapSeconds, then a glide. fliesAlone: each has its own place on the circle",
+    "goneBeyondMetres": 700,
+    "sizeShare": { "min": 0.85, "max": 1.12 },
+    "paceShare": { "min": 0.85, "max": 1.15 },
+    "swayShareOfSpread": 0.12,
+    "stayDownAboveRainShare": 0.3,
+    "windMetresPerSecond": 0.6,
+    "kinds": {
+      "kite": {
+        "flocks": 5, "birdsPerFlock": { "min": 2, "max": 6 }, "hours": [{ "from": 6.5, "to": 18.4 }], "colour": "kite-bird", "wingSpanMetres": 1.5,
+        "heightMetres": { "min": 38, "max": 130 }, "withinMetres": 260, "circleMetres": { "min": 16, "max": 48 }, "metresPerSecond": 8, "leanDegrees": 22,
+        "spreadMetres": 14, "spreadUpShare": 1, "fliesAlone": true,
+        "wings": { "flapsPerSecond": 2.2, "flapSeconds": 1.4, "glideSeconds": 8, "flapDegrees": 28, "glideDegrees": 9 }
+      },
+      "pigeon": {
+        "flocks": 2, "birdsPerFlock": { "min": 14, "max": 28 }, "hours": [{ "from": 6.3, "to": 11.5 }, { "from": 14.5, "to": 18.2 }], "colour": "pigeon-bird", "wingSpanMetres": 0.68,
+        "heightMetres": { "min": 17, "max": 34 }, "withinMetres": 130, "circleMetres": { "min": 28, "max": 55 }, "metresPerSecond": 13, "leanDegrees": 26,
+        "spreadMetres": 7, "spreadUpShare": 0.7, "fliesAlone": false,
+        "wings": { "flapsPerSecond": 6.5, "flapSeconds": 3, "glideSeconds": 0.7, "flapDegrees": 42, "glideDegrees": 14 }
+      },
+      "crow": {
+        "flocks": 3, "birdsPerFlock": { "min": 8, "max": 22 }, "hours": [{ "from": 5.6, "to": 7.5 }, { "from": 16.8, "to": 19.1 }], "colour": "crow-bird", "wingSpanMetres": 0.85,
+        "heightMetres": { "min": 28, "max": 75 }, "withinMetres": 160, "metresPerSecond": 9.5, "leanDegrees": 0,
+        "spreadMetres": 24, "spreadUpShare": 0.35, "fliesAlone": false,
+        "wings": { "flapsPerSecond": 3.4, "flapSeconds": 4, "glideSeconds": 0.8, "flapDegrees": 34, "glideDegrees": 8 }
+      }
     }
   },
 

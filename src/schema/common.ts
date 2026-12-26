@@ -32,11 +32,20 @@ export function weighted<Value extends z.ZodType>(value: Value) {
   return z.strictObject({ value, weight: z.number().positive(), note });
 }
 
-export const roadKind = z.enum(['main', 'local', 'gali', 'footpath']);
+export const roadKind = z.enum(['main', 'local', 'gali', 'footpath', 'dirt']);
 export type RoadKind = z.infer<typeof roadKind>;
 
 export const wallFinish = z.enum(['plaster', 'brick', 'tiles']);
 export type WallFinish = z.infer<typeof wallFinish>;
 
-export const areaKind = z.enum(['park', 'water', 'wetland']);
+export const balconyRailing = z.enum(['bars', 'block-wall']).meta({ description: 'bars = iron bars; block-wall = a low wall of concrete blocks with square holes.' });
+
+export const footbridgeDeckKind = z.enum(['span', 'ramp', 'stairs']).meta({ description: 'span = the level part over the road, ramp = a slope (or the turn of one), stairs = steps where it slopes.' });
+
+export const areaKind = z.enum(['park', 'water', 'wetland', 'paved', 'cement']);
 export type AreaKind = z.infer<typeof areaKind>;
+
+/** Where a fact about a building comes from, best first. Anything not said to be better is a guess. */
+export const factSource = z
+  .enum(['owner', 'picture', 'estimated', 'guessed'])
+  .meta({ description: 'owner = the owner said so, picture = seen in a picture of the place, estimated = worked out from open data (e.g. a height raster), guessed = picked by the map builder.' });

@@ -10,6 +10,75 @@
       "description": "Why this value is what it is. Not used by the game.",
       "type": "string"
     },
+    "added": {
+      "description": "Roads OSM does not have. Each is named here on purpose: paint with no road near it never becomes a road by itself.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "wayId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 999,
+            "description": "The number this road is known by everywhere, in place of an OSM id. Real OSM ids here have nine digits, so a small one never clashes."
+          },
+          "highway": {
+            "type": "string",
+            "description": "What OSM would tag it: one of generation-rules.json → roadTypes. It gives the road its kind, and its width where there is no paint."
+          },
+          "line": {
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "lat": {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                },
+                "lon": {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                }
+              },
+              "required": [
+                "lat",
+                "lon"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Roughly where it runs. The builder then moves it onto the paint in painted-roads.json and takes its width from there."
+          },
+          "joinLaneEndsWithinMetres": {
+            "type": "number",
+            "minimum": 0,
+            "description": "A lane that stops this close to it, with nothing else at that end, is lengthened to meet it. A road that crosses it is always joined to it."
+          },
+          "evidence": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What this correction is based on: a photo, a measurement, local knowledge. Where and when."
+          }
+        },
+        "required": [
+          "name",
+          "wayId",
+          "highway",
+          "line",
+          "joinLaneEndsWithinMetres",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
     "splits": {
       "description": "OSM ways to cut in two, for when one way is really two different roads.",
       "type": "array",
@@ -89,6 +158,48 @@
               "maximum": 9007199254740991
             },
             "description": "The two carriageways. The divider runs midway between them."
+          },
+          "withRailing": {
+            "description": "false = only a low kerb that people step over and vehicles do not. Left out = a higher one with a railing.",
+            "type": "boolean"
+          },
+          "openings": {
+            "description": "Places where the divider is broken for U-turns: the middle of the opening and how long it is. Where a road crosses, it is left open by itself, but only as wide as that road.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "object",
+                  "properties": {
+                    "lat": {
+                      "type": "number",
+                      "minimum": -90,
+                      "maximum": 90
+                    },
+                    "lon": {
+                      "type": "number",
+                      "minimum": -180,
+                      "maximum": 180
+                    }
+                  },
+                  "required": [
+                    "lat",
+                    "lon"
+                  ],
+                  "additionalProperties": false
+                },
+                "lengthMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "at",
+                "lengthMetres"
+              ],
+              "additionalProperties": false
+            }
           },
           "evidence": {
             "minItems": 1,
@@ -184,6 +295,343 @@
         "additionalProperties": false
       }
     },
+    "flyovers": {
+      "description": "Roads on pillars, with room for traffic underneath. Pillars and samples: generation-rules.json → flyovers.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "osmWayId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "heightMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "How far the road stands above the ground under it, along its level part."
+          },
+          "heightSource": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "picture",
+              "estimated",
+              "guessed"
+            ],
+            "description": "owner = the owner said so, picture = seen in a picture of the place, estimated = worked out from open data (e.g. a height raster), guessed = picked by the map builder."
+          },
+          "rampUpMetres": {
+            "type": "number",
+            "minimum": 0,
+            "description": "It climbs from the ground over this length from the way’s first point. 0 = it is already up there: it carries on from another flyover, or from outside the map."
+          },
+          "rampDownMetres": {
+            "type": "number",
+            "minimum": 0,
+            "description": "The same at the way’s last point: how long it takes to come down to the ground."
+          },
+          "evidence": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What this correction is based on: a photo, a measurement, local knowledge. Where and when."
+          }
+        },
+        "required": [
+          "name",
+          "osmWayId",
+          "heightMetres",
+          "heightSource",
+          "rampUpMetres",
+          "rampDownMetres",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "viaducts": {
+      "description": "Railway lines on pillars: the metro. Only to look at, nobody gets up there.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "osmWayIds": {
+            "minItems": 1,
+            "maxItems": 2,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "description": "The track, or the two tracks that share one viaduct."
+          },
+          "heightMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "How far the tracks are above the ground."
+          },
+          "widthMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "heightSource": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "picture",
+              "estimated",
+              "guessed"
+            ],
+            "description": "owner = the owner said so, picture = seen in a picture of the place, estimated = worked out from open data (e.g. a height raster), guessed = picked by the map builder."
+          },
+          "evidence": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What this correction is based on: a photo, a measurement, local knowledge. Where and when."
+          }
+        },
+        "required": [
+          "name",
+          "osmWayIds",
+          "heightMetres",
+          "widthMetres",
+          "heightSource",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "footbridges": {
+      "description": "Bridges for people over a road. The player can walk up and across. Columns: generation-rules.json → footbridges.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "heightSource": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "picture",
+              "estimated",
+              "guessed"
+            ],
+            "description": "owner = the owner said so, picture = seen in a picture of the place, estimated = worked out from open data (e.g. a height raster), guessed = picked by the map builder."
+          },
+          "decks": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "what": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "span",
+                    "ramp",
+                    "stairs"
+                  ],
+                  "description": "span = the level part over the road, ramp = a slope (or the turn of one), stairs = steps where it slopes."
+                },
+                "widthMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "path": {
+                  "minItems": 2,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "lat": {
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "lon": {
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
+                      },
+                      "heightMetres": {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lon",
+                      "heightMetres"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "From point to point down its middle; heightMetres is above the ground under it."
+                }
+              },
+              "required": [
+                "what",
+                "kind",
+                "widthMetres",
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Everything people walk on. One deck may pass over another, never over itself: a folded ramp is one deck per run and one per turn."
+          },
+          "roofs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "what": {
+                  "type": "string"
+                },
+                "over": {
+                  "type": "string",
+                  "enum": [
+                    "span",
+                    "ramp",
+                    "stairs"
+                  ],
+                  "description": "span = the level part over the road, ramp = a slope (or the turn of one), stairs = steps where it slopes."
+                },
+                "widthMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "path": {
+                  "minItems": 2,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "lat": {
+                        "type": "number",
+                        "minimum": -90,
+                        "maximum": 90
+                      },
+                      "lon": {
+                        "type": "number",
+                        "minimum": -180,
+                        "maximum": 180
+                      },
+                      "heightMetres": {
+                        "type": "number",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lon",
+                      "heightMetres"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "From point to point down its middle; heightMetres is above the ground under it."
+                }
+              },
+              "required": [
+                "what",
+                "over",
+                "widthMetres",
+                "path"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "evidence": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What this correction is based on: a photo, a measurement, local knowledge. Where and when."
+          }
+        },
+        "required": [
+          "name",
+          "heightSource",
+          "decks",
+          "roofs",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "leftOut": {
+      "description": "Roads OSM has that are not there, or that added has in a better place.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "osmWayIds": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "onlyUpTo": {
+            "description": "Leave out only the part from the way’s first point up to its point nearest to this; the rest stays.",
+            "type": "object",
+            "properties": {
+              "lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lon": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "additionalProperties": false
+          },
+          "evidence": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What this correction is based on: a photo, a measurement, local knowledge. Where and when."
+          }
+        },
+        "required": [
+          "name",
+          "osmWayIds",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
     "roads": {
       "type": "array",
       "items": {
@@ -215,7 +663,28 @@
               "main",
               "local",
               "gali",
-              "footpath"
+              "footpath",
+              "dirt"
+            ]
+          },
+          "lanes": {
+            "description": "How many lanes are painted on it. Given = drawn as grey tar like a main road, whatever its kind, with lines between the lanes and along both edges.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          "withPoles": {
+            "description": "true = electric poles along this road although its kind has none (generation-rules.json → poles → onRoadKinds).",
+            "type": "boolean"
+          },
+          "pavementOn": {
+            "description": "A raised pavement along this road too, on this side of the direction OSM drew it in. Main roads have one on both sides without this.",
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              "both",
+              "none"
             ]
           },
           "shopChance": {
@@ -240,6 +709,67 @@
               "max"
             ],
             "additionalProperties": false
+          },
+          "parkedVehicleTypes": {
+            "description": "The kinds of vehicle that stand along this road, in place of the usual mix for its kind.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "weight": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "note": {
+                  "description": "Why this value is what it is. Not used by the game.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "weight"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "parkedVehiclesOn": {
+            "description": "They stand on this side only, seen in the direction OSM drew the road in. Left out = on both.",
+            "type": "string",
+            "enum": [
+              "left",
+              "right"
+            ]
+          },
+          "poles": {
+            "description": "Which side its electric poles stand on, seen in the direction OSM drew the road in, and how far past its edge: for a road with a kerb on one side and a grill on the other.",
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "right"
+                ]
+              },
+              "pastRoadEdgeMetres": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "on",
+              "pastRoadEdgeMetres"
+            ],
+            "additionalProperties": false
+          },
+          "yardMetres": {
+            "description": "Open ground between this road and the first houses, on top of the usual gap: the messy yard before a row of huts.",
+            "type": "number",
+            "exclusiveMinimum": 0
           },
           "clearBuildingsStandingOnRoad": {
             "description": "Drop real (OSM or satellite-traced) buildings standing on this road; how much counts is in generation-rules.json → clearedRoads.",

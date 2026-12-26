@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { colourHex, streetStyles } from '../config/worldConfig';
 import type { GroundTilt } from './raisedGround';
+import { setSurface, surfaceMaterial, surfaceOfColourName } from './surfaces';
 
 const { vehicles: vehicleModels, vehicleBodies, vehicleDrawing } = streetStyles;
 type VehiclePart = (typeof vehicleBodies)[string]['parts'][number];
@@ -27,6 +28,8 @@ export interface VehicleShape {
   otherParts: THREE.BufferGeometry | null;
   /** The fixed-colour parts without the wheels, for a moving vehicle whose wheels turn on their own. */
   bodyParts: THREE.BufferGeometry | null;
+  /** Windows, drawn see-through. */
+  glassParts: THREE.BufferGeometry | null;
   wheelSets: WheelSet[];
 }
 
@@ -85,6 +88,7 @@ function partGeometry(part: VehiclePart, axle = { alongMetres: 0, upMetres: 0 })
   const colours = new Float32Array(cornerCount * 3);
   for (let corner = 0; corner < cornerCount; corner++) colour.toArray(colours, corner * 3);
   geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  setSurface(geometry, part.colour === 'body' ? 0 : surfaceOfColourName(part.colour));
   return geometry;
 }
 
@@ -115,6 +119,19 @@ function wheelSetsOf(wheelParts: VehiclePart[]): WheelSet[] {
   });
 }
 
+/** How tall a model is, as drawn. */
+export function vehicleHeightMetres(type: string): number {
+  return vehicleModels[type].heightMetres ?? Math.max(...partsOf(type).map((part) => part.offset[1] + part.size[1] / 2));
+}
+
+/** Where the driver's hips go: as its kind says (driving.json), but as high as the floor of its own body asks for. */
+export function driverSeatOf(type: string, seatOfItsKind: [number, number, number]): [number, number, number] {
+  const { body: bodyName, heightMetres } = vehicleModels[type];
+  const body = bodyName ? vehicleBodies[bodyName] : undefined;
+  if (!body?.seatUpMetres) return seatOfItsKind;
+  return [seatOfItsKind[0], (body.seatUpMetres * heightMetres!) / body.drawnAt.heightMetres, seatOfItsKind[2]];
+}
+
 const shapes = new Map<string, VehicleShape>();
 
 /**
@@ -132,11 +149,13 @@ export function vehicleShape(type: string): VehicleShape {
     const parts = partsOf(type);
     const merged = (pieces: THREE.BufferGeometry[]) => (pieces.length > 0 ? mergeGeometries(pieces) : null);
     const wheelSets = wheelSetsOf(parts.filter((part) => part.shape === 'wheel'));
-    const fixedColourBodyPieces = parts.filter((part) => part.colour !== 'body' && part.shape !== 'wheel').map((part) => partGeometry(part));
+    const isGlass = (part: VehiclePart) => part.colour === vehicleDrawing.glass.colour;
+    const fixedColourBodyPieces = parts.filter((part) => part.colour !== 'body' && part.shape !== 'wheel' && !isGlass(part)).map((part) => partGeometry(part));
     shape = {
       paintedParts: merged(parts.filter((part) => part.colour === 'body' && part.shape !== 'wheel').map((part) => partGeometry(part))),
       otherParts: merged([...fixedColourBodyPieces, ...wheelSets.map((wheelSet) => wheelSet.geometry.clone().translate(wheelSet.alongMetres, wheelSet.upMetres, 0))]),
       bodyParts: merged(fixedColourBodyPieces),
+      glassParts: merged(parts.filter(isGlass).map((part) => partGeometry(part))),
       wheelSets,
     };
     shapes.set(type, shape);
@@ -145,4 +164,8 @@ export function vehicleShape(type: string): VehicleShape {
 }
 
 /** Each part's colour is stored on the shape itself, so one material draws every fixed-colour part. */
-export const vehiclePartsMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+export const vehiclePartsMaterial = surfaceMaterial('car-paint', { vertexColors: true }, { moves: true });
+/** The same for vehicles that stand still: a chunk's are joined into one shape, so only the world says where a spot is. */
+export const parkedVehiclesMaterial = surfaceMaterial('car-paint', { vertexColors: true });
+/** Windows: you see the seats and whoever sits inside, and the sky mirrored in front of them. */
+export const vehicleGlassMaterial = surfaceMaterial('glass', { color: new THREE.Color(colourHex(vehicleDrawing.glass.colour)), transparent: true, opacity: vehicleDrawing.glass.opacity, depthWrite: false }, { moves: true });

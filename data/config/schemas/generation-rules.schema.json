@@ -24,7 +24,8 @@
               "main",
               "local",
               "gali",
-              "footpath"
+              "footpath",
+              "dirt"
             ]
           },
           "widthMetres": {
@@ -56,7 +57,8 @@
           "main",
           "local",
           "gali",
-          "footpath"
+          "footpath",
+          "dirt"
         ]
       },
       "additionalProperties": {
@@ -69,7 +71,8 @@
         "main",
         "local",
         "gali",
-        "footpath"
+        "footpath",
+        "dirt"
       ]
     },
     "clearedRoads": {
@@ -81,19 +84,268 @@
           "maximum": 1,
           "description": "A real building is dropped from a cleared road when at least this share of its footprint stands on the road."
         },
+        "dropWhenCoversMiddleMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A real building is dropped when at least this many metres of the middle of a painted road run through it."
+        },
         "note": {
           "description": "Why this value is what it is. Not used by the game.",
           "type": "string"
         }
       },
       "required": [
-        "dropWhenShareOnRoadAtLeast"
+        "dropWhenShareOnRoadAtLeast",
+        "dropWhenCoversMiddleMetres"
       ],
       "additionalProperties": false
     },
     "gapBetweenRoadAndHouseMetres": {
       "type": "number",
       "minimum": 0
+    },
+    "trimOffRoads": {
+      "type": "object",
+      "properties": {
+        "keepAtLeastShareOfGround": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "keepFromSquareMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "keepAtLeastShareOfGround",
+        "keepFromSquareMetres"
+      ],
+      "additionalProperties": false,
+      "description": "Real outlines that lie over a road are cut back to its edge. One with less than this left over is left out."
+    },
+    "houseWalls": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "closeGapsUpToMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "House walls move out to meet the neighbour across gaps up to this wide."
+        },
+        "closeLastGapsUpToMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The same once more, after the strips left along the roads have been built on."
+        },
+        "vergeFromRoadWidthMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "clearOfRoadMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A moved wall may come this close to a road. A little less than gapBetweenRoadAndHouseMetres, or a corner beside a slightly bent lane could never close."
+        },
+        "mostOverlapSquareMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A moved house that covers more than this of a neighbour goes back to where it was."
+        }
+      },
+      "required": [
+        "closeGapsUpToMetres",
+        "closeLastGapsUpToMetres",
+        "vergeFromRoadWidthMetres",
+        "clearOfRoadMetres",
+        "mostOverlapSquareMetres"
+      ],
+      "additionalProperties": false
+    },
+    "leftoverPlots": {
+      "type": "object",
+      "properties": {
+        "shortestFrontageMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "minDepthMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "lookEveryMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "shortestFrontageMetres",
+        "minDepthMetres",
+        "lookEveryMetres"
+      ],
+      "additionalProperties": false,
+      "description": "The smallest plots that still get a house on the second pass along the roads; the rest is as in plots."
+    },
+    "emptyPlots": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "share": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How many of the plots the builder would put a made-up house on stay empty."
+        },
+        "pockets": {
+          "type": "object",
+          "properties": {
+            "shortestFrontageMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "minDepthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "shortestFrontageMetres",
+            "minDepthMetres"
+          ],
+          "additionalProperties": false
+        },
+        "walls": {
+          "type": "object",
+          "properties": {
+            "shareOfPlots": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "pieceLengthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "clearOfFrontsMetres": {
+              "type": "number",
+              "minimum": 0,
+              "description": "No piece this close to the front of a house."
+            },
+            "kinds": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "weight": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "note": {
+                    "description": "Why this value is what it is. Not used by the game.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value",
+                  "weight"
+                ],
+                "additionalProperties": false
+              },
+              "description": "What each piece of the boundary is: a kind from street-styles.json → fences, or null where it has fallen."
+            }
+          },
+          "required": [
+            "shareOfPlots",
+            "pieceLengthMetres",
+            "clearOfFrontsMetres",
+            "kinds"
+          ],
+          "additionalProperties": false
+        },
+        "dump": {
+          "type": "object",
+          "properties": {
+            "shareOfPlots": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "kinds": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "perHundredSquareMetres": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "sizeMetres": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number"
+                      },
+                      "max": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "perHundredSquareMetres",
+                  "sizeMetres"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Each needs a look in street-styles.json → nala → litter → kinds."
+            }
+          },
+          "required": [
+            "shareOfPlots",
+            "kinds"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "share",
+        "pockets",
+        "walls",
+        "dump"
+      ],
+      "additionalProperties": false
     },
     "canalBankClearanceMetres": {
       "type": "number",
@@ -357,7 +609,9 @@
             "enum": [
               "park",
               "water",
-              "wetland"
+              "wetland",
+              "paved",
+              "cement"
             ]
           }
         },
@@ -642,6 +896,11 @@
           "minimum": 0,
           "description": "A wall of a real outline counts as its front (balconies, wires) when it is this close to a road edge."
         },
+        "touchesRoadWithinMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A building with a corner this close to a road edge touches that road: it takes the road's shop chance, and buildings.json corrections by facing road match it. At most frontWallReachMetres."
+        },
         "stairRoom": {
           "type": "object",
           "properties": {
@@ -686,6 +945,12 @@
               "type": "number",
               "exclusiveMinimum": 0
             },
+            "blockWallShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "How many houses with balconies have a wall of concrete blocks with square holes in front instead of iron bars."
+            },
             "note": {
               "description": "Why this value is what it is. Not used by the game.",
               "type": "string"
@@ -694,9 +959,72 @@
           "required": [
             "share",
             "laundryShare",
-            "minFrontageMetres"
+            "minFrontageMetres",
+            "blockWallShare"
           ],
           "additionalProperties": false
+        },
+        "cornerHouses": {
+          "type": "object",
+          "properties": {
+            "widerRoadAtLeastTimes": {
+              "type": "number",
+              "minimum": 1
+            },
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "widerRoadAtLeastTimes"
+          ],
+          "additionalProperties": false
+        },
+        "builtOut": {
+          "type": "object",
+          "properties": {
+            "share": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "fromFloor": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "share",
+            "fromFloor"
+          ],
+          "additionalProperties": false
+        },
+        "bareBrickSides": {
+          "type": "object",
+          "properties": {
+            "share": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "share"
+          ],
+          "additionalProperties": false,
+          "description": "Plastered and tiled houses that are painted only where they face a road."
         }
       },
       "required": [
@@ -706,8 +1034,12 @@
         "roofColours",
         "waterTanks",
         "frontWallReachMetres",
+        "touchesRoadWithinMetres",
         "stairRoom",
-        "balconies"
+        "balconies",
+        "cornerHouses",
+        "builtOut",
+        "bareBrickSides"
       ],
       "additionalProperties": false
     },
@@ -726,7 +1058,8 @@
               "main",
               "local",
               "gali",
-              "footpath"
+              "footpath",
+              "dirt"
             ]
           }
         },
@@ -734,7 +1067,24 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
-        "insetFromRoadEdgeMetres": {
+        "pastRoadEdgeMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How far past the edge of the road the middle of a pole stands. Less than gapBetweenRoadAndHouseMetres, or it would stand in a house."
+        },
+        "pastRoadEdgeNote": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "lookAlongMetres": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "Where a pole goes if its own spot is taken, on another road or under a balcony: so many metres further along (or back), the first that is free."
+        },
+        "clearOfBalconiesMetres": {
           "type": "number",
           "minimum": 0
         },
@@ -811,7 +1161,9 @@
       "required": [
         "onRoadKinds",
         "minRoadWidthMetres",
-        "insetFromRoadEdgeMetres",
+        "pastRoadEdgeMetres",
+        "lookAlongMetres",
+        "clearOfBalconiesMetres",
         "spacingMetres",
         "heightMetres",
         "cablesBetweenPoles",
@@ -829,7 +1181,8 @@
           "main",
           "local",
           "gali",
-          "footpath"
+          "footpath",
+          "dirt"
         ]
       },
       "description": "Roads people walk along. Only these stretches of the road network are used by the crowd."
@@ -843,7 +1196,8 @@
           "main",
           "local",
           "gali",
-          "footpath"
+          "footpath",
+          "dirt"
         ]
       },
       "description": "Roads traffic drives along (which vehicles use which is in traffic.json → fleet). The road network is every stretch that is walked or driven."
@@ -880,7 +1234,8 @@
               "main",
               "local",
               "gali",
-              "footpath"
+              "footpath",
+              "dirt"
             ]
           },
           "additionalProperties": {
@@ -945,7 +1300,8 @@
             "main",
             "local",
             "gali",
-            "footpath"
+            "footpath",
+            "dirt"
           ]
         },
         "twoWheelersOnlyBelowRoadWidthMetres": {
@@ -1148,6 +1504,11 @@
           "minimum": 0,
           "description": "Where a road crosses a fence line, the gap is the road’s width plus this much on each side."
         },
+        "keepClearOfPeopleMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "No house comes this close to a person or thing placed by hand."
+        },
         "keepClearOfFencesMetres": {
           "type": "number",
           "minimum": 0,
@@ -1157,6 +1518,7 @@
       "required": [
         "fencePieceLengthMetres",
         "fenceOpenBeyondRoadEdgeMetres",
+        "keepClearOfPeopleMetres",
         "keepClearOfFencesMetres"
       ],
       "additionalProperties": false
@@ -1172,7 +1534,7 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1,
-          "description": "What share of ground-floor shops have their shopkeeper sitting out front."
+          "description": "What share of ground-floor shops have their shopkeeper in one of the open shops."
         },
         "types": {
           "minItems": 1,
@@ -1200,12 +1562,12 @@
           },
           "description": "Who sits there: ids from npc-types.json and how common each is."
         },
-        "outFromShopFrontMetres": {
+        "insideShopMetres": {
           "type": "number",
           "minimum": 0,
-          "description": "How far in front of the shop wall the stool stands."
+          "description": "How far in from the front they are: behind the counter, before the shelves (building-styles.json → shopGroundFloor → inside)."
         },
-        "alongFrontShare": {
+        "alongShopShare": {
           "type": "object",
           "properties": {
             "min": {
@@ -1220,12 +1582,13 @@
             "max"
           ],
           "additionalProperties": false,
-          "description": "Where along the shop front the stool stands: 0 = one corner of the front, 1 = the other."
+          "description": "Where in the width of the shop: 0 = its left side, 1 = its right side, seen from the street."
         },
-        "mayStandIntoRoadMetres": {
+        "sittingShare": {
           "type": "number",
           "minimum": 0,
-          "description": "The stool may stand this far onto the road surface at most; a shop whose front is further into the road gets no shopkeeper out front."
+          "maximum": 1,
+          "description": "How many sit on a stool; the rest stand."
         },
         "keepParkedVehiclesClearMetres": {
           "type": "number",
@@ -1236,10 +1599,271 @@
       "required": [
         "shareOfShopFronts",
         "types",
-        "outFromShopFrontMetres",
-        "alongFrontShare",
-        "mayStandIntoRoadMetres",
+        "insideShopMetres",
+        "alongShopShare",
+        "sittingShare",
         "keepParkedVehiclesClearMetres"
+      ],
+      "additionalProperties": false
+    },
+    "streetMess": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "roadKinds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "main",
+              "local",
+              "gali",
+              "footpath",
+              "dirt"
+            ]
+          },
+          "description": "A road kind left out stays clean."
+        },
+        "garbage": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "roadKinds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "main",
+                  "local",
+                  "gali",
+                  "footpath",
+                  "dirt"
+                ]
+              }
+            },
+            "minRoadWidthMetres": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Narrower roads of these kinds stay without it."
+            },
+            "kinds": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "perHundredMetres": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "How many along 100 m of road, both sides together."
+                  },
+                  "sizeMetres": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number"
+                      },
+                      "max": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "acrossShare": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number"
+                      },
+                      "max": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "max"
+                    ],
+                    "additionalProperties": false,
+                    "description": "How far from the middle of the road, as a share of half its width: 0 = the middle, 1 = the edge, more = past it."
+                  }
+                },
+                "required": [
+                  "perHundredMetres",
+                  "sizeMetres",
+                  "acrossShare"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "roadKinds",
+            "minRoadWidthMetres",
+            "kinds"
+          ],
+          "additionalProperties": false,
+          "description": "Kachra lying along the roads that nobody sweeps, on top of the building rubble. Each kind needs a look in street-styles.json → nala → litter → kinds."
+        },
+        "byRoadWidth": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "fromWidthMetres": {
+                "type": "number",
+                "minimum": 0
+              },
+              "perHundredMetres": {
+                "type": "number",
+                "minimum": 0,
+                "description": "How many heaps or slabs lie along 100 m of road, both sides together."
+              },
+              "sizeMetres": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "fromWidthMetres",
+              "perHundredMetres",
+              "sizeMetres"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The last entry that starts at or below the width of the road holds."
+        },
+        "pastRoadEdgeMetres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "How far past the edge of the road the middle of a heap lies. Less than 0 = on the road."
+        },
+        "kinds": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string"
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "value",
+              "weight"
+            ],
+            "additionalProperties": false
+          },
+          "description": "What may lie there; each needs a look in street-styles.json → nala → litter → kinds."
+        },
+        "bits": {
+          "type": "object",
+          "properties": {
+            "onKind": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "count": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "sizeMetres": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "withinHeapSizes": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "onKind",
+            "kind",
+            "count",
+            "sizeMetres",
+            "withinHeapSizes"
+          ],
+          "additionalProperties": false,
+          "description": "Small pieces scattered on and around each thing of onKind, up to withinHeapSizes times its own size from its middle."
+        }
+      },
+      "required": [
+        "roadKinds",
+        "garbage",
+        "byRoadWidth",
+        "pastRoadEdgeMetres",
+        "kinds",
+        "bits"
       ],
       "additionalProperties": false
     },
@@ -1290,6 +1914,145 @@
       },
       "required": [
         "kinds"
+      ],
+      "additionalProperties": false
+    },
+    "terrain": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "squareMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The lowest heights are looked for in a square this big around each point."
+        },
+        "lowestShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "The height taken is higher than only this share of the square: the streets, not the roofs."
+        },
+        "smoothOverMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How widely neighbouring points are blended."
+        },
+        "netEveryMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How far apart the points of the finished net are."
+        },
+        "beyondMapMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The net reaches this far past the map box."
+        }
+      },
+      "required": [
+        "squareMetres",
+        "lowestShare",
+        "smoothOverMetres",
+        "netEveryMetres",
+        "beyondMapMetres"
+      ],
+      "additionalProperties": false
+    },
+    "flyovers": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "sampleEveryMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pillarsEveryMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "wallFromMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "From this height on the sides of a ramp can’t be walked or driven through."
+        },
+        "solidBelowMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A ramp lower than this is closed at its sides, with earth inside; above it the road stands on pillars and is open underneath."
+        },
+        "noHousesWithinMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "noHousesNote": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "pillarClearOfRoadsMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "No pillar stands on a road that passes under, or this close to its edge."
+        }
+      },
+      "required": [
+        "sampleEveryMetres",
+        "pillarsEveryMetres",
+        "wallFromMetres",
+        "solidBelowMetres",
+        "noHousesWithinMetres",
+        "pillarClearOfRoadsMetres"
+      ],
+      "additionalProperties": false
+    },
+    "footbridges": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "sampleEveryMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A long ramp is cut into pieces no longer than this, so it follows the slope of the land under it."
+        },
+        "columnsEveryMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "columnClearOfRoadsMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "No column stands on a road, or this close to its edge."
+        },
+        "solidFromMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Whoever is on the ground bumps into a ramp or stairs from this height on; lower than this they step onto it."
+        },
+        "solidUpToMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Higher than this there is room to pass underneath."
+        },
+        "keepClearMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "No tree, pole, parked vehicle or rubbish this close to it."
+        }
+      },
+      "required": [
+        "sampleEveryMetres",
+        "columnsEveryMetres",
+        "columnClearOfRoadsMetres",
+        "solidFromMetres",
+        "solidUpToMetres",
+        "keepClearMetres"
       ],
       "additionalProperties": false
     },
@@ -1354,7 +2117,8 @@
                   "main",
                   "local",
                   "gali",
-                  "footpath"
+                  "footpath",
+                  "dirt"
                 ]
               },
               "additionalProperties": {
@@ -1400,7 +2164,8 @@
                 "main",
                 "local",
                 "gali",
-                "footpath"
+                "footpath",
+                "dirt"
               ]
             },
             "minRoadWidthMetres": {
@@ -1434,7 +2199,8 @@
                   "main",
                   "local",
                   "gali",
-                  "footpath"
+                  "footpath",
+                  "dirt"
                 ]
               },
               "additionalProperties": {
@@ -1473,7 +2239,8 @@
                 "main",
                 "local",
                 "gali",
-                "footpath"
+                "footpath",
+                "dirt"
               ]
             },
             "sidewaysShareOfHalfWidth": {
@@ -1509,7 +2276,8 @@
                   "main",
                   "local",
                   "gali",
-                  "footpath"
+                  "footpath",
+                  "dirt"
                 ]
               },
               "additionalProperties": {
@@ -1548,7 +2316,8 @@
                 "main",
                 "local",
                 "gali",
-                "footpath"
+                "footpath",
+                "dirt"
               ]
             },
             "lengthMetres": {
@@ -1638,13 +2407,43 @@
             "openBeyondCrossingMetres": {
               "type": "number",
               "minimum": 0
+            },
+            "lowKerbAtMostMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "How wide the low kerb without a railing gets at most (roads.json → dividers → withRailing)."
+            },
+            "lamps": {
+              "type": "object",
+              "properties": {
+                "note": {
+                  "description": "Why this value is what it is. Not used by the game.",
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A kind from street-styles.json → roadsideThings → kinds; its long side goes across the road."
+                },
+                "everyMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "kind",
+                "everyMetres"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
             "pieceLengthMetres",
             "kerbWidthMetres",
             "furthestApartMetres",
-            "openBeyondCrossingMetres"
+            "openBeyondCrossingMetres",
+            "lowKerbAtMostMetres",
+            "lamps"
           ],
           "additionalProperties": false
         },
@@ -1663,7 +2462,8 @@
                   "main",
                   "local",
                   "gali",
-                  "footpath"
+                  "footpath",
+                  "dirt"
                 ]
               }
             },
@@ -1719,6 +2519,53 @@
             "piecesPerStretch"
           ],
           "additionalProperties": false
+        },
+        "pavements": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "onRoadKinds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "main",
+                  "local",
+                  "gali",
+                  "footpath",
+                  "dirt"
+                ]
+              }
+            },
+            "widthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "pieceLengthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Saved as short straight pieces of this length, so it can stop for a side road or a house."
+            },
+            "clearOfOtherRoadsMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "clearOfPillarsMetres": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "onRoadKinds",
+            "widthMetres",
+            "pieceLengthMetres",
+            "clearOfOtherRoadsMetres",
+            "clearOfPillarsMetres"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -1727,7 +2574,8 @@
         "manholes",
         "potholes",
         "dividers",
-        "drains"
+        "drains",
+        "pavements"
       ],
       "additionalProperties": false
     },
@@ -1889,6 +2737,21 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "description": "The furthest a road point is moved to reach the middle of the paint."
+        },
+        "addPointWhenOffMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Where the middle of the paint lies this far off the road’s line, the road gets a point of its own there."
+        },
+        "addPointNoNearerThanMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "No such point this close to one the road already has."
+        },
+        "newStretchFromDifferenceMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Where the painted width changes by this much, a new stretch with its own width begins."
         }
       },
       "required": [
@@ -1899,7 +2762,10 @@
         "stripBelongsWithinMetres",
         "pieceMetres",
         "looksNeededPerPiece",
-        "furthestMoveMetres"
+        "furthestMoveMetres",
+        "addPointWhenOffMetres",
+        "addPointNoNearerThanMetres",
+        "newStretchFromDifferenceMetres"
       ],
       "additionalProperties": false
     },
@@ -2051,6 +2917,10 @@
     "shopChanceByRoadKind",
     "clearedRoads",
     "gapBetweenRoadAndHouseMetres",
+    "trimOffRoads",
+    "houseWalls",
+    "leftoverPlots",
+    "emptyPlots",
     "canalBankClearanceMetres",
     "waterwayWidthsMetres",
     "nala",
@@ -2066,7 +2936,11 @@
     "parkingGrounds",
     "roadside",
     "shopkeepers",
+    "streetMess",
     "dumpYards",
+    "terrain",
+    "flyovers",
+    "footbridges",
     "raisedRoads",
     "roadDetails",
     "landCover",
