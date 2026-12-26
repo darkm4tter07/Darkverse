@@ -386,6 +386,7 @@ export class ChunkStreamer {
       }
       const handmade = buildHandmadeFronts(chunk.buildings, groundHeightAt);
       for (const wall of handmade.walls) group.add(wall);
+      if (handmade.rooms) group.add(handmade.rooms);
       if (handmade.things) group.add(handmade.things);
       if (handmade.walls.length > 0) this.handmadeWalls.set(key, handmade.walls);
       const stillPeople = buildStillPeopleGroup(chunk.stillPeople, groundHeightAt);

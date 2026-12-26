@@ -15,6 +15,8 @@ const levels = sceneSettings.graphics.levels.map((level) =>
     ? { ...level, spareChunks: Math.min(level.spareChunks, touchDeviceLimits.spareChunks), edgeSamples: level.edgeSamples > touchDeviceLimits.edgeSamples ? touchDeviceLimits.edgeSamples : level.edgeSamples }
     : level,
 );
+/** How many dots a metre of a ground floor put in by hand gets in its picture. */
+export const handmadeWallDotsPerMetre = isTouchDevice ? touchDeviceLimits.handmadeWallDotsPerMetre : sceneSettings.graphics.handmadeWallDotsPerMetre;
 type GraphicsLevel = (typeof levels)[number];
 
 // Both are optional: a player may have set only one of the two rows.

@@ -465,14 +465,26 @@
                   "const": 4
                 }
               ]
+            },
+            "handmadeWallDotsPerMetre": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
             }
           },
           "required": [
             "spareChunks",
-            "edgeSamples"
+            "edgeSamples",
+            "handmadeWallDotsPerMetre"
           ],
           "additionalProperties": false,
           "description": "The most of what costs memory that a phone or tablet gets on any level."
+        },
+        "handmadeWallDotsPerMetre": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "How sharp the pictures of the ground floors put in by hand are (data/reality/buildings.json → handmadeFronts). Every wall has a picture of its own: at 96 the 126 walls around the 3rd 60 Feet Road take 150 MB, at half of that a quarter."
         },
         "trialSeconds": {
           "type": "number",
@@ -633,6 +645,7 @@
       "required": [
         "keepSmooth",
         "touchDeviceLimits",
+        "handmadeWallDotsPerMetre",
         "trialSeconds",
         "startLevel",
         "levels"

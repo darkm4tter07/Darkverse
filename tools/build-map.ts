@@ -2807,9 +2807,12 @@ for (const building of buildings) {
   const entranceOutlinesBySquare = new Map<string, WorldPoint[][]>();
   const squareOf = (spot: WorldPoint) => `${Math.floor(spot.x / STANDING_SQUARE_METRES)},${Math.floor(spot.z / STANDING_SQUARE_METRES)}`;
   for (const building of buildings) {
-    if (!building.entrance) continue;
+    const handmadeSteps = building.handmadeFronts?.filter(({ edge }) => edge === building.frontEdge).flatMap(({ blocks, ramps }) => [...blocks.filter((block) => block.isSolid), ...ramps]) ?? [];
+    if (!building.entrance && handmadeSteps.length === 0) continue;
     const { middle, along, outward, lengthMetres } = middleOfFront(building)!;
-    const room = building.entranceRoomMetres!;
+    // A heap is round: its middle has to be this much further out than hand-made steps are deep.
+    const HALF_A_HEAP_METRES = 0.7;
+    const room = building.entrance ? building.entranceRoomMetres! : Math.max(...handmadeSteps.map(({ out }) => out[1])) + HALF_A_HEAP_METRES;
     const outline = [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([side, out]) => ({ x: middle.x + (along.x * side * lengthMetres) / 2 + outward.x * out * room, z: middle.z + (along.z * side * lengthMetres) / 2 + outward.z * out * room }));
     const squares = new Set<string>();
     for (let step = 0; step <= Math.ceil(lengthMetres); step++) {

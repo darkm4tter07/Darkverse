@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { colourHex, buildingStyles, scene as sceneSettings, streetStyles } from '../config/worldConfig';
+import { handmadeWallDotsPerMetre } from '../game/graphicsPreferences';
 import type { Building } from '../schema/mapOutputSchemas';
 import { plainMaterial } from './buildingMeshes';
 import { floorHeightOf, handmadeWallsOf, streetHeightAt, type HandmadeWall } from './handmadeWalls';
@@ -14,16 +15,17 @@ import { SeededRandom } from './seededRandom';
 import { addBlock, SurfaceCollector, UNTINTED, type WallFrame } from './surfaceCollector';
 import { surfaceMaterial, type SurfaceMaterial } from './surfaces';
 
-const DOTS_PER_METRE = 96;
 /** The wall goes on below the street this far, which is never quite level along a whole house. */
 const BELOW_STREET_METRES = 0.4;
+/** The dark line under each rib of a shutter. */
+const RIB_SHADOW_METRES = 0.02;
 const { ribEveryMetres, ribDarkness } = buildingStyles.shopGroundFloor.shutter;
 
 const colourOf = (name: string) => new THREE.Color(colourHex(name));
 
 function paintWall(context: CanvasRenderingContext2D, { front }: HandmadeWall, topMetres: number): void {
-  const across = (metres: number) => metres * DOTS_PER_METRE;
-  const down = (upMetres: number) => (topMetres - upMetres) * DOTS_PER_METRE;
+  const across = (metres: number) => metres * handmadeWallDotsPerMetre;
+  const down = (upMetres: number) => (topMetres - upMetres) * handmadeWallDotsPerMetre;
   context.fillStyle = colourHex(front.wallColour);
   context.fillRect(0, 0, context.canvas.width, context.canvas.height);
   for (const { along, up, colour, isShutter, isBrick, words, wordsColour, isUpright } of front.paint) {
@@ -53,7 +55,7 @@ function paintWall(context: CanvasRenderingContext2D, { front }: HandmadeWall, t
     // Over the words: they are painted on the ribs.
     if (isShutter) {
       context.fillStyle = `rgba(0, 0, 0, ${ribDarkness})`;
-      for (let rib = up[0]; rib < up[1]; rib += ribEveryMetres) context.fillRect(left, down(rib) - 2, width, 2);
+      for (let rib = up[0]; rib < up[1]; rib += ribEveryMetres) context.fillRect(left, down(rib + RIB_SHADOW_METRES), width, across(RIB_SHADOW_METRES));
     }
   }
 }
@@ -61,7 +63,7 @@ function paintWall(context: CanvasRenderingContext2D, { front }: HandmadeWall, t
 const { brickColours, brickLengthMetres, brickHeightMetres, mortarMetres } = buildingStyles.finishes.brick;
 function paintBricks(context: CanvasRenderingContext2D, left: number, top: number, width: number, height: number): void {
   const random = new SeededRandom('handmade-bricks');
-  const [length, high, mortar] = [brickLengthMetres, brickHeightMetres, mortarMetres].map((metres) => metres * DOTS_PER_METRE);
+  const [length, high, mortar] = [brickLengthMetres, brickHeightMetres, mortarMetres].map((metres) => metres * handmadeWallDotsPerMetre);
   context.save();
   context.beginPath();
   context.rect(left, top, width, height);
@@ -76,7 +78,7 @@ function paintBricks(context: CanvasRenderingContext2D, left: number, top: numbe
 }
 
 /** The wall itself, with holes where one can look in, and the rooms behind those. */
-function addWall({ frame, front }: HandmadeWall, topMetres: number, wall: SurfaceCollector, plain: SurfaceCollector): void {
+function addWall({ frame, front }: HandmadeWall, topMetres: number, wall: SurfaceCollector, rooms: SurfaceCollector): void {
   const { spotAt, outward, right } = frame;
   const addPart = (along: [number, number], up: [number, number]) => {
     if (along[1] - along[0] < 0.001 || up[1] - up[0] < 0.001) return;
@@ -91,9 +93,9 @@ function addWall({ frame, front }: HandmadeWall, topMetres: number, wall: Surfac
     doneUntil = along[1];
     const [inside, darker] = [colourOf(colour), colourOf(colour).multiplyScalar(0.7)];
     const upwards = new THREE.Vector3(0, 1, 0);
-    plain.addPiece([spotAt(along[0], depthMetres, up[0]), spotAt(along[1], depthMetres, up[0]), spotAt(along[1], depthMetres, up[1]), spotAt(along[0], depthMetres, up[1])], outward, inside);
-    for (const [side, facing] of [[along[0], right], [along[1], right.clone().negate()]] as const) plain.addPiece([spotAt(side, 0, up[0]), spotAt(side, depthMetres, up[0]), spotAt(side, depthMetres, up[1]), spotAt(side, 0, up[1])], facing, darker);
-    for (const [level, facing] of [[up[0], upwards], [up[1], upwards.clone().negate()]] as const) plain.addPiece([spotAt(along[0], 0, level), spotAt(along[1], 0, level), spotAt(along[1], depthMetres, level), spotAt(along[0], depthMetres, level)], facing, darker);
+    rooms.addPiece([spotAt(along[0], depthMetres, up[0]), spotAt(along[1], depthMetres, up[0]), spotAt(along[1], depthMetres, up[1]), spotAt(along[0], depthMetres, up[1])], outward, inside);
+    for (const [side, facing] of [[along[0], right], [along[1], right.clone().negate()]] as const) rooms.addPiece([spotAt(side, 0, up[0]), spotAt(side, depthMetres, up[0]), spotAt(side, depthMetres, up[1]), spotAt(side, 0, up[1])], facing, darker);
+    for (const [level, facing] of [[up[0], upwards], [up[1], upwards.clone().negate()]] as const) rooms.addPiece([spotAt(along[0], 0, level), spotAt(along[1], 0, level), spotAt(along[1], depthMetres, level), spotAt(along[0], depthMetres, level)], facing, darker);
   }
   addPart([doneUntil, frame.length], [-BELOW_STREET_METRES, topMetres]);
 }
@@ -185,17 +187,19 @@ function addSack(plain: SurfaceCollector, { spotAt, outward, right }: WallFrame,
 }
 
 /** The handmade walls of a chunk: one mesh with a picture of its own for each wall, and one for everything in front of them. */
-export function buildHandmadeFronts(buildings: Building[], groundHeightAt: GroundHeight): { walls: THREE.Mesh[]; things: THREE.Mesh | null } {
+export function buildHandmadeFronts(buildings: Building[], groundHeightAt: GroundHeight): { walls: THREE.Mesh[]; rooms: THREE.Mesh | null; things: THREE.Mesh | null } {
   const base = { metres: 0, heightTimes: 1 };
   const plain = new SurfaceCollector(base);
+  // Drawn from any distance, or one could look right through the house from down the road.
+  const rooms = new SurfaceCollector(base);
   const walls: THREE.Mesh[] = [];
   for (const building of buildings) {
     for (const handmade of handmadeWallsOf(building)) {
       base.metres = streetHeightAt(building, groundHeightAt);
       const topMetres = (building.floorAboveStreetMetres ?? 0) + floorHeightOf(building);
       const canvas = document.createElement('canvas');
-      canvas.width = Math.round(handmade.frame.length * DOTS_PER_METRE);
-      canvas.height = Math.round((topMetres + BELOW_STREET_METRES) * DOTS_PER_METRE);
+      canvas.width = Math.round(handmade.frame.length * handmadeWallDotsPerMetre);
+      canvas.height = Math.round((topMetres + BELOW_STREET_METRES) * handmadeWallDotsPerMetre);
       const picture = new THREE.CanvasTexture(canvas);
       picture.colorSpace = THREE.SRGBColorSpace;
       picture.anisotropy = 4;
@@ -207,14 +211,14 @@ export function buildHandmadeFronts(buildings: Building[], groundHeightAt: Groun
       // The letters' font comes from the web, the Hindi ones only when some are asked for.
       void document.fonts.load(`600 40px ${streetStyles.signs.font}`, handmade.front.paint.flatMap(({ words }) => words ?? []).join('')).then(paint, () => undefined);
       const wall = new SurfaceCollector(base);
-      addWall(handmade, topMetres, wall, plain);
+      addWall(handmade, topMetres, wall, rooms);
       const mesh = wall.toMesh(surfaceMaterial('plaster', { map: picture, side: THREE.DoubleSide }));
       if (mesh) walls.push(mesh);
       addThings(plain, handmade, `handmade:${building.id}:${handmade.front.edge}`);
     }
   }
   const things = plain.toMesh(plainMaterial);
-  return { walls, things: things && drawJoinedOnlyNear(things, sceneSettings.smallThings.houseDetailsWithinMetres) };
+  return { walls, rooms: rooms.toMesh(plainMaterial), things: things && drawJoinedOnlyNear(things, sceneSettings.smallThings.houseDetailsWithinMetres) };
 }
 
 /** Frees the pictures of a chunk's handmade walls; every wall has its own. */

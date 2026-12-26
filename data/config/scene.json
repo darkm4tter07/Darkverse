@@ -2,7 +2,7 @@
   "$schema": "./schemas/scene.schema.json",
   "note": "Camera, sky, light and loading settings. Refresh the game to see changes. nearMetres was 1; at 0.1 since 20 Dec 2026, because the walking camera can come within a metre of the player (in tight galis) and anything closer than nearMetres is cut away.",
   "camera": {
-    "start": { "lat": 28.4859, "lon": 77.3149, "note": "Near the blue dot by Gali Number 19 in the first reference screenshot, estimated from its scale" },
+    "start": { "lat": 28.4859, "lon": 77.3149, "note": "Where a new game starts: on the market road" },
     "startDistanceMetres": 300,
     "startHeadingDegrees": 0,
     "startTiltDegrees": 35,
@@ -67,8 +67,10 @@
     "touchDeviceLimits": {
       "note": "Phones and tablets close a page that takes too much memory (iPhones say 'A problem repeatedly occurred'). Whatever the level says, they get no more than this. Measured on High at iPhone size: 960 MB before this and other savings, 398 MB after",
       "spareChunks": 0,
-      "edgeSamples": 2
+      "edgeSamples": 2,
+      "handmadeWallDotsPerMetre": 48
     },
+    "handmadeWallDotsPerMetre": 96,
     "trialSeconds": 30,
     "startLevel": {
       "note": "Until the player picks a level. weakGraphicsChips: words in the name of the graphics chip that mark one built into the processor; those computers start on Low",

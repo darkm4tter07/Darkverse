@@ -34,6 +34,9 @@ function addPatch(collector: SurfaceCollector, frame: WallFrame, place: PatchPla
   });
 }
 
+/** Only a side wall may be put in by hand; the front then keeps its own door and wear. */
+const hasHandmadeFront = (building: Building): boolean => building.handmadeFronts?.some(({ edge }) => edge === building.frontEdge) ?? false;
+
 /** Fallen plaster on the front: a cement layer with, inside it, the bricks. */
 function addFallenPlaster(plain: SurfaceCollector, bareBrick: SurfaceCollector, frame: WallFrame, building: Building, groundBays: string[], random: SeededRandom): void {
   const { patch, patchPlaces } = oldHouses;
@@ -51,8 +54,10 @@ function addFallenPlaster(plain: SurfaceCollector, bareBrick: SurfaceCollector, 
     }
   };
   const upperFinish = building.upperWallFinish ?? building.wallFinish;
+  const isFrontHandmade = hasHandmadeFront(building);
   groundBays.forEach((kind, bay) => {
-    if (!building.shopFront) addPatches(patchPlaces[kind as keyof typeof patchPlaces], bay * bayLength, 0, building.wallFinish !== 'plaster');
+    // A ground floor put in by hand has its own marks (handmadeFronts.ts).
+    if (!building.shopFront && !isFrontHandmade) addPatches(patchPlaces[kind as keyof typeof patchPlaces], bay * bayLength, 0, building.wallFinish !== 'plaster');
     for (let floor = 1; floor < building.floors; floor++) addPatches(patchPlaces.upperFloor, bay * bayLength, floor, upperFinish !== 'plaster');
   });
 }
@@ -70,6 +75,7 @@ export function addOldHouseParts(plain: SurfaceCollector, bareBrick: SurfaceColl
   // Seeded by building, so a house looks the same on every visit.
   const random = new SeededRandom(`old-house:${building.id}`);
   if (building.wornShare) addFallenPlaster(plain, bareBrick, frame, building, groundBays, random);
+  if (hasHandmadeFront(building)) return;
 
   const wayIn = groundBays[0] === 'gate' ? gate : door;
   const [doorLeft, doorRight] = [wayIn.leftMetres * stretch, (wayIn.leftMetres + wayIn.widthMetres) * stretch];
