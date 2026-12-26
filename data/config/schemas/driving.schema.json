@@ -207,12 +207,25 @@
         "deflectDegreesPerSecond": {
           "type": "number",
           "minimum": 0
+        },
+        "thudFromMetresPerSecond": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A crash slower than this makes no sound."
+        },
+        "cornerRadiusShareOfWidth": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 0.5,
+          "description": "How round the corners of a car are where they bump into things, as a share of its width. 0.5 is a half circle at either end."
         }
       },
       "required": [
         "headOnFromShare",
         "scrapeSlowdownShare",
-        "deflectDegreesPerSecond"
+        "deflectDegreesPerSecond",
+        "thudFromMetresPerSecond",
+        "cornerRadiusShareOfWidth"
       ],
       "additionalProperties": false
     },
@@ -456,7 +469,7 @@
               "type": "number",
               "minimum": 0,
               "maximum": 1,
-              "description": "A share from 0 (never) to 1 (always)."
+              "description": "The tallest step the wheels get up onto, as a share of the smallest wheel’s radius."
             },
             "speedLostShareUp": {
               "type": "number",
@@ -490,6 +503,12 @@
               "type": "number",
               "minimum": 0
             },
+            "thudFromShareOfWheelRadius": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A step lower than this share of the wheel’s radius makes no thump."
+            },
             "quietestThud": {
               "type": "number",
               "minimum": 0,
@@ -513,6 +532,7 @@
             "maxSpeedLostShare",
             "kickMetresPerSecondPerSpeed",
             "maxKickMetresPerSecond",
+            "thudFromShareOfWheelRadius",
             "quietestThud",
             "slowOnTopMetresPerSecond",
             "slowOnTopByMetresPerSecondSquared"

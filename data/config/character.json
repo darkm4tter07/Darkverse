@@ -195,6 +195,7 @@
     },
     "dragDegreesPerPixel": { "mouse": { "turn": 0.15, "tilt": 0.1 }, "finger": { "turn": 0.42, "tilt": 0.22 } },
     "wheelZoomPerPixel": 0.001,
+    "belowRoofMetres": 0.35,
     "closestToWallMetres": 0.6,
     "chunkRadius": 2
   },

@@ -989,7 +989,7 @@
     "longestTerrainPieceMetres": 60
   },
   "footbridges": {
-    "note": "Foot-over-bridges for people: a painted steel deck with railings and diagonal braces under a tin roof, ramps, stairs, and round steel columns. Where one stands is in data/reality/roads.json → footbridges. The roofs are not drawn while the player is up there, or the camera would see nothing but tin",
+    "note": "Foot-over-bridges for people: a painted steel deck with railings and diagonal braces under a tin roof, ramps, stairs, and round steel columns. Where one stands is in data/reality/roads.json → footbridges. The camera stays under the roofs with the player (character.json → camera → belowRoofMetres); they are left out only of the view from above",
     "shownWithinMetres": 240,
     "steelColour": "footbridge-steel",
     "deckColour": "footbridge-deck",
@@ -1032,7 +1032,7 @@
     "bedColour": "nala-sludge",
     "wall": { "thicknessMetres": 0.25, "colours": ["exposed-brick", "brick-dark-red", "bare-concrete", "brick-orange", "mortar"], "crumbledColour": "nala-rubble" },
     "litter": {
-      "solid": { "note": "Heaps and slabs nobody can walk or drive through. Lower ones are only a step, and bushes can be pushed through", "kinds": ["rubble-heap", "garbage-heap", "stone-slab"], "fromHeightMetres": 0.15 },
+      "solid": { "note": "Heaps, slabs and bricks that are hard: nobody walks or drives through them. People walk around the ones from fromHeightMetres up and step onto lower ones; wheels climb what they are big enough for (driving.json → bumps → kerbs). Bushes and plastic give way", "kinds": ["rubble-heap", "garbage-heap", "stone-slab", "broken-brick"], "fromHeightMetres": 0.15 },
       "lumpUnevenness": 0.24,
       "note": "Each kind is one simple shape, as wide as its size and heightShareOfSize of that tall: lump (a rough ball, part buried), scrap (a flat bit) or disc. Each one takes one of the colours. Dump yards (generation-rules.json → dumpYards) are drawn from these same kinds",
       "kinds": {

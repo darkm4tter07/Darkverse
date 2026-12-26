@@ -1013,12 +1013,12 @@
                   "items": {
                     "type": "string"
                   },
-                  "description": "Which of the kinds below are solid."
+                  "description": "Which of the kinds below are hard."
                 },
                 "fromHeightMetres": {
                   "type": "number",
                   "minimum": 0,
-                  "description": "Only the ones at least this tall."
+                  "description": "People have to walk around the ones at least this tall; a lower one is a step to them."
                 }
               },
               "required": [
@@ -1026,7 +1026,7 @@
                 "fromHeightMetres"
               ],
               "additionalProperties": false,
-              "description": "The litter that stops people and vehicles, on the streets and in the dump yards."
+              "description": "The litter that is hard, on the streets, along the nala and in the dump yards."
             },
             "lumpUnevenness": {
               "type": "number",

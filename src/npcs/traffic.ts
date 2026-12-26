@@ -14,14 +14,15 @@
 import * as THREE from 'three';
 import { drivingProfileOf, generationRules, streetStyles, traffic, vehicleModelsOfKind } from '../config/worldConfig';
 import type { ChunkData } from '../schema/mapOutputSchemas';
-import { circleAround, circlesCovering, rectangle, type Circle } from '../player/collision';
-import { isInsidePolygon, pointsFromFlat, overlapArea } from '../world/geometry';
-import { solidHeapsAmong, type SolidHeap } from '../world/heaps';
+import { circleAround, circlesCovering, type Circle } from '../player/collision';
+import { isInsidePolygon, pointsFromFlat, overlapArea, rectangle } from '../world/geometry';
+import { heapsAmong, stopsFeet, type Heap } from '../world/heaps';
 import { soundHorn } from '../player/vehicleSounds';
 import { MovingVehicleBody } from '../world/movingVehicle';
 import type { WorldPoint } from '../world/projection';
 import { roadHeightAt, roadHeightBetween } from '../world/roadBumps';
 import { SeededRandom } from '../world/seededRandom';
+import { stepUnderWheel, type Step } from '../world/steps';
 import { directionOfHeading } from '../world/viewAngles';
 import type { Crowd } from './crowd';
 import type { HornBlown, ShownHand, VehicleOnTheMove } from './roadCrossing';
@@ -170,6 +171,8 @@ export interface TrafficSurroundings {
   /** Things standing in the road that aren't in the map files: free vehicles, quest characters and their props. */
   standingCircles: Array<Circle & { heightMetres?: number }>;
   chunks: ChunkData[];
+  /** The kerbs, slabs, bricks and heaps within reach of a spot. */
+  stepsNear(spot: WorldPoint, reachMetres: number): Step[];
   /** Cows and dogs in the road: worth a honk, and most of them heed it. */
   animalCircles: Circle[];
   /** Told of every horn blown, for the animals to hear. */
@@ -179,7 +182,7 @@ export interface TrafficSurroundings {
 }
 
 /** A heap as drivers and passers-by see it: something round that never moves. */
-const asStandingThing = ({ outline }: SolidHeap): Obstacle => ({ ...circleAround(outline), getsHonkedAt: false, isMoving: false });
+const asStandingThing = ({ outline }: Heap): Obstacle => ({ ...circleAround(outline), getsHonkedAt: false, isMoving: false });
 
 /** The name of a stretch of road, the same from either end. */
 const roadKey = (onePoint: number, otherPoint: number) => `${Math.min(onePoint, otherPoint)}:${Math.max(onePoint, otherPoint)}`;
@@ -223,7 +226,7 @@ export class Traffic {
     /** The garbage of the dump yards, which is not in the chunks (manifest.json → groundLitter). */
     groundLitter: Record<string, number[]>,
   ) {
-    this.dumpHeaps = solidHeapsAmong(groundLitter).map(asStandingThing);
+    this.dumpHeaps = heapsAmong(groundLitter).filter(stopsFeet).map(asStandingThing);
     this.routeFinder = new RouteFinder(network);
     this.populate();
   }
@@ -544,7 +547,7 @@ export class Traffic {
       for (let index = 0; index < chunk.poles.length; index += 3) {
         things.push({ x: chunk.poles[index], z: chunk.poles[index + 1], radius: streetStyles.poles.radiusMetres.bottom, getsHonkedAt: false, isMoving: false });
       }
-      things.push(...solidHeapsAmong(chunk.streetMess).map(asStandingThing));
+      things.push(...heapsAmong(chunk.streetMess).filter(stopsFeet).map(asStandingThing));
       this.parkedThingsOfChunk.set(chunk, things);
     }
     return things;
@@ -726,8 +729,15 @@ export class Traffic {
     this.placeBody(vehicle);
     vehicle.body!.roll(movedMetres);
     vehicle.body!.leanWithDriving(secondsPassed, vehicle.speed * travelSign, vehicle.headingDegrees);
-    vehicle.body!.rideOver(secondsPassed, (alongVehicle) =>
-      roadHeightAt({ x: vehicle.position.x + forward.x * alongVehicle, z: vehicle.position.z + forward.z * alongVehicle }, chunksWithBumps),
+    // Bricks and slabs lie about on the road and its wheels go over them. It drives around the taller heaps.
+    const steps = this.isOnFlyover(vehicle) ? [] : surroundings.stepsNear(vehicle.position, vehicle.lengthMetres / 2).filter((step) => step.jumpedOverAtMetres === null);
+    vehicle.body!.rideOver(
+      secondsPassed,
+      (alongVehicle, acrossVehicle, wheelRadius) => {
+        const spot = { x: vehicle.position.x + forward.x * alongVehicle - forward.z * acrossVehicle, z: vehicle.position.z + forward.z * alongVehicle + forward.x * acrossVehicle };
+        return stepUnderWheel(spot, vehicle.headingDegrees, wheelRadius, steps) || roadHeightAt(spot, chunksWithBumps);
+      },
+      steps.length > 0,
     );
   }
 

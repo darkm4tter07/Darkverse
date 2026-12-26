@@ -8,7 +8,8 @@
 
 import * as THREE from 'three';
 import { streetAnimals } from '../config/worldConfig';
-import { rectangle, type Circle } from '../player/collision';
+import type { Circle } from '../player/collision';
+import { rectangle } from '../world/geometry';
 import type { StreetAnimalKind } from '../schema/storySchemas';
 import type { WorldPoint } from '../world/projection';
 import type { GroundHeight } from '../world/raisedGround';

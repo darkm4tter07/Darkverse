@@ -217,6 +217,19 @@ export function vehicleShape(type: string): VehicleShape {
   return shape;
 }
 
+/** How high above the road the nose hangs where it sticks out past the front wheels: anything taller hits it before a wheel gets there. Infinity for one whose wheel comes first. */
+export function clearanceUnderNose(type: string): number {
+  const { paintedParts, bodyParts, wheelSets } = vehicleShape(type);
+  const frontMetres = Math.max(...wheelSets.map((wheelSet) => wheelSet.alongMetres + wheelSet.radiusMetres));
+  let lowest = Infinity;
+  for (const shape of [paintedParts, bodyParts]) {
+    const corners = shape?.getAttribute('position');
+    if (!corners) continue;
+    for (let corner = 0; corner < corners.count; corner++) if (corners.getX(corner) > frontMetres) lowest = Math.min(lowest, corners.getY(corner));
+  }
+  return lowest;
+}
+
 const shapesBehind = new Map<string, Pick<VehicleShape, 'paintedParts' | 'bodyParts'>>();
 /** What the driver still sees of the vehicle's own shape: the solid parts, wheels aside, that lie wholly behind this far along the body it borrows. The cockpit is drawn in place of the rest. */
 export function vehicleShapeBehind(type: string, metresAlong: number): Pick<VehicleShape, 'paintedParts' | 'bodyParts'> {

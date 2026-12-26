@@ -912,10 +912,10 @@ export const streetStylesSchema = z.strictObject({
         solid: z
           .strictObject({
             note,
-            kinds: z.array(z.string()).meta({ description: 'Which of the kinds below are solid.' }),
-            fromHeightMetres: metres.meta({ description: 'Only the ones at least this tall.' }),
+            kinds: z.array(z.string()).meta({ description: 'Which of the kinds below are hard.' }),
+            fromHeightMetres: metres.meta({ description: 'People have to walk around the ones at least this tall; a lower one is a step to them.' }),
           })
-          .meta({ description: 'The litter that stops people and vehicles, on the streets and in the dump yards.' }),
+          .meta({ description: 'The litter that is hard, on the streets, along the nala and in the dump yards.' }),
         lumpUnevenness: share.meta({ description: 'How far a heap or bush is pushed in and out of a plain ball.' }),
         note,
         kinds: z
@@ -1443,6 +1443,7 @@ export const characterSchema = z.strictObject({
       })
       .meta({ description: 'How far the camera turns (left-right) and tilts (up-down) per pixel dragged. A phone is small, so a finger needs more than a mouse.' }),
     wheelZoomPerPixel: z.number().positive().meta({ description: 'How fast the mouse wheel zooms: the distance is multiplied by e^(this × pixels scrolled).' }),
+    belowRoofMetres: metres.meta({ description: 'How far under the roof or the deck of a footbridge the camera stays.' }),
     closestToWallMetres: metres.meta({ description: 'When a building is between camera and player, the camera moves in to this far in front of it.' }),
     chunkRadius: z.number().int().positive(),
     note,
@@ -1555,7 +1556,7 @@ export const drivingSchema = z.strictObject({
     sidewaysMetresPerSecondSquared: z.number().positive(),
     pullAtTopSpeedShare: share,
   }),
-  crash: z.strictObject({ note, headOnFromShare: share, scrapeSlowdownShare: z.number().nonnegative(), deflectDegreesPerSecond: z.number().nonnegative() }),
+  crash: z.strictObject({ note, headOnFromShare: share, scrapeSlowdownShare: z.number().nonnegative(), deflectDegreesPerSecond: z.number().nonnegative(), thudFromMetresPerSecond: metres.meta({ description: 'A crash slower than this makes no sound.' }), cornerRadiusShareOfWidth: z.number().positive().max(0.5).meta({ description: 'How round the corners of a car are where they bump into things, as a share of its width. 0.5 is a half circle at either end.' }) }),
   gettingOut: z.strictObject({ note, belowMetresPerSecond: z.number().positive() }),
   bodyLean: z.strictObject({
     note,
@@ -1593,13 +1594,14 @@ export const drivingSchema = z.strictObject({
     }),
     kerbs: z.strictObject({
       note,
-      climbShareOfWheelRadius: share,
+      climbShareOfWheelRadius: share.meta({ description: 'The tallest step the wheels get up onto, as a share of the smallest wheel’s radius.' }),
       speedLostShareUp: share,
       speedLostShareDown: share,
       speedLostSharePerSpeed: share,
       maxSpeedLostShare: share,
       kickMetresPerSecondPerSpeed: metres,
       maxKickMetresPerSecond: metres,
+      thudFromShareOfWheelRadius: share.meta({ description: 'A step lower than this share of the wheel’s radius makes no thump.' }),
       quietestThud: share.meta({ description: 'How loud the thump is at a crawl; at speed it is as loud as on a breaker.' }),
       slowOnTopMetresPerSecond: positiveMetres,
       slowOnTopByMetresPerSecondSquared: z.number().positive(),

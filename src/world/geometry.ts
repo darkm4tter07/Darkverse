@@ -1,6 +1,7 @@
 // Small 2D geometry helpers shared by the map tools and the layout view. Points are world metres (x east, z south).
 
 import type { WorldPoint } from './projection';
+import { directionOfHeading } from './viewAngles';
 
 export function isInsidePolygon(x: number, z: number, polygon: WorldPoint[]): boolean {
   // Ray casting: count how many edges a ray going east from the point crosses.
@@ -171,4 +172,33 @@ export function roundToDecimetre(value: number): number {
 /** Points → [x, z, x, z, ...], rounded to 10 cm to keep the map files small. */
 export function flatten(points: WorldPoint[]): number[] {
   return points.flatMap((point) => [roundToDecimetre(point.x), roundToDecimetre(point.z)]);
+}
+
+/** A rectangle on the ground, `length` along the heading and `width` across it. */
+export function rectangle(centre: WorldPoint, headingDegrees: number, length: number, width: number): WorldPoint[] {
+  const along = directionOfHeading(headingDegrees);
+  const across = { x: -along.z, z: along.x };
+  return [
+    [1, 1],
+    [1, -1],
+    [-1, -1],
+    [-1, 1],
+  ].map(([alongSign, acrossSign]) => ({
+    x: centre.x + (along.x * length * alongSign + across.x * width * acrossSign) / 2,
+    z: centre.z + (along.z * length * alongSign + across.z * width * acrossSign) / 2,
+  }));
+}
+
+export interface Box {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+/** The box around an outline, to tell quickly what is out of reach. */
+export function boxAround(outline: WorldPoint[]): Box {
+  const xs = outline.map((point) => point.x);
+  const zs = outline.map((point) => point.z);
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
 }

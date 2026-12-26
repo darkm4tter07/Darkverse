@@ -31,6 +31,9 @@ type View = 'behind' | 'eyes' | 'top';
 const VIEWS_ON_FOOT: View[] = ['behind', 'eyes'];
 const VIEWS_IN_VEHICLE: View[] = ['behind', 'eyes', 'top'];
 
+/** How high the roof over the head of somebody standing at a spot is; Infinity under the open sky. */
+type CeilingAbove = (spot: { x: number; y: number; z: number }) => number;
+
 /** Where the player's head is this frame, for seeing through their eyes. */
 export interface Head {
   eyes: THREE.Vector3;
@@ -163,12 +166,12 @@ export class FollowCamera {
   }
 
   /** Jumps straight to the player, e.g. when walking starts, instead of gliding there. */
-  snapTo(playerFeet: THREE.Vector3, blockers: Building[][]): void {
-    this.update(Infinity, playerFeet, null, blockers);
+  snapTo(playerFeet: THREE.Vector3, blockers: Building[][], ceilingAbove: CeilingAbove): void {
+    this.update(Infinity, playerFeet, null, blockers, ceilingAbove);
   }
 
   /** `walkingHeadingDegrees` is the way the player is walking, or null when standing still. Without a `head` they are seen from behind (menus). */
-  update(secondsPassed: number, playerFeet: THREE.Vector3, walkingHeadingDegrees: number | null, blockers: Building[][], head?: Head): void {
+  update(secondsPassed: number, playerFeet: THREE.Vector3, walkingHeadingDegrees: number | null, blockers: Building[][], ceilingAbove: CeilingAbove, head?: Head): void {
     this.secondsSinceDragged += secondsPassed;
     // From above and from the seat the view is fixed to the vehicle; a glance aside turns along with it.
     const vehicleHeading = head?.vehicleHeadingDegrees ?? null;
@@ -212,6 +215,11 @@ export class FollowCamera {
     // With a wall close behind, the camera would end up inside a truck: then it looks over the roof.
     const { vehicle } = this.profile;
     if (vehicle && distance < vehicle.lengthMetres / 2 + settings.closestToWallMetres) wantedPosition.y = Math.max(wantedPosition.y, playerFeet.y + vehicle.heightMetres + settings.closestToWallMetres);
+    // Under a roof it stays under it, over the player and where it hangs itself, or they would see nothing but tin.
+    if (!isFromAbove) {
+      const ceilingMetres = Math.min(ceilingAbove(playerFeet), ceilingAbove({ x: wantedPosition.x, y: playerFeet.y, z: wantedPosition.z }));
+      wantedPosition.y = Math.min(wantedPosition.y, ceilingMetres - settings.belowRoofMetres);
+    }
     // Ease towards the wanted spot; the same feel at any frame rate.
     const catchUp = this.hasJustStarted ? 1 : 1 - Math.exp(-settings.followSharpness * secondsPassed);
     this.hasJustStarted = false;

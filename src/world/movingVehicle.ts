@@ -198,6 +198,11 @@ export class MovingVehicleBody {
     return this.wheels.map(({ wheelSet }) => wheelSet);
   }
 
+  /** How far to the right of the middle its wheels are: one line of them, or a left and a right one. */
+  get wheelsAcross(): number[] {
+    return this.halfTrackMetres === 0 ? [0] : [-this.halfTrackMetres, this.halfTrackMetres];
+  }
+
   /**
    * One frame of riding the road. `roadHeightUnder(alongMetres, acrossMetres, wheelRadius)` is the road's height under a
    * wheel there. `isUnevenAcross`: its left and right wheels are asked about one by one, which matters on kerbs.

@@ -61,6 +61,7 @@ import { lightTheNight } from './world/nightLights';
 import { buildLitterGroup, buildNalaGroup } from './world/nalaMeshes';
 import { NalaShape, type Ground } from './world/nalaShape';
 import { pavementHeightAt } from './world/pavements';
+import { stepHeightAt } from './world/steps';
 import { RaisedGround } from './world/raisedGround';
 import { roadSurfacesOf } from './world/roadDust';
 import { buildFlyoversGroup, showFlyoversNear } from './world/flyovers';
@@ -160,6 +161,7 @@ scene.add(buildGroundMesh(manifest.bounds, nalaShape?.outline() ?? null, raisedG
 const flyoverGroups = [buildFlyoversGroup(manifest.flyovers, raisedGround.heightAt), buildFlyoversGroup(manifest.viaducts, raisedGround.heightAt, 'railway')];
 scene.add(...flyoverGroups);
 const footbridgeWalkways = new FootbridgeWalkways(manifest.footbridges, raisedGround);
+const ceilingAbove = (spot: { x: number; y: number; z: number }) => footbridgeWalkways.ceilingAbove(spot);
 const footbridges = manifest.footbridges.map((footbridge) => buildFootbridge(footbridge, raisedGround));
 for (const { group } of footbridges) scene.add(group);
 const banks = buildBanksMesh(raisedGround);
@@ -278,7 +280,7 @@ function seatOrStandFigure(): void {
   }
 }
 
-const collisionWorld = new CollisionWorld(manifest, takenVehicleIds);
+const collisionWorld = new CollisionWorld(manifest, takenVehicleIds, nalaShape);
 
 /** Water this deep is swum in; anything shallower is waded through on the bed. */
 function isDeepEnoughToSwim(ground: Ground): boolean {
@@ -306,10 +308,12 @@ function putPlayerAt(spot: { x: number; z: number; y?: number }): void {
   player.position.set(spot.x, playerHeightOn(groundAt(spot)), spot.z);
 }
 
-/** How high somebody on foot stands: on the ground, up on a pavement, or on a flyover if they are up there. */
+/** How high somebody on foot stands: on the ground, up on a pavement, a slab or a low heap, or on a flyover if they are up there. */
 function footingAt(x: number, z: number, standingAt?: number): number {
   const heightMetres = raisedGround.heightAt(x, z, standingAt);
-  return isOverhead(heightMetres, raisedGround.heightAt(x, z)) ? heightMetres : heightMetres + pavementHeightAt({ x, z }, chunkStreamer.loadedChunksData);
+  if (isOverhead(heightMetres, raisedGround.heightAt(x, z))) return heightMetres;
+  const stepMetres = stepHeightAt({ x, z }, collisionWorld.stepsNear({ x, z }, 0, chunkStreamer.loadedChunksData).filter((step) => step.jumpedOverAtMetres === null));
+  return heightMetres + (stepMetres > 0 ? stepMetres + streetStyles.surfaceHeightsMetres.road : 0);
 }
 
 /** How high what is drawn at a spot is: the pavement there, or else the road, which lies a little above the bare ground. */
@@ -668,7 +672,7 @@ function followThePlayer(secondsPassed: number, focus: THREE.Vector3, movingHead
     const face = new THREE.Vector3(position.x, position.y + (partnerFigure?.heightMetres ?? driving.camera.standingEyesMetres) - character.camera.firstPerson.eyesBelowTopMetres, position.z);
     followCamera.turnEyesTo(face, head.eyes, secondsPassed);
   }
-  followCamera.update(secondsPassed, focus, movingHeading, chunkStreamer.buildingsNear(player.position), head);
+  followCamera.update(secondsPassed, focus, movingHeading, chunkStreamer.buildingsNear(player.position), ceilingAbove, head);
   // On foot the body faces where the eyes look, also when stepping aside.
   if (mode === 'walk' && isSeenThroughEyes()) player.headingDegrees = followCamera.headingDegrees;
   input.letMouseLook(input.enabled && isSeenThroughEyes());
@@ -770,7 +774,7 @@ function getOut(vehicle: DrivableVehicle): void {
 function startWalking(): void {
   setMode('walk');
   followCamera.goBehindThePlayer(player.headingDegrees);
-  followCamera.snapTo(player.position, chunkStreamer.buildingsNear(player.position));
+  followCamera.snapTo(player.position, chunkStreamer.buildingsNear(player.position), ceilingAbove);
 }
 
 /** Into the game, behind the player or the vehicle they're sitting in. */
@@ -1244,7 +1248,7 @@ mapControls.addEventListener('end', () => {
 showFigure(looks);
 refreshStoryHud();
 followCamera.goBehindThePlayer(player.headingDegrees);
-followCamera.snapTo(player.position, chunkStreamer.buildingsNear(player.position));
+followCamera.snapTo(player.position, chunkStreamer.buildingsNear(player.position), ceilingAbove);
 isWorldReady = true;
 hideTitleUpdate();
 
@@ -1444,7 +1448,7 @@ renderer.setAnimationLoop(() => {
     const vehiclesStanding = freeVehicles.filter((vehicle) => vehicle !== currentVehicle);
     const standingCircles = [...vehiclesStanding.flatMap(circlesWithHeight), ...questCharactersStanding];
     const trafficStartedAt = performance.now();
-    traffic.update(secondsPassed, { player: player.position, playerHeightMetres: player.position.y, hourOfDay: skyAbove.hour, playerCircles, peopleCircles: crowd.circles(), shownHands: crowd.shownHands(), standingCircles, animalCircles, onHonk: (horn) => animals.hearHorn(horn), chunks: loadedChunks, canHonk: isPlaying() });
+    traffic.update(secondsPassed, { player: player.position, playerHeightMetres: player.position.y, hourOfDay: skyAbove.hour, playerCircles, peopleCircles: crowd.circles(), shownHands: crowd.shownHands(), standingCircles, animalCircles, onHonk: (horn) => animals.hearHorn(horn), chunks: loadedChunks, stepsNear: (spot, reachMetres) => collisionWorld.stepsNear(spot, reachMetres, loadedChunks), canHonk: isPlaying() });
     const peopleStartedAt = performance.now();
     millisecondsSpent.traffic += peopleStartedAt - trafficStartedAt;
     // People step aside for traffic and for the player's vehicle, and can't walk through any vehicle.
@@ -1471,7 +1475,7 @@ renderer.setAnimationLoop(() => {
     if (!footbridgeWalkways.isOn(vehicle.position)) vehicle.pushOutOfObstacles(collisionWorld, loadedChunks, freeVehicleOutlines(vehicle.position.y, vehicle), footbridgeWalkways);
     // One left in the nala goes on sinking after its driver has swum away.
     vehicle.settleOnGround(secondsPassed, groundAt(vehicle.position));
-    vehicle.straightenUp(secondsPassed, loadedChunks);
+    vehicle.straightenUp(secondsPassed, collisionWorld, loadedChunks);
     vehicle.syncModel();
   }
   placeFigure();
@@ -1506,12 +1510,12 @@ renderer.setAnimationLoop(() => {
   if (fullMap.visible) fullMap.draw(player.position, player.headingDegrees, questTarget ? [questTarget.position] : []);
   else {
     drawPeople(scene, camera);
-    // Under the tin roof the camera, up behind the player, would see nothing but tin.
     for (const flyovers of flyoverGroups) showFlyoversNear(flyovers, focus, focus === mapControls.target);
-    const isOnFootbridge = footbridgeWalkways.hasFloorAt(player.position);
+    // Straight from above nothing but tin would be seen; behind the player the camera stays under the roof (followCamera.ts).
+    const isRoofInTheWay = followCamera.view === 'top' && footbridgeWalkways.hasFloorAt(player.position);
     for (const footbridge of footbridges) {
       footbridge.group.visible = footbridge.isNear(focus);
-      footbridge.roofs.visible = !isOnFootbridge;
+      footbridge.roofs.visible = !isRoofInTheWay;
     }
     if (firstPrograms === 'waiting' && chunkStreamer.isAllShown && startupShare() === 1) {
       firstPrograms = 'under way';

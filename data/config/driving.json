@@ -40,7 +40,9 @@
     "note": "Hitting something solid, the same at any frame rate. How squarely it hits is a share: 1 = straight into it, 0 = along it. From headOnFromShare up it is a crash: the vehicle stops and bounces back (each vehicle's bounceOnCrash). Less than that is a glancing hit: it loses that share of its speed once, is turned along the wall by up to deflectDegreesPerSecond, and while it scrapes on loses scrapeSlowdownShare of its speed every second, more the harder it presses",
     "headOnFromShare": 0.6,
     "scrapeSlowdownShare": 0.6,
-    "deflectDegreesPerSecond": 90
+    "deflectDegreesPerSecond": 90,
+    "thudFromMetresPerSecond": 1,
+    "cornerRadiusShareOfWidth": 0.12
   },
 
   "gettingOut": {
@@ -95,14 +97,15 @@
       "maxSpeedLostShare": 0.45
     },
     "kerbs": {
-      "note": "Only the player drives over kerbs; traffic keeps off them. A vehicle gets up a kerb no higher than climbShareOfWheelRadius of its smallest wheel's radius: bikes, cars and trucks up a pavement (18 cm), big SUVs and trucks up a divider too (24 cm), scooters and autos up neither. To the others a kerb is a wall. It is no pleasure: each axle that bumps up or down loses speed and throws the body, more the faster it goes, and up there nothing goes faster than slowOnTopMetresPerSecond for long. The railing on a divider stays solid for all",
-      "climbShareOfWheelRadius": 0.7,
-      "speedLostShareUp": 0.12,
-      "speedLostShareDown": 0.04,
-      "speedLostSharePerSpeed": 0.03,
+      "note": "Kerbs, slabs, low heaps, drains: everything a wheel can get up onto (src/world/steps.ts). Only for the vehicle the player drives; traffic keeps off them. A step is climbed if it is lower than climbShareOfWheelRadius of the smallest wheel's radius, and low enough to pass under the bumper; anything taller is a wall. Bikes and scooters, cars and autos get up a pavement (18 cm), big SUVs and trucks up more. It is no pleasure: each axle that bumps up or down loses speed and throws the body, more the faster it goes. speedLostShareUp, speedLostShareDown and speedLostSharePerSpeed are for a step as tall as the wheel's radius, half of it for one half as tall. Up on a pavement nothing goes faster than slowOnTopMetresPerSecond for long",
+      "climbShareOfWheelRadius": 0.95,
+      "speedLostShareUp": 0.25,
+      "speedLostShareDown": 0.08,
+      "speedLostSharePerSpeed": 0.04,
       "maxSpeedLostShare": 0.5,
-      "kickMetresPerSecondPerSpeed": 0.3,
-      "maxKickMetresPerSecond": 2.4,
+      "kickMetresPerSecondPerSpeed": 0.5,
+      "maxKickMetresPerSecond": 3.5,
+      "thudFromShareOfWheelRadius": 0.15,
       "quietestThud": 0.25,
       "slowOnTopMetresPerSecond": 5,
       "slowOnTopByMetresPerSecondSquared": 7

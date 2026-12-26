@@ -1,43 +1,23 @@
 // Keeps the player out of buildings, parked vehicles, poles, heaps of rubble and the canal, and behind the nala's wall where it still stands.
+// Low things (world/steps.ts) are a step or a wall, by who comes along: feet, small wheels or big ones.
 // The player is a circle on the ground; anything solid is a polygon on the ground.
 
 import { streetStyles } from '../config/worldConfig';
 import type { ChunkData, MapManifest } from '../schema/mapOutputSchemas';
-import { isInsidePolygon, pointsFromFlat } from '../world/geometry';
-import { solidHeapsAmong } from '../world/heaps';
-import { pavementPiecesOf } from '../world/pavements';
+import { boxAround, isInsidePolygon, pointsFromFlat, rectangle, type Box } from '../world/geometry';
+import type { NalaShape } from '../world/nalaShape';
 import type { WorldPoint } from '../world/projection';
+import { stepsOfChunk, stepsOfWholeMap, wallOutline, type Step } from '../world/steps';
 import { directionOfHeading } from '../world/viewAngles';
 
-interface Obstacle {
+interface Obstacle extends Box {
   outline: WorldPoint[];
   /** Its top above the ground, for things low enough to jump over; Infinity for all others. */
   heightMetres: number;
-  minX: number;
-  maxX: number;
-  minZ: number;
-  maxZ: number;
 }
 
 function obstacleFrom(outline: WorldPoint[], heightMetres = Infinity): Obstacle {
-  const xs = outline.map((point) => point.x);
-  const zs = outline.map((point) => point.z);
-  return { outline, heightMetres, minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
-}
-
-/** A rectangle on the ground, `length` along the heading and `width` across it. */
-export function rectangle(centre: WorldPoint, headingDegrees: number, length: number, width: number): WorldPoint[] {
-  const along = directionOfHeading(headingDegrees);
-  const across = { x: -along.z, z: along.x };
-  return [
-    [1, 1],
-    [1, -1],
-    [-1, -1],
-    [-1, 1],
-  ].map(([alongSign, acrossSign]) => ({
-    x: centre.x + (along.x * length * alongSign + across.x * width * acrossSign) / 2,
-    z: centre.z + (along.z * length * alongSign + across.z * width * acrossSign) / 2,
-  }));
+  return { outline, heightMetres, ...boxAround(outline) };
 }
 
 /** A round thing on the ground. */
@@ -84,7 +64,7 @@ function obstaclesOf(chunk: ChunkData, takenVehicleIds: ReadonlySet<string>): Ob
   for (let index = 0; index < chunk.poles.length; index += 3) {
     obstacles.push(obstacleFrom(rectangle({ x: chunk.poles[index], z: chunk.poles[index + 1] }, 0, poleWidth, poleWidth)));
   }
-  // The railing on a divider stops everybody. Its kerb is a step to feet and to big wheels, like a pavement's (chunkKerbs):
+  // The railing on a divider stops everybody. Its kerb is a step to feet and to big wheels, like a pavement's (world/steps.ts):
   // solid all across, it would throw a jumper who comes down on it back out to the side.
   const { dividers } = chunk.roadDetails;
   const dividerStyle = streetStyles.roadDetails.dividers;
@@ -120,7 +100,6 @@ function obstaclesOf(chunk: ChunkData, takenVehicleIds: ReadonlySet<string>): Ob
       obstacles.push(obstacleFrom(rectangle({ x: thing.x + along.x * outMetres, z: thing.z + along.z * outMetres }, thing.headingDegrees, sideMetres, look.solidAcrossMetres)));
     }
   }
-  obstacles.push(...solidHeapsAmong(chunk.streetMess).map((heap) => obstacleFrom(heap.outline, heap.heightMetres)));
   // People who stay put (shopkeepers on their stools, vendors) are solid too.
   const personWidth = streetStyles.stillPeople.solidWidthMetres;
   for (const person of chunk.stillPeople) obstacles.push(obstacleFrom(rectangle(person, person.headingDegrees, personWidth, personWidth)));
@@ -149,49 +128,57 @@ function closestPointOnEdge(point: WorldPoint, outline: WorldPoint[]): WorldPoin
 }
 
 export class CollisionWorld {
-  // Things that are solid everywhere on the map, whichever chunks are loaded: the canal, the standing pieces of the nala's wall, and the heaps of the dump yards.
+  // Things that are solid everywhere on the map, whichever chunks are loaded: the canal, the standing pieces of the nala's wall, and the heaps along the nala and in the dump yards.
   private readonly waterObstacles: Obstacle[];
   private readonly nalaWallObstacles: Obstacle[] = [];
-  private readonly dumpHeaps: Obstacle[];
+  private readonly wholeMapSteps: Step[];
   private readonly bounds: MapManifest['bounds'];
   // Worked out once per loaded chunk; keyed by the chunk data object, so an unloaded chunk's entry can be forgotten.
-  private readonly obstaclesByChunk = new WeakMap<ChunkData, Obstacle[]>();
-  private readonly kerbsByChunk = new WeakMap<ChunkData, Obstacle[]>();
+  // The box around them all is asked first: most chunks are out of reach, and these are asked for several times a frame.
+  private readonly obstaclesByChunk = new WeakMap<ChunkData, { obstacles: Obstacle[]; box: Box }>();
+  private readonly stepsByChunk = new WeakMap<ChunkData, { steps: Step[]; box: Box }>();
 
   constructor(
     manifest: MapManifest,
     private readonly takenVehicleIds: ReadonlySet<string>,
+    nalaShape: NalaShape | null,
   ) {
     this.bounds = manifest.bounds;
     this.waterObstacles = manifest.areas.filter((area) => area.kind === 'water').map((area) => obstacleFrom(pointsFromFlat(area.outline)));
-    this.dumpHeaps = solidHeapsAmong(manifest.groundLitter).map((heap) => obstacleFrom(heap.outline, heap.heightMetres));
+    this.wholeMapSteps = stepsOfWholeMap(manifest, nalaShape);
     const walls = manifest.nala?.walls ?? [];
     for (let index = 0; index < walls.length; index += 6) {
       const [startX, startZ, endX, endZ, , standing] = walls.slice(index, index + 6);
-      // Crumbled pieces are low rubble: anyone can walk or drive over them, which is how the player gets down to the water.
+      // Crumbled pieces are low rubble, only a step (world/steps.ts), which is how the player gets down to the water.
       if (standing !== 1) continue;
-      const middle = { x: (startX + endX) / 2, z: (startZ + endZ) / 2 };
-      const headingDegrees = (Math.atan2(endX - startX, -(endZ - startZ)) * 180) / Math.PI;
-      this.nalaWallObstacles.push(obstacleFrom(rectangle(middle, headingDegrees, Math.hypot(endX - startX, endZ - startZ), streetStyles.nala.wall.thicknessMetres)));
+      this.nalaWallObstacles.push(obstacleFrom(wallOutline(startX, startZ, endX, endZ)));
     }
   }
 
-  private chunkObstacles(chunk: ChunkData): Obstacle[] {
-    let obstacles = this.obstaclesByChunk.get(chunk);
-    if (!obstacles) {
-      obstacles = obstaclesOf(chunk, this.takenVehicleIds);
-      this.obstaclesByChunk.set(chunk, obstacles);
+  private chunkObstacles(chunk: ChunkData): { obstacles: Obstacle[]; box: Box } {
+    let ofChunk = this.obstaclesByChunk.get(chunk);
+    if (!ofChunk) {
+      const obstacles = obstaclesOf(chunk, this.takenVehicleIds);
+      ofChunk = { obstacles, box: boxAround(obstacles.flatMap((obstacle) => obstacle.outline)) };
+      this.obstaclesByChunk.set(chunk, ofChunk);
     }
-    return obstacles;
+    return ofChunk;
   }
 
-  private chunkKerbs(chunk: ChunkData): Obstacle[] {
-    let kerbs = this.kerbsByChunk.get(chunk);
-    if (!kerbs) {
-      kerbs = pavementPiecesOf(chunk).map((piece) => obstacleFrom(rectangle(piece, piece.headingDegrees, piece.lengthMetres, piece.widthMetres), piece.topMetres - streetStyles.surfaceHeightsMetres.road));
-      this.kerbsByChunk.set(chunk, kerbs);
+  /** The kerbs, heaps, slabs and other low things within reach of a spot. */
+  stepsNear({ x, z }: WorldPoint, reachMetres: number, loadedChunks: Iterable<ChunkData>): Step[] {
+    const isNear = (box: Box) => x > box.minX - reachMetres && x < box.maxX + reachMetres && z > box.minZ - reachMetres && z < box.maxZ + reachMetres;
+    const near = this.wholeMapSteps.filter(isNear);
+    for (const chunk of loadedChunks) {
+      let ofChunk = this.stepsByChunk.get(chunk);
+      if (!ofChunk) {
+        const steps = stepsOfChunk(chunk);
+        ofChunk = { steps, box: boxAround(steps.flatMap((step) => step.outline)) };
+        this.stepsByChunk.set(chunk, ofChunk);
+      }
+      if (isNear(ofChunk.box)) for (const step of ofChunk.steps) if (isNear(step)) near.push(step);
     }
-    return kerbs;
+    return near;
   }
 
   /** Call after taking a vehicle from this chunk, so its old parking spot stops being solid. */
@@ -203,23 +190,25 @@ export class CollisionWorld {
    * Where a circle of `radius` ends up if it tries to stand at `wanted`: pushed out
    * of anything it overlaps. A few passes settle corners where two things meet.
    * `extraOutlines` are solid things that aren't in the map files, like the player's own vehicle.
-   * `climbsKerbsOfMetres`: for vehicles. A kerb higher than this is a wall to their wheels; to feet every kerb is a step.
+   * `climbsMetres`: for vehicles. Steps higher than this are walls to their wheels, lower ones are not in the way.
    * `clearsMetres`: for someone in the air, who passes over fences and dividers no higher than this.
    */
-  resolve(wanted: WorldPoint, radius: number, loadedChunks: Iterable<ChunkData>, extraOutlines: WorldPoint[][] = [], climbsKerbsOfMetres = Infinity, clearsMetres = 0): WorldPoint {
+  resolve(wanted: WorldPoint, radius: number, loadedChunks: Iterable<ChunkData>, extraOutlines: WorldPoint[][] = [], climbsMetres = Infinity, clearsMetres = 0): WorldPoint {
     const position = { ...wanted };
     // Half a metre of slack: the passes below can push the circle a little past where it started, towards things just out of reach.
     const reach = radius + 0.5;
     const extras = extraOutlines.map((outline) => obstacleFrom(outline));
-    const isNearby = (obstacle: Obstacle) =>
+    const isNearby = (obstacle: Box) =>
       position.x > obstacle.minX - reach && position.x < obstacle.maxX + reach && position.z > obstacle.minZ - reach && position.z < obstacle.maxZ + reach;
     // Picked out chunk by chunk: one list of every loaded chunk's obstacles, made anew on each call, was slow on a phone.
-    const nearby: Obstacle[] = [];
+    const nearby: Array<{ outline: WorldPoint[] }> = [];
     for (const chunk of loadedChunks) {
-      for (const obstacle of this.chunkObstacles(chunk)) if (obstacle.heightMetres > clearsMetres && isNearby(obstacle)) nearby.push(obstacle);
-      if (climbsKerbsOfMetres < Infinity) for (const kerb of this.chunkKerbs(chunk)) if (kerb.heightMetres > climbsKerbsOfMetres && isNearby(kerb)) nearby.push(kerb);
+      const { obstacles, box } = this.chunkObstacles(chunk);
+      if (isNearby(box)) for (const obstacle of obstacles) if (obstacle.heightMetres > clearsMetres && isNearby(obstacle)) nearby.push(obstacle);
     }
-    nearby.push(...this.waterObstacles.filter(isNearby), ...this.nalaWallObstacles.filter(isNearby), ...this.dumpHeaps.filter((heap) => heap.heightMetres > clearsMetres && isNearby(heap)), ...extras.filter(isNearby));
+    nearby.push(...this.waterObstacles.filter(isNearby), ...this.nalaWallObstacles.filter(isNearby), ...extras.filter(isNearby));
+    const isInTheWay = (step: Step) => (climbsMetres < Infinity ? step.riseMetres > climbsMetres : step.jumpedOverAtMetres !== null && step.jumpedOverAtMetres > clearsMetres);
+    nearby.push(...this.stepsNear(position, reach, loadedChunks).filter(isInTheWay));
 
     for (let pass = 0; pass < 3; pass++) {
       for (const { outline } of nearby) {

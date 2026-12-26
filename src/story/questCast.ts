@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { colourHex, npcSpawns, progression, streetStyles } from '../config/worldConfig';
 import type { Quest } from '../schema/storySchemas';
 import { buildCharacterFigure, type CharacterFigure } from '../player/characterModel';
-import { rectangle } from '../player/collision';
+import { rectangle } from '../world/geometry';
 import { toWorld, type WorldPoint } from '../world/projection';
 import type { GroundHeight } from '../world/raisedGround';
 import { buildParkedVehicles } from '../world/streetFurniture';

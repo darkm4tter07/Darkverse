@@ -19,7 +19,6 @@ import { buildingStyles, character, generationRules, mapArea, parseDataFile, str
 import { terrainSourceSchema } from '../src/schema/realitySchemas';
 import type { AreaKind, RoadKind } from '../src/schema/common';
 import type { Area, Building, ChunkData, Flyover, Footbridge, MapManifest, Nala, ParkedVehicle, RaisedRoad, Region, RoadPiece, Terrain, WalkingNetwork, WaterLine } from '../src/schema/mapOutputSchemas';
-import { rectangle } from '../src/player/collision';
 import { shopBaysOf } from '../src/world/shopBays';
 import { NalaShape } from '../src/world/nalaShape';
 import { easeInOut, RaisedGround } from '../src/world/raisedGround';
@@ -31,7 +30,7 @@ import { DATA_FILES, readJson, readReality, roadsSetByHand } from './dataFiles';
 import { nameGalis } from './galiNumbers';
 import { paintAlongRoad, paintMiddleAt, PaintSheet } from './paintedRoads';
 import { acrossOf, moveThatSuitsAll, type MoveAsked } from './roadMoves';
-import { centreOf, distanceToSegment, flatten, isInsidePolygon, nearestPointOnSegment, overlapArea, pointsFromFlat, polygonArea, roundToDecimetre, segmentsCross } from '../src/world/geometry';
+import { centreOf, distanceToSegment, flatten, isInsidePolygon, nearestPointOnSegment, overlapArea, pointsFromFlat, polygonArea, rectangle, roundToDecimetre, segmentsCross } from '../src/world/geometry';
 import { closeGaps, isTwisted, trimOffRoads, undoOverlaps, withoutLeftoverCorners, type Plot } from './houseOutlines';
 
 const rules = generationRules;

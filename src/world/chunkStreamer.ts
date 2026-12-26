@@ -24,6 +24,7 @@ import { buildingStyles, scene as sceneSettings, streetStyles } from '../config/
 import { joinShadowsOf } from './shadowShapes';
 import { freeInstanceSurfaces } from './surfaces';
 import { GrownTrees, type TreeSpot } from './grownTrees';
+import { isOnARoad } from './steps';
 import { StandIns, type ModelPart, type StandIn } from './standIns';
 import { vehicleShape } from './vehicleModels';
 
@@ -42,14 +43,6 @@ function partsToPhotograph(type: string): ModelPart[] {
   if (paintedParts) parts.push({ geometry: paintedParts, isTinted: true });
   for (const geometry of [otherParts, glassParts]) if (geometry) parts.push({ geometry, isTinted: false });
   return parts;
-}
-
-/** Whether a spot lies on one of a chunk's roads: what lies there lies on the road's surface, a few centimetres above the ground. */
-function isOnARoad(chunk: ChunkData, x: number, z: number): boolean {
-  return chunk.roads.some((road) => {
-    const line = pointsFromFlat(road.points);
-    return line.some((start, index) => index + 1 < line.length && distanceToSegment(x, z, start, line[index + 1]) <= road.widthMetres / 2);
-  });
 }
 
 export class ChunkStreamer {

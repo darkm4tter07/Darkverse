@@ -1576,6 +1576,11 @@
           "exclusiveMinimum": 0,
           "description": "How fast the mouse wheel zooms: the distance is multiplied by e^(this × pixels scrolled)."
         },
+        "belowRoofMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How far under the roof or the deck of a footbridge the camera stays."
+        },
         "closestToWallMetres": {
           "type": "number",
           "minimum": 0,
@@ -1606,6 +1611,7 @@
         "sidewaysFollowPower",
         "dragDegreesPerPixel",
         "wheelZoomPerPixel",
+        "belowRoofMetres",
         "closestToWallMetres",
         "chunkRadius"
       ],

@@ -121,10 +121,13 @@ const LEVEL_WITH_WHEELS_METRES = 0.6;
 const RAILING_HALF_THICKNESS_METRES = 0.04;
 // Somebody climbing is drawn a little behind the deck under them. Not a game decision.
 const FEET_ON_DECK_METRES = 0.7;
+// Higher than this above the feet it is a ceiling, not the floor of the next ramp. Not a game decision.
+const OVER_THE_HEAD_FROM_METRES = 1.5;
 
 /** Keeps the player between the railings while up there, on foot or on wheels, and gives everybody on the ground something to bump into. */
 export class FootbridgeWalkways {
   private readonly pieces: Piece[];
+  private readonly roofPieces: Piece[];
   /** What stands in the way on the ground: columns, and ramps and stairs too low to pass under. */
   private readonly solids: Array<{ outline: WorldPoint[]; x: number; z: number; reachMetres: number }> = [];
 
@@ -135,6 +138,7 @@ export class FootbridgeWalkways {
 
   constructor(footbridges: Footbridge[], ground: RaisedGround) {
     this.pieces = footbridges.flatMap(({ decks }) => decks.flatMap((deck) => piecesOf(deck, ground)));
+    this.roofPieces = footbridges.flatMap(({ roofs }) => roofs.flatMap((roof) => piecesOf(roof, ground)));
     const addSolid = (outline: WorldPoint[]) => {
       const x = outline.reduce((sum, corner) => sum + corner.x, 0) / outline.length;
       const z = outline.reduce((sum, corner) => sum + corner.z, 0) / outline.length;
@@ -196,6 +200,13 @@ export class FootbridgeWalkways {
 
   private floorsAt(x: number, z: number, marginMetres = 0): Array<{ metres: number; aboveGround: number }> {
     return this.pieces.flatMap((piece) => heightOnPiece(piece, x, z, marginMetres) ?? []);
+  }
+
+  /** The underside of the lowest roof or deck over the head of somebody standing at a spot; Infinity under the open sky. */
+  ceilingAbove({ x, y, z }: { x: number; y: number; z: number }): number {
+    const roofs = this.roofPieces.flatMap((piece) => heightOnPiece(piece, x, z)?.metres ?? []);
+    const decks = this.floorsAt(x, z).map((floor) => floor.metres - style.deckThicknessMetres);
+    return Math.min(Infinity, ...[...roofs, ...decks].filter((metres) => metres - y > OVER_THE_HEAD_FROM_METRES));
   }
 
   isOn(position: { x: number; y: number; z: number }): boolean {
@@ -306,7 +317,7 @@ class Beams {
   }
 }
 
-/** One footbridge. `roofs` is on its own so it can be taken off while the player is under it. */
+/** One footbridge. `roofs` is on its own so it can be taken off for the view from straight above. */
 export function buildFootbridge(footbridge: Footbridge, ground: RaisedGround): { group: THREE.Group; roofs: THREE.InstancedMesh; isNear: (spot: WorldPoint) => boolean } {
   const steel = new Beams();
   const tin = new Beams();
@@ -319,6 +330,16 @@ export function buildFootbridge(footbridge: Footbridge, ground: RaisedGround): {
   const allPieces = decks.flatMap(({ pieces }) => pieces);
   /** Every floor over or under a spot, as heights. */
   const floorsAt = (spot: THREE.Vector3) => allPieces.flatMap((piece) => heightOnPiece(piece, spot.x, spot.z) ?? []);
+
+  /** Whether another deck goes on at the same height somewhere along this bit of a deck's side, so people walk through there. */
+  const isWayThrough = (from: THREE.Vector3, to: THREE.Vector3, outwards: WorldPoint) => {
+    const LOOK_EVERY_METRES = 0.2;
+    const LOOK_OUT_METRES = 0.5;
+    const lookCount = Math.ceil(from.distanceTo(to) / LOOK_EVERY_METRES);
+    return Array.from({ length: lookCount + 1 }, (_, look) => from.clone().lerp(to, look / lookCount)).some((spot) =>
+      floorsAt(new THREE.Vector3(spot.x + outwards.x * LOOK_OUT_METRES, spot.y, spot.z + outwards.z * LOOK_OUT_METRES)).some((floor) => Math.abs(floor.metres - spot.y) < SAME_FLOOR_METRES * 2),
+    );
+  };
 
   for (const { start, end, alongFrom, alongTo } of railingsOf(allPieces, ground)) {
     const corners: Array<[THREE.Vector3, number, number, number]> = [[start, 0, alongFrom, 0], [end, 0, alongTo, 0], [end, railHeight, alongTo, railHeight], [start, railHeight, alongFrom, railHeight]];
@@ -375,8 +396,9 @@ export function buildFootbridge(footbridge: Footbridge, ground: RaisedGround): {
           const foot = new THREE.Vector3(top.x, Number.isFinite(footMetres) ? footMetres : ground.heightAt(top.x, top.z), top.z);
           steel.add(foot, top, roof.postMetres, roof.postMetres, steelColour);
           const before = lastTops[side];
-          // One slanting up, the next one down: the zigzag along the side of the span.
-          if (hasBraces && before) steel.add(postNumber % 2 === 0 ? before.top : before.foot, postNumber % 2 === 0 ? foot : top, style.braces.metres, style.braces.metres, steelColour);
+          // One slanting up, the next one down: the zigzag along the side of the span. None across the way onto a ramp or the stairs.
+          const outwards = { x: piece.right.x * Math.sign(side), z: piece.right.z * Math.sign(side) };
+          if (hasBraces && before && !isWayThrough(before.foot, foot, outwards)) steel.add(postNumber % 2 === 0 ? before.top : before.foot, postNumber % 2 === 0 ? foot : top, style.braces.metres, style.braces.metres, steelColour);
           lastTops[side] = { top, foot };
         }
         postNumber++;
