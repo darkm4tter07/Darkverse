@@ -730,6 +730,12 @@
           "maximum": 9007199254740991,
           "description": "Sharper than the house walls, so the names can be read."
         },
+        "glowPixelsPerMetre": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "How sharp the light of the open shops and their boards is. Light is soft: half of texturePixelsPerMetre looks the same and takes a quarter of the memory."
+        },
         "openHours": {
           "type": "object",
           "properties": {
@@ -1045,6 +1051,7 @@
         "shutter",
         "signboard",
         "texturePixelsPerMetre",
+        "glowPixelsPerMetre",
         "openHours",
         "openShare",
         "inside",
