@@ -130,6 +130,7 @@
     "pauseButton": "Pause",
     "miniMapButton": "Open the map",
     "welcome": "Welcome, {name}",
+    "graphicsLowered": "{from} graphics were too heavy, now on {to}",
     "clock": "{time} · {weather}",
     "rotatePhone": "Turn your phone sideways to play",
     "frameRate": { "show": true, "text": "{framesPerSecond} FPS · game {gameMilliseconds} (traffic {trafficMilliseconds} · people {peopleMilliseconds}) · map {miniMapMilliseconds} · draw {drawMilliseconds} ms", "refreshEverySeconds": 0.5 }

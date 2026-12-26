@@ -582,6 +582,10 @@
         "welcome": {
           "type": "string"
         },
+        "graphicsLowered": {
+          "type": "string",
+          "description": "Shown when the game starts again after it crashed: {from} is the Graphics level it crashed on, {to} the lower one it took instead."
+        },
         "clock": {
           "type": "string",
           "description": "The game time and the weather, under the level. {time} is a 24-hour clock."
@@ -621,6 +625,7 @@
         "pauseButton",
         "miniMapButton",
         "welcome",
+        "graphicsLowered",
         "clock",
         "rotatePhone",
         "frameRate"
