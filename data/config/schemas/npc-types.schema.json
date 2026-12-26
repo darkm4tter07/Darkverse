@@ -81,6 +81,99 @@
                   "minLength": 1,
                   "description": "A colour name from data/config/palettes.json."
                 }
+              },
+              "outfits": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "weight": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "note": {
+                      "description": "Why this value is what it is. Not used by the game.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "weight"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "accentColours": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A colour name from data/config/palettes.json."
+                },
+                "description": "Dupatta, blouse or collar."
+              },
+              "moustacheChance": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "A share from 0 (never) to 1 (always)."
+              },
+              "gamchha": {
+                "description": "A thin cotton towel round the neck. Only on shirts and kurtas.",
+                "type": "object",
+                "properties": {
+                  "chance": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "A share from 0 (never) to 1 (always)."
+                  },
+                  "colours": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    }
+                  }
+                },
+                "required": [
+                  "chance",
+                  "colours"
+                ],
+                "additionalProperties": false
+              },
+              "bag": {
+                "description": "A school or delivery bag on the back. Only with a shirt.",
+                "type": "object",
+                "properties": {
+                  "chance": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "A share from 0 (never) to 1 (always)."
+                  },
+                  "colours": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    }
+                  }
+                },
+                "required": [
+                  "chance",
+                  "colours"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -89,7 +182,10 @@
               "hairStyles",
               "hairColours",
               "shirtColours",
-              "trouserColours"
+              "trouserColours",
+              "outfits",
+              "accentColours",
+              "moustacheChance"
             ],
             "additionalProperties": false,
             "description": "Each person gets one of each, picked by the seed."

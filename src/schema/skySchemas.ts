@@ -17,6 +17,8 @@ const weatherKind = z.strictObject({
   discShare: share.meta({ description: 'How clearly the sun or moon itself shows: 0 hides it behind cloud.' }),
   starsShare: share.meta({ description: 'How many of the stars show.' }),
   rainShare: share.meta({ description: 'How hard it rains: 0 is dry, 1 is every drop in weather.rain.drops.' }),
+  cloudShare: share.meta({ description: 'How much of the sky heaped clouds cover.' }),
+  highCloudShare: share.meta({ description: 'How thick the thin clouds far above them are.' }),
   note,
 });
 
@@ -47,6 +49,7 @@ export const skySchema = z
           z.strictObject({
             hour: hourOfDay,
             skyColour: colourName,
+            highSkyColour: colourName.meta({ description: 'Straight up; skyColour is half way, fogColour at the horizon.' }),
             fogColour: colourName,
             sunlightColour: colourName,
             ambientSkyColour: colourName.meta({ description: 'The colour of the soft light that comes from the whole sky.' }),
@@ -91,6 +94,34 @@ export const skySchema = z
         colour: colourName,
         opacity: share,
       }),
+    }),
+    birds: z.strictObject({
+      note,
+      goneBeyondMetres: positiveMetres,
+      sizeShare: range.meta({ description: 'No two birds are the same size or keep the same pace.' }),
+      paceShare: range,
+      swayShareOfSpread: share,
+      stayDownAboveRainShare: share,
+      windMetresPerSecond: z.number().nonnegative(),
+      kinds: z.record(
+        z.string(),
+        z.strictObject({
+          flocks: z.number().int().nonnegative(),
+          birdsPerFlock: range,
+          hours: z.array(z.strictObject({ from: hourOfDay, to: hourOfDay })).min(1).meta({ description: 'When they are in the air, by the game clock.' }),
+          colour: colourName,
+          wingSpanMetres: positiveMetres,
+          heightMetres: range,
+          withinMetres: positiveMetres,
+          circleMetres: range.optional().meta({ description: 'How wide their circles are. Left out = they fly straight across.' }),
+          metresPerSecond: z.number().positive(),
+          leanDegrees: z.number().nonnegative(),
+          spreadMetres: positiveMetres,
+          spreadUpShare: share,
+          fliesAlone: z.boolean(),
+          wings: z.strictObject({ flapsPerSecond: z.number().positive(), flapSeconds: z.number().nonnegative(), glideSeconds: z.number().positive(), flapDegrees: z.number().nonnegative(), glideDegrees: z.number() }),
+        }),
+      ),
     }),
     aeroplanes: z.strictObject({
       note,

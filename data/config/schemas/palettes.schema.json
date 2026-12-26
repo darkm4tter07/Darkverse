@@ -23,6 +23,10 @@
             "type": "string",
             "pattern": "^#[0-9a-fA-F]{6}$"
           },
+          "surface": {
+            "description": "What things of this colour are made of: a kind from surfaces.json. Left out = whatever the thing it is on is made of.",
+            "type": "string"
+          },
           "note": {
             "description": "Why this value is what it is. Not used by the game.",
             "type": "string"

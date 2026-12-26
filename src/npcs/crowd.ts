@@ -1,25 +1,29 @@
 // The people walking the galis: generated from data/config/npc-spawns.json (how many,
 // where) and npc-types.json (names, looks, pace, what they say), the same every time
 // for the same seed: the listed spawns, plus residents for every building on the map.
-// They wander the walking network built by the map builder. Only the nearest few are
+// Everyone is always on a trip along the walking network: to a seller, to a corner where people
+// meet, or to a doorstep, where they stay a while before the next one (crowd → trips). Only the nearest few are
 // drawn and moved (npc-spawns.json → drawing); the rest wait, unseen, where they are.
 
 import * as THREE from 'three';
 import { npcSpawns, npcTypes } from '../config/worldConfig';
-import { buildCharacterFigure, type CharacterFigure } from '../player/characterModel';
+import { buildCharacterFigure, type CharacterFigure, type FigureLooks } from '../player/characterModel';
 import { graphicsLevel } from '../game/graphicsPreferences';
-import type { CharacterLooks } from '../player/characterLooks';
 import { rectangle, type Circle } from '../player/collision';
+import { distanceToSegment } from '../world/geometry';
 import { toWorld, type WorldPoint } from '../world/projection';
 import { SeededRandom } from '../world/seededRandom';
 import { placeInQueue, shareOutAt } from './dayRhythm';
 import { isVehicleFacingLine, newCrossing, vehicleComingAt, type Crossing, type ShownHand, type VehicleOnTheMove } from './roadCrossing';
-import type { RoadNetwork } from './roadNetwork';
+import type { RoadLink, RoadNetwork } from './roadNetwork';
+import { RouteFinder } from './routes';
 import type { GroundHeight } from '../world/raisedGround';
+import { directionOfHeading } from '../world/viewAngles';
 
 const { crowd: crowdRules, drawing: drawingRules, residents } = npcSpawns;
 const crossingRules = crowdRules.crossing;
 const stopRules = crowdRules.stops;
+const tripRules = crowdRules.trips;
 
 /** The compass heading from one spot to another: 0 = north, turning clockwise. */
 function headingTowards(from: WorldPoint, to: WorldPoint): number {
@@ -34,15 +38,20 @@ interface PersonStop {
   facing: WorldPoint;
   secondsLeft: number;
   /** The seller they're buying from, so nobody else queues on the same spot. */
-  seller: WorldPoint | null;
+  seller: Seller | null;
   /** The person they're chatting with: when one of the two walks on, so does the other. */
   chattingWith: Person | null;
-  /** How far they were from the spot a frame ago, to notice when something solid keeps them from reaching it; null on the first frame. */
-  gapMetresLastFrame: number | null;
+  /** The group they stand in: the number of the meeting place, or a negative number for one that formed anywhere else; null while alone. */
+  meetingPlace: number | null;
+  /** They stand right at the road's edge, out of the way of any vehicle. */
+  isOffTheRoad: boolean;
 }
 
+/** Where a trip leads. */
+type TripKind = 'seller' | 'meetingPlace' | 'doorstep';
+
 /** Looks for one person of a kind, picked from npc-types.json; the same every time for the same seed text. */
-export function randomLooksOf(typeId: string, name: string, seedText: string): CharacterLooks {
+export function randomLooksOf(typeId: string, name: string, seedText: string): FigureLooks {
   const looks = npcTypes.types[typeId].looks;
   const random = new SeededRandom(seedText);
   const pick = <Item>(list: Item[]) => list[Math.floor(random.next() * list.length)];
@@ -54,6 +63,11 @@ export function randomLooksOf(typeId: string, name: string, seedText: string): C
     hairColour: pick(looks.hairColours),
     shirtColour: pick(looks.shirtColours),
     trouserColour: pick(looks.trouserColours),
+    outfit: random.pickWeighted(looks.outfits, looks.outfits.map((option) => option.weight)).value,
+    accentColour: pick(looks.accentColours),
+    hasMoustache: random.next() < looks.moustacheChance,
+    gamchhaColour: looks.gamchha && random.next() < looks.gamchha.chance ? pick(looks.gamchha.colours) : null,
+    bagColour: looks.bag && random.next() < looks.bag.chance ? pick(looks.bag.colours) : null,
   };
 }
 
@@ -75,6 +89,21 @@ export interface Person {
   pauseSecondsLeft: number;
   /** How long they've been trying to walk and getting nowhere; long enough and they turn back. */
   secondsBlocked: number;
+  /** How often they have been blocked on this stretch of road: first they try the other side, then they turn back. */
+  timesBlocked: number;
+  /** More than 0 while they are squeezing between parked vehicles, the only way out of a tight spot. */
+  squeezeSecondsLeft: number;
+  /** The points still to walk through after toPoint, on the way to where they are going; null until their first trip is planned. */
+  route: number[] | null;
+  tripKind: TripKind;
+  /** The seller this trip is to, so they do stop there. */
+  tripSeller: Seller | null;
+  /** 0 standing … 1 at their own pace: nobody is at full pace from the first step. */
+  paceShare: number;
+  /** How hard the arms and legs are swinging right now; it follows the real speed, a moment behind. */
+  effortShown: number;
+  /** Their own clock, for the small movements of someone standing about. */
+  seconds: number;
   stridePhase: number;
   random: SeededRandom;
   isTalking: boolean;
@@ -91,10 +120,9 @@ export interface Person {
   /** No new stop until this runs out, so nobody stops at every stall in the row. */
   secondsUntilNextStop: number;
   /** The shopkeepers and vendors close enough to walk over to; looked up with fixedThingsNearby. */
-  sellersNearby: WorldPoint[];
-  /** The seller and the walker they last came close to: each is asked about only once per meeting. */
+  sellersNearby: Seller[];
+  /** The seller they last came close to: each is asked about only once per pass. */
   sellerLastPassed: WorldPoint | null;
-  personLastMet: Person | null;
 }
 
 /** What nobody can walk through. */
@@ -103,10 +131,15 @@ export interface SolidThings {
   fixed: () => Circle[];
   /** Traffic, the player's vehicle and other things that can move. */
   moving: Circle[];
+  /** Those of the moving things that are standing still at the moment. */
+  standingVehicles: Circle[];
 }
 
+/** A shopkeeper (upMetres > 0: on the floor of a shop) or a vendor by the road, facing `headingDegrees`. */
+export type Seller = WorldPoint & { headingDegrees: number; upMetres: number };
+
 /** The shopkeepers and thela vendors of the loaded map, where a passer-by may stop to buy. Asked for only now and then, like the fixed things. */
-export type SellersNearby = () => WorldPoint[];
+export type SellersNearby = () => Seller[];
 
 export class Crowd {
   readonly people: Person[] = [];
@@ -114,7 +147,17 @@ export class Crowd {
   private readonly neighbours: RoadNetwork['neighbours'];
   // The people being drawn right now: the nearest ones, picked again every so often.
   private nearestPeople: Person[] = [];
+  /** Pairs of walkers (by their numbers) who were close enough to chat a frame ago, so each meeting is asked about only once. */
+  private pairsCloseLastFrame = new Set<string>();
   private secondsUntilRecheck = 0;
+  /** Vehicles standing in the road right now; people walk round them like round parked ones. */
+  private standingVehicles: Circle[] = [];
+  private readonly routeFinder: RouteFinder;
+  /** Corners where people stand about and talk: every so-manieth junction, the same ones every day. */
+  private readonly meetingPlaces: number[];
+  private readonly doorsteps: number[];
+  /** The sellers of the loaded map, as last looked up. */
+  private sellers: Seller[] = [];
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -124,6 +167,10 @@ export class Crowd {
   ) {
     this.points = network.points;
     this.neighbours = network.neighbours;
+    this.routeFinder = new RouteFinder(network);
+    const pointNumbers = this.points.map((_, index) => index);
+    this.meetingPlaces = pointNumbers.filter((index) => this.neighbours[index].length > 2).filter((_, count) => count % tripRules.meetingPlaces.everySoManiethJunction === 0);
+    this.doorsteps = pointNumbers.filter((index) => this.neighbours[index].some((link) => tripRules.doorstepRoadKinds.includes(link.kind)));
     this.populate(buildingCount);
   }
 
@@ -180,6 +227,14 @@ export class Crowd {
       crossing: null,
       fixedThingsNearby: [],
       secondsBlocked: 0,
+      timesBlocked: 0,
+      squeezeSecondsLeft: 0,
+      route: null,
+      tripKind: 'doorstep',
+      tripSeller: null,
+      paceShare: 1,
+      effortShown: 0,
+      seconds: placeInQueue(this.people.length) * 60,
       queuePlace: placeInQueue(this.people.length),
       isOut: null,
       stop: null,
@@ -187,13 +242,16 @@ export class Crowd {
       secondsUntilNextStop: random.between(0, stopRules.notAgainForSeconds.max),
       sellersNearby: [],
       sellerLastPassed: null,
-      personLastMet: null,
     };
     // Start part-way along their first road, on their own side of it. Starting everyone on the
     // network point itself put several people on one spot, who then all walked out of it together.
     const start = this.spotOnTheirLine(person, false);
     person.position.set(start.x, 0, start.z);
     this.people.push(person);
+  }
+
+  private linkOf(person: Person): RoadLink | undefined {
+    return this.neighbours[person.fromPoint].find((neighbour) => neighbour.point === person.toPoint);
   }
 
   /** Where a person should be right now: `progress` of the way along their road, off to their side of it. */
@@ -203,7 +261,9 @@ export class Crowd {
     const linkLength = Math.max(0.01, Math.hypot(to.x - from.x, to.z - from.z));
     const alongX = (to.x - from.x) / linkLength;
     const alongZ = (to.z - from.z) / linkLength;
-    const halfWidth = this.neighbours[person.fromPoint].find((neighbour) => neighbour.point === person.toPoint)?.halfWidth ?? 1;
+    const link = this.linkOf(person);
+    // Never closer to the edge than the nearest wall allows.
+    const halfWidth = link ? Math.min(link.halfWidth, link.clearHalfWidth) : 1;
     // People walk along the edges and leave the middle to vehicles; right at the edge while one is coming through.
     const roadEdge = Math.max(0, halfWidth - crowdRules.bodyWidthMetres / 2);
     const band = crowdRules.walkingBandShareOfHalfWidth;
@@ -216,7 +276,7 @@ export class Crowd {
     const alongOf = (spot: WorldPoint) => (spot.x - from.x) * alongX + (spot.z - from.z) * alongZ;
     const acrossOf = (spot: WorldPoint) => -(spot.x - from.x) * alongZ + (spot.z - from.z) * alongX;
     const personAlong = alongOf(person.position);
-    const thingsAhead = person.fixedThingsNearby
+    const thingsAhead = [...person.fixedThingsNearby, ...this.standingVehicles]
       .filter((thing) => alongOf(thing) > personAlong - thing.radius && alongOf(thing) < personAlong + lookAheadMetres + thing.radius)
       // From their edge of the road inwards, so each step round can only run into things not yet looked at.
       .sort((one, other) => side * (acrossOf(other) - acrossOf(one)));
@@ -230,7 +290,8 @@ export class Crowd {
   }
 
   /** Works out who the nearest people are, and takes away the figures of everyone else. */
-  private pickNearestPeople(player: WorldPoint, hourOfDay: number, fixedThings: Circle[], sellers: WorldPoint[]): void {
+  private pickNearestPeople(player: WorldPoint, hourOfDay: number, fixedThings: Circle[], sellers: Seller[]): void {
+    this.sellers = sellers;
     const distanceOf = (person: Person) => Math.hypot(person.position.x - player.x, person.position.z - player.z);
     const peopleInRange = this.people.filter((person) => distanceOf(person) <= npcSpawns.activeWithinMetres);
     const shareOutNow = new Map(Object.entries(npcTypes.types).map(([typeId, type]) => [typeId, shareOutAt(type.shareOutByHour, hourOfDay)]));
@@ -248,7 +309,6 @@ export class Crowd {
       // Someone mid-conversation stays, however the crowd around them shifts.
       if (stillDrawn.has(person) || !person.figure || person.isTalking) continue;
       this.scene.remove(person.figure.group);
-      person.figure.dispose();
       person.figure = null;
     }
     this.nearestPeople = [...nearest, ...this.nearestPeople.filter((person) => person.isTalking && !stillDrawn.has(person))];
@@ -274,6 +334,8 @@ export class Crowd {
       this.pickNearestPeople(player, hourOfDay, solidThings.fixed(), sellers());
     }
 
+    this.standingVehicles = solidThings.standingVehicles;
+
     let figuresBuilt = 0;
     for (const person of this.nearestPeople) {
       if (!person.figure) {
@@ -284,19 +346,24 @@ export class Crowd {
         person.figure = buildCharacterFigure(randomLooksOf(person.typeId, person.name, `${npcSpawns.seed}:looks:${person.name}:${person.typeId}:${person.number}`), npcTypes.types[person.typeId].heightShare);
         this.scene.add(person.figure.group);
       }
+      if (!person.route) this.startTheirDay(person);
       const isVehicleNear = vehicles.some((vehicle) => Math.hypot(vehicle.x - person.position.x, vehicle.z - person.position.z) <= crowdRules.stepAsideForVehiclesMetres);
       const xBefore = person.position.x;
       const zBefore = person.position.z;
-      const isWalking = this.move(person, secondsPassed, player, isVehicleNear, vehiclesOnTheMove);
+      const isDodging = !person.isTalking && this.dodgeVehicles(person, secondsPassed, vehiclesOnTheMove);
+      const isWalking = isDodging || this.move(person, secondsPassed, player, isVehicleNear, vehiclesOnTheMove);
       if (!person.isTalking) {
-        this.keepOutOf(person.fixedThingsNearby, person);
+        person.squeezeSecondsLeft = Math.max(0, person.squeezeSecondsLeft - secondsPassed);
+        this.keepOutOf(person.fixedThingsNearby, person, person.squeezeSecondsLeft > 0 ? crowdRules.blocked.squeezeSizeShare : 1);
         this.keepOutOf(solidThings.moving, person);
+        this.makeWayFor(player, person, secondsPassed);
         if (isWalking) this.stepRoundOtherPeople(person);
         const movedX = person.position.x - xBefore;
         const movedZ = person.position.z - zBefore;
         this.turnTheWayTheyMoved(person, movedX, movedZ, secondsPassed);
-        if (isWalking) this.turnBackIfBlocked(person, Math.hypot(movedX, movedZ), secondsPassed);
+        if (isWalking && !isDodging) this.goAnotherWayIfBlocked(person, Math.hypot(movedX, movedZ), secondsPassed);
       }
+      this.animate(person, Math.hypot(person.position.x - xBefore, person.position.z - zBefore), secondsPassed);
       // People are steered on the flat map; only the figure that is drawn stands at the ground's real height.
       person.figure.group.position.copy(person.position).setY(this.groundHeightAt(person.position.x, person.position.z));
       person.figure.group.rotation.y = -THREE.MathUtils.degToRad(person.headingDegrees);
@@ -309,38 +376,61 @@ export class Crowd {
     return person.figure !== null && !person.stop && !person.crossing && !person.isTalking && person.secondsUntilNextStop <= 0;
   }
 
+  /** Where a customer stands who comes from `from`; null when they are not in front of the shop. */
+  private customerSpotAt(seller: Seller, from: WorldPoint): WorldPoint | null {
+    const { standAwayMetres, inFrontOfShopsMetres } = stopRules.atSellers;
+    const [eastMetres, southMetres] = [from.x - seller.x, from.z - seller.z];
+    if (seller.upMetres > 0) {
+      // Behind a counter: the customer stays outside, straight in front, and nobody buys through the back wall.
+      const out = directionOfHeading(seller.headingDegrees);
+      if (eastMetres * out.x + southMetres * out.z < inFrontOfShopsMetres) return null;
+      return { x: seller.x + out.x * inFrontOfShopsMetres, z: seller.z + out.z * inFrontOfShopsMetres };
+    }
+    // At a thela: on the side they came from, which is the road side.
+    const distance = Math.max(0.01, Math.hypot(eastMetres, southMetres));
+    return { x: seller.x + (eastMetres / distance) * standAwayMetres, z: seller.z + (southMetres / distance) * standAwayMetres };
+  }
+
   /** A walker passing a shopkeeper or a thela sometimes turns customer: walks over and stands in front of the seller for a while. */
   private maybeStopAtSeller(person: Person): void {
-    const { noticeWithinMetres, stopChance, standAwayMetres, seconds } = stopRules.atSellers;
-    const seller = person.sellersNearby.find((candidate) => Math.hypot(candidate.x - person.position.x, candidate.z - person.position.z) <= noticeWithinMetres);
+    const { noticeWithinMetres, stopChance, seconds } = stopRules.atSellers;
+    const isClose = (candidate: Seller) => Math.hypot(candidate.x - person.position.x, candidate.z - person.position.z) <= noticeWithinMetres;
+    // The one they set out for comes before any other they happen to pass.
+    const seller = person.sellersNearby.find((candidate) => candidate === person.tripSeller && isClose(candidate)) ?? person.sellersNearby.find(isClose);
     if (!seller || seller === person.sellerLastPassed) return;
     // Asked once per pass, whatever the answer.
     person.sellerLastPassed = seller;
-    if (!this.isFreeToStop(person) || person.random.next() >= stopChance) return;
+    const cameForThis = seller === person.tripSeller;
+    if (cameForThis) person.tripSeller = null;
+    if (!cameForThis && (!this.isFreeToStop(person) || person.random.next() >= stopChance)) return;
     if (this.nearestPeople.some((other) => other.stop?.seller === seller)) return;
-    const distance = Math.max(0.01, Math.hypot(person.position.x - seller.x, person.position.z - seller.z));
-    // On the side they came from, which is the road side: sellers sit against the shops.
-    const standAt = { x: seller.x + ((person.position.x - seller.x) / distance) * standAwayMetres, z: seller.z + ((person.position.z - seller.z) / distance) * standAwayMetres };
-    person.stop = { standAt, facing: seller, secondsLeft: person.random.between(seconds.min, seconds.max), seller, chattingWith: null, gapMetresLastFrame: null };
+    const standAt = this.customerSpotAt(seller, person.position);
+    if (!standAt) return;
+    person.stop = { standAt, facing: seller, secondsLeft: person.random.between(seconds.min, seconds.max), seller, chattingWith: null, meetingPlace: null, isOffTheRoad: false };
+    // Counted afresh for the walk over, so being held up earlier doesn't make them give up on the spot at once.
+    person.secondsBlocked = 0;
   }
 
   /** Two walkers who come close sometimes stop where they are and talk, facing each other. */
   private startChats(): void {
     const { meetWithinMetres, stopChance, seconds } = stopRules.toChat;
+    const pairsStillClose = new Set<string>();
     for (const [index, person] of this.nearestPeople.entries()) {
       for (const other of this.nearestPeople.slice(index + 1)) {
         if (Math.hypot(other.position.x - person.position.x, other.position.z - person.position.z) > meetWithinMetres) continue;
-        if (person.personLastMet === other && other.personLastMet === person) continue;
-        // Asked once per meeting, whatever the answer.
-        person.personLastMet = other;
-        other.personLastMet = person;
+        // The smaller number first: the list is in order of distance to the player, which swaps two people about.
+        const pair = `${Math.min(person.number, other.number)}:${Math.max(person.number, other.number)}`;
+        pairsStillClose.add(pair);
+        // Asked once per meeting, whatever the answer: only a pair that has moved apart is asked again.
+        if (this.pairsCloseLastFrame.has(pair)) continue;
         if (!this.isFreeToStop(person) || !this.isFreeToStop(other) || person.random.next() >= stopChance) continue;
         const secondsLeft = person.random.between(seconds.min, seconds.max);
         const placeOf = (someone: Person) => ({ x: someone.position.x, z: someone.position.z });
-        person.stop = { standAt: placeOf(person), facing: placeOf(other), secondsLeft, seller: null, chattingWith: other, gapMetresLastFrame: null };
-        other.stop = { standAt: placeOf(other), facing: placeOf(person), secondsLeft, seller: null, chattingWith: person, gapMetresLastFrame: null };
+        person.stop = { standAt: placeOf(person), facing: placeOf(other), secondsLeft, seller: null, chattingWith: other, meetingPlace: null, isOffTheRoad: false };
+        other.stop = { standAt: placeOf(other), facing: placeOf(person), secondsLeft, seller: null, chattingWith: person, meetingPlace: null, isOffTheRoad: false };
       }
     }
+    this.pairsCloseLastFrame = pairsStillClose;
   }
 
   /** Ends a stop; the person they were chatting with, if any, walks on too. */
@@ -357,7 +447,7 @@ export class Crowd {
     stop.secondsLeft -= secondsPassed;
     const halfWidth = this.neighbours[person.fromPoint].find((neighbour) => neighbour.point === person.toPoint)?.halfWidth ?? 1;
     // In a narrow gali someone standing still holds up whatever comes through: they walk on at the edge instead.
-    const mustMakeWay = isVehicleNear && halfWidth * 2 < stopRules.makeWayOnRoadsNarrowerThanMetres;
+    const mustMakeWay = isVehicleNear && !stop.isOffTheRoad && halfWidth * 2 < stopRules.makeWayOnRoadsNarrowerThanMetres;
     if (stop.secondsLeft <= 0 || mustMakeWay) {
       this.endStop(person);
       return false;
@@ -366,21 +456,22 @@ export class Crowd {
     const gapZ = stop.standAt.z - person.position.z;
     const gap = Math.hypot(gapX, gapZ);
     // Something solid in the way (a thela, a parked scooter) and they're getting no nearer: this is as close as it gets, so they stand here.
-    const gotNearerBy = stop.gapMetresLastFrame === null ? Infinity : stop.gapMetresLastFrame - gap;
-    if (gap > stopRules.arriveWithinMetres && gotNearerBy < person.speed * secondsPassed * crowdRules.blocked.belowShareOfPace) {
+    // Held up for a while, not for one frame: a passer-by brushing past or one slow frame must not end the walk over.
+    if (gap > stopRules.arriveWithinMetres && person.secondsBlocked >= stopRules.standHereAfterBlockedSeconds) {
       stop.standAt = { x: person.position.x, z: person.position.z };
+      person.secondsBlocked = 0;
       return false;
     }
-    stop.gapMetresLastFrame = gap;
     if (gap > stopRules.arriveWithinMetres) {
-      const stepMetres = Math.min(gap, person.speed * secondsPassed);
+      this.quicken(person, secondsPassed);
+      // The last steps are slower ones.
+      const slowingShare = Math.min(1, crowdRules.pace.arriveAtShare + gap / crowdRules.pace.slowDownWithinMetres);
+      const stepMetres = Math.min(gap, person.speed * person.paceShare * slowingShare * secondsPassed);
       person.position.set(person.position.x + (gapX / gap) * stepMetres, 0, person.position.z + (gapZ / gap) * stepMetres);
-      person.stridePhase += ((person.speed * secondsPassed) / crowdRules.strideMetres) * Math.PI;
-      person.figure?.animate(person.stridePhase, 1);
       return true;
     }
+    person.paceShare = 0;
     this.turnTowards(person, headingTowards(person.position, stop.facing), secondsPassed);
-    person.figure?.animate(person.stridePhase, 0);
     return false;
   }
 
@@ -392,7 +483,7 @@ export class Crowd {
     if (person.isTalking) {
       // Turn to face the player while talking.
       person.headingDegrees = headingTowards(person.position, player);
-      person.figure?.animate(person.stridePhase, 0);
+      person.paceShare = 0;
       return false;
     }
     // Before the stop-for-the-player rule: someone a driver has stopped for mustn't stand there holding the traffic up.
@@ -404,7 +495,7 @@ export class Crowd {
     person.secondsUntilNextStop = Math.max(0, person.secondsUntilNextStop - secondsPassed);
     if (person.pauseSecondsLeft > 0 || playerDistance < crowdRules.stopForPlayerMetres) {
       person.pauseSecondsLeft = Math.max(0, person.pauseSecondsLeft - secondsPassed);
-      person.figure?.animate(person.stridePhase, 0);
+      person.paceShare = 0;
       return false;
     }
 
@@ -415,16 +506,23 @@ export class Crowd {
     // Their spot only moves on while they're keeping up with it. If it ran ahead while they were
     // held up, they'd end up chasing it in a straight line through whatever is in between.
     const isKeepingUp = Math.hypot(spotBefore.x - person.position.x, spotBefore.z - person.position.z) <= crowdRules.spotWaitsBeyondMetres;
-    if (isKeepingUp) person.progress += (person.speed * secondsPassed) / linkLength;
+    this.quicken(person, secondsPassed);
+    if (isKeepingUp) person.progress += (person.speed * person.paceShare * secondsPassed) / linkLength;
+
+    // On the last stretch they stop short of the junction: nobody stands about in the middle of a crossing.
+    if (person.route?.length === 0 && !person.crossing && (1 - person.progress) * linkLength <= Math.min(linkLength / 2, this.metresClearOf(person.toPoint))) {
+      this.arrive(person);
+      return false;
+    }
 
     if (person.progress >= 1) {
-      // Arrived: maybe stop for a bit, then carry on to a neighbouring point, not straight back unless it's a dead end.
+      // At a junction: on along their way. Now and then someone stops to look round (or at a phone) first.
       const type = npcTypes.types[person.typeId];
       const arrivedAt = person.toPoint;
-      const onwards = this.neighbours[arrivedAt].filter((neighbour) => neighbour.point !== person.fromPoint);
-      const choices = onwards.length > 0 ? onwards : this.neighbours[arrivedAt];
+      if (person.route?.length === 0) this.planTrip(person, arrivedAt, person.fromPoint);
       person.fromPoint = arrivedAt;
-      person.toPoint = choices[Math.floor(person.random.next() * choices.length)].point;
+      person.toPoint = person.route?.shift() ?? this.neighbours[arrivedAt][0].point;
+      person.timesBlocked = 0;
       person.progress = 0;
       // Their side of the next road is a walk over open road from here (the corner cuts across a road): look first.
       const nextSpot = this.spotOnTheirLine(person, false);
@@ -459,11 +557,9 @@ export class Crowd {
     // Half-way over with a vehicle bearing down on the line they're walking, people step out faster.
     const isHurrying = person.crossing !== null && vehicleComingAt(person.position, onTheirLine, crossingRules.hurry.whenVehicleWithinSeconds, vehiclesOnTheMove) !== null;
     const paceShare = isHurrying ? crossingRules.hurry.paceShare : 1;
-    const stepAllowed = person.speed * crowdRules.catchUpSpeedShare * paceShare * secondsPassed;
+    const stepAllowed = person.speed * person.paceShare * crowdRules.catchUpSpeedShare * paceShare * secondsPassed;
     if (gap <= stepAllowed) person.position.set(onTheirLine.x, 0, onTheirLine.z);
     else person.position.set(person.position.x + (gapX / gap) * stepAllowed, 0, person.position.z + (gapZ / gap) * stepAllowed);
-    person.stridePhase += ((person.speed * paceShare * secondsPassed) / crowdRules.strideMetres) * Math.PI;
-    person.figure?.animate(person.stridePhase, 1);
     return true;
   }
 
@@ -508,7 +604,7 @@ export class Crowd {
     const acrossZ = farSide.z - person.position.z;
     const acrossDegrees = (Math.atan2(acrossX, -acrossZ) * 180) / Math.PI;
     crossing.secondsInStep += secondsPassed;
-    person.figure?.animate(person.stridePhase, 0);
+    person.paceShare = 0;
 
     if (crossing.step === 'looking') {
       // One swing each way over lookSeconds. The whole body turns: the head isn't a separate part.
@@ -551,22 +647,245 @@ export class Crowd {
   }
 
   /**
-   * Someone who keeps walking but gets nowhere (boxed in by parked vehicles, or a vehicle standing
-   * in their way) gives up quickly and walks back the way they came.
+   * Someone who keeps walking but gets nowhere (a parked vehicle, a knot of people) first tries
+   * the other side of the road; still blocked, they turn back and go somewhere else.
    */
-  private turnBackIfBlocked(person: Person, movedMetres: number, secondsPassed: number): void {
-    const { belowShareOfPace, turnBackAfterSeconds } = crowdRules.blocked;
-    if (movedMetres >= person.speed * secondsPassed * belowShareOfPace) {
+  private goAnotherWayIfBlocked(person: Person, movedMetres: number, secondsPassed: number): void {
+    const { belowShareOfPace, giveUpAfterSeconds, trySidesTimes, squeezeSeconds } = crowdRules.blocked;
+    if (movedMetres >= person.speed * person.paceShare * secondsPassed * belowShareOfPace) {
       person.secondsBlocked = 0;
       return;
     }
     person.secondsBlocked += secondsPassed;
-    if (person.secondsBlocked < turnBackAfterSeconds) return;
+    if (person.secondsBlocked < giveUpAfterSeconds) return;
     person.secondsBlocked = 0;
+    person.timesBlocked++;
+    if (person.timesBlocked <= trySidesTimes) {
+      // Not every time: two people wedged against each other must not both step to the same side.
+      if (person.random.next() < 0.5) person.sideShare = -person.sideShare;
+      // Neither side helps: through the gap between the parked scooters, as people do.
+      if (person.timesBlocked === trySidesTimes) person.squeezeSecondsLeft = squeezeSeconds;
+      return;
+    }
+    this.turnBack(person);
+  }
+
+  private turnBack(person: Person): void {
+    const blockedAhead = person.toPoint;
     [person.fromPoint, person.toPoint] = [person.toPoint, person.fromPoint];
     person.progress = 1 - person.progress;
     // Left and right have swapped; this keeps them on the edge of the road they're already on.
     person.sideShare = -person.sideShare;
+    person.timesBlocked = 0;
+    person.crossing = null;
+    this.planTrip(person, person.toPoint, blockedAhead);
+  }
+
+  // -------------------------------------------------------------------------
+  // Trips: everyone is on the way to somewhere
+  // -------------------------------------------------------------------------
+
+  /** The first time someone is seen: some are already standing about somewhere, the others are on their way. */
+  private startTheirDay(person: Person): void {
+    this.planTrip(person, person.toPoint, person.fromPoint);
+    if (person.random.next() < tripRules.alreadyThereShare) {
+      // Nobody has seen them yet, so they may as well be standing with someone nearby.
+      const host = this.someoneToJoin(person, tripRules.meetingPlaces.startWithinMetres);
+      if (host) {
+        [person.fromPoint, person.toPoint, person.progress, person.sideShare] = [host.fromPoint, host.toPoint, host.progress, host.sideShare];
+        person.position.copy(host.position);
+        this.planTrip(person, person.toPoint, person.fromPoint);
+      }
+      // Into the very group they were put next to, or they would stand inside that person.
+      this.stayAWhile(person, host ? this.groupOf(host) : null);
+      // Part-way through their stay, so they don't all leave at once.
+      if (person.stop) person.stop.secondsLeft *= person.random.next();
+    }
+  }
+
+  /** Picks somewhere to go and the way there. `at` is the point they reach next; `cameFrom` is the one they'd rather not go straight back to. */
+  private planTrip(person: Person, at: number, cameFrom: number): void {
+    const { metres, goesTo, turnBackCostMetres } = tripRules;
+    const pick = <Item>(list: Item[]): Item | undefined => list[Math.floor(person.random.next() * list.length)];
+    const metresAway = (spot: WorldPoint) => Math.hypot(spot.x - this.points[at].x, spot.z - this.points[at].z);
+    const isInReach = (spot: WorldPoint) => metresAway(spot) >= metres.min && metresAway(spot) <= metres.max;
+    const choices = goesTo[person.typeId] ?? goesTo.everyoneElse;
+    person.tripKind = person.random.pickWeighted(choices.map((choice) => choice.value), choices.map((choice) => choice.weight));
+    person.tripSeller = person.tripKind === 'seller' ? (pick(this.sellers.filter(isInReach)) ?? null) : null;
+
+    let goal: number | undefined;
+    if (person.tripSeller) goal = this.farEndOfRoadBy(person.tripSeller);
+    else {
+      if (person.tripKind === 'seller') person.tripKind = 'doorstep';
+      // Where people are already standing is where others go.
+      const livelyPlaces = person.tripKind === 'meetingPlace' ? this.nearestPeople.flatMap((other) => (other !== person && (other.stop?.meetingPlace ?? -1) >= 0 ? [other.stop!.meetingPlace!] : [])) : [];
+      const inReach = (places: number[]) => places.filter((point) => isInReach(this.points[point]));
+      goal = pick(inReach(livelyPlaces)) ?? pick(inReach(person.tripKind === 'meetingPlace' ? this.meetingPlaces : this.doorsteps));
+    }
+    const goingStraightBack = (fromPoint: number, link: RoadLink) => fromPoint === at && link.point === cameFrom;
+    person.route = goal === undefined ? null : this.routeFinder.find(at, goal, (fromPoint, link, lengthMetres) => lengthMetres + (goingStraightBack(fromPoint, link) ? turnBackCostMetres : 0));
+    // Nowhere to go from here (a corner of the map cut off from the rest): just on to the next point.
+    if (!person.route || person.route.length === 0) {
+      const onwards = this.neighbours[at].filter((neighbour) => neighbour.point !== cameFrom);
+      person.route = [(pick(onwards) ?? this.neighbours[at][0]).point];
+    }
+  }
+
+  /** The point to walk to so that the way there passes a seller: of the road nearest to them, the end that is further off. */
+  private farEndOfRoadBy(seller: Seller): number | undefined {
+    let nearest: { point: number; metres: number } | null = null;
+    for (const [index, start] of this.points.entries()) {
+      if (Math.abs(start.x - seller.x) > tripRules.metres.max || Math.abs(start.z - seller.z) > tripRules.metres.max) continue;
+      for (const link of this.neighbours[index]) {
+        const end = this.points[link.point];
+        const metres = distanceToSegment(seller.x, seller.z, start, end);
+        const isFarEnd = Math.hypot(end.x - seller.x, end.z - seller.z) >= Math.hypot(start.x - seller.x, start.z - seller.z);
+        if (isFarEnd && (!nearest || metres < nearest.metres)) nearest = { point: link.point, metres };
+      }
+    }
+    return nearest?.point;
+  }
+
+  /** How far before a point they are clear of the roads that meet there. */
+  private metresClearOf(point: number): number {
+    return Math.max(...this.neighbours[point].map((link) => link.halfWidth)) + tripRules.standClearOfJunctionMetres;
+  }
+
+  /** At the end of a trip: stay a while, then on to somewhere else. */
+  private arrive(person: Person): void {
+    const place = person.toPoint;
+    this.stayAWhile(person, person.tripKind === 'meetingPlace' ? place : null);
+    this.planTrip(person, place, person.fromPoint);
+  }
+
+  /** Someone standing about close by whose group has room for one more. */
+  private someoneToJoin(person: Person, withinMetres: number): Person | null {
+    if (person.random.next() >= tripRules.meetingPlaces.joinChance) return null;
+    const groupSize = (group: number) => this.nearestPeople.filter((other) => other.stop?.meetingPlace === group).length;
+    return (
+      this.nearestPeople.find(
+        (other) =>
+          other !== person &&
+          other.stop?.isOffTheRoad &&
+          Math.hypot(other.position.x - person.position.x, other.position.z - person.position.z) <= withinMetres &&
+          (other.stop.meetingPlace === null || groupSize(other.stop.meetingPlace) < tripRules.meetingPlaces.atMostPeople),
+      ) ?? null
+    );
+  }
+
+  /** The group someone standing about belongs to; one who stood alone starts a group. */
+  private groupOf(host: Person): number {
+    return (host.stop!.meetingPlace ??= -1 - host.number);
+  }
+
+  /** Stands at the edge of the road, facing it, or with whoever is already standing there. */
+  private stayAWhile(person: Person, meetingPlace: number | null = null): void {
+    const { atMostPeople, standApartMetres, joinWithinMetres } = tripRules.meetingPlaces;
+    if (meetingPlace === null) {
+      const host = this.someoneToJoin(person, joinWithinMetres);
+      if (host) meetingPlace = this.groupOf(host);
+    }
+    const seconds = meetingPlace === null ? tripRules.doorstepSeconds : tripRules.meetingPlaces.seconds;
+    const [from, to] = [this.points[person.fromPoint], this.points[person.toPoint]];
+    const length = Math.max(0.01, Math.hypot(to.x - from.x, to.z - from.z));
+    const link = this.linkOf(person);
+    const edgeMetres = Math.sign(person.sideShare || 1) * Math.max(0, (link ? Math.min(link.halfWidth, link.clearHalfWidth) : 1) - crowdRules.bodyWidthMetres / 2);
+    const across = { x: -(to.z - from.z) / length, z: (to.x - from.x) / length };
+    const middle = { x: from.x + (to.x - from.x) * person.progress, z: from.z + (to.z - from.z) * person.progress };
+    let standAt = { x: middle.x + across.x * edgeMetres, z: middle.z + across.z * edgeMetres };
+    let facing: WorldPoint = middle;
+    let isOffTheRoad = true;
+
+    const group = meetingPlace === null ? [] : this.nearestPeople.filter((other) => other !== person && other.stop?.meetingPlace === meetingPlace);
+    if (group.length > 0 && group.length < atMostPeople) {
+      // A ring: the first one stands at the edge, the ring's middle is half a ring towards the road, the others fill in round it.
+      const first = group[0].stop!;
+      const toRoad = Math.max(0.01, Math.hypot(first.facing.x - first.standAt.x, first.facing.z - first.standAt.z));
+      const radius = standApartMetres / 2;
+      const ringMiddle = { x: first.standAt.x + ((first.facing.x - first.standAt.x) / toRoad) * radius, z: first.standAt.z + ((first.facing.z - first.standAt.z) / toRoad) * radius };
+      const startAngle = Math.atan2(first.standAt.z - ringMiddle.z, first.standAt.x - ringMiddle.x);
+      const angle = startAngle + (group.length * 2 * Math.PI) / atMostPeople;
+      standAt = { x: ringMiddle.x + Math.cos(angle) * radius, z: ringMiddle.z + Math.sin(angle) * radius };
+      facing = ringMiddle;
+      // The ring reaches into the road, so in a narrow gali they must make way.
+      isOffTheRoad = false;
+      for (const other of group) other.stop!.facing = ringMiddle;
+    }
+    person.stop = { standAt, facing, secondsLeft: person.random.between(seconds.min, seconds.max), seller: null, chattingWith: null, meetingPlace, isOffTheRoad };
+    person.secondsBlocked = 0;
+  }
+
+  // -------------------------------------------------------------------------
+  // How they move
+  // -------------------------------------------------------------------------
+
+  /** Setting off: from standing to their own pace in about a second, not at once. */
+  private quicken(person: Person, secondsPassed: number): void {
+    const { secondsToFullPace, arriveAtShare } = crowdRules.pace;
+    // Quicker towards their own pace, slower the closer they are behind somebody: the push grows steeply over the last steps.
+    // Nobody dawdles behind somebody in the middle of a road.
+    const change = 1 / secondsToFullPace - (person.crossing ? 0 : this.pushFromPeopleAhead(person));
+    person.paceShare = THREE.MathUtils.clamp(Math.max(person.paceShare, arriveAtShare) + change * secondsPassed, crowdRules.following.slowestShare, 1);
+  }
+
+  /**
+   * How hard the people just ahead, going the same way, hold somebody back, in shares of their pace a second.
+   * The formula is CrowdWalk's (github.com/crest-cassia/CrowdWalk → WalkAgent, social force): strength × e^(sharpness × (space − distance)).
+   */
+  private pushFromPeopleAhead(person: Person): number {
+    const { spaceMetres, withinMetres, besideMetres, sameWayWithinDegrees, strength, sharpness } = crowdRules.following;
+    const facing = THREE.MathUtils.degToRad(person.headingDegrees);
+    const [forwardX, forwardZ] = [Math.sin(facing), -Math.cos(facing)];
+    let push = 0;
+    for (const other of this.nearestPeople) {
+      if (other === person || !other.figure) continue;
+      const [awayX, awayZ] = [other.position.x - person.position.x, other.position.z - person.position.z];
+      const aheadMetres = awayX * forwardX + awayZ * forwardZ;
+      if (aheadMetres <= 0 || aheadMetres > withinMetres || Math.abs(awayX * forwardZ - awayZ * forwardX) > besideMetres) continue;
+      // Somebody coming towards them is walked round (stepRoundOtherPeople), not waited for; the same goes for somebody standing.
+      if (other.paceShare === 0 || Math.cos(THREE.MathUtils.degToRad(other.headingDegrees) - facing) < Math.cos(THREE.MathUtils.degToRad(sameWayWithinDegrees))) continue;
+      push += strength * Math.exp(sharpness * (spaceMetres - Math.hypot(awayX, awayZ)));
+    }
+    return push;
+  }
+
+  /** Swings arms and legs as fast as they are really moving, so feet never slide and nobody walks on the spot. */
+  private animate(person: Person, movedMetres: number, secondsPassed: number): void {
+    const { strideMetres, pace } = crowdRules;
+    person.seconds += secondsPassed;
+    const effort = Math.min(pace.mostEffort, movedMetres / secondsPassed / pace.walkMetresPerSecond);
+    // People step round each other sideways a few centimetres; that is no walking.
+    const wanted = effort < pace.standingBelowEffort ? 0 : effort;
+    person.effortShown += THREE.MathUtils.clamp(wanted - person.effortShown, -secondsPassed / pace.settleSeconds, secondsPassed / pace.settleSeconds);
+    // Slower walkers take shorter steps as well as fewer.
+    const stride = strideMetres * npcTypes.types[person.typeId].heightShare * (0.5 + 0.5 * Math.max(0.2, person.effortShown));
+    person.stridePhase += (movedMetres / stride) * Math.PI;
+    const isInCompany = person.isTalking || (person.stop !== null && (person.stop.seller !== null || person.stop.chattingWith !== null || (person.stop.meetingPlace !== null && person.stop.facing !== null && this.nearestPeople.some((other) => other !== person && other.stop?.meetingPlace === person.stop!.meetingPlace))));
+    person.figure?.animate(person.stridePhase, person.effortShown, { seconds: person.seconds, isInCompany });
+  }
+
+  /** Someone about to be run into gets out of the way: sideways, off the vehicle's path, the quicker the closer it is. */
+  private dodgeVehicles(person: Person, secondsPassed: number, vehicles: VehicleOnTheMove[]): boolean {
+    const { fasterThanMetresPerSecond, withinSeconds, clearByMetres, metresPerSecond } = crowdRules.dodge;
+    for (const vehicle of vehicles) {
+      if (vehicle.metresPerSecond < fasterThanMetresPerSecond) continue;
+      const offsetX = person.position.x - vehicle.x;
+      const offsetZ = person.position.z - vehicle.z;
+      const aheadMetres = offsetX * vehicle.travelX + offsetZ * vehicle.travelZ;
+      if (aheadMetres <= 0 || aheadMetres > vehicle.metresPerSecond * withinSeconds + vehicle.widthMetres) continue;
+      const sideMetres = -offsetX * vehicle.travelZ + offsetZ * vehicle.travelX;
+      const stillToGo = vehicle.widthMetres / 2 + crowdRules.bodyWidthMetres / 2 + clearByMetres - Math.abs(sideMetres);
+      if (stillToGo <= 0) continue;
+      const secondsLeft = Math.max(0.1, aheadMetres / vehicle.metresPerSecond);
+      const speed = THREE.MathUtils.clamp(stillToGo / secondsLeft, metresPerSecond.min, metresPerSecond.max);
+      // Away to the side they are already on.
+      const side = sideMetres >= 0 ? 1 : -1;
+      const step = Math.min(stillToGo, speed * secondsPassed);
+      person.position.x += -vehicle.travelZ * side * step;
+      person.position.z += vehicle.travelX * side * step;
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -609,13 +928,29 @@ export class Crowd {
     }
   }
 
+  /** The player pushing past: they step aside, to whichever side they already are on, and stay there. */
+  private makeWayFor(player: WorldPoint, person: Person, secondsPassed: number): void {
+    const { withinMetres, metresPerSecond } = crowdRules.makeWayForPlayer;
+    const awayX = person.position.x - player.x;
+    const awayZ = person.position.z - player.z;
+    const distance = Math.hypot(awayX, awayZ);
+    if (distance >= withinMetres || distance === 0) return;
+    // Straight back and a little to their left, or they would just be pushed along in front of the player.
+    const step = Math.min(withinMetres - distance, metresPerSecond * secondsPassed);
+    const moveX = ((awayX + awayZ) / distance / Math.SQRT2) * step;
+    const moveZ = ((awayZ - awayX) / distance / Math.SQRT2) * step;
+    person.position.x += moveX;
+    person.position.z += moveZ;
+    if (person.stop) person.stop.standAt = { x: person.stop.standAt.x + moveX, z: person.stop.standAt.z + moveZ };
+  }
+
   /** Moves a person who has walked into something solid back to its edge, so they slide round it instead of through it. */
-  private keepOutOf(solidThings: Circle[], person: Person): void {
+  private keepOutOf(solidThings: Circle[], person: Person, sizeShare = 1): void {
     for (const thing of solidThings) {
       const awayX = person.position.x - thing.x;
       const awayZ = person.position.z - thing.z;
       const distance = Math.hypot(awayX, awayZ);
-      const closestAllowed = thing.radius + crowdRules.bodyWidthMetres / 2;
+      const closestAllowed = (thing.radius + crowdRules.bodyWidthMetres / 2) * sizeShare;
       // Exactly on its middle there is no "away" direction; the next step will give one.
       if (distance >= closestAllowed || distance === 0) continue;
       person.position.x = thing.x + (awayX / distance) * closestAllowed;

@@ -20,6 +20,8 @@ export type GameEvent =
 // World metres (x east, z south), the way the player faces, and the game clock.
 const savedPlaceSchema = z.strictObject({
   x: z.number(),
+  // Left out of saves made before there were flyovers to stand on.
+  y: z.number().optional(),
   z: z.number(),
   headingDegrees: z.number(),
   hourOfDay: z.number().min(0).max(24),
@@ -35,6 +37,7 @@ const savedVehiclesSchema = z.strictObject({
       type: z.string(),
       colour: z.string(),
       x: z.number(),
+      y: z.number().optional(),
       z: z.number(),
       headingDegrees: z.number(),
       // Left out of saves made before vehicles could sink in the nala.
@@ -62,6 +65,17 @@ type SaveData = z.infer<typeof saveSchema>;
 
 // Browser storage can be missing or blocked (private windows), so reads and writes never throw.
 const STORAGE_KEY = 'gali-quest:save';
+// A save the game could not read is kept here, because the next autosave writes over the first key.
+const REJECTED_SAVE_KEY = 'gali-quest:save-rejected';
+
+/** What a saved text holds, or null when it isn't JSON at all (which no save can be, so it is rejected like any other bad save). */
+function parsedOrNull(savedText: string): unknown {
+  try {
+    return JSON.parse(savedText);
+  } catch {
+    return null;
+  }
+}
 
 export class GameState {
   money = progression.startingMoney;
@@ -233,7 +247,12 @@ export class GameState {
     this.flags.clear();
     for (const flag of save.flags) this.flags.add(flag);
     this.questProgress.clear();
-    for (const [questId, progress] of Object.entries(save.quests)) if (this.quests.some((quest) => quest.id === questId)) this.questProgress.set(questId, progress);
+    for (const [questId, progress] of Object.entries(save.quests)) {
+      const quest = this.quests.find((candidate) => candidate.id === questId);
+      // A step past the quest's end (the quest was made shorter since the save) could never be finished: the quest starts over instead.
+      if (!quest || (typeof progress === 'number' && progress >= quest.steps.length)) continue;
+      this.questProgress.set(questId, progress);
+    }
     this.savedAt = save.savedAt;
     this.place = save.place ?? null;
     this.vehicles = save.vehicles ?? null;
@@ -253,7 +272,10 @@ export class GameState {
   loadFromBrowser(): boolean {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
-      return saved ? this.loadSaveData(JSON.parse(saved)) : false;
+      if (!saved) return false;
+      if (this.loadSaveData(parsedOrNull(saved))) return true;
+      window.localStorage.setItem(REJECTED_SAVE_KEY, saved);
+      return false;
     } catch {
       return false;
     }

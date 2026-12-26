@@ -21,10 +21,6 @@ export class MiniMap {
     this.colours = readMapColours(canvas);
   }
 
-  set visible(isVisible: boolean) {
-    this.canvas.hidden = !isVisible;
-  }
-
   draw(player: WorldPoint, playerHeadingDegrees: number, cameraHeadingDegrees: number, chunks: Iterable<ChunkData>, targets: WorldPoint[] = []): void {
     // Redrawing every few frames is plenty for a map this small.
     if (this.framesUntilRedraw-- > 0) return;
@@ -33,9 +29,11 @@ export class MiniMap {
     const { context, canvas, colours } = this;
     const size = canvas.clientWidth;
     const pixelRatio = window.devicePixelRatio;
-    if (canvas.width !== size * pixelRatio) {
-      canvas.width = size * pixelRatio;
-      canvas.height = size * pixelRatio;
+    // Rounded, as the canvas rounds it: at a pixel ratio like 1.25 the sizes never matched and the canvas was rebuilt on every draw.
+    const canvasPixels = Math.round(size * pixelRatio);
+    if (canvas.width !== canvasPixels) {
+      canvas.width = canvasPixels;
+      canvas.height = canvasPixels;
     }
     const range = character.miniMap.rangeMetres;
     const pixelsPerMetre = size / 2 / range;

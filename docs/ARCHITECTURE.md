@@ -70,7 +70,10 @@ the same map.
 | People stopping to buy from a seller or to chat, giving each other room, how boldly they cross | `data/config/npc-spawns.json` → `crowd` → `stops`, `personalSpace`, `crossing` → `impatience` / `hurry` | Refresh |
 | How many vehicles of each kind, how strongly they keep to main roads, where across the road they ride, who slips past slower traffic | `data/config/traffic.json` → `fleet` (`count`, `mostlyOn`, `ownLaneShare`, `filtersPastSlowerTraffic`) | Refresh |
 | How much traffic is out at each hour; scooters and autos pulling over at the roadside | `data/config/traffic.json` → `dayRhythm`, `roadsideHalts` | Refresh |
-| Cows and street dogs: how many, sizes, colours, when they wander | `data/config/street-animals.json` | Refresh |
+| Cows, buffaloes and street dogs: how many, coats, when they wander, how they step; their shapes are in `public/models/animals.glb` | `data/config/street-animals.json` | Refresh |
+| Where people go, how long they stand about, groups, setting off and slowing down, jumping out of a vehicle's way | `data/config/npc-spawns.json` → `crowd` → `trips`, `pace`, `dodge`, `blocked` | Refresh |
+| Where traffic goes, giving way at junctions, squeezing past parked vehicles, keeping the road filled out of sight | `data/config/traffic.json` → `trips`, `crossingTraffic`, `noAccidents`, `drawing` | Refresh |
+| Grip in turns, engine pull, crashes and scrapes, bikes leaning, braking before getting out | `data/config/driving.json` → `grip`, `crash`, `bodyLean`, `gettingOut` | Refresh |
 | Things that can go in the jhola | `data/config/items.json` | Refresh |
 | Starting money, XP per level, talking reach, autosave, quest marker, all RPG on-screen text | `data/config/progression.json` | Refresh |
 | A quest: who's in it, where they stand, what they say, what each choice does | `data/story/<quest-id>.json` (a new file = a new quest; it points at `./schemas/quest.schema.json`) | Refresh, then `npm run map:check` |

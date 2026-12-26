@@ -7,6 +7,7 @@
 // other); they're reported but don't fail the build.
 // Every threshold comes from data/config/validation-rules.json.
 
+import { readFile } from 'node:fs/promises';
 import { existsSync, readdirSync } from 'node:fs';
 import * as z from 'zod';
 import { buildingStyles, character, driving, generationRules, items, npcSpawns, npcTypes, palettes, parseDataFile, progression, scene, sky, streetStyles, traffic, validationRules } from '../src/config/worldConfig';
@@ -14,6 +15,7 @@ import { chunkSchema, manifestSchema, walkingNetworkSchema, type Building, type 
 import { questSchema, type Action, type Condition, type Quest } from '../src/schema/storySchemas';
 import { centreOf, distanceToSegment, isConvex, isInsidePolygon, overlapArea, pointsFromFlat, polygonArea, segmentsCross } from '../src/world/geometry';
 import { NalaShape } from '../src/world/nalaShape';
+import { PEOPLE_FILE } from '../src/player/peopleParts';
 import { chunkKeyAt, toLatLon, toWorld, type WorldPoint } from '../src/world/projection';
 import { DATA_FILES, readJson, readReality, stretchWayId } from './dataFiles';
 
@@ -119,10 +121,19 @@ for (const folder of ['data/config', 'data/reality', 'data/story']) {
 // ---------------------------------------------------------------------------
 
 const bodyTypeIds = new Set(character.options.bodyTypes.map((option) => option.id));
+const outfitIds = new Set(character.options.outfits.map((option) => option.id));
+if (!outfitIds.has(character.defaults.outfit)) report('error', 'people', `character.json → defaults → outfit "${character.defaults.outfit}" isn't one of its own options`);
+// Every outfit must be in the model file, or the game stops when somebody puts it on. A .glb starts with a 20-byte header, then its JSON.
+const peopleFile = await readFile(`public/${PEOPLE_FILE}`);
+const modelsInFile = new Set((JSON.parse(peopleFile.toString('utf8', 20, 20 + peopleFile.readUInt32LE(12))) as { meshes: Array<{ name: string }> }).meshes.map((mesh) => mesh.name));
+for (const outfitId of outfitIds) {
+  for (const { model } of character.figure.drawing.levels) if (!modelsInFile.has(`${outfitId}-${model}`)) report('error', 'people', `${PEOPLE_FILE} has no "${outfitId}-${model}"; see tools/models/people-and-animals/README.md`);
+}
 const hairStyleIds = new Set(character.options.hairStyles.map((option) => option.id));
 
 for (const [typeId, type] of Object.entries(npcTypes.types)) {
   for (const bodyType of type.looks.bodyTypes) if (!bodyTypeIds.has(bodyType)) report('error', 'people', `npc-types.json "${typeId}" uses body type "${bodyType}", which character.json → options doesn't have`);
+  for (const { value: outfit } of type.looks.outfits) if (!outfitIds.has(outfit)) report('error', 'people', `npc-types.json "${typeId}" wears "${outfit}", which character.json → options → outfits doesn't have`);
   for (const hairStyle of type.looks.hairStyles) if (!hairStyleIds.has(hairStyle)) report('error', 'people', `npc-types.json "${typeId}" uses hair style "${hairStyle}", which character.json → options doesn't have`);
 }
 for (const spawn of npcSpawns.spawns) {
@@ -196,6 +207,7 @@ for (const quest of quests) {
   for (const [characterId, questCharacter] of Object.entries(quest.characters)) {
     const context = `character "${characterId}"`;
     if (!bodyTypeIds.has(questCharacter.looks.bodyType)) report('error', 'quests', `${where} ${context} uses body type "${questCharacter.looks.bodyType}", which character.json → options doesn't have`);
+    if (!outfitIds.has(questCharacter.looks.outfit)) report('error', 'quests', `${where} ${context} wears "${questCharacter.looks.outfit}", which character.json → options → outfits doesn't have`);
     if (!hairStyleIds.has(questCharacter.looks.hairStyle)) report('error', 'quests', `${where} ${context} uses hair style "${questCharacter.looks.hairStyle}", which character.json → options doesn't have`);
     for (const prop of questCharacter.props) if (!streetStyles.vehicles[prop.vehicle]) report('error', 'quests', `${where} ${context} has a "${prop.vehicle}" prop, which has no model in street-styles.json`);
     for (const conversation of questCharacter.conversations) {
@@ -228,6 +240,8 @@ for (const quest of quests) {
 const reality = await readReality();
 const osm = (await readJson(DATA_FILES.osm)) as { elements: Array<{ type: string; id: number; tags?: Record<string, string> }> };
 const osmRoadIds = new Set(osm.elements.filter((element) => element.type === 'way' && element.tags?.highway).map((element) => element.id));
+// Roads named in roads.json → added count too: everything else may refer to them.
+for (const added of reality.addedRoads) osmRoadIds.add(added.wayId);
 
 for (const split of reality.roadSplits) {
   if (!osmRoadIds.has(split.osmWayId)) report('error', 'reality references', `roads.json → splits "${split.name}" points at OSM way ${split.osmWayId}, which isn't a road in the OSM data (deleted or merged?)`);
@@ -252,12 +266,13 @@ for (const correction of reality.buildings) {
     if (!osmRoadIds.has(wayId)) report('error', 'reality references', `buildings.json "${correction.name}" points at OSM way ${wayId}, which isn't a road in the OSM data`);
   }
 }
+// Checked before the stretch ids are added below: the first stretch keeps the OSM id, so adding them first would make a removed road look present.
+for (const measured of reality.measuredRoadWidths) {
+  if (!osmRoadIds.has(measured.osmWayId)) report('warning', 'reality references', `measured-road-widths.json has OSM way ${measured.osmWayId}, which no longer exists; re-run npm run map:survey`);
+}
 // The later stretches of a road the builder cut where its width changes have ids of their own.
 for (const measured of reality.measuredRoadWidths) {
   (measured.stretches ?? []).forEach((_stretch, stretchNumber) => osmRoadIds.add(stretchWayId(measured.osmWayId, stretchNumber)));
-}
-for (const measured of reality.measuredRoadWidths) {
-  if (!osmRoadIds.has(measured.osmWayId)) report('warning', 'reality references', `measured-road-widths.json has OSM way ${measured.osmWayId}, which no longer exists; re-run npm run map:survey`);
 }
 
 // ---------------------------------------------------------------------------
@@ -332,8 +347,8 @@ for (const chunk of chunks) {
 // 4. Geometry: sizes, twisted outlines, overlaps, buildings on roads or in water
 // ---------------------------------------------------------------------------
 
-/** Real outlines come from other people's data; ours are generated. Our bugs are errors, theirs warnings. */
-const severityFor = (...buildings: Building[]): Severity => (buildings.some((building) => building.source === 'generated') ? 'error' : 'warning');
+/** Most real outlines come from other people's data; ours are generated or traced by hand. Our bugs are errors, theirs warnings. */
+const severityFor = (...buildings: Building[]): Severity => (buildings.some((building) => building.source === 'generated' || building.source === 'traced') ? 'error' : 'warning');
 
 for (const { building, outline, centre } of placed) {
   if (building.frontEdge !== null && building.frontEdge >= outline.length) report('error', 'map consistency', `${building.id} says its front wall starts at corner ${building.frontEdge}, but it has only ${outline.length} corners`, centre);
@@ -472,6 +487,9 @@ for (const kind of Object.keys(manifest?.groundLitter ?? {})) {
 for (const kind of Object.keys(manifest?.nala?.litter ?? {})) {
   if (!streetStyles.nala.litter.kinds[kind]) report('error', 'nala', `the map has nala litter of kind "${kind}", which has no look in street-styles.json → nala → litter → kinds`);
 }
+for (const kind of new Set(chunks.flatMap((chunk) => Object.keys(chunk.streetMess)))) {
+  if (!streetStyles.nala.litter.kinds[kind]) report('error', 'street mess', `the map has street mess of kind "${kind}", which has no look in street-styles.json → nala → litter → kinds`);
+}
 for (const chunk of chunks) {
   for (let index = 0; index < chunk.poles.length; index += 3) {
     const pole = { x: chunk.poles[index], z: chunk.poles[index + 1] };
@@ -524,6 +542,27 @@ for (const severityAndCheck of checks) {
     console.log(`  - ${problem.message}${problem.at ? `\n    ${gameLink(problem.at)}` : ''}`);
   }
   if (matching.length > validationRules.examplesPerProblem) console.log(`  … and ${matching.length - validationRules.examplesPerProblem} more`);
+}
+
+// How much of the map is known and how much is made up. Not a problem to fix in one go, so it is a score and not a warning.
+const buildingsWithCentre = chunks.flatMap((chunk) => chunk.buildings).map((building) => ({ building, centre: centreOf(pointsFromFlat(building.footprint)) }));
+const areasScored = [
+  ...reality.blocks.map((block) => {
+    const outline = block.outline.map(({ lat, lon }) => toWorld(lat, lon));
+    return { name: `${block.name}${block.finishedOn ? ` (finished ${block.finishedOn})` : ''}`, inside: buildingsWithCentre.filter(({ centre }) => isInsidePolygon(centre.x, centre.z, outline)) };
+  }),
+  { name: 'The whole map', inside: buildingsWithCentre },
+];
+console.log('\nTruth score: how many buildings still have a guessed…');
+for (const { name, inside } of areasScored) {
+  const guessedCount = (isGuessed: (building: Building) => boolean) => {
+    const count = inside.filter(({ building }) => isGuessed(building)).length;
+    return `${count} (${Math.round((count / Math.max(1, inside.length)) * 100)}%)`;
+  };
+  console.log(
+    `  ${name}: ${inside.length} buildings · outline ${guessedCount((building) => building.source === 'generated')} · floors ${guessedCount((building) => building.floorsSource === 'guessed')} · ` +
+      `looks ${guessedCount((building) => building.looksSource === 'guessed')} · shop or home ${guessedCount((building) => building.useSource === 'guessed')}`,
+  );
 }
 
 console.log(`\n${errors.length} errors, ${warnings.length} warnings.`);

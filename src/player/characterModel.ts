@@ -1,52 +1,28 @@
-// The player's 3D figure: simple low-poly shapes in the chosen colours, with arms and
-// legs that swing while walking. The figure faces -z (north) before it's turned.
+// A person: their size, their clothes and colours, and how their joints turn while they walk, sit,
+// drive or swim. The body itself is modelled in public/models/people.glb and drawn, with everybody
+// else's, by peopleDrawing.ts. A figure faces -z (north) before it's turned.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { character, colourHex } from '../config/worldConfig';
 import type { CharacterLooks } from './characterLooks';
+import { hasOutfit, hipJointHeightMetres, PersonBody } from './peopleDrawing';
+import { BODY_PARTS, MODEL_HEIGHT_METRES, type BodyPart } from './peopleParts';
 
-// Proportions, shoe and eye colours come from data/config/character.json → figure.
+// Colours everyone shares, how far joints turn, and the poses come from data/config/character.json → figure.
 const { figure } = character;
-
-function box(width: number, height: number, depth: number, colourName: string): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), new THREE.MeshLambertMaterial({ color: new THREE.Color(colourHex(colourName)) }));
-  mesh.castShadow = true;
-  return mesh;
-}
-
-// Each merged part carries its colours on its corners, so one material draws every figure.
-const figureMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
-
-/**
- * Joins the shapes directly inside `parent` into one shape. Every separate shape costs the
- * graphics card one instruction per frame; with a crowd on screen, 14 per person was too many
- * for a phone. Only parts that never move against each other can be joined.
- */
-function joinPartsOf(parent: THREE.Group): void {
-  const parts = parent.children.filter((child): child is THREE.Mesh => child instanceof THREE.Mesh);
-  const shapes = parts.map((part) => {
-    part.updateMatrix();
-    const shape = part.geometry.toNonIndexed().applyMatrix4(part.matrix);
-    const colour = (part.material as THREE.MeshLambertMaterial).color;
-    const cornerCount = shape.getAttribute('position').count;
-    const colours = new Float32Array(cornerCount * 3);
-    for (let corner = 0; corner < cornerCount; corner++) colour.toArray(colours, corner * 3);
-    shape.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-    part.geometry.dispose();
-    (part.material as THREE.Material).dispose();
-    return shape;
-  });
-  parent.remove(...parts);
-  const joined = new THREE.Mesh(mergeGeometries(shapes), figureMaterial);
-  for (const shape of shapes) shape.dispose();
-  joined.castShadow = true;
-  parent.add(joined);
-}
 
 export type DrivingPose = 'sitting' | 'astride' | 'pushing';
 /** Every pose in character.json → figure.poses: the driving ones, and resting (sitting still on a stool). */
 export type FigurePose = DrivingPose | 'resting';
+
+/** The player's choices, and the extras only the people of the colony have. */
+export interface FigureLooks extends CharacterLooks {
+  /** Dupatta, saree blouse, collar. */
+  accentColour?: string;
+  hasMoustache?: boolean;
+  gamchhaColour?: string | null;
+  bagColour?: string | null;
+}
 
 export interface CharacterFigure {
   group: THREE.Group;
@@ -55,110 +31,85 @@ export interface CharacterFigure {
   /** Standing height, head included: where things shown above them go. */
   heightMetres: number;
   /** Moves the arms and legs. `stridePhase` grows as the player walks; `effort` is 0 standing, 1 walking, 2 jogging, 3 sprinting. */
-  animate(stridePhase: number, effort: number): void;
+  /** `idle`: for someone who may be standing about: their own clock, and whether they are talking with others. Left out, they stand perfectly still. */
+  animate(stridePhase: number, effort: number, idle?: { seconds: number; isInCompany: boolean }): void;
   /** A driving pose from character.json → figure.poses, or null to stand and walk normally. */
   setPose(pose: FigurePose | null): void;
   /** Swimming: the body lies forward along the water, the arms go round and the legs kick. While swimming, the figure's own position is the middle of its body, not its feet. */
   setSwimming(isSwimming: boolean): void;
+  /** In the air: 0 = feet on the ground, 1 = fully in the jumping pose. */
+  setJumping(share: number): void;
+  /** 0 = standing upright, 1 = fully crouched. */
+  setCrouching(share: number): void;
   /** Holds one arm straight out to the side, palm to the traffic: how people here ask a driver to let them cross. Null puts it down. */
   showHand(arm: 'left' | 'right' | null): void;
-  dispose(): void;
 }
 
+/** The colour of each part of a person; null = they don't have it. */
+function coloursOf(looks: FigureLooks): Float32Array {
+  const hairShape = (character.options.hairStyles.find((option) => option.id === looks.hairStyle) ?? character.options.hairStyles[0]).shape;
+  const colourOfPart: Record<BodyPart, string | null> = {
+    skin: looks.skinColour,
+    top: looks.shirtColour,
+    legs: looks.trouserColour,
+    accent: looks.accentColour ?? figure.accentColour,
+    shoes: figure.shoeColour,
+    eyeWhites: figure.eyeWhiteColour,
+    eyes: figure.eyeColour,
+    lips: figure.lipsColour,
+    // Hair shows under a cap, at the sides and the back.
+    hairShort: hairShape === 'short' || hairShape === 'cap' ? looks.hairColour : null,
+    hairLong: hairShape === 'long' ? looks.hairColour : null,
+    cap: hairShape === 'cap' ? figure.capColour : null,
+    moustache: looks.hasMoustache ? looks.hairColour : null,
+    gamchha: looks.gamchhaColour ?? null,
+    bag: looks.bagColour ?? null,
+  };
+  const colours = new Float32Array(BODY_PARTS.length * 4);
+  BODY_PARTS.forEach((part, index) => {
+    const colourName = colourOfPart[part];
+    if (!colourName) return;
+    new THREE.Color(colourHex(colourName)).toArray(colours, index * 4);
+    colours[index * 4 + 3] = 1;
+  });
+  return colours;
+}
 
 /** `heightShare` makes the figure shorter or taller than its body type says (npc-types.json → heightShare); the player's own is 1. */
-export function buildCharacterFigure(looks: CharacterLooks, heightShare = 1): CharacterFigure {
+export function buildCharacterFigure(looks: FigureLooks, heightShare = 1): CharacterFigure {
   const bodyType = character.options.bodyTypes.find((option) => option.id === looks.bodyType) ?? character.options.bodyTypes[0];
-  const hairStyle = character.options.hairStyles.find((option) => option.id === looks.hairStyle) ?? character.options.hairStyles[0];
+  if (!hasOutfit(looks.outfit)) throw new Error(`No outfit "${looks.outfit}" in the people model; see character.json → options → outfits`);
   const height = bodyType.heightMetres * heightShare;
   const width = bodyType.widthScale;
+  const stretch = height / MODEL_HEIGHT_METRES;
 
   const group = new THREE.Group();
-  const body = new THREE.Group(); // Everything that bobs while walking.
+  const body = new PersonBody(looks.outfit, coloursOf(looks)); // Everything that bobs while walking.
+  body.scale.set(width, stretch, width);
   group.add(body);
+  const { joints } = body;
+  // Heads differ far less in size than bodies: a child's is big for them, and a heavy man's isn't wider.
+  const headSize = stretch ** figure.headSizeFollowsHeight;
+  joints.head.scale.set(headSize / width, headSize / stretch, headSize / width);
 
-  const hipHeight = height * figure.legShareOfHeight;
-  const legLength = hipHeight;
-  const legs = [-1, 1].map((side) => {
-    // Each leg hangs from a hip joint, so turning the joint swings the whole leg.
-    const hip = new THREE.Group();
-    hip.position.set(side * height * figure.hipWidthShareOfHeight * width * 0.5, hipHeight, 0);
-    const leg = box(0.13 * width, legLength - 0.06, 0.15 * width, looks.trouserColour);
-    leg.position.y = -(legLength - 0.06) / 2;
-    const shoe = box(0.13 * width, 0.07, 0.24, figure.shoeColour);
-    shoe.position.set(0, -legLength + 0.035, -0.04);
-    hip.add(leg, shoe);
-    body.add(hip);
-    return hip;
-  });
-
-  const torsoLength = height * figure.torsoShareOfHeight;
-  const torsoWidth = height * figure.shoulderWidthShareOfHeight * width;
-  const torso = box(torsoWidth, torsoLength, 0.2 * width, looks.shirtColour);
-  torso.position.y = hipHeight + torsoLength / 2;
-  body.add(torso);
-
-  const shoulderHeight = hipHeight + torsoLength - 0.04;
-  const armLength = height * figure.armShareOfHeight;
-  const arms = [-1, 1].map((side) => {
-    const shoulder = new THREE.Group();
-    shoulder.position.set(side * (torsoWidth / 2 + 0.05 * width), shoulderHeight, 0);
-    const sleeve = box(0.09 * width, armLength * 0.45, 0.1 * width, looks.shirtColour);
-    sleeve.position.y = -armLength * 0.225;
-    const forearm = box(0.075 * width, armLength * 0.55, 0.08 * width, looks.skinColour);
-    forearm.position.y = -armLength * 0.45 - armLength * 0.275;
-    shoulder.add(sleeve, forearm);
-    body.add(shoulder);
-    return shoulder;
-  });
-
-  const headRadius = height * figure.headRadiusShareOfHeight;
-  const neck = box(0.07, 0.06, 0.07, looks.skinColour);
-  neck.position.y = hipHeight + torsoLength + 0.03;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(headRadius, 12, 10), new THREE.MeshLambertMaterial({ color: new THREE.Color(colourHex(looks.skinColour)) }));
-  head.castShadow = true;
-  head.position.y = hipHeight + torsoLength + 0.06 + headRadius;
-  body.add(neck, head);
-
-  // Two dark eyes on the face, so it's clear which way the figure is looking.
-  for (const side of [-1, 1]) {
-    const eye = box(0.02, 0.02, 0.01, figure.eyeColour);
-    eye.position.set(side * headRadius * 0.35, head.position.y + headRadius * 0.15, -headRadius * 0.95);
-    body.add(eye);
-  }
-
-  const hairMaterial = new THREE.MeshLambertMaterial({ color: new THREE.Color(colourHex(looks.hairColour)) });
-  if (hairStyle.shape === 'short' || hairStyle.shape === 'long') {
-    // A flattened cap of hair over the top and back of the head.
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(headRadius * 1.08, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMaterial);
-    hair.position.set(0, head.position.y + headRadius * 0.05, headRadius * 0.06);
-    // Tipped back, so the hairline sits on the forehead and the back of the head is covered.
-    hair.rotation.x = 0.45;
-    hair.castShadow = true;
-    body.add(hair);
-    if (hairStyle.shape === 'long') {
-      const backHair = new THREE.Mesh(new THREE.BoxGeometry(headRadius * 1.8, headRadius * 2.4, headRadius * 0.5), hairMaterial);
-      backHair.position.set(0, head.position.y - headRadius * 0.7, headRadius * 0.75);
-      backHair.castShadow = true;
-      body.add(backHair);
-    }
-  } else if (hairStyle.shape === 'cap') {
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(headRadius * 1.02, headRadius * 1.08, headRadius * 0.7, 12), hairMaterial);
-    crown.position.y = head.position.y + headRadius * 0.55;
-    const brim = new THREE.Mesh(new THREE.BoxGeometry(headRadius * 1.6, headRadius * 0.12, headRadius * 1.2), hairMaterial);
-    brim.position.set(0, head.position.y + headRadius * 0.25, -headRadius * 1.1);
-    body.add(crown, brim);
-  }
-
-  // A leg, an arm, and everything on the trunk each become one shape: 5 per person.
-  for (const movingTogether of [...legs, ...arms, body]) joinPartsOf(movingTogether);
+  const legs = [
+    { thigh: joints.thighLeft, shin: joints.shinLeft },
+    { thigh: joints.thighRight, shin: joints.shinRight },
+  ];
+  const arms = [
+    { upper: joints.armLeft, fore: joints.foreLeft },
+    { upper: joints.armRight, fore: joints.foreRight },
+  ];
 
   let pose: FigurePose | null = null;
   let isSwimming = false;
+  let jumpingShare = 0;
+  let crouchingShare = 0;
   let shownHand: 'left' | 'right' | null = null;
+  const { walk } = figure;
   return {
     group,
-    hipHeightMetres: hipHeight,
+    hipHeightMetres: hipJointHeightMetres() * stretch - figure.seatSinkMetres,
     heightMetres: height,
     setPose(newPose) {
       pose = newPose;
@@ -171,55 +122,114 @@ export function buildCharacterFigure(looks: CharacterLooks, heightShare = 1): Ch
       if (!nowSwimming) {
         body.rotation.x = 0;
         body.position.set(0, 0, 0);
-        for (const shoulder of arms) shoulder.rotation.z = 0;
       }
     },
-    animate(stridePhase, effort) {
+    setJumping(share) {
+      jumpingShare = share;
+    },
+    setCrouching(share) {
+      crouchingShare = share;
+    },
+    animate(stridePhase, effort, idle) {
       if (isSwimming) {
         // Leaning the body forward about its feet would throw the head far ahead of where the player is;
         // sliding it back and down by half its length keeps the middle of the body on the spot instead.
         const lean = figure.swimming.leanRadians;
         body.rotation.x = -lean;
         body.position.set(0, (-height / 2) * Math.cos(lean), (height / 2) * Math.sin(lean));
+        joints.spine.rotation.set(0, 0, 0);
+        joints.head.rotation.set(0, 0, 0);
         // Front crawl: each arm goes right round, half a turn after the other; the legs kick opposite each other.
         // The turn is backwards (negative), so a hand reaches forward through the air and pulls back through the water.
-        arms[0].rotation.x = -stridePhase;
-        arms[1].rotation.x = -stridePhase + Math.PI;
         const kick = Math.sin(stridePhase * 2) * figure.swimming.kickRadians;
-        legs[0].rotation.x = kick;
-        legs[1].rotation.x = -kick;
+        arms.forEach(({ upper, fore }, side) => {
+          upper.rotation.set(-stridePhase + side * Math.PI, 0, 0);
+          fore.rotation.x = walk.elbowRadians;
+        });
+        legs.forEach(({ thigh, shin }, side) => {
+          thigh.rotation.x = side === 0 ? kick : -kick;
+          shin.rotation.x = -figure.swimming.kickRadians / 2;
+        });
         return;
       }
       const posed = pose ? figure.poses[pose] : null;
-      // Legs swing opposite each other; each arm swings with the opposite leg, like real walking.
       // Effort tops out at 3 (sprinting); beyond that the limbs would swing past natural.
-      const swing = Math.sin(stridePhase) * figure.swingRadians * Math.min(effort, 3);
-      // A positive turn about x swings a hanging limb forward (towards -z, the face).
-      if (posed?.legRadians != null) {
-        for (const hip of legs) hip.rotation.x = posed.legRadians;
-      } else {
-        legs[0].rotation.x = swing;
-        legs[1].rotation.x = -swing;
-      }
-      if (posed) {
-        for (const shoulder of arms) shoulder.rotation.x = posed.armRadians;
-      } else {
-        arms[0].rotation.x = -swing * 0.8;
-        arms[1].rotation.x = swing * 0.8;
-      }
-      // A turn about z lifts a hanging arm sideways: towards -x (the left arm's side) when negative.
-      arms[0].rotation.z = shownHand === 'left' ? -figure.raisedHandRadians : 0;
-      arms[1].rotation.z = shownHand === 'right' ? figure.raisedHandRadians : 0;
-      // The lifted arm stays out straight; only the other one swings with the walk.
-      if (shownHand) arms[shownHand === 'left' ? 0 : 1].rotation.x = 0;
+      const strength = Math.min(effort, 3);
+      // Grows slower than the effort: a sprinter's legs open about twice as far as a walker's, not three times.
+      // Below a walk the steps close up evenly to nothing, so stopping is not a snap to attention.
+      const upToAWalk = Math.min(1, strength);
+      const opening = walk.swingRadians * upToAWalk * (1 + Math.max(0, strength - 1) * walk.swingGrowsPerEffort);
       const isSeated = posed?.legRadians != null;
-      body.position.y = isSeated ? 0 : Math.abs(Math.cos(stridePhase)) * 0.03 * Math.min(effort, 3);
-    },
-    dispose() {
-      group.traverse((object) => {
-        // The material is shared by every figure, so only the shape is thrown away.
-        if (object instanceof THREE.Mesh) object.geometry.dispose();
+
+      legs.forEach(({ thigh, shin }, side) => {
+        // Legs swing opposite each other. A positive turn about x swings a hanging limb forward (towards -z, the face).
+        const legPhase = stridePhase + side * Math.PI;
+        thigh.rotation.x = posed?.legRadians ?? Math.sin(legPhase) * opening + upToAWalk * walk.leanIntoRadians;
+        // The knee folds while its leg comes forward, or the foot would scrape the ground.
+        shin.rotation.x = isSeated ? -posed.kneeRadians : -Math.max(0, Math.cos(legPhase)) * opening * walk.kneeShareOfSwing - upToAWalk * walk.leanIntoRadians;
       });
+      arms.forEach(({ upper, fore }, side) => {
+        // Each arm swings with the opposite leg, like real walking.
+        const swing = -Math.sin(stridePhase + side * Math.PI) * opening * walk.armShareOfSwing;
+        const isShown = shownHand === (side === 0 ? 'left' : 'right');
+        // A turn about z lifts a hanging arm sideways: towards -x (the left arm's side) when negative.
+        const lift = isShown ? figure.raisedHandRadians : walk.armsOutRadians;
+        // The lifted arm stays out straight; only the other one swings with the walk.
+        upper.rotation.set(isShown ? 0 : (posed?.armRadians ?? swing), 0, side === 0 ? -lift : lift);
+        fore.rotation.x = isShown ? 0 : (posed?.elbowRadians ?? walk.elbowRadians * (1 + Math.max(0, strength - 1) * walk.elbowGrowsPerEffort) + Math.max(0, swing) * 0.5);
+      });
+      // The shoulders turn against the hips, and the head stays facing ahead.
+      const twist = isSeated ? 0 : Math.sin(stridePhase) * walk.twistRadians * strength;
+      const lean = isSeated ? 0 : -Math.max(0, strength - 1) * walk.leanPerEffortRadians;
+      joints.spine.rotation.set(lean, twist, 0);
+      joints.head.rotation.set(-lean, -twist, 0);
+      const { standing } = figure;
+      const stillness = idle && !posed ? 1 - upToAWalk : 0;
+      if (idle && stillness > 0) {
+        // Nobody stands like a statue: the weight goes from leg to leg, the head looks about, and in company the hands talk.
+        const turn = (secondsPerTurn: number) => Math.sin((idle.seconds * 2 * Math.PI) / secondsPerTurn);
+        const sway = turn(standing.swaySeconds) * standing.swayRadians * stillness;
+        joints.spine.rotation.z = sway;
+        joints.spine.rotation.y += sway;
+        joints.head.rotation.y += turn(standing.lookSeconds) * turn(standing.lookSeconds * 2.6) * standing.lookRadians * stillness * (idle.isInCompany ? 0.4 : 1);
+        if (idle.isInCompany && !shownHand) {
+          // One hand at a time, and only now and then.
+          const talking = Math.max(0, turn(standing.gestureSeconds * 3.1)) * stillness;
+          const side = turn(standing.gestureSeconds * 7) > 0 ? 0 : 1;
+          arms[side].upper.rotation.x += talking * standing.gestureRadians * 0.35;
+          arms[side].fore.rotation.x += talking * standing.gestureRadians * (0.8 + 0.2 * turn(standing.gestureSeconds));
+          joints.head.rotation.x += turn(standing.gestureSeconds * 1.3) * standing.nodRadians * stillness;
+        }
+      }
+      body.position.y = isSeated ? 0 : figure.feetAboveGroundMetres - Math.abs(Math.cos(stridePhase)) * walk.bobMetres * strength;
+      body.position.z = 0;
+      if (crouchingShare > 0) {
+        const { thighRadians, kneeRadians, leanRadians, swingShare } = figure.crouching;
+        const [thighNow, shinNow] = [thighRadians * crouchingShare, (kneeRadians - thighRadians) * crouchingShare];
+        for (const { thigh, shin } of legs) {
+          thigh.rotation.x = thighNow + thigh.rotation.x * THREE.MathUtils.lerp(1, swingShare, crouchingShare);
+          shin.rotation.x = shin.rotation.x * THREE.MathUtils.lerp(1, swingShare, crouchingShare) - kneeRadians * crouchingShare;
+        }
+        joints.spine.rotation.x -= leanRadians * crouchingShare;
+        joints.head.rotation.x += leanRadians * crouchingShare;
+        // Thigh and shin are each about half the leg. Bent, they reach less far down, and the feet land ahead of the hips: the body sinks and moves back by that.
+        const halfLeg = (hipJointHeightMetres() * stretch) / 2;
+        body.position.y -= halfLeg * (2 - Math.cos(thighNow) - Math.cos(shinNow));
+        body.position.z = halfLeg * (Math.sin(thighNow) - Math.sin(shinNow));
+      }
+      if (jumpingShare > 0) {
+        const { frontThighRadians, frontKneeRadians, backThighRadians, backKneeRadians, armRadians, armsOutRadians } = figure.jumping;
+        // From whatever the walk had them doing into the jump and back, or landing would be a snap.
+        const towards = (now: number, inTheAir: number) => THREE.MathUtils.lerp(now, inTheAir, jumpingShare);
+        legs.forEach(({ thigh, shin }, side) => {
+          thigh.rotation.x = towards(thigh.rotation.x, side === 0 ? frontThighRadians : backThighRadians);
+          shin.rotation.x = towards(shin.rotation.x, -(side === 0 ? frontKneeRadians : backKneeRadians));
+        });
+        arms.forEach(({ upper }, side) => {
+          upper.rotation.x = towards(upper.rotation.x, armRadians);
+          upper.rotation.z = towards(upper.rotation.z, side === 0 ? -armsOutRadians : armsOutRadians);
+        });
+      }
     },
   };
 }

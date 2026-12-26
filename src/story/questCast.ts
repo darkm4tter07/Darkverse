@@ -8,7 +8,7 @@ import { buildCharacterFigure, type CharacterFigure } from '../player/characterM
 import { rectangle } from '../player/collision';
 import { toWorld, type WorldPoint } from '../world/projection';
 import type { GroundHeight } from '../world/raisedGround';
-import { buildParkedVehiclesGroup } from '../world/streetFurniture';
+import { buildParkedVehicles } from '../world/streetFurniture';
 
 export interface QuestCharacter {
   quest: Quest;
@@ -53,8 +53,8 @@ export class QuestCast {
         const propOutlines: WorldPoint[][] = [];
         for (const [index, prop] of character.props.entries()) {
           const at = toWorld(prop.at.lat, prop.at.lon);
-          const group = buildParkedVehiclesGroup([{ id: `${quest.id}:${characterId}:prop-${index}`, type: prop.vehicle, x: at.x, z: at.z, headingDegrees: prop.at.headingDegrees, colour: prop.colour }], groundHeightAt);
-          if (group) scene.add(group);
+          const parked = buildParkedVehicles([{ id: `${quest.id}:${characterId}:prop-${index}`, type: prop.vehicle, x: at.x, z: at.z, headingDegrees: prop.at.headingDegrees, colour: prop.colour }], groundHeightAt);
+          if (parked) scene.add(parked.group);
           const model = streetStyles.vehicles[prop.vehicle];
           propOutlines.push(rectangle(at, prop.at.headingDegrees, model.lengthMetres, model.widthMetres));
         }

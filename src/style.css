@@ -222,6 +222,16 @@ p {
   white-space: pre-wrap;
 }
 
+/* The world fades in behind the title once it is complete (main.ts sets data-world). */
+#game {
+  opacity: 0;
+}
+
+body[data-world='ready'] #game {
+  opacity: 1;
+  transition: opacity 1.2s ease-out;
+}
+
 /* ---- Full-screen screens: title, menu, creator, loading, pause ---- */
 
 #title-screen,
@@ -722,6 +732,8 @@ body:not([data-mode='walk']) #stamina-bar {
 
 .action-button,
 .run-button,
+.jump-button,
+.crouch-button,
 .horn-button {
   position: fixed;
   width: 60px;
@@ -752,6 +764,23 @@ body:not([data-mode='walk']) #stamina-bar {
 .run-button {
   right: 128px;
   bottom: 36px;
+}
+
+.jump-button {
+  right: 204px;
+  bottom: 36px;
+}
+
+.crouch-button {
+  right: 128px;
+  bottom: 108px;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+/* These two do nothing in a vehicle. */
+body[data-mode='drive'] :is(.jump-button, .crouch-button) {
+  display: none;
 }
 
 .horn-button {

@@ -13,6 +13,28 @@
     "options": {
       "type": "object",
       "properties": {
+        "outfits": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "label"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Each id is an outfit modelled by tools/models/people-and-animals/people.py."
+        },
         "bodyTypes": {
           "minItems": 1,
           "type": "array",
@@ -113,6 +135,7 @@
         }
       },
       "required": [
+        "outfits",
         "bodyTypes",
         "skinColours",
         "hairStyles",
@@ -125,6 +148,9 @@
     "defaults": {
       "type": "object",
       "properties": {
+        "outfit": {
+          "type": "string"
+        },
         "bodyType": {
           "type": "string"
         },
@@ -153,6 +179,7 @@
         }
       },
       "required": [
+        "outfit",
         "bodyType",
         "skinColour",
         "hairStyle",
@@ -175,42 +202,6 @@
     "figure": {
       "type": "object",
       "properties": {
-        "legShareOfHeight": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1,
-          "description": "A share from 0 (never) to 1 (always)."
-        },
-        "torsoShareOfHeight": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1,
-          "description": "A share from 0 (never) to 1 (always)."
-        },
-        "armShareOfHeight": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1,
-          "description": "A share from 0 (never) to 1 (always)."
-        },
-        "headRadiusShareOfHeight": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1,
-          "description": "A share from 0 (never) to 1 (always)."
-        },
-        "hipWidthShareOfHeight": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1,
-          "description": "A share from 0 (never) to 1 (always)."
-        },
-        "shoulderWidthShareOfHeight": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1,
-          "description": "A share from 0 (never) to 1 (always)."
-        },
         "shoeColour": {
           "type": "string",
           "minLength": 1,
@@ -221,15 +212,212 @@
           "minLength": 1,
           "description": "A colour name from data/config/palettes.json."
         },
-        "swingRadians": {
+        "eyeWhiteColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "lipsColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "capColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "accentColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Collar, dupatta or blouse of anyone who has no colour of their own for it: the player."
+        },
+        "headSizeFollowsHeight": {
           "type": "number",
-          "exclusiveMinimum": 0,
-          "description": "How far arms and legs swing while walking."
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "seatSinkMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "feetAboveGroundMetres": {
+          "type": "number",
+          "minimum": 0
         },
         "raisedHandRadians": {
           "type": "number",
           "exclusiveMinimum": 0,
           "description": "How far out to the side an arm is lifted to show a hand to traffic; 1.57 is level with the shoulder."
+        },
+        "drawing": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "levels": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "enum": [
+                      "near",
+                      "mid",
+                      "far",
+                      "tiny"
+                    ]
+                  },
+                  "upToMetres": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "castsShadow": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "model",
+                  "upToMetres",
+                  "castsShadow"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "unseenBeyondMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "levels",
+            "unseenBeyondMetres"
+          ],
+          "additionalProperties": false
+        },
+        "standing": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "swayRadians": {
+              "type": "number",
+              "minimum": 0
+            },
+            "swaySeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "lookRadians": {
+              "type": "number",
+              "minimum": 0
+            },
+            "lookSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "gestureRadians": {
+              "type": "number",
+              "minimum": 0
+            },
+            "gestureSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "nodRadians": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "swayRadians",
+            "swaySeconds",
+            "lookRadians",
+            "lookSeconds",
+            "gestureRadians",
+            "gestureSeconds",
+            "nodRadians"
+          ],
+          "additionalProperties": false
+        },
+        "walk": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "swingRadians": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "swingGrowsPerEffort": {
+              "type": "number",
+              "minimum": 0
+            },
+            "kneeShareOfSwing": {
+              "type": "number",
+              "minimum": 0
+            },
+            "armShareOfSwing": {
+              "type": "number",
+              "minimum": 0
+            },
+            "elbowRadians": {
+              "type": "number",
+              "minimum": 0,
+              "description": "How far the elbows are bent at a walk."
+            },
+            "elbowGrowsPerEffort": {
+              "type": "number",
+              "minimum": 0
+            },
+            "armsOutRadians": {
+              "type": "number",
+              "minimum": 0,
+              "description": "How far the arms hang out from the sides."
+            },
+            "twistRadians": {
+              "type": "number",
+              "minimum": 0,
+              "description": "How far the shoulders turn against the hips."
+            },
+            "leanIntoRadians": {
+              "type": "number",
+              "minimum": 0
+            },
+            "leanPerEffortRadians": {
+              "type": "number",
+              "minimum": 0,
+              "description": "How far the body leans forward for each step of effort above walking."
+            },
+            "bobMetres": {
+              "type": "number",
+              "minimum": 0,
+              "description": "How far the body dips with every step."
+            }
+          },
+          "required": [
+            "swingRadians",
+            "swingGrowsPerEffort",
+            "kneeShareOfSwing",
+            "armShareOfSwing",
+            "elbowRadians",
+            "elbowGrowsPerEffort",
+            "armsOutRadians",
+            "twistRadians",
+            "leanIntoRadians",
+            "leanPerEffortRadians",
+            "bobMetres"
+          ],
+          "additionalProperties": false
         },
         "swimming": {
           "type": "object",
@@ -257,6 +445,73 @@
           "additionalProperties": false,
           "description": "The swimming pose (front crawl)."
         },
+        "jumping": {
+          "type": "object",
+          "properties": {
+            "frontThighRadians": {
+              "type": "number"
+            },
+            "frontKneeRadians": {
+              "type": "number"
+            },
+            "backThighRadians": {
+              "type": "number"
+            },
+            "backKneeRadians": {
+              "type": "number"
+            },
+            "armRadians": {
+              "type": "number"
+            },
+            "armsOutRadians": {
+              "type": "number"
+            },
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "frontThighRadians",
+            "frontKneeRadians",
+            "backThighRadians",
+            "backKneeRadians",
+            "armRadians",
+            "armsOutRadians"
+          ],
+          "additionalProperties": false
+        },
+        "crouching": {
+          "type": "object",
+          "properties": {
+            "thighRadians": {
+              "type": "number"
+            },
+            "kneeRadians": {
+              "type": "number"
+            },
+            "leanRadians": {
+              "type": "number"
+            },
+            "swingShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "thighRadians",
+            "kneeRadians",
+            "leanRadians",
+            "swingShare"
+          ],
+          "additionalProperties": false
+        },
         "poses": {
           "type": "object",
           "propertyNames": {
@@ -278,6 +533,15 @@
                   "null"
                 ]
               },
+              "kneeRadians": {
+                "type": "number",
+                "minimum": 0,
+                "description": "How far the knees fold back; ignored while the legs keep walking."
+              },
+              "elbowRadians": {
+                "type": "number",
+                "minimum": 0
+              },
               "armRadians": {
                 "type": "number",
                 "description": "How far the arms reach forward (to a handlebar or cart handles)."
@@ -285,6 +549,8 @@
             },
             "required": [
               "legRadians",
+              "kneeRadians",
+              "elbowRadians",
               "armRadians"
             ],
             "additionalProperties": false
@@ -303,21 +569,26 @@
         }
       },
       "required": [
-        "legShareOfHeight",
-        "torsoShareOfHeight",
-        "armShareOfHeight",
-        "headRadiusShareOfHeight",
-        "hipWidthShareOfHeight",
-        "shoulderWidthShareOfHeight",
         "shoeColour",
         "eyeColour",
-        "swingRadians",
+        "eyeWhiteColour",
+        "lipsColour",
+        "capColour",
+        "accentColour",
+        "headSizeFollowsHeight",
+        "seatSinkMetres",
+        "feetAboveGroundMetres",
         "raisedHandRadians",
+        "drawing",
+        "standing",
+        "walk",
         "swimming",
+        "jumping",
+        "crouching",
         "poses"
       ],
       "additionalProperties": false,
-      "description": "The shape of the player figure, as shares of its height."
+      "description": "How people look and move."
     },
     "movement": {
       "type": "object",
@@ -380,6 +651,81 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "description": "How far one step carries the player; sets how fast the legs swing."
+        },
+        "speedUpMetresPerSecondSquared": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How quickly the player gets up to speed; stopping is at once."
+        },
+        "limbsSettleSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How long arms and legs take to go from standing to walking and back."
+        },
+        "joystickReachPixels": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "On a phone: how far the joystick knob is dragged from its middle for full speed."
+        },
+        "jump": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "How high the feet get."
+            },
+            "gravityMetresPerSecondSquared": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "legsUpMetres": {
+              "type": "number",
+              "minimum": 0,
+              "description": "What is this much higher than the feet is still cleared."
+            }
+          },
+          "required": [
+            "heightMetres",
+            "gravityMetresPerSecondSquared",
+            "legsUpMetres"
+          ],
+          "additionalProperties": false,
+          "description": "Jumping, with the space bar."
+        },
+        "crouch": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "speedShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "secondsToBend": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "cameraDownMetres": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "speedShare",
+            "secondsToBend",
+            "cameraDownMetres"
+          ],
+          "additionalProperties": false,
+          "description": "Crouching, with C."
         },
         "slopes": {
           "type": "object",
@@ -487,6 +833,11 @@
         "turnDegreesPerSecond",
         "collisionRadiusMetres",
         "strideMetres",
+        "speedUpMetresPerSecondSquared",
+        "limbsSettleSeconds",
+        "joystickReachPixels",
+        "jump",
+        "crouch",
         "slopes",
         "water"
       ],
@@ -588,6 +939,11 @@
           "additionalProperties": false,
           "description": "How far the camera turns (left-right) and tilts (up-down) per pixel of mouse or finger drag."
         },
+        "wheelZoomPerPixel": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How fast the mouse wheel zooms: the distance is multiplied by e^(this × pixels scrolled)."
+        },
         "closestToWallMetres": {
           "type": "number",
           "minimum": 0,
@@ -615,6 +971,7 @@
         "lookAtHeightMetres",
         "followSharpness",
         "dragDegreesPerPixel",
+        "wheelZoomPerPixel",
         "closestToWallMetres",
         "chunkRadius"
       ],

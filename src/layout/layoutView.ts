@@ -3,14 +3,16 @@
 // Open it at /layout.html while `npm run dev` is running.
 
 import areaSurveyFile from '../../data/reality/area-survey.json';
+import blocksFile from '../../data/reality/blocks.json';
 import zonesFile from '../../data/reality/zones.json';
 import { generationRules, mapArea, parseDataFile } from '../config/worldConfig';
 import { chunkSchema, manifestSchema, type Building, type RoadPiece } from '../schema/mapOutputSchemas';
-import { areaSurveySchema, observedRoadWidthsSchema, paintedRoadsSchema, realityZonesSchema, type ObservedRoadWidths, type PaintedRoads } from '../schema/realitySchemas';
+import { areaSurveySchema, observedRoadWidthsSchema, paintedRoadsSchema, realityBlocksSchema, realityZonesSchema, type ObservedRoadWidths, type PaintedRoads } from '../schema/realitySchemas';
 import { distanceToSegment, isInsidePolygon, pointsFromFlat } from '../world/geometry';
 import { toLatLon, toWorld, type WorldPoint } from '../world/projection';
 
 const zones = parseDataFile('data/reality/zones.json', realityZonesSchema, zonesFile).zones;
+const blocks = parseDataFile('data/reality/blocks.json', realityBlocksSchema, blocksFile).blocks;
 const survey = parseDataFile('data/reality/area-survey.json', areaSurveySchema, areaSurveyFile);
 
 const canvas = document.querySelector<HTMLCanvasElement>('#layout')!;
@@ -392,6 +394,16 @@ function drawRoadside(): void {
   }
 }
 
+/** The facts about a building that C steps through; each building is then filled by where that fact comes from. */
+const BUILDING_FACTS = ['outline', 'floors', 'looks', 'shop or home'] as const;
+let factColoured: (typeof BUILDING_FACTS)[number] = 'outline';
+function buildingColourName(building: Building): string {
+  if (factColoured === 'floors') return `fact-${building.floorsSource}`;
+  if (factColoured === 'looks') return `fact-${building.looksSource}`;
+  if (factColoured === 'shop or home') return `fact-${building.useSource}`;
+  return `building-${building.source}`;
+}
+
 /** Our own map as filled shapes: land, water, roads, houses, trees. */
 function drawFilledMap(): void {
   for (const area of manifest.areas) {
@@ -418,7 +430,7 @@ function drawFilledMap(): void {
 
   buildings.forEach((building, index) => {
     tracePath(buildingOutlines[index], true);
-    context.fillStyle = cssColour(`building-${building.source}`);
+    context.fillStyle = cssColour(buildingColourName(building));
     context.fill();
     if (view.pixelsPerMetre > 1.5) {
       context.strokeStyle = cssColour('building-edge');
@@ -445,6 +457,11 @@ function drawNotesOnTop(): void {
   for (const zone of zones) {
     tracePath(zone.outline.map(({ lat, lon }) => toWorld(lat, lon)), true);
     context.strokeStyle = cssColour('zone');
+    context.stroke();
+  }
+  for (const block of blocks) {
+    tracePath(block.outline.map(({ lat, lon }) => toWorld(lat, lon)), true);
+    context.strokeStyle = cssColour('block');
     context.stroke();
   }
   tracePath([focusNorthEast, { x: focusSouthWest.x, z: focusNorthEast.z }, focusSouthWest, { x: focusNorthEast.x, z: focusSouthWest.z }], true);
@@ -494,11 +511,16 @@ function drawNotesOnTop(): void {
 // ---------------------------------------------------------------------------
 
 const swatch = (name: string) => `<span class="swatch" style="background: var(--${name})"></span>`;
-document.querySelector<HTMLDivElement>('#legend')!.innerHTML = [
-  `Road width: ${swatch('road-reality')}hand-corrected ${swatch('road-osm')}OSM tag ${swatch('road-observed')}marked on the picture ${swatch('road-measured')}measured ${swatch('road-rule')}guessed`,
-  `Buildings: ${swatch('building-osm')}OSM ${swatch('building-satellite')}satellite ${swatch('building-generated')}generated`,
-  `${swatch('focus')}focus area ${swatch('zone')}zones ${swatch('tree')}trees ${swatch('fence')}fences ${swatch('roadside-thing')}flagpole, hoarding…`,
-].join('<br>');
+function showLegend(): void {
+  document.querySelector<HTMLDivElement>('#legend')!.innerHTML = [
+    `Road width: ${swatch('road-reality')}hand-corrected ${swatch('road-osm')}OSM tag ${swatch('road-observed')}marked on the picture ${swatch('road-estimated')}estimated ${swatch('road-measured')}measured ${swatch('road-rule')}guessed`,
+    factColoured === 'outline'
+      ? `Buildings, by outline: ${swatch('building-osm')}OSM ${swatch('building-satellite')}satellite ${swatch('building-traced')}traced by hand ${swatch('building-generated')}invented`
+      : `Buildings, by ${factColoured}: ${swatch('fact-owner')}owner ${swatch('fact-picture')}picture ${swatch('fact-estimated')}estimated ${swatch('fact-guessed')}guessed`,
+    `${swatch('focus')}focus area ${swatch('block')}blocks being made true ${swatch('zone')}zones ${swatch('tree')}trees ${swatch('fence')}fences ${swatch('roadside-thing')}flagpole, hoarding…`,
+  ].join('<br>');
+}
+showLegend();
 
 document.querySelector<HTMLDivElement>('#survey')!.textContent = [
   `Survey of the focus area (${survey.buildingsSurveyed} real houses):`,
@@ -512,6 +534,7 @@ const WIDTH_SOURCE_DESCRIPTIONS: Record<RoadPiece['widthSource'], string> = {
   reality: 'hand-corrected (data/reality/roads.json)',
   osm: 'from the OSM width tag',
   observed: 'marked on the satellite picture (data/reality/observed-road-widths.json)',
+  estimated: 'painted where trees or shadow hide the edges, so estimated',
   measured: 'measured from satellite outlines',
   rule: 'guessed from road type',
 };
@@ -522,8 +545,8 @@ function describeWhatIsAt(point: WorldPoint): string {
     const building = buildings[buildingIndex];
     return [
       `Building ${building.id}`,
-      `source: ${building.source} · floors: ${building.floors} · ${building.shopFront ? 'shop' : 'home'} on ground floor`,
-      `walls: ${building.wallColour}`,
+      `outline: ${building.source} · floors: ${building.floors} (${building.floorsSource}) · ${building.shopFront ? 'shop' : 'home'} on ground floor (${building.useSource})`,
+      `walls: ${building.wallColour} (${building.looksSource})`,
     ].join('\n');
   }
   const road = roads.find((piece) => {
@@ -625,6 +648,11 @@ window.addEventListener('keydown', (event) => {
   if (key === 'h') panel.hidden = !panel.hidden;
   if (key === 'v') {
     paintShown = !paintShown;
+    draw();
+  }
+  if (key === 'c') {
+    factColoured = BUILDING_FACTS[(BUILDING_FACTS.indexOf(factColoured) + 1) % BUILDING_FACTS.length];
+    showLegend();
     draw();
   }
   if (key === 's') markMeasuredWidth();

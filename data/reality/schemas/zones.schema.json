@@ -110,6 +110,15 @@
             ],
             "additionalProperties": false
           },
+          "ground": {
+            "description": "What the ground is here, if not bare earth: park = grass, paved = a hard surface like a road (a toll plaza), cement = a plain cement floor (a school yard).",
+            "type": "string",
+            "enum": [
+              "park",
+              "paved",
+              "cement"
+            ]
+          },
           "dumpYard": {
             "description": "true = cover the zone in garbage (generation-rules.json → dumpYards).",
             "type": "boolean"

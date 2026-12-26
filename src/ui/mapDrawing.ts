@@ -35,7 +35,7 @@ export function drawStreetsAndBuildings(context: CanvasRenderingContext2D, manif
 
   for (const area of manifest.areas) {
     tracePolygon(area.outline);
-    context.fillStyle = area.kind === 'park' ? colours.park : colours.water;
+    context.fillStyle = area.kind === 'park' ? colours.park : area.kind === 'paved' || area.kind === 'cement' ? colours.road : colours.water;
     context.fill();
   }
   context.lineCap = 'round';

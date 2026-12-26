@@ -167,9 +167,10 @@
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991
         },
-        "shadowNormalBias": {
+        "shadowNormalBiasDots": {
           "type": "number",
-          "minimum": 0
+          "minimum": 0,
+          "description": "How far shadow tests are pushed off each surface, in dots of the shadow picture."
         },
         "shadowReachMetres": {
           "type": "object",
@@ -196,8 +197,40 @@
         "colour",
         "intensity",
         "shadowMapSize",
-        "shadowNormalBias",
+        "shadowNormalBiasDots",
         "shadowReachMetres"
+      ],
+      "additionalProperties": false
+    },
+    "smallThings": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "litterWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "heapsWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "houseDetailsWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "dustWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "litterWithinMetres",
+        "heapsWithinMetres",
+        "houseDetailsWithinMetres",
+        "dustWithinMetres"
       ],
       "additionalProperties": false
     },
@@ -224,6 +257,11 @@
           ],
           "additionalProperties": false
         },
+        "retryFailedAfterSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How long to wait before asking again for a chunk that failed to load."
+        },
         "note": {
           "description": "Why this value is what it is. Not used by the game.",
           "type": "string"
@@ -231,7 +269,8 @@
       },
       "required": [
         "radiusPerViewDistance",
-        "radiusChunks"
+        "radiusChunks",
+        "retryFailedAfterSeconds"
       ],
       "additionalProperties": false
     },
@@ -241,6 +280,122 @@
         "note": {
           "description": "Why this value is what it is. Not used by the game.",
           "type": "string"
+        },
+        "keepSmooth": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "tooFewFramesPerSecond": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "smoothFramesPerSecond": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "asGoodAsBestShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "stepsHelpedShare": {
+              "type": "number",
+              "minimum": 1
+            },
+            "tryStepsAgainBelowShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "lookEverySeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "tryBetterAfterSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "hitchSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A single frame longer than this is not counted."
+            },
+            "hitchesThatCount": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "This many of them in a row are no hitch any more: the computer is that slow."
+            },
+            "behindAnotherTabSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Frames longer than this mean the browser holds the page back, and are not counted."
+            },
+            "tryStepsAgainAfterSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "sharpnessShare": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Of the sharpness of the player’s level."
+                  },
+                  "camera": {
+                    "type": "object",
+                    "properties": {
+                      "cornerShade": {
+                        "type": "boolean"
+                      },
+                      "hazeSteps": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "mirrors": {
+                        "type": "boolean"
+                      },
+                      "motionBlur": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "false = off, whatever the level says; left out = as the level says."
+                  }
+                },
+                "required": [
+                  "sharpnessShare",
+                  "camera"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "tooFewFramesPerSecond",
+            "smoothFramesPerSecond",
+            "asGoodAsBestShare",
+            "stepsHelpedShare",
+            "tryStepsAgainBelowShare",
+            "lookEverySeconds",
+            "tryBetterAfterSeconds",
+            "hitchSeconds",
+            "hitchesThatCount",
+            "behindAnotherTabSeconds",
+            "tryStepsAgainAfterSeconds",
+            "steps"
+          ],
+          "additionalProperties": false
         },
         "startLevel": {
           "type": "object",
@@ -285,6 +440,43 @@
                 "type": "boolean",
                 "description": "Antialiasing: softens the stair-step look of slanted edges. Starts after a reload."
               },
+              "richSurfaces": {
+                "type": "boolean",
+                "description": "Bumps, shine, stains, rust and wet streets (surfaces.json). Off = flat colours, for phones. Starts after a reload."
+              },
+              "spareChunks": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "camera": {
+                "type": "object",
+                "properties": {
+                  "cornerShade": {
+                    "type": "boolean"
+                  },
+                  "hazeSteps": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How finely the haze is worked out; 0 = none."
+                  },
+                  "mirrors": {
+                    "type": "boolean"
+                  },
+                  "motionBlur": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "cornerShade",
+                  "hazeSteps",
+                  "mirrors",
+                  "motionBlur"
+                ],
+                "additionalProperties": false,
+                "description": "What the camera does (camera-look.json). All off = the picture is shown as drawn, only in film colours."
+              },
               "drawnAtMostPeople": {
                 "type": "integer",
                 "exclusiveMinimum": 0,
@@ -298,6 +490,9 @@
               "maxPixelRatio",
               "shadows",
               "smoothEdges",
+              "richSurfaces",
+              "spareChunks",
+              "camera",
               "drawnAtMostPeople"
             ],
             "additionalProperties": false
@@ -306,6 +501,7 @@
         }
       },
       "required": [
+        "keepSmooth",
         "startLevel",
         "levels"
       ],
@@ -318,6 +514,7 @@
     "fog",
     "ambientLight",
     "sun",
+    "smallThings",
     "chunkLoading",
     "graphics"
   ],

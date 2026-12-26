@@ -18,6 +18,8 @@ interface CameraProfile {
   tiltDegrees: number;
   lookAtHeightMetres: number;
   swingBehindDegreesPerSecond: number;
+  /** The size of the vehicle it follows; left out on foot. */
+  vehicle?: { lengthMetres: number; heightMetres: number };
 }
 const ON_FOOT: CameraProfile = character.camera;
 const IN_VEHICLE: CameraProfile = driving.camera;
@@ -33,11 +35,12 @@ function headingDifference(from: number, to: number): number {
  * testing every drawn triangle each frame was the slowest thing the game did on a phone.
  * Balconies and stair rooms are ignored, so the camera can pass through those.
  */
-function metresToFirstWall(from: THREE.Vector3, direction: THREE.Vector3, reachMetres: number, buildingsByChunk: Building[][]): number | null {
+function metresToFirstWall(from: THREE.Vector3, direction: THREE.Vector3, reachMetres: number, buildingsByChunk: Building[][], groundMetres: number): number | null {
   let nearestMetres: number | null = null;
   for (const buildings of buildingsByChunk) {
     for (const building of buildings) {
-      const wallTopMetres = buildingHeight(building) + buildingStyles.rooftop.parapetHeightMetres;
+      // The land is as good as level over the few metres the camera reaches.
+      const wallTopMetres = groundMetres + buildingHeight(building) + buildingStyles.rooftop.parapetHeightMetres;
       const footprint = building.footprint;
       for (let corner = 0; corner < footprint.length; corner += 2) {
         const startX = footprint[corner];
@@ -94,8 +97,9 @@ export class FollowCamera {
   }
 
   /** Further back and higher, behind a vehicle the player is driving. */
-  goBehindTheVehicle(vehicleHeadingDegrees: number): void {
-    this.useProfile(IN_VEHICLE, vehicleHeadingDegrees);
+  goBehindTheVehicle(vehicleHeadingDegrees: number, vehicleLengthMetres: number, vehicleHeightMetres: number): void {
+    // At the usual distance the camera would be inside a bus.
+    this.useProfile({ ...IN_VEHICLE, distanceMetres: Math.max(IN_VEHICLE.distanceMetres, vehicleLengthMetres * driving.camera.timesItsLength), vehicle: { lengthMetres: vehicleLengthMetres, heightMetres: vehicleHeightMetres } }, vehicleHeadingDegrees);
   }
 
   private useProfile(profile: CameraProfile, headingDegrees: number): void {
@@ -126,10 +130,13 @@ export class FollowCamera {
 
     // Anything solid between the player and where the camera wants to be? Then come closer.
     let distance = this.distanceMetres;
-    const wallMetres = metresToFirstWall(target, awayFromPlayer, distance, blockers);
+    const wallMetres = metresToFirstWall(target, awayFromPlayer, distance, blockers, playerFeet.y);
     if (wallMetres !== null) distance = Math.max(settings.minDistanceMetres * 0.5, wallMetres - settings.closestToWallMetres);
 
     const wantedPosition = target.clone().addScaledVector(awayFromPlayer, distance);
+    // With a wall close behind, the camera would end up inside a truck: then it looks over the roof.
+    const { vehicle } = this.profile;
+    if (vehicle && distance < vehicle.lengthMetres / 2 + settings.closestToWallMetres) wantedPosition.y = Math.max(wantedPosition.y, playerFeet.y + vehicle.heightMetres + settings.closestToWallMetres);
     // Ease towards the wanted spot; the same feel at any frame rate.
     const catchUp = 1 - Math.exp(-settings.followSharpness * secondsPassed);
     this.camera.position.lerp(wantedPosition, catchUp);

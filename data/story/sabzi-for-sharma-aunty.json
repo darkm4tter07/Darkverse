@@ -15,7 +15,7 @@
   "characters": {
     "sharma-aunty": {
       "name": "Sharma Aunty",
-      "looks": { "bodyType": "broad", "skinColour": "skin-wheat", "hairStyle": "long", "hairColour": "hair-henna", "shirtColour": "kurta-pink", "trouserColour": "salwar-cream" },
+      "looks": { "bodyType": "broad", "skinColour": "skin-wheat", "hairStyle": "long", "hairColour": "hair-henna", "shirtColour": "kurta-pink", "trouserColour": "salwar-cream", "outfit": "salwar", "accentColour": "laundry-orange" },
       "standAt": { "lat": 28.485313, "lon": 77.314489, "headingDegrees": 270, "note": "In front of her house on the market road, 9 m north of the start, facing the road" },
       "conversations": [
         { "when": [{ "questDone": "sabzi-for-sharma-aunty" }], "dialogue": "aunty-after" },
@@ -26,7 +26,7 @@
     },
     "ramesh-sabziwala": {
       "name": "Ramesh Bhaiya",
-      "looks": { "bodyType": "slim", "skinColour": "skin-brown", "hairStyle": "cap", "hairColour": "hair-black", "shirtColour": "shirt-white", "trouserColour": "trouser-grey" },
+      "looks": { "bodyType": "slim", "skinColour": "skin-brown", "hairStyle": "cap", "hairColour": "hair-black", "shirtColour": "shirt-white", "trouserColour": "trouser-grey", "outfit": "kurta", "hasMoustache": true, "gamchhaColour": "laundry-red" },
       "standAt": { "lat": 28.485299, "lon": 77.315439, "headingDegrees": 271, "note": "At the dead end of a 3 m gali, behind his thela" },
       "props": [
         { "vehicle": "handcart", "colour": "cart-wood", "at": { "lat": 28.485299, "lon": 77.315418, "headingDegrees": 271 } }

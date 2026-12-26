@@ -19,7 +19,7 @@ export interface CameraChanges {
 
 // How much a drag of one pixel turns the camera: character.json → camera.dragDegreesPerPixel.
 const DEGREES_PER_PIXEL = character.camera.dragDegreesPerPixel;
-const JOYSTICK_RADIUS_PIXELS = 50;
+const JOYSTICK_RADIUS_PIXELS = character.movement.joystickReachPixels;
 
 export class PlayerInput {
   enabled = true;
@@ -27,10 +27,12 @@ export class PlayerInput {
   private joystick = { forward: 0, right: 0 };
   private runButtonHeld = false;
   private pending: CameraChanges = { turnDegrees: 0, tiltDegrees: 0, zoomFactor: 1 };
-  // One-press actions (F to get in or out, E to talk, H for the horn), kept until the game asks for them.
+  // One-press actions (F to get in or out, E to talk, H for the horn, Space to jump, C to crouch), kept until the game asks for them.
   private actionPressed = false;
   private talkPressed = false;
   private hornPressed = false;
+  private jumpPressed = false;
+  private crouchPressed = false;
   // On phones one button does both: it talks when the prompt is about talking, otherwise gets in or out.
   private actionButtonTalks = false;
   private actionButton: HTMLButtonElement | null = null;
@@ -40,12 +42,16 @@ export class PlayerInput {
     window.addEventListener('keydown', (event) => {
       if (event.target instanceof HTMLInputElement) return;
       this.keysDown.add(event.code);
+      // Space would also scroll the page or press the last button clicked.
+      if (event.code === 'Space' && this.enabled) event.preventDefault();
       // Holding a key down repeats it; one press should be one action. Presses while the
       // game isn't listening (talking, menus) are dropped, so they don't fire afterwards.
       if (event.repeat || !this.enabled) return;
       if (event.code === 'KeyF') this.actionPressed = true;
       if (event.code === 'KeyE') this.talkPressed = true;
       if (event.code === 'KeyH') this.hornPressed = true;
+      if (event.code === 'Space') this.jumpPressed = true;
+      if (event.code === 'KeyC') this.crouchPressed = true;
     });
     window.addEventListener('keyup', (event) => this.keysDown.delete(event.code));
     // Letting go of the window (alt-tab) shouldn't leave a key stuck "down".
@@ -71,7 +77,7 @@ export class PlayerInput {
       (event) => {
         if (!this.enabled) return;
         event.preventDefault();
-        this.pending.zoomFactor *= Math.exp(event.deltaY * 0.001);
+        this.pending.zoomFactor *= Math.exp(event.deltaY * character.camera.wheelZoomPerPixel);
       },
       { passive: false },
     );
@@ -79,7 +85,7 @@ export class PlayerInput {
     if (window.matchMedia('(pointer: coarse)').matches) this.buildTouchControls(touchControls);
   }
 
-  /** On phones: a joystick bottom-left and a run button bottom-right. */
+  /** On phones: a joystick bottom-left, and the run, jump and crouch buttons bottom-right. */
   private buildTouchControls(container: HTMLElement): void {
     container.hidden = false;
     const base = document.createElement('div');
@@ -91,7 +97,16 @@ export class PlayerInput {
     const runButton = document.createElement('button');
     runButton.className = 'run-button';
     runButton.textContent = character.text.runButton;
-    container.append(base, runButton);
+    const onFootButton = (className: string, label: string, onPress: () => void) => {
+      const button = document.createElement('button');
+      button.className = className;
+      button.textContent = label;
+      button.addEventListener('pointerdown', onPress);
+      return button;
+    };
+    const jumpButton = onFootButton('jump-button', character.text.jumpButton, () => (this.jumpPressed = true));
+    const crouchButton = onFootButton('crouch-button', character.text.crouchButton, () => (this.crouchPressed = true));
+    container.append(base, runButton, jumpButton, crouchButton);
 
     const moveKnob = (event: PointerEvent) => {
       const bounds = base.getBoundingClientRect();
@@ -171,6 +186,20 @@ export class PlayerInput {
   takeHornPress(): boolean {
     const pressed = this.hornPressed;
     this.hornPressed = false;
+    return pressed && this.enabled;
+  }
+
+  /** True once per press of Space (or the jump button). */
+  takeJumpPress(): boolean {
+    const pressed = this.jumpPressed;
+    this.jumpPressed = false;
+    return pressed && this.enabled;
+  }
+
+  /** True once per press of C (or the crouch button). */
+  takeCrouchPress(): boolean {
+    const pressed = this.crouchPressed;
+    this.crouchPressed = false;
     return pressed && this.enabled;
   }
 

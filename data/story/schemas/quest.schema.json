@@ -133,6 +133,28 @@
                 "type": "string",
                 "minLength": 1,
                 "description": "A colour name from data/config/palettes.json."
+              },
+              "outfit": {
+                "type": "string",
+                "description": "One of character.json → options → outfits."
+              },
+              "accentColour": {
+                "description": "Dupatta, blouse or collar.",
+                "type": "string",
+                "minLength": 1
+              },
+              "hasMoustache": {
+                "type": "boolean"
+              },
+              "gamchhaColour": {
+                "description": "Left out = no gamchha round the neck.",
+                "type": "string",
+                "minLength": 1
+              },
+              "bagColour": {
+                "description": "Left out = no bag.",
+                "type": "string",
+                "minLength": 1
               }
             },
             "required": [
@@ -141,7 +163,8 @@
               "hairStyle",
               "hairColour",
               "shirtColour",
-              "trouserColour"
+              "trouserColour",
+              "outfit"
             ],
             "additionalProperties": false
           },

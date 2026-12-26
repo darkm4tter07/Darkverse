@@ -2,19 +2,21 @@
 // Where they stand was decided by the map builder; how they look comes from
 // data/config/street-styles.json (vehicles are described there as lists of parts; see vehicleModels.ts).
 
+import { drawPieces } from './nearOnly';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildingStyles, colourHex, streetStyles } from '../config/worldConfig';
 import type { LightSpot } from './buildingMeshes';
 import type { ParkedVehicle } from '../schema/mapOutputSchemas';
 import { groundTiltUnder, type GroundHeight } from './raisedGround';
-import { vehiclePartsMaterial, vehicleShape, vehicleTurnOnGround } from './vehicleModels';
+import { parkedVehiclesMaterial, vehicleGlassMaterial, vehicleShape, vehicleTurnOnGround } from './vehicleModels';
+import { instanceSurfacesByColour, surfaceMaterial } from './surfaces';
 
 const { poles: poleStyle, wires: wireStyle, streetLamps: lampStyle } = streetStyles;
 
 // Shared by every chunk.
 const poleGeometry = new THREE.CylinderGeometry(poleStyle.radiusMetres.top, poleStyle.radiusMetres.bottom, 1, poleStyle.sides).translate(0, 0.5, 0);
-const poleMaterial = new THREE.MeshLambertMaterial({ color: new THREE.Color(colourHex(poleStyle.colour)) });
+const poleMaterial = surfaceMaterial('concrete', { color: new THREE.Color(colourHex(poleStyle.colour)) });
 const wireMaterial = new THREE.LineBasicMaterial({ color: new THREE.Color(colourHex(wireStyle.colour)) });
 export const unitBox = new THREE.BoxGeometry(1, 1, 1);
 
@@ -60,11 +62,12 @@ export const lightPoolPicture = buildLightPoolPicture();
 
 // One metre across its radius; each patch of light is stretched to its own reach.
 const lightPoolGeometry = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
-// Additive: the light is added on top of whatever is on the ground, the way real light brightens a road.
+/** Light added on top of what is there. Its alpha is left alone: there the picture keeps how much of a mirror a wet road is. */
+export const addsLight = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
 const lightPoolMaterial = new THREE.MeshBasicMaterial({
   map: lightPoolPicture,
   color: new THREE.Color(0x000000),
-  blending: THREE.AdditiveBlending,
+  ...addsLight,
   depthWrite: false,
   fog: false,
 });
@@ -134,16 +137,38 @@ export function buildWiresLines(wires: number[], groundHeightAt: GroundHeight): 
   return new THREE.LineSegments(geometry, wireMaterial);
 }
 
+/** Where one parked vehicle stands, and which corners of the joined shapes are its own. */
+export interface ParkedSpot {
+  type: string;
+  x: number;
+  y: number;
+  z: number;
+  headingDegrees: number;
+  colour: THREE.Color;
+  lengthMetres: number;
+  parts: [number, number];
+  glass: [number, number];
+}
+export interface ParkedVehicles {
+  group: THREE.Group;
+  spots: ParkedSpot[];
+  /** The others are left out: far away a stand-in is drawn for them (standIns.ts). */
+  drawOnly(isNear: (spot: ParkedSpot) => boolean): void;
+}
+
 /**
  * Parked vehicles, all joined into one shape: a chunk's vehicles are then one instruction to the
  * graphics card, not two per model (which was most of what a chunk asked it to draw).
  */
-export function buildParkedVehiclesGroup(vehicles: ParkedVehicle[], groundHeightAt: GroundHeight): THREE.Group | null {
+export function buildParkedVehicles(vehicles: ParkedVehicle[], groundHeightAt: GroundHeight): ParkedVehicles | null {
   if (vehicles.length === 0) return null;
   const placement = new THREE.Matrix4();
   const turn = new THREE.Matrix4();
   const paint = new THREE.Color();
   const placedParts: THREE.BufferGeometry[] = [];
+  const placedGlass: THREE.BufferGeometry[] = [];
+  const spots: ParkedSpot[] = [];
+  let [partCorners, glassCorners] = [0, 0];
 
   for (const vehicle of vehicles) {
     const shape = vehicleShape(vehicle.type);
@@ -151,7 +176,13 @@ export function buildParkedVehiclesGroup(vehicles: ParkedVehicle[], groundHeight
     const model = streetStyles.vehicles[vehicle.type];
     turn.makeRotationFromEuler(vehicleTurnOnGround(vehicle.headingDegrees, groundTiltUnder(groundHeightAt, vehicle.x, vehicle.z, vehicle.headingDegrees, model.lengthMetres, model.widthMetres)));
     // On the road's surface, not the ground under it, or the tyres would sink in.
-    placement.makeTranslation(vehicle.x, groundHeightAt(vehicle.x, vehicle.z) + streetStyles.surfaceHeightsMetres.road, vehicle.z).multiply(turn);
+    const y = groundHeightAt(vehicle.x, vehicle.z) + streetStyles.surfaceHeightsMetres.road;
+    placement.makeTranslation(vehicle.x, y, vehicle.z).multiply(turn);
+    if (shape.glassParts) placedGlass.push(shape.glassParts.clone().applyMatrix4(placement));
+    const corners = { parts: cornerCountOf(shape.otherParts) + cornerCountOf(shape.paintedParts), glass: cornerCountOf(shape.glassParts) };
+    spots.push({ type: vehicle.type, x: vehicle.x, y, z: vehicle.z, headingDegrees: vehicle.headingDegrees, colour: new THREE.Color(colourHex(vehicle.colour)), lengthMetres: model.lengthMetres, parts: [partCorners, corners.parts], glass: [glassCorners, corners.glass] });
+    partCorners += corners.parts;
+    glassCorners += corners.glass;
     if (shape.otherParts) placedParts.push(shape.otherParts.clone().applyMatrix4(placement));
     if (shape.paintedParts) {
       const painted = shape.paintedParts.clone().applyMatrix4(placement);
@@ -163,18 +194,38 @@ export function buildParkedVehiclesGroup(vehicles: ParkedVehicle[], groundHeight
     }
   }
 
-  const mesh = new THREE.Mesh(mergeGeometries(placedParts), vehiclePartsMaterial);
-  for (const part of placedParts) part.dispose();
+  const mesh = new THREE.Mesh(mergeGeometries(placedParts), parkedVehiclesMaterial);
   mesh.castShadow = true;
-  return new THREE.Group().add(mesh);
+  mesh.receiveShadow = true;
+  const group = new THREE.Group().add(mesh);
+  const glass = placedGlass.length > 0 ? new THREE.Mesh(mergeGeometries(placedGlass), vehicleGlassMaterial) : null;
+  if (glass) group.add(glass);
+  for (const part of [...placedParts, ...placedGlass]) part.dispose();
+
+  const [allParts, allGlass] = [mesh.geometry.index!.array.slice(), glass?.geometry.index!.array.slice()];
+  let drawnBefore = spots.map((_, spot) => spot).join();
+  return {
+    group,
+    spots,
+    drawOnly(isNear) {
+      const near = spots.filter(isNear);
+      const drawnNow = near.map((spot) => spots.indexOf(spot)).join();
+      if (drawnNow === drawnBefore) return;
+      drawnBefore = drawnNow;
+      drawPieces(mesh, allParts, near.map((spot) => spot.parts));
+      if (glass) drawPieces(glass, allGlass!, near.map((spot) => spot.glass));
+    },
+  };
 }
+
+const cornerCountOf = (geometry: THREE.BufferGeometry | null) => geometry?.index?.count ?? 0;
 
 // ---- Parking sheds: a tin roof on steel posts ----
 
 const shedStyle = streetStyles.sheds;
 // A box one metre each way, standing on the ground; each post and roof stretches it to its own size.
 const boxOnGround = unitBox.clone().translate(0, 0.5, 0);
-const shedMaterial = new THREE.MeshLambertMaterial();
+const shedMaterial = surfaceMaterial('rust', {});
 const shedRoofColours = shedStyle.roofColours.map((colourName) => new THREE.Color(colourHex(colourName)));
 const shedPostColour = new THREE.Color(colourHex(shedStyle.postColour));
 
@@ -205,7 +256,8 @@ export function buildShedsMesh(sheds: number[], groundHeightAt: GroundHeight): T
     const dropAtEdgeMetres = (depthMetres / 2) * Math.tan(tiltRadians);
     const roofSize = new THREE.Vector3(lengthMetres + shedStyle.roofOverhangMetres * 2, shedStyle.roofThicknessMetres, (depthMetres + shedStyle.roofOverhangMetres * 2) / Math.cos(tiltRadians));
     // The shed's length is already random, so it doubles as a cheap way to pick the roof's colour.
-    addBox(0, heightMetres, 0, roofSize, tiltRadians, shedRoofColours[Math.round(lengthMetres * 10 + middleX) % shedRoofColours.length]);
+    // Math.abs: west of the map's middle x is negative, and a negative % gives a negative index (no colour).
+    addBox(0, heightMetres, 0, roofSize, tiltRadians, shedRoofColours[Math.abs(Math.round(lengthMetres * 10 + middleX)) % shedRoofColours.length]);
 
     const postGaps = Math.max(1, Math.round(lengthMetres / shedStyle.postEveryMetres));
     for (const side of [1, -1]) {
@@ -224,5 +276,5 @@ export function buildShedsMesh(sheds: number[], groundHeightAt: GroundHeight): T
   });
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  return mesh;
+  return instanceSurfacesByColour(mesh);
 }

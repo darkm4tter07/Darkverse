@@ -7,14 +7,13 @@
 
   "upperFloor": {
     "slabEdge": { "heightMetres": 0.18, "colour": "slab-edge" },
-    "window": {
-      "widthMetres": 1.3,
-      "heightMetres": 1.25,
-      "sillHeightMetres": 0.9,
-      "frameMetres": 0.08,
-      "glassColour": "window-glass",
-      "frameColour": "window-frame"
-    },
+    "windowFrame": { "frameMetres": 0.08, "glassColour": "window-glass", "skyGlassColour": "window-glass-sky", "skyShareOfPane": 0.35, "frameColour": "window-frame" },
+    "windowKinds": [
+      { "name": "grilled", "weight": 5, "widthMetres": 1.3, "heightMetres": 1.25, "sillHeightMetres": 0.9, "panes": 2, "hasGrill": true, "curtainColours": [] },
+      { "name": "wide, with curtains", "weight": 3, "widthMetres": 1.7, "heightMetres": 1.3, "sillHeightMetres": 0.85, "panes": 3, "hasGrill": true, "curtainColours": ["laundry-maroon", "curtain-cream", "laundry-blue"] },
+      { "name": "door to the balcony", "weight": 2, "widthMetres": 1.0, "heightMetres": 1.95, "sillHeightMetres": 0.2, "panes": 2, "hasGrill": false, "curtainColours": ["curtain-cream", "laundry-orange"] },
+      { "name": "bathroom ventilator", "weight": 1.2, "widthMetres": 0.6, "heightMetres": 0.45, "sillHeightMetres": 1.75, "panes": 1, "hasGrill": true, "curtainColours": [] }
+    ],
     "grill": { "barEveryMetres": 0.13, "barWidthMetres": 0.025, "colour": "window-grill" },
     "ledge": {
       "overhangMetres": 0.25,
@@ -26,7 +25,20 @@
     }
   },
 
+  "wallFitting": { "note": "Windows, doors and shops are squeezed or stretched a little so a whole number of them fits each wall and none is cut by a corner. A wall shorter than blankUnderMetres gets none", "blankUnderMetres": 1.4 },
+
+  "grime": {
+    "note": "Rain and dust on the walls: dark streaks run down from under each window, and splashed mud darkens the foot of the ground floor. darkness: 0 = clean, 1 = black",
+    "streaksPerWindow": { "min": 10, "max": 22 },
+    "streakWidthMetres": { "min": 0.02, "max": 0.06 },
+    "streakLengthMetres": { "min": 0.1, "max": 0.8 },
+    "streakDarkness": { "min": 0.015, "max": 0.05 },
+    "splashHeightMetres": 0.7,
+    "splashDarkness": 0.28
+  },
+
   "homeGroundFloor": {
+    "bays": ["door", "window", "gate", "window", "door", "window"],
     "plinth": { "heightMetres": 0.45, "colour": "plinth" },
     "door": {
       "leftMetres": 0.35,
@@ -35,8 +47,9 @@
       "heightMetres": 2.15,
       "frameMetres": 0.07,
       "openingColour": "door-opening",
-      "paintColour": "door-paint-green"
+      "paintColours": ["door-paint-green", "door-paint-brown"]
     },
+    "gate": { "leftMetres": 0.3, "bottomMetres": 0.05, "widthMetres": 2.4, "heightMetres": 2.3, "colour": "gate-maroon", "barColour": "gate-bar", "barEveryMetres": 0.3 },
     "window": {
       "leftMetres": 1.9,
       "bottomMetres": 1.2,
@@ -53,27 +66,49 @@
     "step": { "heightMetres": 0.3, "colour": "shop-step" },
     "shutter": {
       "sideGapMetres": 0.2,
-      "heightMetres": 2.3,
+      "heightMetres": 2.15,
       "ribEveryMetres": 0.08,
       "ribDarkness": 0.18,
-      "boxDarkness": 0.35,
-      "colours": ["shutter-grey", "shutter-yellow", "shutter-brown", "shutter-blue-grey"]
+      "boxDarkness": 0.35
     },
     "signboard": {
       "gapAboveShutterMetres": 0.05,
       "sideGapMetres": 0.1,
-      "heightMetres": 0.55,
-      "colours": ["signboard-red", "signboard-yellow", "signboard-blue", "signboard-green"],
-      "letteringColour": "sign-lettering",
-      "lettering": [
-        { "leftMetres": 0.25, "bottomMetres": 0.22, "widthMetres": 1.3, "heightMetres": 0.18, "opacity": 0.85 },
-        { "leftMetres": 1.7, "bottomMetres": 0.25, "widthMetres": 0.8, "heightMetres": 0.12, "opacity": 0.6 },
-        { "leftMetres": 0.25, "bottomMetres": 0.08, "widthMetres": 0.9, "heightMetres": 0.08, "opacity": 0.6 }
-      ]
-    }
+      "heightMetres": 0.45,
+      "standsOutMetres": 0.14,
+      "font": "Barlow Condensed, Arial Narrow, sans-serif",
+      "nameHeightShare": 0.6
+    },
+    "texturePixelsPerMetre": 96,
+    "openHours": { "from": 9, "to": 22 },
+    "openShare": 0.8,
+    "inside": {
+      "note": "An open shop is a real recess behind its shutter line, only on the wall facing the road. After closing time the shutter covers it",
+      "depthMetres": 1.5,
+      "needsBuildingDepthMetres": 3,
+      "sideDarkness": 0.45,
+      "ceilingDarkness": 0.55,
+      "counter": { "heightMetres": 0.9, "depthMetres": 0.4, "widthShare": 0.55, "backFromFrontMetres": 0.45, "colour": "shop-counter" },
+      "crates": { "count": 4, "heightMetres": { "min": 0.25, "max": 0.55 }, "depthMetres": 0.45, "colour": "shelf-wood" },
+      "shelfColour": "shelf-wood",
+      "glowByDay": 0.3,
+      "glowAtNight": 0.95,
+      "signGlowShare": 0.35
+    },
+    "shops": [
+      { "name": "KIRANA STORE", "boardColour": "signboard-red", "letteringColour": "sign-lettering", "shutterColour": "shutter-grey", "wallColour": "shop-inside-cream", "shelves": 5, "itemWidthMetres": { "min": 0.08, "max": 0.2 }, "goodsColours": ["laundry-red", "laundry-yellow", "laundry-blue", "laundry-green", "laundry-orange", "plastic-white"], "front": "crates", "crateColours": ["sabzi-brown", "curtain-cream", "fruit-orange", "sabzi-brown"] },
+      { "name": "SWEETS & NAMKEEN", "boardColour": "signboard-yellow", "letteringColour": "shrine-red", "shutterColour": "shutter-yellow", "wallColour": "shop-inside-cream", "shelves": 4, "itemWidthMetres": { "min": 0.2, "max": 0.4 }, "goodsColours": ["fruit-orange", "laundry-yellow", "curtain-cream", "sabzi-brown", "laundry-pink"], "shutterAdvert": { "lines": ["STRONG", "CEMENT"], "colour": "signboard-red" }, "front": "counter", "crateColours": [] },
+      { "name": "MOBILE REPAIR", "boardColour": "signboard-blue", "letteringColour": "sign-lettering", "shutterColour": "shutter-blue-grey", "wallColour": "shop-inside-white", "shelves": 6, "itemWidthMetres": { "min": 0.1, "max": 0.16 }, "goodsColours": ["plastic-black", "laundry-blue", "plastic-white", "laundry-red", "shutter-grey"], "front": "counter", "crateColours": [] },
+      { "name": "SABZI & PHAL", "boardColour": "signboard-green", "letteringColour": "laundry-yellow", "shutterColour": "shutter-brown", "wallColour": "shop-inside-green", "shelves": 3, "itemWidthMetres": { "min": 0.25, "max": 0.5 }, "goodsColours": ["sabzi-red", "sabzi-green", "fruit-orange", "sabzi-onion", "sabzi-purple", "sabzi-brown"], "front": "crates", "crateColours": ["sabzi-red", "sabzi-green", "fruit-orange", "sabzi-onion"] },
+      { "name": "MEDICAL STORE", "boardColour": "sign-lettering", "letteringColour": "signboard-green", "shutterColour": "shutter-grey", "wallColour": "shop-inside-white", "shelves": 7, "itemWidthMetres": { "min": 0.06, "max": 0.14 }, "goodsColours": ["plastic-white", "laundry-blue", "laundry-green", "laundry-white", "plastic-pink"], "front": "counter", "crateColours": [] },
+      { "name": "CLOTH HOUSE", "boardColour": "trim-maroon", "letteringColour": "laundry-yellow", "shutterColour": "shutter-yellow", "wallColour": "shop-inside-white", "shelves": 6, "itemWidthMetres": { "min": 0.3, "max": 0.45 }, "goodsColours": ["laundry-red", "kurta-pink", "kurta-purple", "kurta-orange", "laundry-blue", "laundry-green", "laundry-maroon"], "shutterAdvert": { "lines": ["HOUSE", "PAINTS"], "colour": "signboard-blue" }, "front": "counter", "crateColours": [] },
+      { "name": "HARDWARE & PAINTS", "boardColour": "signboard-yellow", "letteringColour": "plastic-black", "shutterColour": "shutter-blue-grey", "wallColour": "shop-inside-cream", "shelves": 4, "itemWidthMetres": { "min": 0.16, "max": 0.28 }, "goodsColours": ["shutter-grey", "laundry-red", "plastic-white", "laundry-blue", "shed-tin-rust"], "shutterAdvert": { "lines": ["COACHING", "CLASSES"], "colour": "signboard-red" }, "front": "crates", "crateColours": ["shutter-grey", "shed-tin-rust", "curtain-cream", "laundry-blue"] },
+      { "name": "CHAI & SNACKS", "boardColour": "signboard-red", "letteringColour": "laundry-yellow", "shutterColour": "shutter-brown", "wallColour": "shop-inside-green", "shelves": 3, "itemWidthMetres": { "min": 0.12, "max": 0.24 }, "goodsColours": ["laundry-orange", "curtain-cream", "laundry-yellow", "chrome", "laundry-red"], "front": "counter", "crateColours": [] },
+      { "name": "BUILDING MATERIAL", "boardColour": "signboard-yellow", "letteringColour": "signboard-red", "shutterColour": "shutter-yellow", "wallColour": "shop-inside-cream", "shelves": 3, "itemWidthMetres": { "min": 0.3, "max": 0.5 }, "goodsColours": ["mortar", "shutter-grey", "drain-slab", "trim-ochre"], "shutterAdvert": { "lines": ["CEMENT", "& SARIYA"], "colour": "signboard-red" }, "front": "crates", "crateColours": ["mortar", "brick-red", "bare-concrete", "drain-slab-worn"] }
+    ]
   },
 
-  "waterTank": { "radiusMetres": 0.6, "heightMetres": 1.2, "sides": 10 },
+  "waterTank": { "radiusMetres": 0.6, "heightMetres": 1.2, "sides": 8, "farSides": 5, "farBeyondChunks": 1 },
 
   "finishes": {
     "brick": {
@@ -98,12 +133,69 @@
     "slabThicknessMetres": 0.15,
     "slabColour": "ledge",
     "railing": { "heightMetres": 1.0, "barEveryMetres": 0.12, "barWidthMetres": 0.025, "colour": "window-grill" },
+    "blockWall": {
+      "note": "Cement blocks laid with wide gaps between them, two staggered rows, and a plain rail on top. Sizes are judged by eye",
+      "heightMetres": 0.95,
+      "holeEveryMetres": 0.8,
+      "holeWidthMetres": 0.5,
+      "holeHeightMetres": 0.14,
+      "rowEveryMetres": 0.27,
+      "holesFromBottomMetres": 0.42,
+      "rowsOfHoles": 2,
+      "bleached": { "towards": "cream-plaster", "share": 0.45 },
+      "copingHeightMetres": 0.09,
+      "copingOutMetres": 0.06
+    },
+    "builtOut": { "note": "Bare brick at both ends and a beam over the opening; the balcony wall inside it is brick too", "endPanelShare": 0.17, "beamMetres": 0.35, "brickTint": "brick-tint-dusty", "blockWallColour": "exposed-brick", "bricksStandOutMetres": 0.02 },
     "laundry": {
       "colours": ["laundry-red", "laundry-yellow", "laundry-blue", "laundry-green", "laundry-white", "laundry-orange", "laundry-pink", "laundry-maroon"],
       "itemsPerBalcony": { "min": 2, "max": 5 },
       "itemWidthMetres": { "min": 0.4, "max": 0.9 },
       "itemDropMetres": { "min": 0.5, "max": 1.1 }
     }
+  },
+
+  "corridor": {
+    "note": "From a photo and the words of Vikas, who went to this school (25 Dec 2026): sky-blue walls, cream bands along every floor, red and blue pillars by turns, a blue railing, the ground floor orange up to the hip",
+    "depthMetres": 2,
+    "band": { "belowFloorMetres": 0.45, "aboveFloorMetres": 0.12, "aboveRoofMetres": 0.7, "colour": "cream-plaster" },
+    "floorColour": "cement-floor",
+    "railingColour": "corridor-blue",
+    "pillars": { "everyMetres": 3, "widthMetres": 0.2, "colours": ["corridor-red", "corridor-blue"] },
+    "lowerWall": { "heightMetres": 1.05, "colour": "corridor-orange", "lineMetres": 0.09, "lineColour": "corridor-red" },
+    "doors": { "everyMetres": 5.4, "widthMetres": 1.1, "heightMetres": 2.1, "colour": "door-paint-brown" },
+    "boards": { "widthMetres": 1.5, "heightMetres": 0.8, "bottomMetres": 1.25, "colours": ["sign-lettering", "signboard-yellow", "signboard-green"] }
+  },
+
+  "oldHouses": {
+    "note": "Old houses with fallen plaster, seen in the lane from the footbridge to the 3rd 60 Feet Road. Only for houses that ask for it in data/reality/buildings.json (wornShare, doorColour, stoneSlabs). Places are in metres from the bottom-left of one bay",
+    "patch": {"corners": 11, "smallestCornerShare": 0.55, "outMetres": 0.015, "cementColour": "cement-under-paint", "bricksShowShare": 0.55, "bricksSizeShare": 0.68},
+    "patchPlaces": {"door": [{"along": 2.3, "up": 0.55, "reachAlong": 0.75, "reachUp": 0.55}, {"along": 1.66, "up": 1.6, "reachAlong": 0.2, "reachUp": 0.85}, {"along": 1.0, "up": 2.86, "reachAlong": 0.9, "reachUp": 0.2}, {"along": 0.08, "up": 1.2, "reachAlong": 0.24, "reachUp": 0.9}], "gate": [{"along": 1.5, "up": 2.72, "reachAlong": 1.2, "reachUp": 0.3}, {"along": 0.05, "up": 1.5, "reachAlong": 0.22, "reachUp": 1.1}, {"along": 2.95, "up": 0.9, "reachAlong": 0.22, "reachUp": 0.8}], "window": [{"along": 0.45, "up": 0.9, "reachAlong": 0.6, "reachUp": 0.85}, {"along": 2.5, "up": 1.7, "reachAlong": 0.5, "reachUp": 1.0}, {"along": 1.5, "up": 0.55, "reachAlong": 0.7, "reachUp": 0.5}, {"along": 1.6, "up": 2.78, "reachAlong": 1.1, "reachUp": 0.26}], "upperFloor": [{"along": 0.1, "up": 1.5, "reachAlong": 0.5, "reachUp": 1.0}, {"along": 1.5, "up": 0.42, "reachAlong": 1.0, "reachUp": 0.32}, {"along": 2.8, "up": 2.5, "reachAlong": 0.6, "reachUp": 0.45}]},
+    "door": {"outMetres": 0.03, "plankMetres": 0.26, "plankGapDarkness": 0.35},
+    "stoneSlabs": {"colours": ["drain-slab", "drain-slab-worn"], "outMetres": 0.35, "stepHeightMetres": 0.3, "benchHeightMetres": 0.55, "benchLengthMetres": 1.15, "legMetres": 0.16, "topMetres": 0.09},
+    "looseBricks": {"count": {"min": 3, "max": 11}, "sizeMetres": [0.23, 0.08, 0.11], "outMetres": {"min": 0.03, "max": 0.55}, "colours": ["brick-red", "brick-orange", "mortar", "brick-dark-red"]}
+  },
+  "closeUpDetails": {
+    "note": "Things that stick out of walls and roofs. Drawn only on chunks within visibleWithinChunks of the player (0 = only the one they are in); further off, the painted ledges do the job. A share is how many buildings (or windows, or shops) have one",
+    "visibleWithinChunks": 1,
+    "windowLedge": { "outMetres": 0.4, "thicknessMetres": 0.08 },
+    "trim": { "shareOfBuildings": 0.5, "outMetres": 0.07, "heightMetres": 0.18, "colours": ["trim-maroon", "trim-blue", "trim-green", "trim-ochre", "trim-white"] },
+    "pillars": { "shareOfTrimmed": 0.6, "widthMetres": 0.3 },
+    "drainPipe": { "shareOfBuildings": 0.6, "thicknessMetres": 0.1, "fromCornerMetres": 0.35, "colours": ["pipe-grey", "pipe-black"] },
+    "cooler": { "shareOfWindows": 0.09, "sizeMetres": [0.6, 0.62, 0.45], "colour": "cooler-grey", "grilleColour": "cooler-grille" },
+    "standColour": "pipe-black",
+    "airConditioner": { "shareOfWindows": 0.1, "sizeMetres": [0.8, 0.55, 0.3], "colour": "ac-white", "grilleColour": "cooler-grille" },
+    "awning": {
+      "shareOfShops": 0.55,
+      "outMetres": 1.15,
+      "bottomHeightMetres": 2.12,
+      "dropMetres": 0.36,
+      "valanceMetres": 0.14,
+      "stripes": 6,
+      "colourPairs": [["shed-tin-blue", "shed-tin-blue"], ["plastic-blue", "plastic-white"], ["laundry-green", "plastic-white"], ["shed-tin-rust", "shed-tin-grey"], ["laundry-red", "curtain-cream"]]
+    },
+    "roofPillars": { "shareOfBuildings": 0.3, "widthMetres": 0.25, "aboveParapetMetres": 0.35, "colour": "bare-concrete", "rodsMetres": 0.8, "rodThicknessMetres": 0.03, "rodColour": "rebar-rust" },
+    "tvDish": { "shareOfBuildings": 0.4, "radiusMetres": 0.38, "poleMetres": 0.5, "pointsToDegrees": 150, "tiltUpDegrees": 45, "colour": "dish-grey" }
   },
 
   "nightLights": {

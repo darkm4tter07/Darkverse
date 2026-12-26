@@ -3,9 +3,15 @@
 // from the map files (the builder decided it); how it looks from street-styles.json → nala.
 
 import * as THREE from 'three';
-import { colourHex, streetStyles } from '../config/worldConfig';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { colourHex, streetStyles, scene as sceneSettings } from '../config/worldConfig';
+import { drawCopiesOnlyNear } from './nearOnly';
+import type { ModelPart } from './standIns';
 import type { Nala } from '../schema/mapOutputSchemas';
 import type { NalaShape } from './nalaShape';
+import type { GroundHeight } from './raisedGround';
+import { SeededRandom } from './seededRandom';
+import { instanceSurfacesByColour, surfaceMaterial, surfacesByColour } from './surfaces';
 
 const style = streetStyles.nala;
 
@@ -81,7 +87,7 @@ function buildBedMesh(shape: NalaShape): THREE.Mesh {
       );
     }
   }
-  const bed = new THREE.Mesh(builder.toGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const bed = new THREE.Mesh(surfacesByColour(builder.toGeometry()), surfaceMaterial('dirt', { vertexColors: true }));
   bed.receiveShadow = true;
   return bed;
 }
@@ -102,7 +108,7 @@ function buildWaterMesh(shape: NalaShape): THREE.Mesh {
       cornerAt(pointIndex + 1, -shape.halfWaterMetres),
     );
   }
-  const water = new THREE.Mesh(builder.toGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, transparent: style.waterOpacity < 1, opacity: style.waterOpacity }));
+  const water = new THREE.Mesh(builder.toGeometry(), surfaceMaterial('water', { vertexColors: true, transparent: style.waterOpacity < 1, opacity: style.waterOpacity }));
   water.receiveShadow = true;
   return water;
 }
@@ -124,14 +130,14 @@ function buildEndWallsMesh(shape: NalaShape, nala: Nala): THREE.Mesh {
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.computeVertexNormals();
   // Seen from inside the channel only, but from either end: both faces are drawn.
-  return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color: colourOf(style.bankColour), side: THREE.DoubleSide }));
+  return new THREE.Mesh(geometry, surfaceMaterial('dirt', { color: colourOf(style.bankColour), side: THREE.DoubleSide }));
 }
 
 /** Every piece of the low wall, standing or crumbled, as one instanced mesh of stretched boxes. */
 function buildWallsMesh(nala: Nala): THREE.InstancedMesh {
   const pieceCount = nala.walls.length / 6;
   // A box one metre each way, standing on the ground; each piece stretches it to its own length and height.
-  const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshLambertMaterial(), pieceCount);
+  const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), surfaceMaterial('concrete', {}), pieceCount);
   const placement = new THREE.Matrix4();
   const turn = new THREE.Quaternion();
   const upwards = new THREE.Vector3(0, 1, 0);
@@ -152,14 +158,34 @@ function buildWallsMesh(nala: Nala): THREE.InstancedMesh {
   return walls;
 }
 
+/** Pushes every corner of a round shape in or out (displacement), so a heap is lumpy and not a ball. */
+function crumpled(ball: THREE.BufferGeometry): THREE.BufferGeometry {
+  // Corners in the same spot are made one, or they would be pushed apart and the shape would tear.
+  ball.deleteAttribute('normal');
+  ball.deleteAttribute('uv');
+  const shape = mergeVertices(ball);
+  const corners = shape.getAttribute('position');
+  const random = new SeededRandom('crumpled-heap');
+  for (let corner = 0; corner < corners.count; corner++) {
+    const push = 1 + random.between(-style.litter.lumpUnevenness, style.litter.lumpUnevenness);
+    corners.setXYZ(corner, corners.getX(corner) * push, corners.getY(corner) * push, corners.getZ(corner) * push);
+  }
+  shape.computeVertexNormals();
+  return shape;
+}
+
 // One simple shape per kind of litter, a metre across, resting on the ground; each bit stretches it to its own size.
+// Made once and shared: chunks come and go, and each would leave its own copy behind.
 const litterShapes = {
   // Part buried, so a heap or a bush sits in the dirt instead of balancing on it.
-  lump: () => new THREE.IcosahedronGeometry(0.5, 0).translate(0, 0.3, 0),
-  scrap: () => new THREE.BoxGeometry(1, 1, 0.7).translate(0, 0.5, 0),
-  disc: () => new THREE.CylinderGeometry(0.5, 0.55, 1, 8).translate(0, 0.5, 0),
+  lump: crumpled(new THREE.IcosahedronGeometry(0.5, 1)).translate(0, 0.3, 0),
+  scrap: new THREE.BoxGeometry(1, 1, 0.7).translate(0, 0.5, 0),
+  disc: new THREE.CylinderGeometry(0.5, 0.55, 1, 8).translate(0, 0.5, 0),
 };
-const litterMaterial = new THREE.MeshLambertMaterial();
+const litterMaterial = surfaceMaterial('rubbish', {});
+/** What the cards of far heaps and bushes are photographed from. */
+export const heapModel: ModelPart[] = [{ geometry: litterShapes.lump, colour: new THREE.Color(1, 1, 1), isTinted: true }];
+const { smallThings } = sceneSettings;
 
 /**
  * All the litter of one kind, as one instanced mesh; `spots` is a flat [x, z, sizeMetres, turnDegrees, ...] list.
@@ -168,7 +194,7 @@ const litterMaterial = new THREE.MeshLambertMaterial();
 function buildLitterMesh(kind: string, spots: number[], restsAtHeight: (x: number, z: number) => number): THREE.InstancedMesh {
   const look = style.litter.kinds[kind];
   const spotCount = spots.length / 4;
-  const litter = new THREE.InstancedMesh(litterShapes[look.shape](), litterMaterial, spotCount);
+  const litter = new THREE.InstancedMesh(litterShapes[look.shape], litterMaterial, spotCount);
   const placement = new THREE.Matrix4();
   const turn = new THREE.Quaternion();
   const upwards = new THREE.Vector3(0, 1, 0);
@@ -178,11 +204,13 @@ function buildLitterMesh(kind: string, spots: number[], restsAtHeight: (x: numbe
     turn.setFromAxisAngle(upwards, THREE.MathUtils.degToRad(turnDegrees));
     placement.compose(new THREE.Vector3(x, restsAtHeight(x, z), z), turn, new THREE.Vector3(sizeMetres, sizeMetres * look.heightShareOfSize, sizeMetres));
     litter.setMatrixAt(spot, placement);
-    // The turn is already random, so it doubles as a cheap way to pick the colour.
-    litter.setColorAt(spot, colours[turnDegrees % colours.length]);
+    // The turn is already random, so it doubles as a cheap way to pick the colour. Rounded and made positive, or it is no list index.
+    litter.setColorAt(spot, colours[Math.abs(Math.round(turnDegrees)) % colours.length]);
   }
   litter.receiveShadow = true;
-  return litter;
+  // Heaps and bushes are big enough to be missed far off, the rest is not.
+  const isBig = look.shape === 'lump';
+  return drawCopiesOnlyNear(instanceSurfacesByColour(litter), isBig ? smallThings.heapsWithinMetres : smallThings.litterWithinMetres, isBig);
 }
 
 /** Litter keyed by kind, as the map files store it, one instanced mesh per kind. Used for the nala's banks and for the dump yards. */
@@ -195,8 +223,25 @@ export function buildLitterGroup(litter: Record<string, number[]>, restsAtHeight
   return group;
 }
 
+/** The nala is shaped as if the land were level. This lifts or lowers every corner, and every thing lying on it, by the slope of the land there. */
+function layOnTheLand(group: THREE.Group, groundHeightAt: GroundHeight): void {
+  const placement = new THREE.Matrix4();
+  group.traverse((part) => {
+    if (part instanceof THREE.InstancedMesh) {
+      for (let index = 0; index < part.count; index++) {
+        part.getMatrixAt(index, placement);
+        placement.elements[13] += groundHeightAt(placement.elements[12], placement.elements[14]);
+        part.setMatrixAt(index, placement);
+      }
+    } else if (part instanceof THREE.Mesh) {
+      const corners = part.geometry.getAttribute('position');
+      for (let corner = 0; corner < corners.count; corner++) corners.setY(corner, corners.getY(corner) + groundHeightAt(corners.getX(corner), corners.getZ(corner)));
+    }
+  });
+}
+
 /** Everything of the nala that is drawn. It is always shown, like the parks and canals: it crosses the whole map. */
-export function buildNalaGroup(shape: NalaShape, nala: Nala): THREE.Group {
+export function buildNalaGroup(shape: NalaShape, nala: Nala, groundHeightAt: GroundHeight): THREE.Group {
   const group = new THREE.Group();
   group.add(buildBedMesh(shape), buildWaterMesh(shape), buildEndWallsMesh(shape, nala), buildWallsMesh(nala));
   // Each bit lies on the bank, or floats if it is over water.
@@ -205,5 +250,6 @@ export function buildNalaGroup(shape: NalaShape, nala: Nala): THREE.Group {
     return ground.heightMetres + ground.waterDepthMetres;
   };
   group.add(buildLitterGroup(nala.litter, floatsAt));
+  layOnTheLand(group, groundHeightAt);
   return group;
 }

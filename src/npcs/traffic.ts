@@ -2,20 +2,21 @@
 // Who drives what, how many, and every rule below come from data/config/traffic.json.
 //
 // How one vehicle drives, each frame:
-//   1. it follows the road network link by link, like the people do (roadNetwork.ts);
+//   1. it is on a trip: along the cheapest way to a place some way off (routes.ts, traffic.json → trips);
 //   2. it picks a lane: left of the middle (India drives on the left), moving over to get round things;
-//   3. it steers at a spot a little further along that lane;
+//   3. it steers at a spot further along that lane, or round the next corner, and slows before it gets there;
 //   4. it looks down the strip of road ahead and never goes faster than it can stop for
 //      the nearest thing in it. That one rule is what keeps traffic from hitting anything.
 // E-rickshaws are also taxis: they carry passengers for a while, then pull over and wait.
-// Only the nearest few vehicles are drawn and driven; the rest wait, unseen, where they are.
+// Only the nearest few vehicles are drawn and really driven. The others within reach carry on
+// along their way unseen, without looking out for each other, so traffic keeps flowing in and out.
 
 import * as THREE from 'three';
 import { drivingProfileOf, generationRules, npcTypes, streetStyles, traffic, vehicleModelsOfKind } from '../config/worldConfig';
 import type { ChunkData } from '../schema/mapOutputSchemas';
 import { buildCharacterFigure } from '../player/characterModel';
 import { circlesCovering, rectangle, type Circle } from '../player/collision';
-import { isInsidePolygon, pointsFromFlat } from '../world/geometry';
+import { isInsidePolygon, pointsFromFlat, overlapArea } from '../world/geometry';
 import { soundHorn } from '../player/vehicleSounds';
 import { MovingVehicleBody } from '../world/movingVehicle';
 import type { WorldPoint } from '../world/projection';
@@ -23,16 +24,18 @@ import { roadHeightAt, roadHeightBetween } from '../world/roadBumps';
 import { SeededRandom } from '../world/seededRandom';
 import { directionOfHeading } from '../world/viewAngles';
 import { randomLooksOf } from './crowd';
-import type { ShownHand, VehicleOnTheMove } from './roadCrossing';
+import type { HornBlown, ShownHand, VehicleOnTheMove } from './roadCrossing';
 import type { RoadKind } from '../schema/common';
 import { placeInQueue, shareOutAt } from './dayRhythm';
-import type { RoadNetwork } from './roadNetwork';
+import type { RoadLink, RoadNetwork } from './roadNetwork';
+import { RouteFinder } from './routes';
 import { groundTiltUnder, type GroundHeight } from '../world/raisedGround';
-import { vehicleTurnOnGround } from '../world/vehicleModels';
+import type { FastVehicle } from '../world/cameraPicture';
+import { driverSeatOf, vehicleHeightMetres, vehicleTurnOnGround } from '../world/vehicleModels';
 
 type TrafficFleetEntry = (typeof traffic.fleet)[number];
 
-const { drawing, lanes, steering, speed: speedRules, noAccidents, reversing, givingWay, honking, roadsideHalts, taxi } = traffic;
+const { drawing, lanes, oneWay, steering, speed: speedRules, noAccidents, reversing, givingWay, honking, roadsideHalts, taxi, trips } = traffic;
 
 /** Something a vehicle must not hit. */
 interface Obstacle extends Circle {
@@ -42,7 +45,12 @@ interface Obstacle extends Circle {
   isMoving: boolean;
   /** Which way a vehicle on the move is going and how fast, in metres a second; left out for everything else. */
   velocity?: WorldPoint;
+  /** How high it stands; left out for what always stands on the ground. */
+  heightMetres?: number;
 }
+
+/** People, the player and other traffic get out of the way sooner or later, even when they stand still now; parked things never do. */
+const movesOnByItself = (thing: Obstacle) => thing.getsHonkedAt || thing.velocity !== undefined;
 
 /** A building's outline on the ground, with the box around it for a quick first check. */
 interface BuildingWalls {
@@ -93,6 +101,8 @@ interface TrafficVehicle {
   fromPoint: number;
   toPoint: number;
   minRoadHalfWidth: number;
+  /** The points still to drive through after toPoint, on the way to where it is going. */
+  route: number[];
   /** The kinds of road it keeps to, e.g. cars stay out of the galis. */
   roadKinds: readonly RoadKind[];
   /** The roads it favours (traffic.json → fleet → mostlyOn), if it has any. */
@@ -106,9 +116,15 @@ interface TrafficVehicle {
   filtersPastSlowerTraffic: boolean;
   secondsUntilLaneRethink: number;
   secondsStuck: number;
+  /** More than 0 while it is edging past something parked with hardly any room. */
+  secondsSqueezingLeft: number;
   giveUpAfterSeconds: number;
   /** Backing out of somewhere too narrow to turn round in: it faces one way and travels the other. */
   isReversing: boolean;
+  /** Backing off a little on a one-way road: how much further before it drives on. */
+  backOffMetresLeft: number;
+  /** Since a wall last stopped it; below 0 it is wedged between two and pays them no attention. */
+  secondsSinceWall: number;
   secondsUntilNextHonk: number;
   /** The person whose held-out hand it has already made its mind up about, so it decides once and not every frame. */
   answeredHandOf: number | null;
@@ -120,6 +136,9 @@ interface TrafficVehicle {
   parkedThingsNearby: Obstacle[];
   /** The buildings close enough to drive into before they're looked up again. */
   buildingsNearby: BuildingWalls[];
+  /** How high it stands, and whether that is up on a flyover with room for others to pass underneath. */
+  heightMetres: number;
+  isOverhead: boolean;
   /** Only while it's one of the nearest vehicles. */
   body: MovingVehicleBody | null;
 }
@@ -133,11 +152,15 @@ interface RoadAhead {
   lengthMetres: number;
   /** From the middle to the road's edge or the nearest building wall, whichever is closer. */
   halfWidth: number;
+  isOneWay: boolean;
+  /** It is backing off along a one-way road. */
+  isAgainstTheWay: boolean;
 }
 
 /** What the rest of the game tells traffic each frame. */
 export interface TrafficSurroundings {
   player: WorldPoint;
+  playerHeightMetres: number;
   /** The game clock, which decides how much of the fleet is out (see dayRhythm.ts). */
   hourOfDay: number;
   /** The player on foot, or the vehicle they're driving. */
@@ -146,25 +169,46 @@ export interface TrafficSurroundings {
   /** People at the roadside holding a hand out to cross. */
   shownHands: ShownHand[];
   /** Things standing in the road that aren't in the map files: free vehicles, quest characters and their props. */
-  standingCircles: Circle[];
+  standingCircles: Array<Circle & { heightMetres?: number }>;
   chunks: ChunkData[];
+  /** Cows and dogs in the road: worth a honk, and most of them heed it. */
+  animalCircles: Circle[];
+  /** Told of every horn blown, for the animals to hear. */
+  onHonk(horn: HornBlown): void;
   /** False while a menu is up, so horns don't sound over it. */
   canHonk: boolean;
 }
+
+/** The name of a stretch of road, the same from either end. */
+const roadKey = (onePoint: number, otherPoint: number) => `${Math.min(onePoint, otherPoint)}:${Math.max(onePoint, otherPoint)}`;
 
 /** The shortest turn from one compass heading to another, -180 to 180 degrees. */
 function turnBetween(fromDegrees: number, toDegrees: number): number {
   return ((toDegrees - fromDegrees + 540) % 360) - 180;
 }
 
+/** Whether two things are near enough in height to meet, or one passes over the other. */
+export const isSameLevel = (oneMetres: number, otherMetres: number) => Math.abs(oneMetres - otherMetres) < generationRules.flyovers.solidBelowMetres;
+/** Whether something at this height has room for others to pass under it. */
+export const isOverhead = (heightMetres: number, groundMetres: number) => heightMetres - groundMetres > generationRules.flyovers.solidBelowMetres;
+
 export class Traffic {
   private readonly vehicles: TrafficVehicle[] = [];
   // The vehicles being drawn and driven right now: the nearest ones, picked again every so often.
   private nearestVehicles: TrafficVehicle[] = [];
-  private secondsUntilRecheck = 0;
+  // Half a period later than the crowd's look-around (same period, npc-spawns.json): both in one frame made a hitch every half second.
+  private secondsUntilRecheck = drawing.recheckEverySeconds / 2;
   // A chunk's parked vehicles and poles never move, so they're worked out once per chunk.
   private readonly parkedThingsOfChunk = new WeakMap<ChunkData, Obstacle[]>();
   private readonly buildingWallsOfChunk = new WeakMap<ChunkData, BuildingWalls[]>();
+  private readonly routeFinder: RouteFinder;
+  private secondsOnTheClock = 0;
+  private playerAtLastPick: WorldPoint | null = null;
+  /** Stretches of road where something got stuck lately, as "lower point:higher point", and the clock time until which others go another way. */
+  private readonly blockedRoads = new Map<string, number>();
+  // The unseen vehicles take turns: whose turn was last, and how many turns are due.
+  private lastUnseenMoved = -1;
+  private unseenMovesOwed = 0;
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -172,6 +216,7 @@ export class Traffic {
     private readonly takenVehicleIds: ReadonlySet<string>,
     private readonly groundHeightAt: GroundHeight,
   ) {
+    this.routeFinder = new RouteFinder(network);
     this.populate();
   }
 
@@ -217,6 +262,7 @@ export class Traffic {
           cruiseSpeed: random.between(fleetEntry.cruiseMetresPerSecond.min, fleetEntry.cruiseMetresPerSecond.max),
           fromPoint: 0,
           toPoint: 0,
+          route: [],
           minRoadHalfWidth: fleetEntry.minRoadHalfWidthMetres,
           roadKinds: fleetEntry.roadKinds,
           mostlyOn: favourite,
@@ -226,8 +272,11 @@ export class Traffic {
           filtersPastSlowerTraffic: fleetEntry.filtersPastSlowerTraffic,
           secondsUntilLaneRethink: 0,
           secondsStuck: 0,
+          secondsSqueezingLeft: 0,
           giveUpAfterSeconds: random.between(noAccidents.giveUpAfterSeconds.min, noAccidents.giveUpAfterSeconds.max),
           isReversing: false,
+          backOffMetresLeft: 0,
+          secondsSinceWall: Infinity,
           secondsUntilNextHonk: 0,
           answeredHandOf: null,
           secondsGivingWayLeft: 0,
@@ -235,7 +284,9 @@ export class Traffic {
           random,
           parkedThingsNearby: [],
           buildingsNearby: [],
-          body: null,
+          heightMetres: 0,
+      isOverhead: false,
+      body: null,
         };
         if (fleetEntry.kind === taxi.kind) {
           const startsWaiting = random.next() < taxi.startWaitingShare;
@@ -271,19 +322,39 @@ export class Traffic {
     return taxi.passengers.min + Math.floor(vehicle.random.next() * (taxi.passengers.max - taxi.passengers.min + 1));
   }
 
+  /** The stretch of road between two points, whichever way it may be driven. */
+  private linkBetween(fromPoint: number, toPoint: number): RoadLink | undefined {
+    return this.network.neighbours[fromPoint].find((link) => link.point === toPoint) ?? this.network.neighbours[toPoint].find((link) => link.point === fromPoint);
+  }
+
+  /** The stretch of road its way goes on along after this one; null if it does not know yet. */
+  private roadAfterNext(vehicle: TrafficVehicle): RoadAhead | null {
+    const nextPoint = vehicle.route[0];
+    if (vehicle.isReversing || nextPoint === undefined || !this.network.neighbours[vehicle.toPoint].some((link) => link.point === nextPoint)) return null;
+    return this.roadBetween(vehicle.toPoint, nextPoint, vehicle);
+  }
+
   private roadAheadOf(vehicle: TrafficVehicle): RoadAhead {
-    const start = this.network.points[vehicle.fromPoint];
-    const end = this.network.points[vehicle.toPoint];
+    return this.roadBetween(vehicle.fromPoint, vehicle.toPoint, vehicle);
+  }
+
+  private roadBetween(fromPoint: number, toPoint: number, vehicle: TrafficVehicle): RoadAhead {
+    const start = this.network.points[fromPoint];
+    const end = this.network.points[toPoint];
     // Never quite zero, so the division below is safe on two points at the same spot.
     const lengthMetres = Math.max(0.01, Math.hypot(end.x - start.x, end.z - start.z));
     const direction = { x: (end.x - start.x) / lengthMetres, z: (end.z - start.z) / lengthMetres };
-    const link = this.network.neighbours[vehicle.fromPoint].find((each) => each.point === vehicle.toPoint);
-    return { start, direction, left: { x: direction.z, z: -direction.x }, lengthMetres, halfWidth: link?.clearHalfWidth ?? vehicle.minRoadHalfWidth };
+    const link = this.linkBetween(fromPoint, toPoint);
+    return { start, direction, left: { x: direction.z, z: -direction.x }, lengthMetres, halfWidth: link?.clearHalfWidth ?? vehicle.minRoadHalfWidth, isOneWay: link?.isOneWay ?? false, isAgainstTheWay: !this.network.neighbours[fromPoint].some((each) => each.point === toPoint) };
   }
 
   /** How far left of the middle of the road a lane is, for this vehicle on this road. */
   private laneOffset(vehicle: TrafficVehicle, road: RoadAhead, laneShare: number): number {
-    return laneShare * Math.max(0, road.halfWidth - vehicle.widthMetres / 2 - lanes.edgeGapMetres);
+    const roomMetres = Math.max(0, road.halfWidth - vehicle.widthMetres / 2 - lanes.edgeGapMetres);
+    // Nobody comes the other way on a one-way road, so what is the left half elsewhere is spread over the whole road there.
+    if (!road.isOneWay) return laneShare * roomMetres;
+    // Backing off along it, left and right have swapped.
+    return (road.isAgainstTheWay ? -Math.max(-1, -laneShare * 2 - 1) : Math.max(-1, laneShare * 2 - 1)) * roomMetres;
   }
 
   // -------------------------------------------------------------------------
@@ -300,9 +371,32 @@ export class Traffic {
       if (vehicle.isOut !== null && distanceOf(vehicle) < traffic.dayRhythm.changeOnlyBeyondMetres) continue;
       vehicle.isOut = vehicle.queuePlace < shareOutNow;
     }
+    // Arriving somewhere all at once (a new game, a loaded save) there is no "in front of them" yet.
+    const hasJumped = !this.playerAtLastPick || Math.hypot(player.x - this.playerAtLastPick.x, player.z - this.playerAtLastPick.z) > drawing.joinOnlyBeyondMetres;
+    this.playerAtLastPick = { x: player.x, z: player.z };
+    // A vehicle joins only where there is room for it, and not under the player's nose.
+    const standing = this.nearestVehicles.filter((vehicle) => vehicle.body);
+    // There are thousands of parked vehicles and poles; sorting out each vehicle's few here keeps that work out of every frame.
+    const parkedThings = chunks.flatMap((chunk) => this.parkedThingsIn(chunk));
+    const hasRoomToJoin = (vehicle: TrafficVehicle) => {
+      // Put down on top of a parked one it could never move off again.
+      const parts = circlesCovering(vehicle.position, vehicle.headingDegrees, vehicle.lengthMetres, vehicle.widthMetres);
+      if (!this.isOnFlyover(vehicle) && parts.some((part) => parkedThings.some((thing) => Math.hypot(thing.x - part.x, thing.z - part.z) < thing.radius + part.radius))) return false;
+      const heightMetres = this.heightOnItsRoad(vehicle);
+      return !standing.some((other) => other !== vehicle && isSameLevel(this.heightOnItsRoad(other), heightMetres) && Math.hypot(other.position.x - vehicle.position.x, other.position.z - vehicle.position.z) < (other.lengthMetres + vehicle.lengthMetres) / 2 + drawing.joinGapMetres);
+    };
+    const mayBeDrawn = (vehicle: TrafficVehicle) => {
+      if (vehicle.body) return true;
+      if ((!hasJumped && distanceOf(vehicle) < drawing.joinOnlyBeyondMetres) || !hasRoomToJoin(vehicle)) return false;
+      // The next one asked must keep clear of this one too.
+      standing.push(vehicle);
+      return true;
+    };
+    const rankOf = (vehicle: TrafficVehicle) => distanceOf(vehicle) - (vehicle.body ? drawing.staysDrawnMetres : 0);
     const nearest = vehiclesInRange
       .filter((vehicle) => vehicle.isOut)
-      .sort((one, other) => distanceOf(one) - distanceOf(other))
+      .sort((one, other) => rankOf(one) - rankOf(other))
+      .filter(mayBeDrawn)
       .slice(0, drawing.drawnAtMostVehicles);
     const stillDrawn = new Set(nearest);
     for (const vehicle of this.nearestVehicles) {
@@ -313,23 +407,56 @@ export class Traffic {
       vehicle.speed = 0;
     }
     this.nearestVehicles = nearest;
+    for (const vehicle of nearest) if (!vehicle.body && vehicle.roadsideRound?.state !== 'waiting') vehicle.speed = vehicle.cruiseSpeed * drawing.unseenPaceShare;
 
-    // There are thousands of parked vehicles and poles; sorting out each vehicle's few here keeps that work out of every frame.
-    const parkedThings = chunks.flatMap((chunk) => this.parkedThingsIn(chunk));
+    const buildingWalls = chunks.flatMap((chunk) => this.buildingWallsIn(chunk));
     const lookAheadMetres = Math.max(noAccidents.lookAheadMetres, lanes.lookAheadMetres);
     for (const vehicle of nearest) {
       const reachMetres = lookAheadMetres + vehicle.lengthMetres + vehicle.cruiseSpeed * drawing.recheckEverySeconds;
       vehicle.parkedThingsNearby = parkedThings.filter((thing) => Math.hypot(thing.x - vehicle.position.x, thing.z - vehicle.position.z) <= reachMetres + thing.radius);
-      vehicle.buildingsNearby = chunks
-        .flatMap((chunk) => this.buildingWallsIn(chunk))
-        .filter(
-          (building) =>
-            vehicle.position.x > building.minX - reachMetres &&
-            vehicle.position.x < building.maxX + reachMetres &&
-            vehicle.position.z > building.minZ - reachMetres &&
-            vehicle.position.z < building.maxZ + reachMetres,
-        );
+      vehicle.buildingsNearby = buildingWalls.filter(
+        (building) =>
+          vehicle.position.x > building.minX - reachMetres &&
+          vehicle.position.x < building.maxX + reachMetres &&
+          vehicle.position.z > building.minZ - reachMetres &&
+          vehicle.position.z < building.maxZ + reachMetres,
+      );
     }
+  }
+
+  /**
+   * Carries the vehicles nobody can see along their way, a stretch at a time. All over the map, or they would gather where
+   * the moving part ends and the roads round the player would run empty; a few each frame, so that it costs hardly anything.
+   */
+  private moveUnseenVehicles(secondsPassed: number): void {
+    const { unseenMovesEverySeconds } = drawing;
+    this.unseenMovesOwed += (this.vehicles.length * secondsPassed) / unseenMovesEverySeconds;
+    for (; this.unseenMovesOwed >= 1; this.unseenMovesOwed--) {
+      this.lastUnseenMoved = (this.lastUnseenMoved + 1) % this.vehicles.length;
+      const vehicle = this.vehicles[this.lastUnseenMoved];
+      if (vehicle.body) continue;
+      if (vehicle.roadsideRound?.state === 'waiting') {
+        this.doRoadsideRound(vehicle, unseenMovesEverySeconds);
+        continue;
+      }
+      vehicle.isReversing = false;
+      let road = this.roadAheadOf(vehicle);
+      let alongMetres = (vehicle.position.x - road.start.x) * road.direction.x + (vehicle.position.z - road.start.z) * road.direction.z + vehicle.cruiseSpeed * drawing.unseenPaceShare * unseenMovesEverySeconds;
+      if (alongMetres >= road.lengthMetres) {
+        alongMetres -= road.lengthMetres;
+        this.takeNextRoad(vehicle);
+        road = this.roadAheadOf(vehicle);
+        alongMetres = Math.min(alongMetres, road.lengthMetres);
+      }
+      const leftMetres = this.laneOffset(vehicle, road, vehicle.laneShare);
+      vehicle.position = { x: road.start.x + road.direction.x * alongMetres + road.left.x * leftMetres, z: road.start.z + road.direction.z * alongMetres + road.left.z * leftMetres };
+      vehicle.headingDegrees = THREE.MathUtils.radToDeg(Math.atan2(road.direction.x, -road.direction.z));
+    }
+  }
+
+  /** How high the road it is on lies: on a flyover, the deck. */
+  private heightOnItsRoad(vehicle: TrafficVehicle): number {
+    return vehicle.body ? vehicle.heightMetres : this.groundHeightAt(vehicle.position.x, vehicle.position.z, this.isOnFlyover(vehicle) ? Infinity : undefined);
   }
 
   /** Puts the driver, and a taxi's passengers, on their seats. */
@@ -337,11 +464,12 @@ export class Traffic {
     const body = vehicle.body;
     if (!body) return;
     body.removeRiders();
+    if (vehicle.profile.ridersAreHidden) return;
     const seated = (typeId: string, seedText: string) => buildCharacterFigure(randomLooksOf(typeId, npcTypes.types[typeId].names[0], seedText), npcTypes.types[typeId].heightShare);
     const driver = seated(vehicle.driverTypeId, `${traffic.seed}:driver:${vehicle.number}`);
     driver.setPose(vehicle.profile.pose);
     driver.animate(0, 0);
-    body.addRider(driver, vehicle.profile.seat);
+    body.addRider(driver, driverSeatOf(vehicle.type, vehicle.profile.seat));
 
     const job = vehicle.roadsideRound;
     const passengerSeats = vehicle.profile.passengerSeats ?? [];
@@ -360,7 +488,9 @@ export class Traffic {
   // -------------------------------------------------------------------------
 
   update(secondsPassed: number, surroundings: TrafficSurroundings): void {
+    this.secondsOnTheClock += secondsPassed;
     this.secondsUntilRecheck -= secondsPassed;
+    this.moveUnseenVehicles(secondsPassed);
     if (this.secondsUntilRecheck <= 0) {
       this.secondsUntilRecheck = drawing.recheckEverySeconds;
       this.pickNearestVehicles(surroundings.player, surroundings.hourOfDay, surroundings.chunks);
@@ -378,7 +508,8 @@ export class Traffic {
     }
 
     const asObstacles = (circles: Circle[], getsHonkedAt: boolean): Obstacle[] => circles.map((circle) => ({ ...circle, getsHonkedAt, isMoving: false }));
-    const thingsThatCanMove = [...asObstacles(surroundings.playerCircles, true), ...asObstacles(surroundings.peopleCircles, true), ...asObstacles(surroundings.standingCircles, false)];
+    const player = asObstacles(surroundings.playerCircles, true).map((obstacle) => ({ ...obstacle, heightMetres: surroundings.playerHeightMetres }));
+    const standingThings = [...asObstacles([...surroundings.peopleCircles, ...surroundings.animalCircles], true), ...asObstacles(surroundings.standingCircles, false)];
 
     // Worked out once a frame for everyone, not once per pair of vehicles.
     const drawnVehicles = this.nearestVehicles.filter((vehicle) => vehicle.body);
@@ -392,8 +523,10 @@ export class Traffic {
     }
 
     for (const vehicle of drawnVehicles) {
-      const otherTraffic = drawnVehicles.filter((other) => other !== vehicle).flatMap((other) => obstaclesOf.get(other)!);
-      const nearbyThings = [...vehicle.parkedThingsNearby, ...thingsThatCanMove, ...otherTraffic];
+      // Only what is on its own level: a vehicle on a flyover and one passing below never meet.
+      const otherTraffic = drawnVehicles.filter((other) => other !== vehicle && isSameLevel(other.heightMetres, vehicle.heightMetres)).flatMap((other) => obstaclesOf.get(other)!);
+      const isBesideIt = (thing: Obstacle) => (thing.heightMetres === undefined ? !vehicle.isOverhead : isSameLevel(thing.heightMetres, vehicle.heightMetres));
+      const nearbyThings = [...otherTraffic, ...[...player, ...standingThings].filter(isBesideIt), ...(vehicle.isOverhead || this.isTurningRoundAtTheEdge(vehicle) ? [] : vehicle.parkedThingsNearby)];
       this.drive(vehicle, secondsPassed, nearbyThings, surroundings);
     }
   }
@@ -452,7 +585,8 @@ export class Traffic {
 
     let road = this.roadAheadOf(vehicle);
     let alongMetres = (vehicle.position.x - road.start.x) * road.direction.x + (vehicle.position.z - road.start.z) * road.direction.z;
-    if (alongMetres >= road.lengthMetres - steering.arriveWithinMetres) {
+    // In a narrow gali the turn starts later, or it would cut the corner through a house.
+    if (alongMetres >= road.lengthMetres - Math.min(steering.arriveWithinMetres, road.halfWidth * steering.arriveWithinHalfWidths)) {
       this.takeNextRoad(vehicle);
       road = this.roadAheadOf(vehicle);
       alongMetres = (vehicle.position.x - road.start.x) * road.direction.x + (vehicle.position.z - road.start.z) * road.direction.z;
@@ -463,24 +597,38 @@ export class Traffic {
     // Backing out, it keeps to the line it came in on.
     if (vehicle.secondsUntilLaneRethink <= 0 && !vehicle.isReversing) {
       vehicle.secondsUntilLaneRethink = lanes.holdSeconds;
-      vehicle.wantedLaneShare = this.bestLane(vehicle, road, alongMetres, nearbyThings);
+      if (!this.shouldWaitBehind(vehicle, road, alongMetres, nearbyThings)) vehicle.wantedLaneShare = this.bestLane(vehicle, road, alongMetres, nearbyThings);
     }
-    const laneStep = lanes.changeSharePerSecond * secondsPassed;
+    // Moving over is a gentle slant, not a turn: only so far sideways for every metre driven.
+    const sidewaysMetresPerSecond = THREE.MathUtils.clamp(vehicle.speed * lanes.sidewaysShareOfSpeed, lanes.sidewaysMetresPerSecond.min, lanes.sidewaysMetresPerSecond.max);
+    const metresPerLaneShare = Math.abs(this.laneOffset(vehicle, road, 1) - this.laneOffset(vehicle, road, 0));
+    const laneStep = (sidewaysMetresPerSecond / Math.max(metresPerLaneShare, 0.5)) * secondsPassed;
     vehicle.laneShare += THREE.MathUtils.clamp(vehicle.wantedLaneShare - vehicle.laneShare, -laneStep, laneStep);
 
-    // Steering: turn towards a spot a little further along the lane.
-    const aimAlongMetres = Math.min(road.lengthMetres, alongMetres + steering.aimAheadMetres);
-    const leftMetres = this.laneOffset(vehicle, road, vehicle.laneShare);
-    const aimX = road.start.x + road.direction.x * aimAlongMetres + road.left.x * leftMetres - vehicle.position.x;
-    const aimZ = road.start.z + road.direction.z * aimAlongMetres + road.left.z * leftMetres - vehicle.position.z;
+    // Steering: turn towards a spot further along the lane; the faster, the further. Past the end of this road it lies on the next one.
+    const nextRoad = this.roadAfterNext(vehicle);
+    const metresToCorner = road.lengthMetres - alongMetres;
+    const aimAheadMetres = THREE.MathUtils.clamp(vehicle.speed * steering.aimAheadSeconds, steering.aimAheadMetres, steering.aimAheadAtMostMetres);
+    const roundCornerMetres = nextRoad ? Math.min(aimAheadMetres - metresToCorner, nextRoad.lengthMetres, Math.max(0, Math.min(road.halfWidth, nextRoad.halfWidth) - vehicle.widthMetres) * steering.roundCornerTimesRoom) : 0;
+    const [aimRoad, aimAlongMetres] = nextRoad && roundCornerMetres > 0 ? [nextRoad, roundCornerMetres] : [road, Math.min(road.lengthMetres, alongMetres + aimAheadMetres)];
+    const leftMetres = this.laneOffset(vehicle, aimRoad, vehicle.laneShare);
+    const aimX = aimRoad.start.x + aimRoad.direction.x * aimAlongMetres + aimRoad.left.x * leftMetres - vehicle.position.x;
+    const aimZ = aimRoad.start.z + aimRoad.direction.z * aimAlongMetres + aimRoad.left.z * leftMetres - vehicle.position.z;
     // Right on top of the spot, its direction means nothing; keep going straight.
     // Reversing, the spot is behind it, so it keeps its tail (not its nose) pointed at the spot.
     const headingWanted = THREE.MathUtils.radToDeg(Math.atan2(aimX, -aimZ)) + (vehicle.isReversing ? 180 : 0);
     const turnWanted = Math.hypot(aimX, aimZ) > 0.5 ? turnBetween(vehicle.headingDegrees, headingWanted) : 0;
     // A real vehicle turns by rolling, so a slow one turns slowly (but a stopped one still can, a little, or it could never unstick itself).
     const turnShare = THREE.MathUtils.clamp(vehicle.speed / steering.fullTurnAtMetresPerSecond, steering.turnShareWhenStopped, 1);
-    const turnAllowed = steering.turnDegreesPerSecond * turnShare * secondsPassed;
-    vehicle.headingDegrees = (vehicle.headingDegrees + THREE.MathUtils.clamp(turnWanted, -turnAllowed, turnAllowed) + 360) % 360;
+    // The front wheels only turn so far, so the longer it is, the wider its curve. Standing at a wall it still shuffles round, or it would never get away.
+    const degreesPerMetre = THREE.MathUtils.radToDeg(Math.tan(THREE.MathUtils.degToRad(steering.mostWheelTurnDegrees)) / (vehicle.lengthMetres * steering.wheelbaseShare));
+    const turnByWheels = degreesPerMetre * Math.max(vehicle.speed, steering.shuffleMetresPerSecond) * secondsPassed;
+    const turnAllowed = Math.min(steering.turnDegreesPerSecond * turnShare * secondsPassed, turnByWheels);
+    const headingAfterTurn = (vehicle.headingDegrees + THREE.MathUtils.clamp(turnWanted, -turnAllowed, turnAllowed) + 360) % 360;
+    // Braking can't help against what stands beside it: turning, its corners would swing into that.
+    // Out of patience it squeezes round all the same, or a knot of vehicles would never come undone.
+    const isPatient = vehicle.secondsStuck < vehicle.giveUpAfterSeconds / 2;
+    if (!isPatient || !this.wouldSwingIntoTraffic(vehicle, headingAfterTurn)) vehicle.headingDegrees = headingAfterTurn;
     const forward = directionOfHeading(vehicle.headingDegrees);
     // The way it is moving: backwards while reversing.
     const travelSign = vehicle.isReversing ? -1 : 1;
@@ -488,11 +636,20 @@ export class Traffic {
 
     // Speed wanted: its usual speed, slower through corners, over bumps and when pulling over.
     let wantedSpeed = vehicle.cruiseSpeed * THREE.MathUtils.clamp(1 - Math.abs(turnWanted) / steering.slowestAtDegrees, steering.crawlShare, 1);
-    if (vehicle.isReversing) wantedSpeed = Math.min(wantedSpeed, reversing.metresPerSecond);
+    if (nextRoad) {
+      // The corner ahead: easing off in time for it, not braking in the middle of it.
+      const cornerDegrees = THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(road.direction.x * nextRoad.direction.x + road.direction.z * nextRoad.direction.z, -1, 1)));
+      const cornerSpeed = vehicle.cruiseSpeed * THREE.MathUtils.clamp(1 - cornerDegrees / steering.slowestAtDegrees, steering.crawlShare, 1);
+      wantedSpeed = Math.min(wantedSpeed, Math.sqrt(cornerSpeed ** 2 + 2 * steering.easeOffMetresPerSecondSquared * Math.max(0, metresToCorner - steering.arriveWithinMetres)));
+    }
+    if (vehicle.isReversing || vehicle.secondsSinceWall < 0) wantedSpeed = Math.min(wantedSpeed, reversing.metresPerSecond);
+    if (vehicle.secondsSqueezingLeft > 0) wantedSpeed = Math.min(wantedSpeed, noAccidents.squeezeMetresPerSecond);
     const rearEnd = { x: vehicle.position.x - (travel.x * vehicle.lengthMetres) / 2, z: vehicle.position.z - (travel.z * vehicle.lengthMetres) / 2 };
     const bumpCheckMetres = vehicle.lengthMetres / 2 + speedRules.slowForBumpWithinMetres;
     const pastNextBump = { x: vehicle.position.x + travel.x * bumpCheckMetres, z: vehicle.position.z + travel.z * bumpCheckMetres };
-    if (roadHeightBetween(rearEnd, pastNextBump, surroundings.chunks) !== 0) wantedSpeed = Math.min(wantedSpeed, speedRules.overBumpMetresPerSecond);
+    // The breakers and potholes on the map are all in roads on the ground.
+    const chunksWithBumps = this.isOnFlyover(vehicle) ? [] : surroundings.chunks;
+    if (roadHeightBetween(rearEnd, pastNextBump, chunksWithBumps) !== 0) wantedSpeed = Math.min(wantedSpeed, speedRules.overBumpMetresPerSecond);
     if (vehicle.roadsideRound?.state === 'pullingOver') wantedSpeed = Math.min(wantedSpeed, taxi.pullOverMetresPerSecond);
     const speedForHand = this.speedForShownHand(vehicle, travel, secondsPassed, surroundings);
     wantedSpeed = Math.min(wantedSpeed, speedForHand);
@@ -509,10 +666,12 @@ export class Traffic {
       safeSpeed = roomMetres <= 0 ? 0 : Math.min(Math.sqrt(2 * speedRules.brakingMetresPerSecondSquared * roomMetres), roomMetres / secondsPassed);
       // Held up by something standing, or (for those who filter) by slower traffic: look for a way past soon.
       if (!inTheWay.thing.isMoving || vehicle.filtersPastSlowerTraffic) vehicle.secondsUntilLaneRethink = Math.min(vehicle.secondsUntilLaneRethink, lanes.rethinkWhenBlockedSeconds);
+      // It lifts its foot early; the hard brakes above are for what steps out right in front.
+      wantedSpeed = Math.min(wantedSpeed, Math.sqrt(2 * speedRules.gentleBrakingMetresPerSecondSquared * Math.max(0, roomMetres)));
       this.maybeHonk(vehicle, inTheWay, secondsPassed, surroundings);
     }
     vehicle.secondsUntilNextHonk -= secondsPassed;
-    wantedSpeed = Math.min(wantedSpeed, safeSpeed);
+    wantedSpeed = Math.min(wantedSpeed, safeSpeed, this.speedForCrossingTraffic(vehicle, travel));
     vehicle.speed =
       wantedSpeed > vehicle.speed
         ? Math.min(wantedSpeed, vehicle.speed + speedRules.accelerationMetresPerSecondSquared * secondsPassed)
@@ -520,15 +679,38 @@ export class Traffic {
     // Brakes or no brakes: something that stepped out right in front must not be hit.
     vehicle.speed = Math.min(vehicle.speed, safeSpeed);
 
+    vehicle.secondsSqueezingLeft = Math.max(0, vehicle.secondsSqueezingLeft - secondsPassed);
+    if (vehicle.secondsStuck > noAccidents.squeezeAfterSeconds && inTheWay && !inTheWay.thing.getsHonkedAt && !inTheWay.thing.velocity) vehicle.secondsSqueezingLeft = noAccidents.squeezeAfterSeconds * 2;
+
     // Stuck (say, nose to nose in a gali) for too long: go back the way it came.
     const isStandingStill = vehicle.speed < noAccidents.standingStillBelowMetresPerSecond;
     vehicle.secondsStuck = isStandingStill && !isWaitingOnPurpose ? vehicle.secondsStuck + secondsPassed : 0;
-    if (vehicle.secondsStuck > vehicle.giveUpAfterSeconds) this.goBack(vehicle);
+    // For a person it has more patience. Not for traffic: two vehicles nose to nose would wait for each other.
+    const patienceTimes = inTheWay?.thing.getsHonkedAt ? noAccidents.patienceTimesForPeople : 1;
+    if (vehicle.secondsStuck > vehicle.giveUpAfterSeconds * patienceTimes) {
+      if (inTheWay && !inTheWay.thing.isMoving && !inTheWay.thing.getsHonkedAt) this.rememberBlockedRoad(vehicle);
+      this.goBack(vehicle);
+    }
 
     // A wall right in front (a corner cut too close, a gali tighter than the map says): stop dead and back out, never drive into the house.
-    if (this.isAboutToHitWall(vehicle, travel)) {
+    vehicle.secondsSinceWall += secondsPassed;
+    if (vehicle.secondsSinceWall > 0 && this.isAboutToHitWall(vehicle, travel)) {
       vehicle.speed = 0;
+      // Walls before and behind it: it would turn back and forth for ever. It scrapes along them for a moment instead.
+      vehicle.secondsSinceWall = vehicle.secondsSinceWall < reversing.wedgedWithinSeconds ? -reversing.scrapesForSeconds : 0;
       this.goBack(vehicle, true);
+    }
+
+    if (vehicle.isReversing && vehicle.backOffMetresLeft > 0) {
+      vehicle.backOffMetresLeft -= vehicle.speed * secondsPassed;
+      // Far enough back: on the way it was going.
+      if (vehicle.backOffMetresLeft <= 0) this.goBack(vehicle);
+    }
+
+    // Scraping along a wall is one thing, driving into the house another.
+    if (vehicle.secondsSinceWall < 0) {
+      const nextSpot = { x: vehicle.position.x + travel.x * vehicle.widthMetres, z: vehicle.position.z + travel.z * vehicle.widthMetres };
+      if (vehicle.buildingsNearby.some((building) => isInsidePolygon(nextSpot.x, nextSpot.z, building.outline))) vehicle.speed = 0;
     }
 
     const movedMetres = vehicle.speed * secondsPassed * travelSign;
@@ -536,27 +718,55 @@ export class Traffic {
     vehicle.position.z += forward.z * movedMetres;
     this.placeBody(vehicle);
     vehicle.body!.roll(movedMetres);
+    vehicle.body!.leanWithDriving(secondsPassed, vehicle.speed * travelSign, vehicle.headingDegrees);
     vehicle.body!.rideOver(secondsPassed, (alongVehicle) =>
-      roadHeightAt({ x: vehicle.position.x + forward.x * alongVehicle, z: vehicle.position.z + forward.z * alongVehicle }, surroundings.chunks),
+      roadHeightAt({ x: vehicle.position.x + forward.x * alongVehicle, z: vehicle.position.z + forward.z * alongVehicle }, chunksWithBumps),
     );
   }
 
+  /** Where the map ends it turns round on a road that is not really there, whatever pole stands in it. */
+  private isTurningRoundAtTheEdge(vehicle: TrafficVehicle): boolean {
+    return this.linkBetween(vehicle.fromPoint, vehicle.toPoint)?.isTurnRound ?? false;
+  }
+
+  private isOnFlyover(vehicle: TrafficVehicle): boolean {
+    return this.linkBetween(vehicle.fromPoint, vehicle.toPoint)?.isFlyover ?? false;
+  }
+
   private placeBody(vehicle: TrafficVehicle): void {
-    vehicle.body!.group.position.set(vehicle.position.x, this.groundHeightAt(vehicle.position.x, vehicle.position.z), vehicle.position.z);
-    const tilt = groundTiltUnder(this.groundHeightAt, vehicle.position.x, vehicle.position.z, vehicle.headingDegrees, vehicle.lengthMetres, vehicle.widthMetres);
+    const [from, to] = [this.network.points[vehicle.fromPoint], this.network.points[vehicle.toPoint]];
+    // On a flyover it takes the height of the road's middle beside it: turning round, it may swing out past the edge.
+    const roadUnder: GroundHeight = this.isOnFlyover(vehicle)
+      ? (x, z) => {
+          const along = { x: to.x - from.x, z: to.z - from.z };
+          const lengthMetres = Math.hypot(along.x, along.z) || 1;
+          const share = ((x - from.x) * along.x + (z - from.z) * along.z) / lengthMetres ** 2;
+          // A little before the start is fine: it turns onto a stretch of road just before reaching it.
+          const onRoad = Math.max(-vehicle.lengthMetres / lengthMetres, Math.min(1, share));
+          return this.groundHeightAt(from.x + along.x * onRoad, from.z + along.z * onRoad, Infinity);
+        }
+      : (x, z) => this.groundHeightAt(x, z);
+    const heightMetres = roadUnder(vehicle.position.x, vehicle.position.z);
+    vehicle.heightMetres = heightMetres;
+    vehicle.isOverhead = isOverhead(heightMetres, this.groundHeightAt(vehicle.position.x, vehicle.position.z));
+    vehicle.body!.group.position.set(vehicle.position.x, heightMetres, vehicle.position.z);
+    const tilt = groundTiltUnder(roadUnder, vehicle.position.x, vehicle.position.z, vehicle.headingDegrees, vehicle.lengthMetres, vehicle.widthMetres);
     vehicle.body!.group.rotation.copy(vehicleTurnOnGround(vehicle.headingDegrees, tilt));
+  }
+
+  /** The roads it could take at the end of this one, other than back. */
+  private roadsOnwardFor(vehicle: TrafficVehicle): RoadLink[] {
+    return this.network.neighbours[vehicle.toPoint].filter((link) => link.point !== vehicle.fromPoint && link.clearHalfWidth >= vehicle.minRoadHalfWidth && vehicle.roadKinds.includes(link.kind));
   }
 
   /** At the end of a stretch of road: carry on down any road it fits on; at a dead end, go back. */
   private takeNextRoad(vehicle: TrafficVehicle): void {
-    const onward = this.network.neighbours[vehicle.toPoint].filter(
-      (link) => link.point !== vehicle.fromPoint && link.clearHalfWidth >= vehicle.minRoadHalfWidth && vehicle.roadKinds.includes(link.kind),
-    );
+    const onward = this.roadsOnwardFor(vehicle);
     if (onward.length === 0) {
       this.goBack(vehicle);
       return;
     }
-    let choices = onward;
+    let nextPoint: number | undefined;
     if (vehicle.isReversing) {
       // Backed up to a junction: drive off forwards down a road it can swing into, or keep reversing if every road is behind it.
       const junction = this.network.points[vehicle.toPoint];
@@ -565,32 +775,71 @@ export class Traffic {
         const roadHeading = THREE.MathUtils.radToDeg(Math.atan2(roadEnd.x - junction.x, -(roadEnd.z - junction.z)));
         return Math.abs(turnBetween(vehicle.headingDegrees, roadHeading)) <= reversing.driveOffIfTurnUnderDegrees;
       });
-      if (roadsToDriveOffDown.length > 0) {
-        choices = roadsToDriveOffDown;
-        vehicle.isReversing = false;
-      }
+      // With a wall at its nose it would be sent back into reverse the next moment, and so on for ever.
+      if (roadsToDriveOffDown.length > 0 && !this.isAboutToHitWall(vehicle, directionOfHeading(vehicle.headingDegrees))) vehicle.isReversing = false;
+      // Still reversing, it can only go down a road that lies behind it.
+      const roadsBehind = onward.filter((link) => !roadsToDriveOffDown.includes(link));
+      const wanted = vehicle.isReversing ? roadsBehind : roadsToDriveOffDown;
+      const choices = wanted.length > 0 ? wanted : onward;
+      nextPoint = choices[Math.floor(vehicle.random.next() * choices.length)].point;
+      // From there it needs a new way to wherever it is going.
+      vehicle.route = [];
     } else {
-      // A car on the main road mostly stays on it and doesn't turn into the colony at every junction.
-      const favourite = vehicle.mostlyOn;
-      const favouriteChoices = onward.filter((link) => favourite?.roadKinds.includes(link.kind));
-      if (favourite && favouriteChoices.length > 0 && vehicle.random.next() < favourite.stayShare) choices = favouriteChoices;
+      if (vehicle.route.length === 0) this.planTrip(vehicle);
+      nextPoint = vehicle.route.shift();
+      if (!onward.some((link) => link.point === nextPoint)) nextPoint = onward[Math.floor(vehicle.random.next() * onward.length)].point;
     }
-    const nextPoint = choices[Math.floor(vehicle.random.next() * choices.length)].point;
     vehicle.fromPoint = vehicle.toPoint;
-    vehicle.toPoint = nextPoint;
+    vehicle.toPoint = nextPoint!;
+  }
+
+  /** Picks a place some way off and the cheapest way there: along the roads this kind of vehicle favours, round the ones where something is stuck. */
+  private planTrip(vehicle: TrafficVehicle): void {
+    const at = vehicle.toPoint;
+    const { points, neighbours } = this.network;
+    const canUse = (link: RoadLink) => link.clearHalfWidth >= vehicle.minRoadHalfWidth && vehicle.roadKinds.includes(link.kind);
+    const favours = (link: RoadLink) => vehicle.mostlyOn?.roadKinds.includes(link.kind) ?? true;
+    const costOf = (fromPoint: number, link: RoadLink, lengthMetres: number) => {
+      if (!canUse(link)) return Infinity;
+      let cost = lengthMetres * (favours(link) ? 1 : trips.otherRoadsCostTimes);
+      if (fromPoint === at && link.point === vehicle.fromPoint) cost += trips.turnBackCostMetres;
+      if ((this.blockedRoads.get(roadKey(fromPoint, link.point)) ?? 0) > this.secondsOnTheClock) cost += trips.blockedRoadCostMetres;
+      return cost;
+    };
+    // Most trips end on a road it favours; the others are the ones that bring it into the colony.
+    const endsOnFavourite = vehicle.random.next() < (vehicle.mostlyOn?.stayShare ?? 0);
+    const goals = points.flatMap((point, index) => {
+      const metres = Math.hypot(point.x - points[at].x, point.z - points[at].z);
+      return metres >= trips.metres.min && metres <= trips.metres.max && neighbours[index].some((link) => canUse(link) && (!endsOnFavourite || favours(link))) ? [index] : [];
+    });
+    vehicle.route = [];
+    // The network is in a few pieces for some kinds of vehicle: a place that can't be reached means another try.
+    for (let attempt = 0; attempt < trips.tries && goals.length > 0 && vehicle.route.length === 0; attempt++) {
+      vehicle.route = this.routeFinder.find(at, goals[Math.floor(vehicle.random.next() * goals.length)], costOf) ?? [];
+    }
+  }
+
+  /** Others keep off this stretch for a while, so a scooter parked across a gali doesn't trap one vehicle after another. */
+  private rememberBlockedRoad(vehicle: TrafficVehicle): void {
+    this.blockedRoads.set(roadKey(vehicle.fromPoint, vehicle.toPoint), this.secondsOnTheClock + trips.blockedRoadSeconds);
   }
 
   /**
    * Sends it back along the stretch of road it is on. Where the road has room it turns round;
-   * where it hasn't (or `mustReverse`: there's a wall at its nose) it reverses out instead.
+   * where it hasn't (or `mustReverse`: there's a wall at its nose) it reverses out instead. On a one-way road it only ever backs off a little.
    */
   private goBack(vehicle: TrafficVehicle, mustReverse = false): void {
+    const isOnOneWayRoad = this.linkBetween(vehicle.fromPoint, vehicle.toPoint)?.isOneWay ?? false;
+    vehicle.secondsStuck = 0;
+    // Nobody turns round on a one-way road: it backs off a little and tries again.
+    if (isOnOneWayRoad && this.roadsOnwardFor(vehicle).length > 0) mustReverse = true;
+    vehicle.backOffMetresLeft = isOnOneWayRoad && !vehicle.isReversing ? vehicle.lengthMetres * oneWay.backOffLengths : 0;
+    vehicle.route = [];
     [vehicle.fromPoint, vehicle.toPoint] = [vehicle.toPoint, vehicle.fromPoint];
     // Left and right have swapped, so the same spot on the road is now the opposite lane share.
     vehicle.laneShare = -vehicle.laneShare;
     vehicle.wantedLaneShare = -vehicle.wantedLaneShare;
     vehicle.secondsUntilLaneRethink = 0;
-    vehicle.secondsStuck = 0;
     vehicle.giveUpAfterSeconds = vehicle.random.between(noAccidents.giveUpAfterSeconds.min, noAccidents.giveUpAfterSeconds.max);
 
     if (vehicle.isReversing) {
@@ -599,8 +848,54 @@ export class Traffic {
       return;
     }
     const roadWidthMetres = this.roadAheadOf(vehicle).halfWidth * 2;
-    const hasRoomToTurnRound = roadWidthMetres >= vehicle.lengthMetres * reversing.turnsRoundIfRoadIsLengthTimes;
+    const hasRoomToTurnRound = roadWidthMetres >= vehicle.lengthMetres * (reversing.longVehiclesTurnRoundIfRoadIsLengthTimes[streetStyles.vehicles[vehicle.type].kind] ?? reversing.turnsRoundIfRoadIsLengthTimes);
     vehicle.isReversing = mustReverse || !hasRoomToTurnRound;
+  }
+
+  /** Whether turning to this heading would push it into other traffic, or further into it. Poles and parked vehicles don't count: in a narrow gali it would never get round a corner. */
+  private wouldSwingIntoTraffic(vehicle: TrafficVehicle, headingAfterTurn: number): boolean {
+    const outlineAt = (headingDegrees: number) => rectangle(vehicle.position, headingDegrees, vehicle.lengthMetres, vehicle.widthMetres);
+    return this.nearestVehicles.some((other) => {
+      if (other === vehicle || !other.body || !isSameLevel(other.heightMetres, vehicle.heightMetres)) return false;
+      const metresApart = Math.hypot(other.position.x - vehicle.position.x, other.position.z - vehicle.position.z);
+      if (metresApart > (other.lengthMetres + other.widthMetres + vehicle.lengthMetres + vehicle.widthMetres) / 2) return false;
+      const othersOutline = rectangle(other.position, other.headingDegrees, other.lengthMetres, other.widthMetres);
+      const areaAfter = overlapArea(outlineAt(headingAfterTurn), othersOutline);
+      return areaAfter > 0 && areaAfter > overlapArea(outlineAt(vehicle.headingDegrees), othersOutline);
+    });
+  }
+
+  /** The room it leaves beside something: hardly any while it edges past a parked vehicle, the usual for everyone who can move. */
+  private sideGapTo(thing: Obstacle, vehicle: TrafficVehicle, usualMetres: number): number {
+    return !movesOnByItself(thing) && vehicle.secondsSqueezingLeft > 0 ? noAccidents.squeezeSideGapMetres : usualMetres;
+  }
+
+  /**
+   * Whether what is ahead in its lane will clear by itself (a person, the player, other traffic), so that it brakes and
+   * waits instead of swerving. Only after standing there for a while does it look for a way round.
+   */
+  private shouldWaitBehind(vehicle: TrafficVehicle, road: RoadAhead, alongMetres: number, nearbyThings: Obstacle[]): boolean {
+    if (vehicle.secondsStuck >= lanes.waitBeforeGoingRoundSeconds) return false;
+    const leftMetres = this.laneOffset(vehicle, road, vehicle.wantedLaneShare);
+    let nearest: Obstacle | null = null;
+    let nearestAheadMetres: number = lanes.lookAheadMetres;
+    for (const thing of nearbyThings) {
+      const { aheadMetres, leftMetres: thingLeft } = this.placeOnRoad(thing, road, alongMetres);
+      const isInLane = Math.abs(thingLeft - leftMetres) < vehicle.widthMetres / 2 + thing.radius + this.sideGapTo(thing, vehicle, lanes.sideGapMetres);
+      if (!isInLane || aheadMetres <= 0 || aheadMetres >= nearestAheadMetres) continue;
+      nearest = thing;
+      nearestAheadMetres = aheadMetres;
+    }
+    if (!nearest || !movesOnByItself(nearest)) return false;
+    // Two-wheelers and autos do slip past what only drives slower the same way.
+    const speedAlongRoad = (nearest.velocity?.x ?? 0) * road.direction.x + (nearest.velocity?.z ?? 0) * road.direction.z;
+    return !(vehicle.filtersPastSlowerTraffic && speedAlongRoad > noAccidents.standingStillBelowMetresPerSecond);
+  }
+
+  /** How far ahead of the vehicle something is along its road, and how far to the left of the road's middle. */
+  private placeOnRoad(thing: WorldPoint, road: RoadAhead, alongMetres: number): { aheadMetres: number; leftMetres: number } {
+    const [offsetX, offsetZ] = [thing.x - road.start.x, thing.z - road.start.z];
+    return { aheadMetres: offsetX * road.direction.x + offsetZ * road.direction.z - alongMetres, leftMetres: offsetX * road.left.x + offsetZ * road.left.z };
   }
 
   /** The first lane, in order of preference, with nothing standing in it; else the one that's clear the furthest. */
@@ -622,11 +917,10 @@ export class Traffic {
           const speedAlongRoad = (thing.velocity?.x ?? 0) * road.direction.x + (thing.velocity?.z ?? 0) * road.direction.z;
           if (!vehicle.filtersPastSlowerTraffic || speedAlongRoad > vehicle.cruiseSpeed - lanes.passWhenSlowerByMetresPerSecond) continue;
         }
-        const thingAhead = (thing.x - road.start.x) * road.direction.x + (thing.z - road.start.z) * road.direction.z - alongMetres;
-        const thingLeft = (thing.x - road.start.x) * road.left.x + (thing.z - road.start.z) * road.left.z;
+        const { aheadMetres: thingAhead, leftMetres: thingLeft } = this.placeOnRoad(thing, road, alongMetres);
         // Things beside the vehicle count too, so it doesn't move over into one.
         const isAlongside = thingAhead > -vehicle.lengthMetres / 2 - thing.radius && thingAhead < lookAheadMetres;
-        const isInLane = Math.abs(thingLeft - leftMetres) < vehicle.widthMetres / 2 + thing.radius + lanes.sideGapMetres;
+        const isInLane = Math.abs(thingLeft - leftMetres) < vehicle.widthMetres / 2 + thing.radius + this.sideGapTo(thing, vehicle, lanes.sideGapMetres);
         if (isAlongside && isInLane) clearMetres = Math.min(clearMetres, Math.max(0, thingAhead - vehicle.lengthMetres / 2 - thing.radius));
       }
       if (clearMetres >= lookAheadMetres) return laneShare;
@@ -648,11 +942,43 @@ export class Traffic {
       const sideMetres = -offsetX * forward.z + offsetZ * forward.x;
       // Things beside or behind the vehicle can't be helped by braking.
       if (aheadMetres <= vehicle.lengthMetres / 2 - thing.radius || aheadMetres > noAccidents.lookAheadMetres) continue;
-      if (Math.abs(sideMetres) >= vehicle.widthMetres / 2 + thing.radius + noAccidents.sideGapMetres) continue;
+      if (Math.abs(sideMetres) >= vehicle.widthMetres / 2 + thing.radius + this.sideGapTo(thing, vehicle, noAccidents.sideGapMetres)) continue;
       const gapMetres = aheadMetres - vehicle.lengthMetres / 2 - thing.radius;
       if (!nearest || gapMetres < nearest.gapMetres) nearest = { thing, gapMetres };
     }
     return nearest;
+  }
+
+  /**
+   * The fastest it may go because of a vehicle whose way crosses its own, at a junction: whoever
+   * would reach the crossing point first goes first, the other one slows down short of it.
+   */
+  private speedForCrossingTraffic(vehicle: TrafficVehicle, travel: WorldPoint): number {
+    const { lookAheadMetres, reachedWithinSeconds, stopShortMetres, slowestMetresPerSecond } = traffic.crossingTraffic;
+    let fastest = Infinity;
+    for (const other of this.nearestVehicles) {
+      if (other === vehicle || !other.body || other.speed < slowestMetresPerSecond || !isSameLevel(other.heightMetres, vehicle.heightMetres)) continue;
+      const facing = directionOfHeading(other.headingDegrees);
+      const otherSign = other.isReversing ? -1 : 1;
+      const otherTravel = { x: facing.x * otherSign, z: facing.z * otherSign };
+      // How square the two ways are: 0 = along each other (following, or oncoming), 1 = straight across.
+      const across = travel.x * otherTravel.z - travel.z * otherTravel.x;
+      if (Math.abs(across) < 0.4) continue;
+      const gapX = other.position.x - vehicle.position.x;
+      const gapZ = other.position.z - vehicle.position.z;
+      const metresToCrossing = (gapX * otherTravel.z - gapZ * otherTravel.x) / across;
+      const otherMetres = (gapX * travel.z - gapZ * travel.x) / across;
+      if (metresToCrossing <= 0 || metresToCrossing > lookAheadMetres || otherMetres <= 0) continue;
+      const seconds = metresToCrossing / Math.max(vehicle.speed, slowestMetresPerSecond);
+      const otherSeconds = otherMetres / other.speed;
+      if (Math.abs(seconds - otherSeconds) > reachedWithinSeconds) continue;
+      const goesFirst = Math.abs(seconds - otherSeconds) < 0.1 ? vehicle.number < other.number : seconds < otherSeconds;
+      if (goesFirst) continue;
+      const roomMetres = metresToCrossing - vehicle.lengthMetres / 2 - other.widthMetres / 2 - stopShortMetres;
+      // Already in the crossing: standing still there would only block it.
+      if (roomMetres > 0) fastest = Math.min(fastest, Math.sqrt(2 * speedRules.brakingMetresPerSecondSquared * roomMetres));
+    }
+    return fastest;
   }
 
   /**
@@ -663,7 +989,7 @@ export class Traffic {
     let nearestHand: ShownHand | null = null;
     let nearestAheadMetres: number = givingWay.seeHandWithinMetres;
     // Backing out of a gali, the driver is looking over a shoulder, not at the roadside.
-    for (const hand of vehicle.isReversing ? [] : surroundings.shownHands) {
+    for (const hand of vehicle.isReversing || vehicle.isOverhead ? [] : surroundings.shownHands) {
       const aheadMetres = (hand.x - vehicle.position.x) * travel.x + (hand.z - vehicle.position.z) * travel.z;
       const besideMetres = Math.abs(-(hand.x - vehicle.position.x) * travel.z + (hand.z - vehicle.position.z) * travel.x);
       if (aheadMetres <= vehicle.lengthMetres / 2 || aheadMetres >= nearestAheadMetres || besideMetres > givingWay.seeHandBesideMetres) continue;
@@ -699,6 +1025,8 @@ export class Traffic {
     const metresFromPlayer = Math.hypot(vehicle.position.x - surroundings.player.x, vehicle.position.z - surroundings.player.z);
     const loudnessShare = 1 - metresFromPlayer / honking.heardWithinMetres;
     if (loudnessShare > 0) soundHorn(vehicle.profile.horn, loudnessShare);
+    // On the road below nobody minds a horn up on the flyover.
+    if (!vehicle.isOverhead) surroundings.onHonk({ x: vehicle.position.x, z: vehicle.position.z, headingDegrees: vehicle.headingDegrees });
   }
 
   /** One step of a round: drive (a taxi with its passengers), pull over, wait at the edge (a taxi empty), set off again. */
@@ -728,9 +1056,9 @@ export class Traffic {
   // What the rest of the game asks
   // -------------------------------------------------------------------------
 
-  /** Outlines of the vehicles on the road right now, for the player to bump into. */
-  outlines(): WorldPoint[][] {
-    return this.nearestVehicles.filter((vehicle) => vehicle.body).map((vehicle) => rectangle(vehicle.position, vehicle.headingDegrees, vehicle.lengthMetres, vehicle.widthMetres));
+  /** Outlines of the vehicles on the road right now, on the player's own level, for them to bump into. */
+  outlines(playerHeightMetres: number): WorldPoint[][] {
+    return this.nearestVehicles.filter((vehicle) => vehicle.body && isSameLevel(vehicle.heightMetres, playerHeightMetres)).map((vehicle) => rectangle(vehicle.position, vehicle.headingDegrees, vehicle.lengthMetres, vehicle.widthMetres));
   }
 
   /**
@@ -739,18 +1067,29 @@ export class Traffic {
    */
   drivingVehicleCircles(): Circle[] {
     return this.nearestVehicles
-      .filter((vehicle) => vehicle.body && vehicle.roadsideRound?.state !== 'waiting')
+      .filter((vehicle) => vehicle.body && !vehicle.isOverhead && vehicle.roadsideRound?.state !== 'waiting')
       .map((vehicle) => ({ x: vehicle.position.x, z: vehicle.position.z, radius: vehicle.widthMetres / 2 }));
   }
 
   /** The traffic with its direction and speed, for people to look at before they cross. */
   vehiclesOnTheMove(): VehicleOnTheMove[] {
     return this.nearestVehicles
-      .filter((vehicle) => vehicle.body)
+      .filter((vehicle) => vehicle.body && !vehicle.isOverhead)
       .map((vehicle) => {
         const facing = directionOfHeading(vehicle.headingDegrees);
         const travelSign = vehicle.isReversing ? -1 : 1;
-        return { x: vehicle.position.x, z: vehicle.position.z, travelX: facing.x * travelSign, travelZ: facing.z * travelSign, metresPerSecond: vehicle.speed, widthMetres: vehicle.widthMetres };
+        return { id: `traffic-${vehicle.number}`, x: vehicle.position.x, z: vehicle.position.z, travelX: facing.x * travelSign, travelZ: facing.z * travelSign, metresPerSecond: vehicle.speed, lengthMetres: vehicle.lengthMetres, widthMetres: vehicle.widthMetres };
+      });
+  }
+
+  /** The traffic on the road, the nearest first, for the camera to blur what goes fast. */
+  vehiclesToBlur(): FastVehicle[] {
+    return this.nearestVehicles
+      .filter((vehicle) => vehicle.body && !vehicle.isReversing)
+      .map((vehicle) => {
+        const facing = directionOfHeading(vehicle.headingDegrees);
+        const { lengthMetres, widthMetres } = vehicle;
+        return { x: vehicle.position.x, y: vehicle.heightMetres, z: vehicle.position.z, speedX: facing.x * vehicle.speed, speedZ: facing.z * vehicle.speed, lengthMetres, widthMetres, heightMetres: vehicleHeightMetres(vehicle.type) };
       });
   }
 
@@ -759,13 +1098,15 @@ export class Traffic {
     return chunks.flatMap((chunk) => this.parkedThingsIn(chunk));
   }
 
-  /** The traffic on the road right now, for people not to walk through. */
-  vehicleCircles(): Circle[] {
-    return this.nearestVehicles.filter((vehicle) => vehicle.body).flatMap((vehicle) => circlesCovering(vehicle.position, vehicle.headingDegrees, vehicle.lengthMetres, vehicle.widthMetres));
+  /** The traffic that is standing still, for people to walk round. */
+  standingVehicleCircles(): Circle[] {
+    return this.nearestVehicles
+      .filter((vehicle) => vehicle.body && !vehicle.isOverhead && vehicle.speed < noAccidents.standingStillBelowMetresPerSecond)
+      .flatMap((vehicle) => circlesCovering(vehicle.position, vehicle.headingDegrees, vehicle.lengthMetres, vehicle.widthMetres));
   }
 
-  /** How many vehicles there are in all, drawn or not. */
-  get vehicleCount(): number {
-    return this.vehicles.length;
+  /** The traffic on the road right now, for people not to walk through. */
+  vehicleCircles(): Circle[] {
+    return this.nearestVehicles.filter((vehicle) => vehicle.body && !vehicle.isOverhead).flatMap((vehicle) => circlesCovering(vehicle.position, vehicle.headingDegrees, vehicle.lengthMetres, vehicle.widthMetres));
   }
 }

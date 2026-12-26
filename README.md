@@ -43,6 +43,8 @@ The built map chunks in `public/chunks/` are committed, so the game runs without
 |---|---|
 | W A S D / arrow keys | Move |
 | Shift | Run |
+| Space | Jump |
+| C | Crouch / stand up |
 | E | Talk |
 | F | Action (e.g. get in or out of a vehicle) |
 | H | Horn |

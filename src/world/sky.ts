@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { dayLengthMinutes } from '../game/dayLengthPreference';
 import { colourHex, scene as sceneSettings, sky } from '../config/worldConfig';
+import type { Daylight } from './skyPicture';
 import { SeededRandom } from './seededRandom';
 
 const { dayNight, weather: weatherRules, stars: starRules } = sky;
@@ -11,7 +12,7 @@ type WeatherKind = (typeof weatherRules.kinds)[number];
 type Mood = (typeof dayNight.moods)[number];
 
 /** The parts of a weather kind that blend smoothly from one kind to the next. */
-const blendedWeatherFields = ['greySkyShare', 'skyBrightnessShare', 'lightShare', 'fogReachShare', 'discShare', 'starsShare', 'rainShare'] as const;
+const blendedWeatherFields = ['greySkyShare', 'skyBrightnessShare', 'lightShare', 'fogReachShare', 'discShare', 'starsShare', 'rainShare', 'cloudShare', 'highCloudShare'] as const;
 type WeatherLook = Pick<WeatherKind, (typeof blendedWeatherFields)[number]>;
 
 const paletteColours = new Map<string, THREE.Color>();
@@ -86,6 +87,9 @@ export class Sky {
   private weatherLastsSeconds: number;
 
   private readonly skyColour = new THREE.Color();
+  private readonly highSkyColour = new THREE.Color();
+  private readonly discDirection = new THREE.Vector3(0, 1, 0);
+  private readonly sunPlaceDirection = new THREE.Vector3(0, 1, 0);
   private readonly direction = new THREE.Vector3();
 
   constructor(
@@ -159,6 +163,24 @@ export class Sky {
     return rain;
   }
 
+  /** What the camera's haze, clouds and mirrors go by (cameraPicture.ts). */
+  get daylight(): Daylight {
+    return {
+      skyColour: this.background,
+      hazeColour: this.fog.color,
+      sun: this.light,
+      highSkyColour: this.highSkyColour,
+      sunDirection: this.lightOffset,
+      discDirection: this.discDirection,
+      sunPlaceDirection: this.sunPlaceDirection,
+      viewReachShare: this.look.fogReachShare,
+      cloudShare: this.look.cloudShare,
+      highCloudShare: this.look.highCloudShare,
+      rainShare: this.look.rainShare,
+      sunDegreesUp: this.sunDegreesUp,
+    };
+  }
+
   /** What to show next to the clock. */
   get weatherName(): string {
     return this.weatherKind.name;
@@ -184,6 +206,7 @@ export class Sky {
 
     // Sky and haze: the hour's colours, then washed out and darkened by the weather.
     this.background.copy(this.afterWeather(paletteColour(earlier.skyColour), paletteColour(later.skyColour), shareOfWay));
+    this.highSkyColour.copy(this.afterWeather(paletteColour(earlier.highSkyColour), paletteColour(later.highSkyColour), shareOfWay));
     this.fog.color.copy(this.afterWeather(paletteColour(earlier.fogColour), paletteColour(later.fogColour), shareOfWay));
     this.fog.near = sceneSettings.fog.startMetres * this.look.fogReachShare;
     this.fog.far = sceneSettings.fog.endMetres * this.look.fogReachShare;
@@ -200,6 +223,8 @@ export class Sky {
     else this.light.color.copy(paletteColour(sky.moon.lightColour));
     skyDirection(Math.max(lightPlace.degreesUp, lowestDegrees), lightPlace.headingDegrees, this.lightOffset).multiplyScalar(distanceMetres);
 
+    skyDirection(lightPlace.degreesUp, lightPlace.headingDegrees, this.discDirection);
+    skyDirection(sunPlace.degreesUp, sunPlace.headingDegrees, this.sunPlaceDirection);
     this.placeDisc(this.sunDisc, sunPlace, sky.sun.discDegrees, camera);
     this.placeDisc(this.moonDisc, moonPlace, sky.moon.discDegrees, camera);
 

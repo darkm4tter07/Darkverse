@@ -1,0 +1,31 @@
+{
+  "$schema": "./schemas/camera-look.schema.json",
+  "note": "What the camera makes of the drawn picture, as a real one would: film colours, soft shade in corners, haze with sunbeams, mirrors in puddles, blur on fast vehicles. Which of these run at which Graphics level is in scene.json → graphics → levels → camera.",
+  "film": { "note": "ACES film colours: bright things roll off softly instead of turning flat white, dark ones keep their colour. exposure 1 = as metered; after dark the lens opens up, as an eye does: from day to night while the sun sinks through nightBetweenSunDegrees", "exposure": 0.92, "nightExposure": 2.3, "nightBetweenSunDegrees": { "min": -8, "max": 6 } },
+  "cornerShade": { "note": "Ambient occlusion: less sky reaches a corner, the ground under a car or the foot of a wall", "reachMetres": 0.9, "strength": 1.25, "samples": 12, "fadesOutMetres": { "min": 45, "max": 110 } },
+  "haze": {
+    "note": "Volumetric fog: the air itself, lit by the sun and shaded by houses, thicker near the ground and in drifting patches. thicknessPerMetre is for clear weather; it grows as the weather shortens the view (sky.json → weather → kinds → fogReachShare)",
+    "thicknessPerMetre": 0.0014,
+    "weatherPower": 0.55,
+    "heightMetres": 16,
+    "reachMetres": 170,
+    "patchMetres": 38,
+    "patchiness": 0.7,
+    "driftMetresPerSecond": 0.8,
+    "sunShare": 1.1,
+    "skyShare": 0.85,
+    "forwardScatter": 0.72
+  },
+  "sky": {
+    "note": "How the colours of sky.json lie over the sky, and its clouds. highSkySpread: the higher, the sooner it is as deep as straight up. horizonSpread: the higher, the thinner the pale band over the roofs",
+    "highSkySpread": 1.9,
+    "horizonSpread": 7,
+    "sunGlow": 0.4,
+    "evening": { "note": "Low sun: orange round it, pink opposite. It comes from goneAtSunDegrees, is strongest below strongestBelowSunDegrees and gone at nightAtSunDegrees", "nearSunColour": "sunset-orange", "awayFromSunColour": "sunset-pink", "nearSunStrength": 0.85, "awayFromSunStrength": 0.5, "spread": 3.4, "goneAtSunDegrees": 20, "strongestBelowSunDegrees": 5, "nightAtSunDegrees": -9, "hiddenByCloudShare": { "min": 0.7, "max": 0.95 } },
+    "clouds": { "note": "Heaped clouds a kilometre up. kilometres: how far until their picture repeats. lightStepKilometres: how far towards the sun it looks for cloud that shades this one", "picturePixels": 256, "kilometres": 9, "softness": 0.15, "lightStepKilometres": 0.16, "shadeStrength": 1.5, "litBrightness": 1.5, "undersideBrightness": 0.95, "driftKilometresPerSecond": 0.009, "hazeOverThem": 7 },
+    "highClouds": { "note": "Thin streaks and ripples, eight kilometres up", "kilometres": 26, "strength": 0.6, "driftKilometresPerSecond": 0.012 }
+  },
+  "mirrors": { "note": "Puddles mirror what is on screen; where the mirrored thing is not on screen they show the sky", "reachMetres": 70, "steps": 34, "lowestShare": 0.5, "rippleStrength": 0.02 },
+  "surroundings": { "note": "What glass, paint and metal mirror: a small picture of sky, skyline and ground, redrawn when the light has changed this much", "strength": 0.32, "redrawEverySeconds": 4, "skylineDegrees": 14, "skylineBrightness": 0.5 },
+  "motionBlur": { "note": "Only on fast vehicles (the owner, 26 Dec 2026): from fastFromMetresPerSecond a vehicle starts to smear along the way it goes, fully from fullFromMetresPerSecond. The street, the houses and the vehicle the player rides stay sharp. As a camera shutter open for shutterSeconds. The lowest fromAboveRoadMetres count as road, or it would smear along", "fastFromMetresPerSecond": 4.5, "fullFromMetresPerSecond": 6.5, "shutterSeconds": 0.0375, "fromAboveRoadMetres": 0.06, "samples": 9, "longestShareOfScreen": 0.05, "vehiclesAtMost": 4 }
+}
