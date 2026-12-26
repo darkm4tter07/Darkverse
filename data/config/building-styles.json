@@ -9,10 +9,14 @@
     "slabEdge": { "heightMetres": 0.18, "colour": "slab-edge" },
     "windowFrame": { "frameMetres": 0.08, "glassColour": "window-glass", "skyGlassColour": "window-glass-sky", "skyShareOfPane": 0.35, "frameColour": "window-frame" },
     "windowKinds": [
-      { "name": "grilled", "weight": 5, "widthMetres": 1.3, "heightMetres": 1.25, "sillHeightMetres": 0.9, "panes": 2, "hasGrill": true, "curtainColours": [] },
-      { "name": "wide, with curtains", "weight": 3, "widthMetres": 1.7, "heightMetres": 1.3, "sillHeightMetres": 0.85, "panes": 3, "hasGrill": true, "curtainColours": ["laundry-maroon", "curtain-cream", "laundry-blue"] },
-      { "name": "door to the balcony", "weight": 2, "widthMetres": 1.0, "heightMetres": 1.95, "sillHeightMetres": 0.2, "panes": 2, "hasGrill": false, "curtainColours": ["curtain-cream", "laundry-orange"] },
-      { "name": "bathroom ventilator", "weight": 1.2, "widthMetres": 0.6, "heightMetres": 0.45, "sillHeightMetres": 1.75, "panes": 1, "hasGrill": true, "curtainColours": [] }
+      {"name": "grilled", "weight": 4, "widthMetres": 1.3, "heightMetres": 1.25, "sillHeightMetres": 0.9, "panes": 2, "hasGrill": true, "curtainColours": []},
+      {"name": "wide, with curtains", "weight": 2, "widthMetres": 1.7, "heightMetres": 1.3, "sillHeightMetres": 0.85, "panes": 3, "hasGrill": true, "curtainColours": ["laundry-maroon", "curtain-cream", "laundry-blue"]},
+      {"name": "door to the balcony", "weight": 2, "widthMetres": 1.0, "heightMetres": 1.95, "sillHeightMetres": 0.2, "panes": 2, "hasGrill": false, "curtainColours": ["curtain-cream", "laundry-orange"], "frameColour": "door-paint-brown"},
+      {"name": "bathroom ventilator", "weight": 1.2, "widthMetres": 0.6, "heightMetres": 0.45, "sillHeightMetres": 1.75, "panes": 1, "hasGrill": true, "curtainColours": []},
+      {"name": "arched, brown wood", "weight": 2, "widthMetres": 1.3, "heightMetres": 1.6, "sillHeightMetres": 0.7, "panes": 2, "hasGrill": true, "curtainColours": ["curtain-cream"], "frameColour": "door-orange-brown", "isArched": true},
+      {"name": "white sliding", "weight": 2.5, "widthMetres": 1.5, "heightMetres": 1.35, "sillHeightMetres": 0.85, "panes": 2, "hasGrill": false, "curtainColours": ["laundry-blue", "curtain-cream", "laundry-green"], "frameColour": "house-whitewash"},
+      {"name": "small blue wooden", "weight": 1.5, "widthMetres": 0.85, "heightMetres": 1.05, "sillHeightMetres": 1.0, "panes": 2, "hasGrill": true, "curtainColours": [], "frameColour": "door-blue"},
+      {"name": "green double door", "weight": 1.2, "widthMetres": 1.25, "heightMetres": 2.0, "sillHeightMetres": 0.15, "panes": 2, "hasGrill": false, "curtainColours": ["laundry-maroon"], "frameColour": "door-paint-green"}
     ],
     "grill": { "barEveryMetres": 0.13, "barWidthMetres": 0.025, "colour": "window-grill" },
     "ledge": {
@@ -64,6 +68,9 @@
   "shopGroundFloor": {
     "wallColour": "shop-pillar",
     "step": { "heightMetres": 0.3, "colour": "shop-step" },
+    "shutterTints": ["sign-lettering", "house-whitewash", "cement-raw", "cladding-sand", "light-blue-plaster", "house-peach", "house-rose", "plastic-white"],
+    "boardKinds": [{ "value": "over the shutter", "weight": 5 }, { "value": "high", "weight": 3 }, { "value": "none", "weight": 2.5 }],
+    "highBoard": { "bottomMetres": 3.02, "heightMetres": 0.92, "smallPrintShare": 0.3 },
     "shutter": {
       "sideGapMetres": 0.2,
       "heightMetres": 2.15,
@@ -76,12 +83,12 @@
       "sideGapMetres": 0.1,
       "heightMetres": 0.45,
       "standsOutMetres": 0.14,
-      "font": "Barlow Condensed, Arial Narrow, sans-serif",
+      "font": "'Barlow Condensed', 'Noto Sans Devanagari', sans-serif",
       "nameHeightShare": 0.6
     },
-    "texturePixelsPerMetre": 96,
+    "texturePixelsPerMetre": 84,
     "openHours": { "from": 9, "to": 22 },
-    "openShare": 0.8,
+    "openShare": 0.6,
     "inside": {
       "note": "An open shop is a real recess behind its shutter line, only on the wall facing the road. After closing time the shutter covers it",
       "depthMetres": 1.5,
@@ -96,16 +103,37 @@
       "signGlowShare": 0.35
     },
     "shops": [
-      { "name": "KIRANA STORE", "boardColour": "signboard-red", "letteringColour": "sign-lettering", "shutterColour": "shutter-grey", "wallColour": "shop-inside-cream", "shelves": 5, "itemWidthMetres": { "min": 0.08, "max": 0.2 }, "goodsColours": ["laundry-red", "laundry-yellow", "laundry-blue", "laundry-green", "laundry-orange", "plastic-white"], "front": "crates", "crateColours": ["sabzi-brown", "curtain-cream", "fruit-orange", "sabzi-brown"] },
-      { "name": "SWEETS & NAMKEEN", "boardColour": "signboard-yellow", "letteringColour": "shrine-red", "shutterColour": "shutter-yellow", "wallColour": "shop-inside-cream", "shelves": 4, "itemWidthMetres": { "min": 0.2, "max": 0.4 }, "goodsColours": ["fruit-orange", "laundry-yellow", "curtain-cream", "sabzi-brown", "laundry-pink"], "shutterAdvert": { "lines": ["STRONG", "CEMENT"], "colour": "signboard-red" }, "front": "counter", "crateColours": [] },
-      { "name": "MOBILE REPAIR", "boardColour": "signboard-blue", "letteringColour": "sign-lettering", "shutterColour": "shutter-blue-grey", "wallColour": "shop-inside-white", "shelves": 6, "itemWidthMetres": { "min": 0.1, "max": 0.16 }, "goodsColours": ["plastic-black", "laundry-blue", "plastic-white", "laundry-red", "shutter-grey"], "front": "counter", "crateColours": [] },
-      { "name": "SABZI & PHAL", "boardColour": "signboard-green", "letteringColour": "laundry-yellow", "shutterColour": "shutter-brown", "wallColour": "shop-inside-green", "shelves": 3, "itemWidthMetres": { "min": 0.25, "max": 0.5 }, "goodsColours": ["sabzi-red", "sabzi-green", "fruit-orange", "sabzi-onion", "sabzi-purple", "sabzi-brown"], "front": "crates", "crateColours": ["sabzi-red", "sabzi-green", "fruit-orange", "sabzi-onion"] },
-      { "name": "MEDICAL STORE", "boardColour": "sign-lettering", "letteringColour": "signboard-green", "shutterColour": "shutter-grey", "wallColour": "shop-inside-white", "shelves": 7, "itemWidthMetres": { "min": 0.06, "max": 0.14 }, "goodsColours": ["plastic-white", "laundry-blue", "laundry-green", "laundry-white", "plastic-pink"], "front": "counter", "crateColours": [] },
-      { "name": "CLOTH HOUSE", "boardColour": "trim-maroon", "letteringColour": "laundry-yellow", "shutterColour": "shutter-yellow", "wallColour": "shop-inside-white", "shelves": 6, "itemWidthMetres": { "min": 0.3, "max": 0.45 }, "goodsColours": ["laundry-red", "kurta-pink", "kurta-purple", "kurta-orange", "laundry-blue", "laundry-green", "laundry-maroon"], "shutterAdvert": { "lines": ["HOUSE", "PAINTS"], "colour": "signboard-blue" }, "front": "counter", "crateColours": [] },
-      { "name": "HARDWARE & PAINTS", "boardColour": "signboard-yellow", "letteringColour": "plastic-black", "shutterColour": "shutter-blue-grey", "wallColour": "shop-inside-cream", "shelves": 4, "itemWidthMetres": { "min": 0.16, "max": 0.28 }, "goodsColours": ["shutter-grey", "laundry-red", "plastic-white", "laundry-blue", "shed-tin-rust"], "shutterAdvert": { "lines": ["COACHING", "CLASSES"], "colour": "signboard-red" }, "front": "crates", "crateColours": ["shutter-grey", "shed-tin-rust", "curtain-cream", "laundry-blue"] },
-      { "name": "CHAI & SNACKS", "boardColour": "signboard-red", "letteringColour": "laundry-yellow", "shutterColour": "shutter-brown", "wallColour": "shop-inside-green", "shelves": 3, "itemWidthMetres": { "min": 0.12, "max": 0.24 }, "goodsColours": ["laundry-orange", "curtain-cream", "laundry-yellow", "chrome", "laundry-red"], "front": "counter", "crateColours": [] },
-      { "name": "BUILDING MATERIAL", "boardColour": "signboard-yellow", "letteringColour": "signboard-red", "shutterColour": "shutter-yellow", "wallColour": "shop-inside-cream", "shelves": 3, "itemWidthMetres": { "min": 0.3, "max": 0.5 }, "goodsColours": ["mortar", "shutter-grey", "drain-slab", "trim-ochre"], "shutterAdvert": { "lines": ["CEMENT", "& SARIYA"], "colour": "signboard-red" }, "front": "crates", "crateColours": ["mortar", "brick-red", "bare-concrete", "drain-slab-worn"] }
+      {"name": "KIRANA STORE", "smallPrint": "ATTA • DAL • CHAWAL • TEL", "boardColour": "signboard-red", "letteringColour": "sign-lettering", "shutterColour": "shutter-grey", "wallColour": "shop-inside-cream", "shelves": 5, "itemWidthMetres": {"min": 0.08, "max": 0.2}, "goodsColours": ["laundry-red", "laundry-yellow", "laundry-blue", "laundry-green", "laundry-orange", "plastic-white"], "front": "packets", "crateColours": ["sabzi-brown", "curtain-cream", "fruit-orange", "sabzi-brown"]},
+      {"name": "SWEETS & NAMKEEN", "smallPrint": "SAMOSA • JALEBI • BIRTHDAY CAKE", "boardColour": "signboard-yellow", "letteringColour": "shrine-red", "shutterColour": "shutter-yellow", "wallColour": "shop-inside-cream", "shelves": 4, "itemWidthMetres": {"min": 0.2, "max": 0.4}, "goodsColours": ["fruit-orange", "laundry-yellow", "curtain-cream", "sabzi-brown", "laundry-pink"], "shutterAdvert": {"lines": ["STRONG", "CEMENT"], "colour": "signboard-red"}, "front": "counter", "crateColours": []},
+      {"name": "MOBILE REPAIR", "smallPrint": "RECHARGE • COVER • CHARGER", "boardColour": "signboard-blue", "letteringColour": "sign-lettering", "shutterColour": "shutter-blue-grey", "wallColour": "shop-inside-white", "shelves": 6, "itemWidthMetres": {"min": 0.1, "max": 0.16}, "goodsColours": ["plastic-black", "laundry-blue", "plastic-white", "laundry-red", "shutter-grey"], "front": "counter", "crateColours": []},
+      {"name": "SABZI & PHAL", "smallPrint": "TAZI SABZI ROZ SUBAH", "boardColour": "signboard-green", "letteringColour": "laundry-yellow", "shutterColour": "shutter-brown", "wallColour": "shop-inside-green", "shelves": 3, "itemWidthMetres": {"min": 0.25, "max": 0.5}, "goodsColours": ["sabzi-red", "sabzi-green", "fruit-orange", "sabzi-onion", "sabzi-purple", "sabzi-brown"], "front": "crates", "crateColours": ["sabzi-red", "sabzi-green", "fruit-orange", "sabzi-onion"]},
+      {"name": "MEDICAL STORE", "smallPrint": "दवाईयाँ", "boardColour": "sign-lettering", "letteringColour": "signboard-green", "shutterColour": "shutter-grey", "wallColour": "shop-inside-white", "shelves": 7, "itemWidthMetres": {"min": 0.06, "max": 0.14}, "goodsColours": ["plastic-white", "laundry-blue", "laundry-green", "laundry-white", "plastic-pink"], "front": "glass", "crateColours": []},
+      {"name": "CLOTH HOUSE", "smallPrint": "SUIT • SAREE • CHUNNI", "boardColour": "trim-maroon", "letteringColour": "laundry-yellow", "shutterColour": "shutter-yellow", "wallColour": "shop-inside-white", "shelves": 6, "itemWidthMetres": {"min": 0.3, "max": 0.45}, "goodsColours": ["laundry-red", "kurta-pink", "kurta-purple", "kurta-orange", "laundry-blue", "laundry-green", "laundry-maroon"], "shutterAdvert": {"lines": ["HOUSE", "PAINTS"], "colour": "signboard-blue"}, "front": "garments", "crateColours": []},
+      {"name": "HARDWARE & PAINTS", "smallPrint": "PIPE • FITTING • TOOLS", "boardColour": "signboard-yellow", "letteringColour": "plastic-black", "shutterColour": "shutter-blue-grey", "wallColour": "shop-inside-cream", "shelves": 4, "itemWidthMetres": {"min": 0.16, "max": 0.28}, "goodsColours": ["shutter-grey", "laundry-red", "plastic-white", "laundry-blue", "shed-tin-rust"], "shutterAdvert": {"lines": ["COACHING", "CLASSES"], "colour": "signboard-red"}, "front": "crates", "crateColours": ["shutter-grey", "shed-tin-rust", "curtain-cream", "laundry-blue"]},
+      {"name": "CHAI & SNACKS", "smallPrint": "CHAI • BREAD PAKODA", "boardColour": "signboard-red", "letteringColour": "laundry-yellow", "shutterColour": "shutter-brown", "wallColour": "shop-inside-green", "shelves": 3, "itemWidthMetres": {"min": 0.12, "max": 0.24}, "goodsColours": ["laundry-orange", "curtain-cream", "laundry-yellow", "chrome", "laundry-red"], "front": "stove", "crateColours": []},
+      {"name": "BUILDING MATERIAL", "smallPrint": "RET • BADARPUR • ROHDI", "boardColour": "signboard-yellow", "letteringColour": "signboard-red", "shutterColour": "shutter-yellow", "wallColour": "shop-inside-cream", "shelves": 3, "itemWidthMetres": {"min": 0.3, "max": 0.5}, "goodsColours": ["mortar", "shutter-grey", "drain-slab", "trim-ochre"], "shutterAdvert": {"lines": ["CEMENT", "& SARIYA"], "colour": "signboard-red"}, "front": "sacks", "crateColours": ["mortar", "brick-red", "bare-concrete", "drain-slab-worn"]},
+      {"name": "जनरल स्टोर", "smallPrint": "रोज़ का सारा सामान", "boardColour": "laundry-blue", "letteringColour": "laundry-yellow", "shutterColour": "shutter-brown", "wallColour": "shop-inside-green", "shelves": 5, "itemWidthMetres": {"min": 0.1, "max": 0.25}, "goodsColours": ["laundry-orange", "laundry-red", "plastic-white", "laundry-green"], "front": "packets", "crateColours": []},
+      {"name": "HAIR SALOON", "smallPrint": "CUTTING • SHAVING", "boardColour": "plastic-black", "letteringColour": "sign-lettering", "shutterColour": "shutter-grey", "wallColour": "shop-inside-white", "shelves": 1, "itemWidthMetres": {"min": 0.3, "max": 0.5}, "goodsColours": ["window-glass-sky", "plastic-white"], "front": "glass", "crateColours": []},
+      {"name": "टेलर्स", "smallPrint": "सूट • पैंट • शर्ट", "boardColour": "curtain-cream", "letteringColour": "shrine-red", "shutterColour": "shutter-brown", "wallColour": "shop-inside-cream", "shelves": 2, "itemWidthMetres": {"min": 0.3, "max": 0.6}, "goodsColours": ["laundry-maroon", "laundry-blue", "curtain-cream", "trim-green"], "front": "garments", "crateColours": []},
+      {"name": "WELDING WORKS", "smallPrint": "GATE • GRILL • JALI", "boardColour": "signboard-red", "letteringColour": "sign-lettering", "shutterColour": "house-maroon", "wallColour": "cement-dark", "shelves": 0, "itemWidthMetres": {"min": 0.2, "max": 0.4}, "goodsColours": ["shutter-grey"], "front": "workshop", "crateColours": []},
+      {"name": "FURNITURE", "smallPrint": "SOFA • BED • ALMIRAH", "boardColour": "trim-maroon", "letteringColour": "laundry-yellow", "shutterColour": "shutter-blue-grey", "wallColour": "shop-inside-cream", "shelves": 0, "itemWidthMetres": {"min": 0.4, "max": 0.8}, "goodsColours": ["cart-wood"], "front": "furniture", "crateColours": []},
+      {"name": "डेयरी", "smallPrint": "दूध • दही • पनीर", "boardColour": "sign-lettering", "letteringColour": "signboard-blue", "shutterColour": "shutter-blue-grey", "wallColour": "shop-inside-white", "shelves": 3, "itemWidthMetres": {"min": 0.2, "max": 0.4}, "goodsColours": ["plastic-white", "laundry-blue"], "front": "glass", "crateColours": []},
+      {"name": "आटा चक्की", "smallPrint": "गेहूँ • बेसन • मसाला", "boardColour": "signboard-green", "letteringColour": "sign-lettering", "shutterColour": "shutter-yellow", "wallColour": "shop-inside-cream", "shelves": 0, "itemWidthMetres": {"min": 0.3, "max": 0.5}, "goodsColours": ["mortar"], "shutterAdvert": {"lines": ["CEMENT", "SARIYA"], "colour": "signboard-red"}, "front": "sacks", "crateColours": []}
     ]
+  },
+
+  "entrances": {
+    "note": "From Vikas's words and his video (26 Dec 2026) and Street View: hardly any house here is level with the street. Shops stand on a plinth with steps, a cement ramp or a raised strip in front of them. Heights: generation-rules.json → buildings → plinths",
+    "highestStepMetres": 0.2,
+    "treadMetres": { "min": 0.17, "max": 0.3 },
+    "steepestRampRisePerMetre": 0.5,
+    "rampSlices": 6,
+    "rampWidthMetres": 1.1,
+    "terraceDepthMetres": { "min": 0.55, "max": 1.2 },
+    "terraceStepsWidthMetres": 1.8,
+    "besideDoorMetres": 0.2,
+    "colours": [{ "value": "cement-raw", "weight": 5 }, { "value": "cement-dark", "weight": 3 }, { "value": "step-red-oxide", "weight": 1.2 }, { "value": "step-marble", "weight": 0.8 }, { "value": "drain-slab-worn", "weight": 2 }],
+    "plinthColours": [{ "value": "cement-raw", "weight": 4 }, { "value": "cement-dark", "weight": 3 }, { "value": "house-maroon", "weight": 0.8 }, { "value": "tile-brown-pattern", "weight": 1 }, { "value": "plinth", "weight": 2 }]
   },
 
   "waterTank": { "radiusMetres": 0.6, "heightMetres": 1.2, "sides": 8, "farSides": 5, "farBeyondChunks": 1 },
@@ -119,7 +147,9 @@
       "brickHeightMetres": 0.075,
       "mortarMetres": 0.012
     },
-    "tiles": { "note": "Glazed tile cladding: square tiles with thin grout lines, tinted by the wall colour", "tileSizeMetres": 0.3, "groutMetres": 0.012, "groutDarkness": 0.12 }
+    "tiles": { "note": "Glazed tile cladding: square tiles with thin grout lines, tinted by the wall colour", "tileSizeMetres": 0.3, "groutMetres": 0.012, "groutDarkness": 0.12 },
+    "patternTiles": { "note": "Two or three shades by turns, as on many fronts of the 3rd 60 Feet Road", "tileSizeMetres": 0.3, "groutMetres": 0.01, "groutDarkness": 0.1, "darknesses": [0, 0.34, 0.12, 0, 0.45, 0.2] },
+    "cladding": { "note": "Long thin tiles laid like bricks", "tileLengthMetres": 0.3, "tileHeightMetres": 0.09, "groutMetres": 0.008, "groutDarkness": 0.3, "darkness": { "min": 0, "max": 0.26 } }
   },
 
   "rooftop": {
@@ -129,10 +159,11 @@
 
   "balcony": {
     "depthMetres": 0.9,
-    "shareOfFrontage": 0.7,
+    "sharesOfFrontage": [{ "value": 0.55, "weight": 1.5 }, { "value": 0.7, "weight": 3 }, { "value": 1, "weight": 4 }],
     "slabThicknessMetres": 0.15,
     "slabColour": "ledge",
-    "railing": { "heightMetres": 1.0, "barEveryMetres": 0.12, "barWidthMetres": 0.025, "colour": "window-grill" },
+    "railing": { "heightMetres": 1.0, "barEveryMetres": 0.12, "barWidthMetres": 0.025, "colours": ["window-grill", "pipe-black", "steel-rail", "house-whitewash", "house-chocolate", "door-blue", "trim-green"] },
+    "panel": { "heightMetres": 0.72, "railAboveMetres": 0.26, "colours": ["house-maroon", "cladding-sand", "house-whitewash", "house-sea-green", "house-orange", "tile-brown-pattern", "house-steel-grey", "house-royal-blue", "cream-plaster"] },
     "blockWall": {
       "note": "Cement blocks laid with wide gaps between them, two staggered rows, and a plain rail on top. Sizes are judged by eye",
       "heightMetres": 0.95,
@@ -179,21 +210,19 @@
     "note": "Things that stick out of walls and roofs. Drawn only on chunks within visibleWithinChunks of the player (0 = only the one they are in); further off, the painted ledges do the job. A share is how many buildings (or windows, or shops) have one",
     "visibleWithinChunks": 1,
     "windowLedge": { "outMetres": 0.4, "thicknessMetres": 0.08 },
-    "trim": { "shareOfBuildings": 0.5, "outMetres": 0.07, "heightMetres": 0.18, "colours": ["trim-maroon", "trim-blue", "trim-green", "trim-ochre", "trim-white"] },
+    "windowSurround": { "shareOfBuildings": 0.3, "widthMetres": 0.12, "outMetres": 0.05, "colours": ["house-whitewash", "trim-maroon", "house-chocolate", "trim-blue", "house-orange", "trim-green", "cement-raw"] },
+    "trim": { "shareOfBuildings": 0.32, "outMetres": 0.07, "heightMetres": 0.18, "colours": ["trim-maroon", "trim-blue", "trim-green", "trim-ochre", "trim-white", "house-chocolate", "house-orange", "house-sea-green", "house-violet"] },
     "pillars": { "shareOfTrimmed": 0.6, "widthMetres": 0.3 },
     "drainPipe": { "shareOfBuildings": 0.6, "thicknessMetres": 0.1, "fromCornerMetres": 0.35, "colours": ["pipe-grey", "pipe-black"] },
     "cooler": { "shareOfWindows": 0.09, "sizeMetres": [0.6, 0.62, 0.45], "colour": "cooler-grey", "grilleColour": "cooler-grille" },
     "standColour": "pipe-black",
     "airConditioner": { "shareOfWindows": 0.1, "sizeMetres": [0.8, 0.55, 0.3], "colour": "ac-white", "grilleColour": "cooler-grille" },
-    "awning": {
-      "shareOfShops": 0.55,
-      "outMetres": 1.15,
-      "bottomHeightMetres": 2.12,
-      "dropMetres": 0.36,
-      "valanceMetres": 0.14,
-      "stripes": 6,
-      "colourPairs": [["shed-tin-blue", "shed-tin-blue"], ["plastic-blue", "plastic-white"], ["laundry-green", "plastic-white"], ["shed-tin-rust", "shed-tin-grey"], ["laundry-red", "curtain-cream"]]
-    },
+    "awnings": [
+      {"kind": "none", "weight": 4, "outMetres": {"min": 1, "max": 1}, "bottomHeightMetres": 2.3, "dropMetres": {"min": 0.1, "max": 0.1}, "valanceMetres": 0, "stripes": 1, "colourPairs": [["shed-tin-grey", "shed-tin-grey"]], "hasPoles": false},
+      {"kind": "tin", "weight": 4.5, "outMetres": {"min": 0.8, "max": 1.7}, "bottomHeightMetres": 2.2, "dropMetres": {"min": 0.15, "max": 0.45}, "valanceMetres": 0.03, "stripes": 8, "colourPairs": [["shed-tin-grey", "shed-tin-grey"], ["shed-tin-rust", "shed-tin-rust"], ["shed-tin-blue", "shed-tin-blue"], ["shed-tin-rust", "shed-tin-grey"]], "hasPoles": false},
+      {"kind": "tarpaulin", "weight": 2.2, "outMetres": {"min": 1.2, "max": 2}, "bottomHeightMetres": 2.1, "dropMetres": {"min": 0.35, "max": 0.7}, "valanceMetres": 0.1, "stripes": 1, "colourPairs": [["tarp-blue", "tarp-blue"], ["tarp-green", "tarp-green"], ["tarp-black", "tarp-black"], ["tarp-yellow", "tarp-yellow"], ["hoarding-board", "hoarding-board"]], "hasPoles": true},
+      {"kind": "striped cloth", "weight": 1, "outMetres": {"min": 0.9, "max": 1.2}, "bottomHeightMetres": 2.12, "dropMetres": {"min": 0.3, "max": 0.4}, "valanceMetres": 0.14, "stripes": 6, "colourPairs": [["plastic-blue", "plastic-white"], ["laundry-green", "plastic-white"], ["laundry-red", "curtain-cream"]], "hasPoles": false}
+    ],
     "roofPillars": { "shareOfBuildings": 0.3, "widthMetres": 0.25, "aboveParapetMetres": 0.35, "colour": "bare-concrete", "rodsMetres": 0.8, "rodThicknessMetres": 0.03, "rodColour": "rebar-rust" },
     "tvDish": { "shareOfBuildings": 0.4, "radiusMetres": 0.38, "poleMetres": 0.5, "pointsToDegrees": 150, "tiltUpDegrees": 45, "colour": "dish-grey" }
   },

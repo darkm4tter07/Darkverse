@@ -189,6 +189,66 @@
         "additionalProperties": false
       }
     },
+    "heaps": {
+      "description": "Heaps of sand, gravel or rubble at a certain spot.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "A kind from data/config/street-styles.json → nala → litter → kinds."
+          },
+          "at": {
+            "type": "object",
+            "properties": {
+              "lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lon": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "additionalProperties": false
+          },
+          "sizeMetres": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "turnDegrees": {
+            "default": 0,
+            "type": "number"
+          },
+          "evidence": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What this correction is based on: a photo, a measurement, local knowledge. Where and when."
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "at",
+          "sizeMetres",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
     "signs": {
       "description": "Boards and writing on walls. How they are painted is in data/config/street-styles.json → signs.",
       "type": "array",

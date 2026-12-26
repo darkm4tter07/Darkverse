@@ -4,7 +4,7 @@
 
 import { streetStyles } from '../config/worldConfig';
 import type { ChunkData, MapManifest } from '../schema/mapOutputSchemas';
-import { boxAround, isInsidePolygon, pointsFromFlat, rectangle, type Box } from '../world/geometry';
+import { boxAround, isInsidePolygon, pointsFromFlat, rectangle, squaresIn, type Box } from '../world/geometry';
 import type { NalaShape } from '../world/nalaShape';
 import type { WorldPoint } from '../world/projection';
 import { stepsOfChunk, stepsOfWholeMap, wallOutline, type Step } from '../world/steps';
@@ -127,16 +127,40 @@ function closestPointOnEdge(point: WorldPoint, outline: WorldPoint[]): WorldPoin
   return closest;
 }
 
+/** Steps by the squares of the map they reach into: every house has some, and everybody on the street asks every frame. */
+class StepIndex {
+  private readonly bySquare = new Map<number, Step[]>();
+
+  constructor(steps: Step[]) {
+    for (const step of steps) {
+      for (const square of squaresIn(step.minX, step.maxX, step.minZ, step.maxZ)) {
+        if (!this.bySquare.has(square)) this.bySquare.set(square, []);
+        this.bySquare.get(square)!.push(step);
+      }
+    }
+  }
+
+  near(x: number, z: number, reachMetres: number): Step[] {
+    const near = new Set<Step>();
+    for (const square of squaresIn(x - reachMetres, x + reachMetres, z - reachMetres, z + reachMetres)) {
+      for (const step of this.bySquare.get(square) ?? []) {
+        if (x > step.minX - reachMetres && x < step.maxX + reachMetres && z > step.minZ - reachMetres && z < step.maxZ + reachMetres) near.add(step);
+      }
+    }
+    return [...near];
+  }
+}
+
 export class CollisionWorld {
   // Things that are solid everywhere on the map, whichever chunks are loaded: the canal, the standing pieces of the nala's wall, and the heaps along the nala and in the dump yards.
   private readonly waterObstacles: Obstacle[];
   private readonly nalaWallObstacles: Obstacle[] = [];
-  private readonly wholeMapSteps: Step[];
+  private readonly wholeMapSteps: StepIndex;
   private readonly bounds: MapManifest['bounds'];
   // Worked out once per loaded chunk; keyed by the chunk data object, so an unloaded chunk's entry can be forgotten.
   // The box around them all is asked first: most chunks are out of reach, and these are asked for several times a frame.
   private readonly obstaclesByChunk = new WeakMap<ChunkData, { obstacles: Obstacle[]; box: Box }>();
-  private readonly stepsByChunk = new WeakMap<ChunkData, { steps: Step[]; box: Box }>();
+  private readonly stepsByChunk = new WeakMap<ChunkData, StepIndex>();
 
   constructor(
     manifest: MapManifest,
@@ -145,7 +169,7 @@ export class CollisionWorld {
   ) {
     this.bounds = manifest.bounds;
     this.waterObstacles = manifest.areas.filter((area) => area.kind === 'water').map((area) => obstacleFrom(pointsFromFlat(area.outline)));
-    this.wholeMapSteps = stepsOfWholeMap(manifest, nalaShape);
+    this.wholeMapSteps = new StepIndex(stepsOfWholeMap(manifest, nalaShape));
     const walls = manifest.nala?.walls ?? [];
     for (let index = 0; index < walls.length; index += 6) {
       const [startX, startZ, endX, endZ, , standing] = walls.slice(index, index + 6);
@@ -167,16 +191,11 @@ export class CollisionWorld {
 
   /** The kerbs, heaps, slabs and other low things within reach of a spot. */
   stepsNear({ x, z }: WorldPoint, reachMetres: number, loadedChunks: Iterable<ChunkData>): Step[] {
-    const isNear = (box: Box) => x > box.minX - reachMetres && x < box.maxX + reachMetres && z > box.minZ - reachMetres && z < box.maxZ + reachMetres;
-    const near = this.wholeMapSteps.filter(isNear);
+    const near = this.wholeMapSteps.near(x, z, reachMetres);
     for (const chunk of loadedChunks) {
-      let ofChunk = this.stepsByChunk.get(chunk);
-      if (!ofChunk) {
-        const steps = stepsOfChunk(chunk);
-        ofChunk = { steps, box: boxAround(steps.flatMap((step) => step.outline)) };
-        this.stepsByChunk.set(chunk, ofChunk);
-      }
-      if (isNear(ofChunk.box)) for (const step of ofChunk.steps) if (isNear(step)) near.push(step);
+      let steps = this.stepsByChunk.get(chunk);
+      if (!steps) this.stepsByChunk.set(chunk, (steps = new StepIndex(stepsOfChunk(chunk))));
+      near.push(...steps.near(x, z, reachMetres));
     }
     return near;
   }
@@ -191,9 +210,10 @@ export class CollisionWorld {
    * of anything it overlaps. A few passes settle corners where two things meet.
    * `extraOutlines` are solid things that aren't in the map files, like the player's own vehicle.
    * `climbsMetres`: for vehicles. Steps higher than this are walls to their wheels, lower ones are not in the way.
+   * `stepsUpMetres`: for feet. A pavement or the steps of a house higher than this are a wall; heaps they always walk around.
    * `clearsMetres`: for someone in the air, who passes over fences and dividers no higher than this.
    */
-  resolve(wanted: WorldPoint, radius: number, loadedChunks: Iterable<ChunkData>, extraOutlines: WorldPoint[][] = [], climbsMetres = Infinity, clearsMetres = 0): WorldPoint {
+  resolve(wanted: WorldPoint, radius: number, loadedChunks: Iterable<ChunkData>, extraOutlines: WorldPoint[][] = [], climbsMetres = Infinity, clearsMetres = 0, stepsUpMetres = Infinity): WorldPoint {
     const position = { ...wanted };
     // Half a metre of slack: the passes below can push the circle a little past where it started, towards things just out of reach.
     const reach = radius + 0.5;
@@ -207,7 +227,10 @@ export class CollisionWorld {
       if (isNearby(box)) for (const obstacle of obstacles) if (obstacle.heightMetres > clearsMetres && isNearby(obstacle)) nearby.push(obstacle);
     }
     nearby.push(...this.waterObstacles.filter(isNearby), ...this.nalaWallObstacles.filter(isNearby), ...extras.filter(isNearby));
-    const isInTheWay = (step: Step) => (climbsMetres < Infinity ? step.riseMetres > climbsMetres : step.jumpedOverAtMetres !== null && step.jumpedOverAtMetres > clearsMetres);
+    const isInTheWay = (step: Step) => {
+      if (climbsMetres < Infinity) return step.riseMetres > climbsMetres;
+      return step.jumpedOverAtMetres === null ? step.riseMetres > stepsUpMetres : step.jumpedOverAtMetres > clearsMetres;
+    };
     nearby.push(...this.stepsNear(position, reach, loadedChunks).filter(isInTheWay));
 
     for (let pass = 0; pass < 3; pass++) {

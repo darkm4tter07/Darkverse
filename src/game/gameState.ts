@@ -77,6 +77,14 @@ function parsedOrNull(savedText: string): unknown {
   }
 }
 
+function savedTextInBrowser(): string | null {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export class GameState {
   money = progression.startingMoney;
   xp = 0;
@@ -90,6 +98,8 @@ export class GameState {
   place: SavedPlace | null = null;
   /** Null = every vehicle is where the map and driving.json put it. */
   vehicles: SavedVehicles | null = null;
+  /** The browser's save as this tab last read or wrote it. */
+  private lastSeenSave: string | null = null;
 
   constructor(private readonly quests: Quest[]) {}
 
@@ -262,16 +272,24 @@ export class GameState {
   saveInBrowser(): void {
     try {
       const save = this.toSaveData();
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+      const savedText = JSON.stringify(save);
+      window.localStorage.setItem(STORAGE_KEY, savedText);
+      this.lastSeenSave = savedText;
       this.savedAt = save.savedAt;
     } catch {
       // Not saved; progress is still in memory, and can be exported to a file.
     }
   }
 
+  /** Whether the game was played on in another tab since: what this tab remembers is out of date. */
+  wasSavedInAnotherTab(): boolean {
+    return savedTextInBrowser() !== this.lastSeenSave;
+  }
+
   loadFromBrowser(): boolean {
     try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
+      const saved = savedTextInBrowser();
+      this.lastSeenSave = saved;
       if (!saved) return false;
       if (this.loadSaveData(parsedOrNull(saved))) return true;
       window.localStorage.setItem(REJECTED_SAVE_KEY, saved);

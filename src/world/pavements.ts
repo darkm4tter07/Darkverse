@@ -1,4 +1,4 @@
-// The raised pavements along the main roads: drawing them, and saying how high a spot on one is.
+// The raised pavements along the main roads: drawing them, and saying how high a spot on one is, or on the steps of a house.
 // People step up onto them, and so do the player's wheels if they are big enough (player/drivableVehicle.ts). Where they run is
 // decided by the map builder (chunk file → roadDetails.pavements), how they look is in
 // data/config/street-styles.json → roadDetails → pavements.
@@ -7,7 +7,11 @@ import * as THREE from 'three';
 import { colourHex, streetStyles } from '../config/worldConfig';
 import type { ChunkData } from '../schema/mapOutputSchemas';
 import type { WorldPoint } from './projection';
+import { entranceBlocksOf, flatBlocksOf, openFrontOf } from './entrances';
+import { facadeStartOf } from './facadeStart';
+import { handmadeWallsOf, solidBlocksOf } from './handmadeWalls';
 import type { GroundHeight } from './raisedGround';
+import type { WallFrame } from './surfaceCollector';
 import { directionOfHeading } from './viewAngles';
 import { surfaceMaterial, type SurfaceMaterial } from './surfaces';
 
@@ -23,6 +27,21 @@ export interface PavementPiece extends WorldPoint {
   topMetres: number;
 }
 
+/** The steps and ramps in front of a house, as something to walk up on. */
+function entrancePiecesOf(building: ChunkData['buildings'][number]): PavementPiece[] {
+  const frame = building.entrance ? openFrontOf(building) : null;
+  const ownSteps = frame ? piecesInFrontOf(frame, flatBlocksOf(entranceBlocksOf(building, frame, facadeStartOf(building).firstGroundBay))) : [];
+  return [...ownSteps, ...handmadeWallsOf(building).flatMap((wall) => piecesInFrontOf(wall.frame, solidBlocksOf(wall)))];
+}
+
+function piecesInFrontOf(frame: WallFrame, blocks: ReturnType<typeof flatBlocksOf>): PavementPiece[] {
+  const headingDegrees = THREE.MathUtils.radToDeg(Math.atan2(frame.right.x, -frame.right.z));
+  return blocks.map(({ along, out, topMetres: blockTopMetres }) => {
+    const middle = frame.pointAt((along[0] + along[1]) / 2, -(out[0] + out[1]) / 2);
+    return { x: middle.x, z: middle.y, headingDegrees, lengthMetres: along[1] - along[0], widthMetres: out[1] - out[0], topMetres: blockTopMetres };
+  });
+}
+
 const piecesByChunk = new WeakMap<ChunkData, PavementPiece[]>();
 export function pavementPiecesOf(chunk: ChunkData): PavementPiece[] {
   let pieces = piecesByChunk.get(chunk);
@@ -34,41 +53,49 @@ export function pavementPiecesOf(chunk: ChunkData): PavementPiece[] {
         return { x, z, headingDegrees, lengthMetres, widthMetres, topMetres: pieceTopMetres };
       });
     // To feet and wheels a kerb is the same thing wherever it is: a step for the one, a step or a wall for the other, by the size of the wheel. The railing on a divider is solid by itself (player/collision.ts).
-    pieces = [...piecesFrom(pavements, topMetres), ...piecesFrom(lowKerbs, topMetres), ...piecesFrom(dividers, streetStyles.surfaceHeightsMetres.road + streetStyles.roadDetails.dividers.kerbHeightMetres)];
+    pieces = [...piecesFrom(pavements, topMetres), ...piecesFrom(lowKerbs, topMetres), ...piecesFrom(dividers, streetStyles.surfaceHeightsMetres.road + streetStyles.roadDetails.dividers.kerbHeightMetres), ...chunk.buildings.flatMap(entrancePiecesOf)];
     piecesByChunk.set(chunk, pieces);
   }
   return pieces;
 }
 
-// Everybody on the street asks about their footing every frame, so a chunk whose pavements are all out of reach is skipped as a whole.
-const boxByChunk = new WeakMap<ChunkData, { minX: number; maxX: number; minZ: number; maxZ: number }>();
-function boxAroundPavementsOf(chunk: ChunkData): { minX: number; maxX: number; minZ: number; maxZ: number } {
-  let box = boxByChunk.get(chunk);
-  if (!box) {
-    box = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
-    for (const { x, z, lengthMetres } of pavementPiecesOf(chunk)) {
-      box = { minX: Math.min(box.minX, x - lengthMetres), maxX: Math.max(box.maxX, x + lengthMetres), minZ: Math.min(box.minZ, z - lengthMetres), maxZ: Math.max(box.maxZ, z + lengthMetres) };
-    }
-    boxByChunk.set(chunk, box);
-  }
-  return box;
-}
-
-/** How far a spot is above the ground because it is on a pavement; 0 everywhere else. */
-export function pavementHeightAt(spot: WorldPoint, chunks: Iterable<ChunkData>): number {
-  for (const chunk of chunks) {
-    const box = boxAroundPavementsOf(chunk);
-    if (spot.x < box.minX || spot.x > box.maxX || spot.z < box.minZ || spot.z > box.maxZ) continue;
+// Everybody on the street asks about their footing every frame, so only the few pieces that reach into the asker's own square are looked at.
+const SQUARE_METRES = 5;
+const squareOf = (x: number, z: number) => `${Math.floor(x / SQUARE_METRES)},${Math.floor(z / SQUARE_METRES)}`;
+const piecesBySquareOfChunk = new WeakMap<ChunkData, Map<string, PavementPiece[]>>();
+function pieceSquaresOf(chunk: ChunkData): Map<string, PavementPiece[]> {
+  let squares = piecesBySquareOfChunk.get(chunk);
+  if (!squares) {
+    squares = new Map();
     for (const piece of pavementPiecesOf(chunk)) {
+      const reach = Math.hypot(piece.lengthMetres, piece.widthMetres) / 2 + style.jointSlackMetres;
+      for (let x = Math.floor((piece.x - reach) / SQUARE_METRES); x <= Math.floor((piece.x + reach) / SQUARE_METRES); x++) {
+        for (let z = Math.floor((piece.z - reach) / SQUARE_METRES); z <= Math.floor((piece.z + reach) / SQUARE_METRES); z++) {
+          const square = `${x},${z}`;
+          if (!squares.has(square)) squares.set(square, []);
+          squares.get(square)!.push(piece);
+        }
+      }
+    }
+    piecesBySquareOfChunk.set(chunk, squares);
+  }
+  return squares;
+}
+/** How far a spot is above the ground because it is on a pavement or the steps of a house; 0 everywhere else. */
+export function pavementHeightAt(spot: WorldPoint, chunks: Iterable<ChunkData>): number {
+  const square = squareOf(spot.x, spot.z);
+  let highestMetres = 0;
+  for (const chunk of chunks) {
+    for (const piece of pieceSquaresOf(chunk).get(square) ?? []) {
+      if (piece.topMetres <= highestMetres) continue;
       const [eastMetres, southMetres] = [spot.x - piece.x, spot.z - piece.z];
-      if (Math.abs(eastMetres) > piece.lengthMetres || Math.abs(southMetres) > piece.lengthMetres) continue;
       const along = directionOfHeading(piece.headingDegrees);
       const isWithinLength = Math.abs(eastMetres * along.x + southMetres * along.z) <= piece.lengthMetres / 2 + style.jointSlackMetres;
       const isWithinWidth = Math.abs(southMetres * along.x - eastMetres * along.z) <= piece.widthMetres / 2;
-      if (isWithinLength && isWithinWidth) return piece.topMetres;
+      if (isWithinLength && isWithinWidth) highestMetres = piece.topMetres;
     }
   }
-  return 0;
+  return highestMetres;
 }
 
 /** One picture for all of it: the painted bands of the kerb along the bottom, paving slabs above. */

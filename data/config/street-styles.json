@@ -28,10 +28,10 @@
     "edgeDust": {
       "note": "The streets here have no kerb: dust and dried mud lie over the edge and thin out towards the middle, unevenly. Judged by eye",
       "colour": "dusty-ground",
-      "everyMetres": 3.5,
-      "strength": { "min": 0.5, "max": 0.95 },
+      "everyMetres": 2.2,
+      "strength": { "min": 0.6, "max": 1 },
       "roadKinds": ["local", "gali", "dirt"],
-      "ontoRoadShareOfWidth": { "min": 0.07, "max": 0.32 },
+      "ontoRoadShareOfWidth": { "min": 0.14, "max": 0.6 },
       "pastRoadMetres": 0.8,
       "aboveRoadMetres": 0.012
     },
@@ -53,24 +53,24 @@
         "baseBrightness": 0.9,
         "grain": { "perSquareMetre": 70, "sizeMetres": { "min": 0.02, "max": 0.05 }, "strength": 0.16 },
         "stains": { "count": 18, "radiusMetres": { "min": 0.4, "max": 2 }, "strength": 0.2, "colour": "road-stain" },
-        "dustDrifts": { "count": 16, "radiusMetres": { "min": 0.8, "max": 2.6 }, "strength": 0.3, "colour": "road-dust" },
+        "dustDrifts": { "count": 26, "radiusMetres": { "min": 0.8, "max": 2.6 }, "strength": 0.5, "colour": "road-dust" },
         "repairPatches": { "count": 4, "sizeMetres": { "min": 0.6, "max": 2.4 }, "darkness": 0.13 },
         "cracks": { "count": 9, "lengthMetres": { "min": 0.8, "max": 3 }, "widthMetres": 0.025, "darkness": 0.28 },
         "slabJoints": null,
         "centreLine": null,
-        "bumpScale": 1.4
+        "bumpScale": 3.2
       },
       "gali": {
         "note": "Galis in Delhi's unauthorised colonies are cement concrete (CC) roads: poured in slabs with a joint every few metres, cracked, and stained by waste water",
         "baseBrightness": 0.93,
         "grain": { "perSquareMetre": 45, "sizeMetres": { "min": 0.02, "max": 0.04 }, "strength": 0.1 },
         "stains": { "count": 20, "radiusMetres": { "min": 0.3, "max": 1.6 }, "strength": 0.22, "colour": "road-stain" },
-        "dustDrifts": { "count": 10, "radiusMetres": { "min": 0.5, "max": 1.8 }, "strength": 0.2, "colour": "road-dust" },
+        "dustDrifts": { "count": 10, "radiusMetres": { "min": 0.5, "max": 1.8 }, "strength": 0.38, "colour": "road-dust" },
         "repairPatches": { "count": 3, "sizeMetres": { "min": 0.5, "max": 1.6 }, "darkness": 0.12 },
         "cracks": { "count": 12, "lengthMetres": { "min": 0.8, "max": 3 }, "widthMetres": 0.025, "darkness": 0.3 },
         "slabJoints": { "everyMetres": 4, "widthMetres": 0.04, "darkness": 0.4 },
         "centreLine": null,
-        "bumpScale": 1.6
+        "bumpScale": 2.8
       },
       "footpath": {
         "note": "Paving blocks: a small grid of joints, some dust",
@@ -137,7 +137,8 @@
       "frameHeightMetres": 0.02,
       "frameColour": "manhole-frame"
     },
-    "potholes": { "heightMetres": 0.012, "colour": "pothole-dirt", "sides": 9 },
+    "potholes": { "heightMetres": 0.012, "colour": "pothole-dirt" },
+    "patches": {"note": "Uneven places in the road. Where they are: generation-rules.json → roadDetails → patches. Wheels feel them softly, without the bang of a speed breaker", "sides": 13, "raggedness": 0.4, "outlines": 6, "kinds": {"new tar": {"colours": ["tar-fresh", "asphalt"], "heightMetres": 0.035, "feltMetres": 0.035}, "cement": {"colours": ["cement-patch", "cement-raw"], "heightMetres": 0.04, "feltMetres": 0.04}, "bare stones": {"colours": ["road-stones", "pothole-dirt"], "heightMetres": 0.012, "feltMetres": -0.035}, "dried mud": {"colours": ["road-dust", "dusty-ground", "dirt-lane"], "heightMetres": 0.03, "feltMetres": 0.03}, "damp": {"colours": ["pothole-dirt"], "heightMetres": 0.008, "feltMetres": -0.01}}},
     "dividers": {
       "note": "The divider of a highway: a painted kerb with a steel railing standing on it (the grill partition). The railing is one flat picture per stretch, see-through between its bars; posts stand postEveryMetres apart, which should divide generation-rules.json → roadDetails → dividers → pieceLengthMetres evenly",
       "kerbHeightMetres": 0.24,
@@ -814,6 +815,9 @@
           { "what": "tip", "colour": "mast-steel", "alongMetres": 0.14, "upMetres": 3, "acrossMetres": 0.14, "bottomMetres": 36 }
         ]
       },
+      "postered-pole": {"note": "A concrete electric pole at the mouth of a gali, with election and school posters tied round it. Made for gali 21, Street View of Apr 2022", "solidAlongMetres": 0.34, "solidAcrossMetres": 0.34, "parts": [{"what": "pole", "colour": "concrete-pole", "alongMetres": 0.27, "upMetres": 8, "acrossMetres": 0.27, "bottomMetres": 0}, {"what": "cross arm", "colour": "hoarding-frame", "alongMetres": 1.4, "upMetres": 0.1, "acrossMetres": 0.1, "bottomMetres": 7.3}, {"what": "junction box", "colour": "shed-post", "alongMetres": 0.42, "upMetres": 0.6, "acrossMetres": 0.3, "bottomMetres": 4.6, "offsetAlongMetres": 0.3}, {"what": "street lamp's arm", "colour": "hoarding-frame", "alongMetres": 1.1, "upMetres": 0.07, "acrossMetres": 0.07, "bottomMetres": 5.3, "offsetAlongMetres": -0.6}, {"what": "poster", "colour": "poster-white", "alongMetres": 0.7, "upMetres": 0.95, "acrossMetres": 0.05, "bottomMetres": 2.9, "offsetAlongMetres": 0.15, "offsetAcrossMetres": -0.2}, {"what": "poster", "colour": "house-peach", "alongMetres": 0.75, "upMetres": 0.5, "acrossMetres": 0.05, "bottomMetres": 2.35, "offsetAlongMetres": -0.3, "offsetAcrossMetres": -0.2}, {"what": "poster", "colour": "house-sea-green", "alongMetres": 0.5, "upMetres": 0.6, "acrossMetres": 0.05, "bottomMetres": 2.2, "offsetAlongMetres": 0.32, "offsetAcrossMetres": -0.23}, {"what": "strips of old posters", "colour": "poster-white", "alongMetres": 0.3, "upMetres": 1.1, "acrossMetres": 0.3, "bottomMetres": 0.7}]},
+      "brick-stack": {"note": "New bricks stacked at the roadside, waiting to be sold", "solidAlongMetres": 2.1, "solidAcrossMetres": 1, "parts": [{"what": "bricks", "colour": "brick-orange", "alongMetres": 1.02, "upMetres": 1.2, "acrossMetres": 0.95, "bottomMetres": 0, "offsetAlongMetres": -0.53}, {"what": "bricks, a lower pile", "colour": "brick-red", "alongMetres": 1.02, "upMetres": 1.05, "acrossMetres": 0.95, "bottomMetres": 0, "offsetAlongMetres": 0.53}, {"what": "top layer", "colour": "terracotta-plaster", "alongMetres": 0.7, "upMetres": 0.08, "acrossMetres": 0.8, "bottomMetres": 1.2, "offsetAlongMetres": -0.6}]},
+      "gali-board-posts": {"note": "The two posts under a gali's blue board", "solidAlongMetres": 1.2, "solidAcrossMetres": 0.12, "parts": [{"what": "left post", "colour": "car-trim", "alongMetres": 0.06, "upMetres": 1.46, "acrossMetres": 0.06, "bottomMetres": 0, "offsetAlongMetres": -0.5}, {"what": "right post", "colour": "car-trim", "alongMetres": 0.06, "upMetres": 1.46, "acrossMetres": 0.06, "bottomMetres": 0, "offsetAlongMetres": 0.5}]},
       "h-pole": {
         "note": "Two concrete poles with cross arms between them, as at a substation",
         "solidAlongMetres": 2.9,
@@ -1032,14 +1036,19 @@
     "bedColour": "nala-sludge",
     "wall": { "thicknessMetres": 0.25, "colours": ["exposed-brick", "brick-dark-red", "bare-concrete", "brick-orange", "mortar"], "crumbledColour": "nala-rubble" },
     "litter": {
-      "solid": { "note": "Heaps, slabs and bricks that are hard: nobody walks or drives through them. People walk around the ones from fromHeightMetres up and step onto lower ones; wheels climb what they are big enough for (driving.json → bumps → kerbs). Bushes and plastic give way", "kinds": ["rubble-heap", "garbage-heap", "stone-slab", "broken-brick"], "fromHeightMetres": 0.15 },
+      "solid": { "note": "Heaps, slabs and bricks that are hard: nobody walks or drives through them. People walk around the ones from fromHeightMetres up and step onto lower ones; wheels climb what they are big enough for (driving.json → bumps → kerbs). Bushes and plastic give way", "kinds": ["rubble-heap", "garbage-heap", "stone-slab", "broken-brick", "sand-heap", "gravel-heap", "covered-heap"], "fromHeightMetres": 0.15 },
       "lumpUnevenness": 0.24,
       "note": "Each kind is one simple shape, as wide as its size and heightShareOfSize of that tall: lump (a rough ball, part buried), scrap (a flat bit) or disc. Each one takes one of the colours. Dump yards (generation-rules.json → dumpYards) are drawn from these same kinds",
       "kinds": {
         "garbage-heap": { "shape": "lump", "heightShareOfSize": 0.4, "colours": ["garbage-grey", "garbage-brown", "garbage-ash"] },
-        "plastic": { "shape": "scrap", "heightShareOfSize": 0.2, "colours": ["plastic-white", "plastic-blue", "plastic-pink", "plastic-black", "plastic-yellow", "plastic-white"] },
+        "plastic": { "shape": "scrap", "heightShareOfSize": 0.07, "colours": ["plastic-white", "plastic-blue", "plastic-pink", "plastic-black", "plastic-yellow", "plastic-white"] },
         "bush": { "shape": "lump", "heightShareOfSize": 0.8, "colours": ["dusty-leaf-green", "dark-leaf-green", "neem-green"] },
         "rubble-heap": { "shape": "lump", "heightShareOfSize": 0.3, "colours": ["rubble", "road-dust", "garbage-ash"] },
+        "sand-heap": { "shape": "pile", "heightShareOfSize": 0.42, "colours": ["sand-grey"] },
+        "gravel-heap": { "shape": "pile", "heightShareOfSize": 0.32, "colours": ["road-stones", "garbage-ash"] },
+        "covered-heap": { "shape": "lump", "heightShareOfSize": 0.4, "colours": ["tarp-green"] },
+        "stone": { "shape": "pebble", "heightShareOfSize": 0.55, "colours": ["rubble", "road-stones", "bare-concrete", "garbage-ash"] },
+        "paper": { "shape": "pebble", "heightShareOfSize": 0.4, "colours": ["plastic-white", "laundry-red", "laundry-orange", "plastic-yellow", "laundry-green", "curtain-cream", "laundry-blue"] },
         "broken-brick": { "shape": "scrap", "heightShareOfSize": 0.45, "colours": ["brick-red", "bare-concrete", "brick-orange", "mortar", "rubble"] },
         "stone-slab": { "shape": "scrap", "heightShareOfSize": 0.14, "colours": ["drain-slab", "drain-slab-worn", "bare-concrete"] },
         "gobar": { "shape": "disc", "heightShareOfSize": 0.2, "colours": ["gobar-brown"] }

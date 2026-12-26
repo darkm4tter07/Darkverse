@@ -3,7 +3,7 @@
 // stored as flat [x, z, x, z, ...] lists to keep the files small.
 
 import * as z from 'zod';
-import { areaKind, balconyRailing, colourName, factSource, footbridgeDeckKind, positiveMetres, roadKind, wallFinish } from './common';
+import { areaKind, balconyRailing, colourName, entranceKind, factSource, footbridgeDeckKind, handmadeWall, positiveMetres, roadKind, wallFinish } from './common';
 
 const flatPoints = z
   .array(z.number())
@@ -56,7 +56,16 @@ export const buildingSchema = z.strictObject({
   hiddenWalls: z.array(z.number().int().nonnegative()).default([]).meta({ description: 'Walls right against a neighbour that is at least as tall, by the corner they start at. Nobody can see them, so they are not drawn.' }),
   bareBrickSides: z.boolean().default(false).meta({ description: 'Painted only where it faces a road; the other walls show their bricks.' }),
   laundry: z.boolean(),
-  // Only for houses somebody has looked at; left out for all others.
+  floorAboveStreetMetres: z.number().optional().meta({ description: 'How far its ground floor is above the street in front of it. Left out for a house that faces no road: it stands on the highest ground under it.' }),
+  entrance: entranceKind.optional().meta({ description: 'What leads up to it from the street; left out = nothing, there is no room.' }),
+  entranceRoomMetres: z.number().nonnegative().optional().meta({ description: 'How far that may come out from the front wall.' }),
+  hasNamedBoard: z.literal(true).optional().meta({ description: 'A board with its real name hangs on it (roadside.json → signs), so it gets no made-up one.' }),
+  handmadeFronts: z
+    .array(handmadeWall.extend({ edge: z.number().int().nonnegative().meta({ description: 'The number of the corner the wall starts at.' }) }))
+    .optional()
+    .meta({ description: 'Ground floor walls that look exactly as somebody put them in by hand (data/reality/buildings.json).' }),
+  railingColour: colourName.optional().meta({ description: 'The bars of its balconies; left out = one of building-styles.json → balcony.' }),
+  sideWallColour: colourName.optional().meta({ description: 'The walls that do not face a road, where nobody painted them.' }),
   upperWallColour: colourName.optional().meta({ description: 'The walls from the first floor up, where they are not like the ground floor.' }),
   upperWallFinish: wallFinish.optional(),
   floorHeightMetres: z.number().positive().optional().meta({ description: 'From one floor to the next. Left out = building-styles.json → floorHeightMetres.' }),
@@ -94,6 +103,9 @@ export const roadDetailsSchema = z.strictObject({
   speedBreakers: flatGroupsOf(5, 'Flat [x, z, headingDegrees, lengthAcrossRoadMetres, painted (1 or 0), ...] list.'),
   manholes: flatGroupsOf(3, 'Sewer covers. Flat [x, z, headingDegrees, ...] list.'),
   potholes: flatGroupsOf(5, 'Flat [x, z, headingDegrees, lengthMetres, widthMetres, ...] list.'),
+  patches: z
+    .record(z.string(), flatGroupsOf(5, 'Flat [x, z, headingDegrees, lengthMetres, widthMetres, ...] list.'))
+    .meta({ description: 'Uneven places in the road, keyed by kind (street-styles.json → roadDetails → patches says how each looks and feels).' }),
   dividers: flatGroupsOf(5, 'Straight pieces of a highway’s divider: a kerb with a railing on it. Flat [middleX, middleZ, headingDegrees, lengthMetres, kerbWidthMetres, ...] list.'),
   drains: flatGroupsOf(5, 'Straight pieces of side drain (nala). Flat [middleX, middleZ, headingDegrees, lengthMetres, covered (1 or 0), ...] list.'),
   lowKerbs: flatGroupsOf(5, 'Straight pieces of a divider without a railing, low enough for people to step over. Flat [middleX, middleZ, headingDegrees, lengthMetres, widthMetres, ...] list.'),
@@ -141,9 +153,10 @@ export const chunkSchema = z.strictObject({
         heightMetres: positiveMetres,
         boardColour: z.string(),
         letteringColour: z.string(),
+        hasBorder: z.boolean().optional().meta({ description: 'A line in the colour of the letters runs round it.' }),
       }),
     )
-    .meta({ description: 'Boards and writing on walls, from data/reality/roadside.json → signs. x and z are the middle of the board, headingDegrees the way the writing faces.' }),
+    .meta({ description: 'The boards at the mouths of the galis, and boards and writing on walls from data/reality/roadside.json → signs. x and z are the middle of the board, headingDegrees the way the writing faces.' }),
   stillPeople: z
     .array(z.strictObject({ type: z.string(), x: z.number(), z: z.number(), headingDegrees: z.number(), pose: z.enum(['standing', 'sitting']), upMetres: z.number().default(0).meta({ description: 'How far the floor they are on is above the ground: the step of a shop.' }) }))
     .meta({ description: 'People who stay where they are: shopkeepers inside their shops (generation-rules.json → shopkeepers) and people placed by hand (data/reality/roadside.json → people). type is an id from npc-types.json; headingDegrees is the way they face.' }),

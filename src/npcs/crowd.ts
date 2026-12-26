@@ -6,6 +6,7 @@
 // drawn and moved (npc-spawns.json → drawing); the rest wait, unseen, where they are.
 
 import * as THREE from 'three';
+import { placeFigure } from './steppingUp';
 import { npcSpawns, npcTypes } from '../config/worldConfig';
 import { buildCharacterFigure, type CharacterFigure, type FigureLooks } from '../player/characterModel';
 import { graphicsNow } from '../game/frameRateKeeper';
@@ -388,7 +389,7 @@ export class Crowd {
       this.animate(person, Math.hypot(person.position.x - xBefore, person.position.z - zBefore), secondsPassed);
       // People are steered on the flat map; only the figure that is drawn stands at the ground's real height.
       const { group } = this.figureOf(person);
-      group.position.copy(person.position).setY(this.groundHeightAt(person.position.x, person.position.z));
+      placeFigure(group, person.position, this.groundHeightAt(person.position.x, person.position.z), secondsPassed);
       group.rotation.y = -THREE.MathUtils.degToRad(person.headingDegrees);
     }
     this.startChats();

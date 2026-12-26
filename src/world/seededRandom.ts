@@ -31,6 +31,10 @@ export class SeededRandom {
     return min + (max - min) * this.next();
   }
 
+  pick<Item>(items: readonly Item[]): Item {
+    return items[Math.floor(this.next() * items.length)];
+  }
+
   /** Picks an item; `weights` line up with `items` and don't need to add up to 1. */
   pickWeighted<Item>(items: readonly Item[], weights: readonly number[]): Item {
     const total = weights.reduce((sum, weight) => sum + weight, 0);

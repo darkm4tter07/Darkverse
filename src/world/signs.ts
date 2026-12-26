@@ -28,7 +28,8 @@ function layOutPicture(signs: Sign[]): { places: Place[]; heightDots: number } {
   let [left, top, rowHeight] = [0, 0, 0];
   for (const sign of [...signs].sort((one, other) => other.heightMetres - one.heightMetres)) {
     // A very long board gets fewer dots a metre, or it would not fit on the picture.
-    const dotsPerMetre = Math.min(style.dotsPerMetre, style.pictureWidthDots / sign.widthMetres);
+    // The small ones with a border are read from close by.
+    const dotsPerMetre = Math.min(style.dotsPerMetre * (sign.hasBorder ? 2 : 1), style.pictureWidthDots / sign.widthMetres);
     const [width, height] = [Math.round(sign.widthMetres * dotsPerMetre), Math.round(sign.heightMetres * dotsPerMetre)];
     if (left + width > style.pictureWidthDots) [left, top, rowHeight] = [0, top + rowHeight + GAP_DOTS, 0];
     places.push({ sign, left, top, width, height });
@@ -41,19 +42,27 @@ function layOutPicture(signs: Sign[]): { places: Place[]; heightDots: number } {
 function paintSign(context: CanvasRenderingContext2D, { sign, left, top, width, height }: Place): void {
   context.fillStyle = colourHex(sign.boardColour);
   context.fillRect(left, top, width, height);
+  if (sign.hasBorder) {
+    context.strokeStyle = colourHex(sign.letteringColour);
+    context.lineWidth = Math.max(2, height * 0.035);
+    const inset = context.lineWidth * 1.3;
+    context.strokeRect(left + inset, top + inset, width - inset * 2, height - inset * 2);
+  }
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  const lineHeight = height / sign.lines.length;
+  // Inside a border there is less room.
+  const roomShare = sign.hasBorder ? 0.84 : 1;
+  const lineHeight = (height * roomShare) / sign.lines.length;
   sign.lines.forEach((line, lineNumber) => {
     let letterDots = lineHeight * style.letterHeightShare;
     context.font = `600 ${letterDots}px ${style.font}`;
-    const tooWideTimes = context.measureText(line).width / (width * style.widestLineShare);
+    const tooWideTimes = context.measureText(line).width / (width * style.widestLineShare * roomShare);
     if (tooWideTimes > 1) {
       letterDots /= tooWideTimes;
       context.font = `600 ${letterDots}px ${style.font}`;
     }
     context.fillStyle = colourHex(sign.letteringColour);
-    context.fillText(line, left + width / 2, top + (lineNumber + 0.5) * lineHeight);
+    context.fillText(line, left + width / 2, top + (height * (1 - roomShare)) / 2 + (lineNumber + 0.5) * lineHeight);
   });
 }
 

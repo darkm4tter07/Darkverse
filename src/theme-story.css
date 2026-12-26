@@ -603,6 +603,14 @@
       height: var(--map-height);
     }
 
+    /* Under the mini-map and the stamina bar. */
+    #frame-rate {
+      top: calc(26px + var(--map-height));
+      right: auto;
+      bottom: auto;
+      left: calc(16px + var(--cutout-left));
+    }
+
     #stamina-bar,
     #xp-bar {
       top: calc(16px + var(--map-height));

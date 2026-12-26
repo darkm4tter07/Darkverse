@@ -377,7 +377,22 @@ export const streetAnimalsSchema = z.strictObject({
   }),
   keepClearOfPlayerMetres: metres.meta({ description: 'A walking animal waits rather than step this close to the player.' }),
   arriveWithinMetres: positiveMetres.meta({ description: 'This close to the spot it was walking to counts as being there.' }),
+  givesUpAfterSeconds: z.number().positive().meta({ description: 'Held up this long by a vehicle, a fence or anything else it cannot walk through, it stays where it is.' }),
   turnDegreesPerSecond: z.number().positive().meta({ description: 'How fast an animal turns to face the way it walks.' }),
+  placed: z
+    .array(
+      z.strictObject({
+        name: z.string(),
+        kind: z.string().meta({ description: 'One of kinds.' }),
+        coatNumber: z.number().int().nonnegative().meta({ description: 'Which of its coats, counting from 0.' }),
+        at: latLon,
+        headingDegrees: z.number(),
+        upMetres: metres.meta({ description: 'How far above the ground it is: the height of the heap it is on.' }),
+        isLyingDown: z.boolean(),
+        evidence: z.array(z.string()).min(1),
+      }),
+    )
+    .meta({ description: 'Animals put at a spot by hand. They never leave it.' }),
   kinds: z
     .record(
       id,

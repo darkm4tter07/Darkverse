@@ -96,7 +96,24 @@ class FlatSurfaceBuilder {
   private normals: number[] = [];
   private materialRuns: Array<{ firstCorner: number; cornerCount: number; materialIndex: number }> = [];
 
+  /** How high the ground is and which way it faces at the corners so far: about six triangles meet at each, and working it out is most of the work. */
+  private readonly groundAtCorners = new Map<number, Map<number, { heightMetres: number; facing: THREE.Vector3 }>>();
+
   constructor(private readonly ground: GroundToFollow) {}
+
+  private groundAt(x: number, z: number): { heightMetres: number; facing: THREE.Vector3 } {
+    let alongZ = this.groundAtCorners.get(x);
+    if (!alongZ) this.groundAtCorners.set(x, (alongZ = new Map()));
+    let here = alongZ.get(z);
+    if (!here) {
+      // The way the surface faces: straight up on the flat, leaning downhill on a ramp or bank,
+      // so the sun lights a slope differently from level ground and the eye can read it.
+      const slope = this.ground.slopeAt(x, z);
+      here = { heightMetres: this.ground.heightAt(x, z), facing: new THREE.Vector3(-slope.risePerMetreEast, 1, -slope.risePerMetreSouth).normalize() };
+      alongZ.set(z, here);
+    }
+    return here;
+  }
 
   private get cornerCount(): number {
     return this.positions.length / 3;
@@ -129,11 +146,8 @@ class FlatSurfaceBuilder {
     // ones that don't, or they're lit from underneath and come out almost black.
     const facesUp = (second.z - first.z) * (third.x - first.x) - (second.x - first.x) * (third.z - first.z) > 0;
     for (const corner of facesUp ? [first, second, third] : [first, third, second]) {
-      this.positions.push(corner.x, height + this.ground.heightAt(corner.x, corner.z), corner.z);
-      // The way the surface faces: straight up on the flat, leaning downhill on a ramp or bank,
-      // so the sun lights a slope differently from level ground and the eye can read it.
-      const slope = this.ground.slopeAt(corner.x, corner.z);
-      const facing = new THREE.Vector3(-slope.risePerMetreEast, 1, -slope.risePerMetreSouth).normalize();
+      const { heightMetres, facing } = this.groundAt(corner.x, corner.z);
+      this.positions.push(corner.x, height + heightMetres, corner.z);
       this.normals.push(facing.x, facing.y, facing.z);
       this.uvs.push(corner.u, corner.v);
       this.colours.push(colour.r, colour.g, colour.b);
@@ -367,51 +381,61 @@ export function buildGroundMesh(bounds: { minX: number; maxX: number; minZ: numb
   return builder.toMesh(groundMaterial);
 }
 
+/** The banks of one part of the map are one mesh, so the ones behind the camera are not drawn. */
+const BANKS_TOGETHER_METRES = 200;
+
 /**
- * The banks under the raised roads: a net of small squares laid over the flat ground, each corner
- * at the ground's height there. Null when the map has no raised road.
+ * The banks under the raised roads and galis: a net of small squares laid over the flat ground, each corner
+ * at the ground's height there.
  */
-export function buildBanksMesh(raisedGround: RaisedGround): THREE.Mesh | null {
-  const squareMetres = raisedGroundStyle.squareMetres;
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const cornerNumbers: number[] = [];
+export function buildBanksMeshes(raisedGround: RaisedGround): THREE.Mesh[] {
+  const { squareMetres, sinkMetres } = raisedGroundStyle;
+  const netsByPart = new Map<string, { positions: number[]; uvs: number[]; cornerNumbers: number[]; cornerAt: Map<string, number> }>();
   for (const box of raisedGround.boxes) {
-    const columns = Math.ceil((box.maxX - box.minX) / squareMetres);
-    const rows = Math.ceil((box.maxZ - box.minZ) / squareMetres);
-    const bankHeights: number[] = [];
-    const firstCorner = positions.length / 3;
-    for (let row = 0; row <= rows; row++) {
-      for (let column = 0; column <= columns; column++) {
-        const x = box.minX + column * squareMetres;
-        const z = box.minZ + row * squareMetres;
-        const heightMetres = raisedGround.heightAt(x, z);
-        bankHeights.push(raisedGround.bankHeightAt(x, z));
-        positions.push(x, heightMetres - raisedGroundStyle.sinkMetres, z);
+    const part = `${Math.floor((box.minX + box.maxX) / 2 / BANKS_TOGETHER_METRES)},${Math.floor((box.minZ + box.maxZ) / 2 / BANKS_TOGETHER_METRES)}`;
+    if (!netsByPart.has(part)) netsByPart.set(part, { positions: [], uvs: [], cornerNumbers: [], cornerAt: new Map() });
+    const net = netsByPart.get(part)!;
+    // Every net has its corners on the same lines, so where two banks meet they share their squares.
+    const [firstColumn, lastColumn] = [Math.floor(box.minX / squareMetres), Math.ceil(box.maxX / squareMetres)];
+    const [firstRow, lastRow] = [Math.floor(box.minZ / squareMetres), Math.ceil(box.maxZ / squareMetres)];
+    const isRaised = (column: number, row: number) => raisedGround.bankHeightAt(column * squareMetres, row * squareMetres) > 0;
+    const cornerNumberAt = (column: number, row: number) => {
+      const corner = `${column},${row}`;
+      let number = net.cornerAt.get(corner);
+      if (number === undefined) {
+        const [x, z] = [column * squareMetres, row * squareMetres];
+        number = net.positions.length / 3;
+        net.cornerAt.set(corner, number);
+        net.positions.push(x, raisedGround.heightAt(x, z) - sinkMetres, z);
         // The same picture spots as the flat ground (see buildGroundMesh), so the wear runs on unbroken.
-        uvs.push(x, z);
+        net.uvs.push(x, z);
       }
-    }
-    const cornerAt = (column: number, row: number) => row * (columns + 1) + column;
-    for (let row = 0; row < rows; row++) {
-      for (let column = 0; column < columns; column++) {
-        const corners = [cornerAt(column, row), cornerAt(column, row + 1), cornerAt(column + 1, row), cornerAt(column + 1, row + 1)];
+      return number;
+    };
+    let raisedAbove = Array.from({ length: lastColumn - firstColumn + 1 }, (_, index) => isRaised(firstColumn + index, firstRow));
+    for (let row = firstRow; row < lastRow; row++) {
+      const raisedBelow = raisedAbove.map((_, index) => isRaised(firstColumn + index, row + 1));
+      for (let index = 0; index + 1 < raisedAbove.length; index++) {
         // Most squares of the box are flat ground, which is drawn already.
-        if (corners.every((corner) => bankHeights[corner] === 0)) continue;
-        cornerNumbers.push(firstCorner + corners[0], firstCorner + corners[1], firstCorner + corners[2], firstCorner + corners[2], firstCorner + corners[1], firstCorner + corners[3]);
+        if (!raisedAbove[index] && !raisedAbove[index + 1] && !raisedBelow[index] && !raisedBelow[index + 1]) continue;
+        const column = firstColumn + index;
+        const corners = [cornerNumberAt(column, row), cornerNumberAt(column, row + 1), cornerNumberAt(column + 1, row), cornerNumberAt(column + 1, row + 1)];
+        net.cornerNumbers.push(corners[0], corners[1], corners[2], corners[2], corners[1], corners[3]);
       }
+      raisedAbove = raisedBelow;
     }
   }
-  if (cornerNumbers.length === 0) return null;
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geometry.setIndex(cornerNumbers);
-  // Unlike the roads on top, the open slope is lit by its real tilt: that shading is what makes the bank read as a bank.
-  geometry.computeVertexNormals();
-  const banks = new THREE.Mesh(geometry, groundMaterial);
-  banks.receiveShadow = true;
-  return banks;
+  return [...netsByPart.values()].filter(({ cornerNumbers }) => cornerNumbers.length > 0).map(({ positions, uvs, cornerNumbers }) => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geometry.setIndex(cornerNumbers);
+    // Unlike the roads on top, the open slope is lit by its real tilt: that shading is what makes the bank read as a bank.
+    geometry.computeVertexNormals();
+    const banks = new THREE.Mesh(geometry, groundMaterial);
+    banks.receiveShadow = true;
+    return banks;
+  });
 }
 
 /** The plastic tanks on nearly every roof here. One instanced mesh per chunk. */

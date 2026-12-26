@@ -92,8 +92,9 @@ export const screensSchema = z.strictObject({
     clock: z.string().meta({ description: 'The game time and the weather, under the level. {time} is a 24-hour clock.' }),
     rotatePhone: z.string(),
     frameRate: z.strictObject({
-      show: z.boolean().meta({ description: 'A small frames-per-second readout under the level, for checking how smoothly the game runs on a device.' }),
+      show: z.boolean().meta({ description: 'How many pictures a second the game draws, small in a corner nothing else uses.' }),
       text: z.string(),
+      detailText: z.string().meta({ description: 'Where the time of a frame goes. Not on the screen: only for the report a device sends while developing.' }),
       refreshEverySeconds: z.number().positive().meta({ description: 'The readout is an average over this long, so the number is steady enough to read.' }),
     }),
   }),

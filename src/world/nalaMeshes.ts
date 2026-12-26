@@ -158,8 +158,8 @@ function buildWallsMesh(nala: Nala): THREE.InstancedMesh {
   return walls;
 }
 
-/** Pushes every corner of a round shape in or out (displacement), so a heap is lumpy and not a ball. */
-function crumpled(ball: THREE.BufferGeometry): THREE.BufferGeometry {
+/** Pushes every corner of a round shape in or out (displacement), so a heap is lumpy and not a ball; `share` of 1 is as lumpy as they get. */
+function crumpled(ball: THREE.BufferGeometry, share = 1): THREE.BufferGeometry {
   // Corners in the same spot are made one, or they would be pushed apart and the shape would tear.
   ball.deleteAttribute('normal');
   ball.deleteAttribute('uv');
@@ -167,7 +167,7 @@ function crumpled(ball: THREE.BufferGeometry): THREE.BufferGeometry {
   const corners = shape.getAttribute('position');
   const random = new SeededRandom('crumpled-heap');
   for (let corner = 0; corner < corners.count; corner++) {
-    const push = 1 + random.between(-style.litter.lumpUnevenness, style.litter.lumpUnevenness);
+    const push = 1 + random.between(-style.litter.lumpUnevenness, style.litter.lumpUnevenness) * share;
     corners.setXYZ(corner, corners.getX(corner) * push, corners.getY(corner) * push, corners.getZ(corner) * push);
   }
   shape.computeVertexNormals();
@@ -179,6 +179,9 @@ function crumpled(ball: THREE.BufferGeometry): THREE.BufferGeometry {
 export const litterShapes = {
   // Part buried, so a heap or a bush sits in the dirt instead of balancing on it.
   lump: crumpled(new THREE.IcosahedronGeometry(0.5, 1)).translate(0, 0.3, 0),
+  pile: crumpled(new THREE.LatheGeometry([[0.62, -0.05], [0.44, 0.2], [0.29, 0.55], [0.17, 0.85], [0.08, 0.97], [0, 1]].map(([out, up]) => new THREE.Vector2(out, up)), 18), 0.35),
+  // For things as small as a fist, which lie about in hundreds: a quarter of the corners of a lump.
+  pebble: crumpled(new THREE.IcosahedronGeometry(0.5, 0)).translate(0, 0.3, 0),
   scrap: new THREE.BoxGeometry(1, 1, 0.7).translate(0, 0.5, 0),
   disc: new THREE.CylinderGeometry(0.5, 0.55, 1, 8).translate(0, 0.5, 0),
 };

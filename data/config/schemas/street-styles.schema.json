@@ -208,7 +208,9 @@
                 "enum": [
                   "plaster",
                   "brick",
-                  "tiles"
+                  "tiles",
+                  "pattern-tiles",
+                  "cladding"
                 ]
               }
             },
@@ -656,7 +658,9 @@
               "enum": [
                 "plaster",
                 "brick",
-                "tiles"
+                "tiles",
+                "pattern-tiles",
+                "cladding"
               ]
             }
           },
@@ -1050,10 +1054,12 @@
                     "type": "string",
                     "enum": [
                       "lump",
+                      "pile",
+                      "pebble",
                       "scrap",
                       "disc"
                     ],
-                    "description": "lump = a rough ball, part buried; scrap = a flat bit; disc = a low round pat."
+                    "description": "lump = a rough ball, part buried; pile = something tipped off a trolley, like sand: a round top and long slopes; pebble = a small lump; scrap = a flat bit; disc = a low round pat."
                   },
                   "heightShareOfSize": {
                     "type": "number",
@@ -1814,17 +1820,80 @@
               "type": "string",
               "minLength": 1,
               "description": "A colour name from data/config/palettes.json."
-            },
-            "sides": {
-              "type": "integer",
-              "minimum": 3,
-              "maximum": 9007199254740991
             }
           },
           "required": [
             "heightMetres",
-            "colour",
-            "sides"
+            "colour"
+          ],
+          "additionalProperties": false
+        },
+        "patches": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "sides": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 9007199254740991,
+              "description": "How many corners the ragged outline has."
+            },
+            "raggedness": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "0 = round, 1 = very ragged."
+            },
+            "outlines": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "How many different outlines there are; every patch takes one of them."
+            },
+            "kinds": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "colours": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    }
+                  },
+                  "heightMetres": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "How far its top is drawn above the road."
+                  },
+                  "feltMetres": {
+                    "type": "number",
+                    "description": "What wheels feel: more than 0 = a rise, less = a dip."
+                  }
+                },
+                "required": [
+                  "colours",
+                  "heightMetres",
+                  "feltMetres"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "sides",
+            "raggedness",
+            "outlines",
+            "kinds"
           ],
           "additionalProperties": false
         },
@@ -2044,7 +2113,9 @@
                   "enum": [
                     "plaster",
                     "brick",
-                    "tiles"
+                    "tiles",
+                    "pattern-tiles",
+                    "cladding"
                   ]
                 }
               },
@@ -2208,6 +2279,7 @@
         "speedBreakers",
         "manholes",
         "potholes",
+        "patches",
         "dividers",
         "drains",
         "pavements"

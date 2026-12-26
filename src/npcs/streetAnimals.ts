@@ -7,11 +7,12 @@
 // How they look and move their legs is in animalDrawing.ts.
 
 import * as THREE from 'three';
+import { placeFigure } from './steppingUp';
 import { streetAnimals } from '../config/worldConfig';
 import type { Circle } from '../player/collision';
 import { rectangle } from '../world/geometry';
 import type { StreetAnimalKind } from '../schema/storySchemas';
-import type { WorldPoint } from '../world/projection';
+import { toWorld, type WorldPoint } from '../world/projection';
 import type { GroundHeight } from '../world/raisedGround';
 import { directionOfHeading } from '../world/viewAngles';
 import { SeededRandom } from '../world/seededRandom';
@@ -52,8 +53,12 @@ interface Animal {
   chase: { vehicleId: string; secondsLeft: number; from: WorldPoint; side: number } | null;
   /** The fast vehicles near it that it made up its mind about, so it does that once for each and not every frame. */
   sizedUpVehicleIds: Set<string>;
+  /** How long something has kept it from getting on. */
+  secondsHeldUp: number;
   /** The way it ran after a vehicle, for running back the same way and not through the houses. */
   wayHome: WorldPoint[];
+  /** Put by hand at a spot, this high above the ground (on a heap): it never leaves it. Null for all the others. */
+  staysAtMetres: number | null;
   barksForNoReason: boolean;
   pitchHz: number;
   secondsUntilBark: number;
@@ -65,15 +70,16 @@ export class StreetAnimals {
   // The animals being drawn right now: the nearest ones, picked again every so often.
   private nearestAnimals: Animal[] = [];
   private secondsUntilRecheck = 0;
-  // Vehicles parked near the player, looked up again with the nearest animals.
-  private parkedNearby: Circle[] = [];
+  // Every vehicle that can move, driving or standing, whoever stands about, and for one that walks the other animals: new every frame.
+  private movingThings: Circle[] = [];
 
   constructor(
     private readonly scene: THREE.Scene,
     private readonly network: RoadNetwork,
     /** How high whoever stands at a spot stands: on the drawn road, or up on a pavement. */
     private readonly footingAt: GroundHeight,
-    private readonly isInsideABuilding: (spot: WorldPoint) => boolean,
+    /** Where a circle ends up when it is pushed out of all that is solid on the map: houses, fences, dividers, poles, heaps, parked vehicles. */
+    private readonly pushedOutOfSolids: (circle: Circle) => WorldPoint,
   ) {
     this.populate();
   }
@@ -91,39 +97,57 @@ export class StreetAnimals {
       for (let count = 0; count < kind.count; count++) {
         const random = new SeededRandom(`${streetAnimals.seed}:${kindId}:${count}`);
         const road = random.pickWeighted(roads, roadLengths);
-        const animal: Animal = {
-          kindId,
-          kind,
-          coat: kind.coats[Math.floor(random.next() * kind.coats.length)],
-          position: new THREE.Vector3(),
-          headingDegrees: random.between(0, 360),
-          fromPoint: road.fromPoint,
-          toPoint: road.toPoint,
-          side: random.next() < 0.5 ? -1 : 1,
-          speed: random.between(kind.walkMetresPerSecond.min, kind.walkMetresPerSecond.max),
-          walkingTo: null,
-          isLyingDown: random.next() < kind.liesDownChance,
-          // Part-way through a rest, so they don't all get up at the same moment.
-          restSecondsLeft: random.between(0, kind.restSeconds.max),
-          stridePhase: 0,
-          seconds: count,
-          random,
-          figure: null,
-          makingWay: null,
-          isHurrying: false,
-          chase: null,
-          sizedUpVehicleIds: new Set(),
-          wayHome: [],
-          barksForNoReason: kind.bark !== undefined && random.next() < kind.bark.barkersShare,
-          pitchHz: kind.bark ? random.between(kind.bark.pitchHz.min, kind.bark.pitchHz.max) : 0,
-          secondsUntilBark: kind.bark ? random.between(0, kind.bark.idleEverySeconds.max) : Infinity,
-          secondsSinceBark: Infinity,
-        };
-        const start = this.spotOnTheirRoad(animal, random.next());
-        animal.position.set(start.x, 0, start.z);
-        this.animals.push(animal);
+        this.animals.push(this.newAnimal(kindId, kind, random, road, count));
       }
     }
+    // Every animal has a home road; these never walk on theirs, so any will do.
+    const somePoint = this.network.neighbours.findIndex((links) => links.length > 0);
+    const anyRoad = { fromPoint: somePoint, toPoint: this.network.neighbours[somePoint][0].point };
+    for (const placed of streetAnimals.placed) {
+      const kind = streetAnimals.kinds[placed.kind];
+      const animal = this.newAnimal(placed.kind, kind, new SeededRandom(placed.name), anyRoad, 0);
+      const spot = toWorld(placed.at.lat, placed.at.lon);
+      animal.position.set(spot.x, 0, spot.z);
+      Object.assign(animal, { headingDegrees: placed.headingDegrees, isLyingDown: placed.isLyingDown, staysAtMetres: placed.upMetres, coat: kind.coats[placed.coatNumber] });
+      this.animals.push(animal);
+    }
+  }
+
+  /** One animal somewhere on its road. `seconds`: where its own clock begins. */
+  private newAnimal(kindId: string, kind: StreetAnimalKind, random: SeededRandom, road: { fromPoint: number; toPoint: number }, seconds: number): Animal {
+    const animal: Animal = {
+      kindId,
+      kind,
+      coat: kind.coats[Math.floor(random.next() * kind.coats.length)],
+      position: new THREE.Vector3(),
+      headingDegrees: random.between(0, 360),
+      fromPoint: road.fromPoint,
+      toPoint: road.toPoint,
+      side: random.next() < 0.5 ? -1 : 1,
+      speed: random.between(kind.walkMetresPerSecond.min, kind.walkMetresPerSecond.max),
+      walkingTo: null,
+      isLyingDown: random.next() < kind.liesDownChance,
+      // Part-way through a rest, so they don't all get up at the same moment.
+      restSecondsLeft: random.between(0, kind.restSeconds.max),
+      stridePhase: 0,
+      seconds,
+      staysAtMetres: null,
+      random,
+      figure: null,
+      makingWay: null,
+      isHurrying: false,
+      chase: null,
+      sizedUpVehicleIds: new Set(),
+      wayHome: [],
+      secondsHeldUp: 0,
+      barksForNoReason: kind.bark !== undefined && random.next() < kind.bark.barkersShare,
+      pitchHz: kind.bark ? random.between(kind.bark.pitchHz.min, kind.bark.pitchHz.max) : 0,
+      secondsUntilBark: kind.bark ? random.between(0, kind.bark.idleEverySeconds.max) : Infinity,
+      secondsSinceBark: Infinity,
+    };
+    const start = this.spotOnTheirRoad(animal, random.next());
+    animal.position.set(start.x, 0, start.z);
+    return animal;
   }
 
   /** A spot on an animal's home road: `alongShare` of the way along it, on its own side, somewhere in the band it keeps to. */
@@ -141,18 +165,61 @@ export class StreetAnimals {
     };
   }
 
-  /** The same, but clear of parked vehicles: a few other spots are tried first, no more than `shareAround` of the road away. */
+  /** The same, but clear of everything solid: a few other spots are tried first, no more than `shareAround` of the road away. */
   private freeSpotOnTheirRoad(animal: Animal, alongShare: number, shareAround: number): WorldPoint {
     const TRIES = 8;
     let spot = this.spotOnTheirRoad(animal, alongShare);
-    for (let attempt = 0; attempt < TRIES && this.isInAParkedVehicle(animal, spot); attempt++) {
+    for (let attempt = 0; attempt < TRIES && this.isInSomething(animal, spot); attempt++) {
       spot = this.spotOnTheirRoad(animal, THREE.MathUtils.clamp(alongShare + animal.random.between(-shareAround, shareAround), 0, 1));
     }
     return spot;
   }
 
-  private isInAParkedVehicle(animal: Animal, spot: WorldPoint): boolean {
-    return circlesOf(animal, spot).some((part) => this.parkedNearby.some((vehicle) => Math.hypot(vehicle.x - part.x, vehicle.z - part.z) < vehicle.radius + part.radius));
+  private isInSomething(animal: Animal, spot: WorldPoint): boolean {
+    return this.isInAMovingThing(animal, spot) || circlesOf(animal, spot).some((part) => metresBetween(this.pushedOutOfSolids(part), part) > TOUCHES_METRES);
+  }
+
+  private isInAMovingThing(animal: Animal, spot: WorldPoint, headingDegrees = animal.headingDegrees): boolean {
+    return circlesOf(animal, spot, headingDegrees).some((part) => this.movingThings.some((thing) => metresBetween(thing, part) < thing.radius + part.radius - TOUCHES_METRES));
+  }
+
+  /**
+   * One step to a spot, turning that way. Body and head are pushed out of all they touch, so an animal goes along a
+   * fence or round a vehicle and never through. Returns how far it really got.
+   */
+  private step(animal: Animal, wanted: WorldPoint, secondsPassed: number): number {
+    const headingDegrees = this.turnedTowards(animal, wanted.x - animal.position.x, wanted.z - animal.position.z, secondsPassed);
+    const spot = { x: wanted.x, z: wanted.z };
+    const PARTS = [0, 1];
+    for (const partNumber of PARTS) {
+      for (const thing of this.movingThings) {
+        const part = circlesOf(animal, spot, headingDegrees)[partNumber];
+        const metres = metresBetween(thing, part);
+        const tooNear = thing.radius + part.radius - metres;
+        if (tooNear <= 0 || metres === 0) continue;
+        spot.x += ((part.x - thing.x) / metres) * tooNear;
+        spot.z += ((part.z - thing.z) / metres) * tooNear;
+      }
+    }
+    // What stands still comes last: a vehicle must not push it into a wall.
+    for (const partNumber of PARTS) {
+      const part = circlesOf(animal, spot, headingDegrees)[partNumber];
+      const pushed = this.pushedOutOfSolids(part);
+      spot.x += pushed.x - part.x;
+      spot.z += pushed.z - part.z;
+    }
+    // Caught between the two there is no way on. One that is in a vehicle already may still get out of it.
+    if (this.isInAMovingThing(animal, spot, headingDegrees) && !this.isInAMovingThing(animal, animal.position)) return 0;
+    const movedMetres = metresBetween(spot, animal.position);
+    animal.position.set(spot.x, 0, spot.z);
+    animal.headingDegrees = headingDegrees;
+    return movedMetres;
+  }
+
+  /** Keeps count of how long an animal has been held up. True when it has had enough. */
+  private givesUp(animal: Animal, nearerMetres: number, wantedMetres: number, secondsPassed: number): boolean {
+    animal.secondsHeldUp = nearerMetres < wantedMetres * 0.3 ? animal.secondsHeldUp + secondsPassed : 0;
+    return animal.secondsHeldUp > streetAnimals.givesUpAfterSeconds;
   }
 
   /** How far along its road an animal is, 0 to 1, and what share of that road it roams. */
@@ -180,11 +247,12 @@ export class StreetAnimals {
     }
     for (const animal of nearest) {
       if (animal.figure) continue;
-      // It was put on its road without knowing what is parked there; now that it comes into view, it is known.
-      if (this.isInAParkedVehicle(animal, animal.position)) {
+      // It was put on its road without knowing what stands there; now that it comes into view, it is known.
+      if (animal.staysAtMetres === null && this.isInSomething(animal, animal.position)) {
         const { alongShare, roamShare } = this.placeOnTheirRoad(animal);
         const spot = this.freeSpotOnTheirRoad(animal, alongShare, roamShare);
-        animal.position.set(spot.x, 0, spot.z);
+        const pushed = this.pushedOutOfSolids(circlesOf(animal, spot)[0]);
+        animal.position.set(pushed.x, 0, pushed.z);
         animal.walkingTo = null;
       }
       animal.chase = null;
@@ -198,24 +266,27 @@ export class StreetAnimals {
 
   /**
    * `hourOfDay` is the game clock: dogs are up at night, cows by day (street-animals.json → walkChanceByHour).
-   * `canBark` is false while a menu is up.
+   * `canBark` is false while a menu is up. `movingThings`: every vehicle that is not part of the map, and whoever stands about.
    */
-  update(secondsPassed: number, player: WorldPoint, hourOfDay: number, vehicles: VehicleOnTheMove[], canBark: boolean, parkedVehicles: () => Circle[]): void {
+  update(secondsPassed: number, player: WorldPoint, hourOfDay: number, vehicles: VehicleOnTheMove[], canBark: boolean, movingThings: Circle[]): void {
+    this.movingThings = movingThings;
     this.secondsUntilRecheck -= secondsPassed;
     if (this.secondsUntilRecheck <= 0) {
       this.secondsUntilRecheck = drawing.recheckEverySeconds;
-      this.parkedNearby = parkedVehicles().filter((circle) => Math.hypot(circle.x - player.x, circle.z - player.z) < drawing.activeWithinMetres * 1.5);
       this.pickNearestAnimals(player);
     }
     for (const animal of this.nearestAnimals) {
-      this.sizeUpFastVehicles(animal, vehicles);
+      const stays = animal.staysAtMetres !== null;
+      const isOnItsFeet = animal.walkingTo !== null || animal.chase !== null;
+      this.movingThings = isOnItsFeet ? [...movingThings, ...this.nearestAnimals.flatMap((other) => (other === animal ? [] : circlesOf(other, other.position)))] : movingThings;
+      if (!stays) this.sizeUpFastVehicles(animal, vehicles);
       if (animal.makingWay) this.getOutOfTheWay(animal, animal.makingWay, secondsPassed);
       if (animal.chase) this.runAfter(animal, animal.chase, secondsPassed, vehicles);
       else if (animal.walkingTo) this.walk(animal, animal.walkingTo, secondsPassed, player);
-      else this.rest(animal, secondsPassed, hourOfDay);
+      else if (!stays) this.rest(animal, secondsPassed, hourOfDay);
       this.maybeBark(animal, secondsPassed, player, canBark);
       animal.seconds += secondsPassed;
-      this.pose(animal);
+      this.pose(animal, secondsPassed);
     }
   }
 
@@ -238,6 +309,8 @@ export class StreetAnimals {
     const { kind, random } = animal;
     animal.walkingTo = null;
     animal.isHurrying = false;
+    animal.wayHome = [];
+    animal.secondsHeldUp = 0;
     animal.restSecondsLeft = random.between(kind.restSeconds.min, kind.restSeconds.max);
     animal.isLyingDown = random.next() < kind.liesDownChance;
   }
@@ -259,22 +332,18 @@ export class StreetAnimals {
     // Waiting is for walking into the player; away from them it may always go.
     const isComingNearer = Math.hypot(nextX - player.x, nextZ - player.z) < Math.hypot(animal.position.x - player.x, animal.position.z - player.z);
     if (isComingNearer && circlesOf(animal, nextSpot).some((part) => Math.hypot(part.x - player.x, part.z - player.z) < part.radius + streetAnimals.keepClearOfPlayerMetres)) return;
-    // Something is parked in the way: this is as far as it goes. One that is in a vehicle already may walk out.
-    if (this.isInAParkedVehicle(animal, nextSpot) && !this.isInAParkedVehicle(animal, animal.position)) {
-      this.settle(animal);
-      return;
-    }
-    animal.position.set(nextX, 0, nextZ);
-    animal.stridePhase += (stepMetres / animal.kind.strideMetres) * Math.PI;
-    this.turnTowards(animal, gapX, gapZ, secondsPassed);
+    const movedMetres = this.step(animal, nextSpot, secondsPassed);
+    animal.stridePhase += (movedMetres / animal.kind.strideMetres) * Math.PI;
+    if (this.givesUp(animal, gap - metresBetween(walkingTo, animal.position), stepMetres, secondsPassed)) this.settle(animal);
   }
 
-  private turnTowards(animal: Animal, gapX: number, gapZ: number, secondsPassed: number): void {
+  /** Its heading after turning towards something for one frame. */
+  private turnedTowards(animal: Animal, gapX: number, gapZ: number, secondsPassed: number): number {
     // The short way round, e.g. from 350° to 10° is +20°, not -340°.
     const wantedDegrees = (Math.atan2(gapX, -gapZ) * 180) / Math.PI;
     const turnDegrees = ((((wantedDegrees - animal.headingDegrees + 180) % 360) + 360) % 360) - 180;
     const turnAllowed = streetAnimals.turnDegreesPerSecond * secondsPassed;
-    animal.headingDegrees += THREE.MathUtils.clamp(turnDegrees, -turnAllowed, turnAllowed);
+    return animal.headingDegrees + THREE.MathUtils.clamp(turnDegrees, -turnAllowed, turnAllowed);
   }
 
   /** A horn blown near them: those in its way get up and go to the side, sooner or later; some could not care less. */
@@ -286,7 +355,7 @@ export class StreetAnimals {
       const isAhead = offsetX * forward.x + offsetZ * forward.z > -animal.kind.bodyLengthMetres;
       const besideMetres = Math.abs(-offsetX * forward.z + offsetZ * forward.x);
       // One on its way home from a chase is moving anyhow, and only that way leads it round the houses.
-      if (animal.chase || animal.wayHome.length > 0 || animal.makingWay || !isAhead || Math.hypot(offsetX, offsetZ) > heardWithinMetres || besideMetres > asideMetres) continue;
+      if (animal.staysAtMetres !== null || animal.chase || animal.wayHome.length > 0 || animal.makingWay || !isAhead || Math.hypot(offsetX, offsetZ) > heardWithinMetres || besideMetres > asideMetres) continue;
       if (animal.random.next() >= heedsItChance) continue;
       animal.makingWay = { inSeconds: animal.random.between(reactsAfterSeconds.min, reactsAfterSeconds.max), to: this.spotOutOfTheWay(animal, horn) };
     }
@@ -361,22 +430,23 @@ export class StreetAnimals {
     if (gap < streetAnimals.arriveWithinMetres) return;
     const stepMetres = Math.min(gap, chases.runMetresPerSecond * secondsPassed);
     const nextSpot = { x: animal.position.x + (gapX / gap) * stepMetres, z: animal.position.z + (gapZ / gap) * stepMetres };
-    if (this.isInsideABuilding(nextSpot) || (this.isInAParkedVehicle(animal, nextSpot) && !this.isInAParkedVehicle(animal, animal.position))) {
+    // Another vehicle comes between: let it pass.
+    if (vehicles.some((other) => other !== vehicle && Math.hypot(other.x - nextSpot.x, other.z - nextSpot.z) < other.lengthMetres / 2 + animal.kind.solidRadiusMetres)) return;
+    const movedMetres = this.step(animal, nextSpot, secondsPassed);
+    // A fence or a wall between them: the fun is over.
+    if (this.givesUp(animal, movedMetres, stepMetres, secondsPassed)) {
       this.trotHome(animal);
       return;
     }
-    // Another vehicle comes between: let it pass.
-    if (vehicles.some((other) => other !== vehicle && Math.hypot(other.x - nextSpot.x, other.z - nextSpot.z) < other.lengthMetres / 2 + animal.kind.solidRadiusMetres)) return;
-    animal.position.set(nextSpot.x, 0, nextSpot.z);
     const lastMark = animal.wayHome[animal.wayHome.length - 1];
-    if (Math.hypot(nextSpot.x - lastMark.x, nextSpot.z - lastMark.z) > chases.strideMetres * 2) animal.wayHome.push(nextSpot);
-    animal.stridePhase += (stepMetres / chases.strideMetres) * Math.PI;
-    this.turnTowards(animal, gapX, gapZ, secondsPassed);
+    if (metresBetween(animal.position, lastMark) > chases.strideMetres * 2) animal.wayHome.push({ x: animal.position.x, z: animal.position.z });
+    animal.stridePhase += (movedMetres / chases.strideMetres) * Math.PI;
   }
 
   /** Back over the ground it came, spot by spot. */
   private trotHome(animal: Animal): void {
     animal.chase = null;
+    animal.secondsHeldUp = 0;
     animal.walkingTo = animal.wayHome.pop() ?? null;
     animal.isHurrying = true;
   }
@@ -396,10 +466,10 @@ export class StreetAnimals {
   }
 
   /** Puts the drawn figure where the animal is: on the road or up on a pavement, walking, standing or lying down. */
-  private pose(animal: Animal): void {
+  private pose(animal: Animal, secondsPassed: number): void {
     const figure = animal.figure;
     if (!figure) return;
-    figure.group.position.copy(animal.position).setY(this.footingAt(animal.position.x, animal.position.z));
+    placeFigure(figure.group, animal.position, this.footingAt(animal.position.x, animal.position.z) + (animal.staysAtMetres ?? 0), secondsPassed);
     figure.group.rotation.y = -THREE.MathUtils.degToRad(animal.headingDegrees);
     const { chases, bark } = animal.kind;
     const isWalking = animal.walkingTo !== null || animal.chase !== null;
@@ -417,23 +487,27 @@ export class StreetAnimals {
     return this.nearestAnimals.map((animal) => {
       const { bodyLengthMetres, bodyWidthMetres, headReachMetres } = animal.kind;
       // From the tail to the tip of the nose, so its middle is ahead of the middle of the body.
-      return rectangle(spotAhead(animal, animal.position, (headReachMetres - bodyLengthMetres / 2) / 2), animal.headingDegrees, headReachMetres + bodyLengthMetres / 2, bodyWidthMetres);
+      return rectangle(spotAhead(animal.position, animal.headingDegrees, (headReachMetres - bodyLengthMetres / 2) / 2), animal.headingDegrees, headReachMetres + bodyLengthMetres / 2, bodyWidthMetres);
     });
   }
 }
 
+// Overlapping by less than this is touching.
+const TOUCHES_METRES = 0.03;
+const metresBetween = (one: WorldPoint, other: WorldPoint) => Math.hypot(one.x - other.x, one.z - other.z);
+
 /** The spot this far in front of where the animal is, or would be. */
-function spotAhead(animal: Animal, position: WorldPoint, metres: number): WorldPoint {
-  const facing = directionOfHeading(animal.headingDegrees);
+function spotAhead(position: WorldPoint, headingDegrees: number, metres: number): WorldPoint {
+  const facing = directionOfHeading(headingDegrees);
   return { x: position.x + facing.x * metres, z: position.z + facing.z * metres };
 }
 
 /** What is solid of an animal at a spot: its body, and its head in front of that. */
-function circlesOf(animal: Animal, position: WorldPoint): Circle[] {
+function circlesOf(animal: Animal, position: WorldPoint, headingDegrees = animal.headingDegrees): Circle[] {
   const { solidRadiusMetres, bodyWidthMetres, headReachMetres } = animal.kind;
   const headRadius = bodyWidthMetres / 2;
   return [
     { x: position.x, z: position.z, radius: solidRadiusMetres },
-    { ...spotAhead(animal, position, headReachMetres - headRadius), radius: headRadius },
+    { ...spotAhead(position, headingDegrees, headReachMetres - headRadius), radius: headRadius },
   ];
 }

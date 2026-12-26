@@ -17,14 +17,44 @@ import { directionOfHeading } from './viewAngles';
 import { SeededRandom } from './seededRandom';
 import { instanceSurfacesByColour, surfaceMaterial } from './surfaces';
 
-const { speedBreakers: breakerStyle, manholes: manholeStyle, potholes: potholeStyle, dividers: dividerStyle, drains: drainStyle } = streetStyles.roadDetails;
+const { speedBreakers: breakerStyle, manholes: manholeStyle, potholes: potholeStyle, patches: patchStyle, dividers: dividerStyle, drains: drainStyle } = streetStyles.roadDetails;
 const roadHeight = streetStyles.surfaceHeightsMetres.road;
 
 // Shapes shared by every chunk, each one unit big with its base at y = 0, then stretched per use.
 const boxShape = unitBox.clone().translate(0, 0.5, 0);
 const discShape = (sides: number) => new THREE.CylinderGeometry(1, 1, 1, sides).translate(0, 0.5, 0);
 const manholeCoverShape = discShape(manholeStyle.coverSides);
-const potholeShape = discShape(potholeStyle.sides);
+/**
+ * Low islands with a ragged outline: nothing on these roads broke off, or was filled up, in a neat shape.
+ * Each is three rings round a middle, see-through at the outermost, so that it grows out of the road instead of lying on it.
+ */
+const patchShapes = Array.from({ length: patchStyle.outlines }, (_, outline) => {
+  const random = new SeededRandom(`road-patch:${outline}`);
+  const { sides, raggedness } = patchStyle;
+  const rings = [{ reach: 1, height: 0.1, opacity: 0 }, { reach: 0.86, height: 0.45, opacity: 0.8 }, { reach: 0.6, height: 1, opacity: 1 }];
+  const pulledIn = Array.from({ length: sides }, () => 1 - raggedness * random.next());
+  const positions = [0, 0.9, 0];
+  const colours = [1, 1, 1, 1];
+  const cornerNumbers: number[] = [];
+  rings.forEach(({ reach, height, opacity }, ring) => {
+    for (let side = 0; side < sides; side++) {
+      const angle = (side / sides) * Math.PI * 2;
+      const lumpiness = 1 - raggedness * 0.5 * random.next();
+      positions.push(Math.sin(angle) * reach * pulledIn[side], height * lumpiness, Math.cos(angle) * reach * pulledIn[side]);
+      colours.push(1, 1, 1, opacity);
+      const [here, next] = [1 + ring * sides + side, 1 + ring * sides + ((side + 1) % sides)];
+      if (ring === rings.length - 1) cornerNumbers.push(0, here, next);
+      else cornerNumbers.push(here, next, here + sides, next, next + sides, here + sides);
+    }
+  });
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  shape.setAttribute('color', new THREE.Float32BufferAttribute(colours, 4));
+  shape.setIndex(cornerNumbers);
+  shape.computeVertexNormals();
+  return shape;
+});
+const patchMaterial = surfaceMaterial('dirt', { vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
 // Half a cylinder lying on its flat side: the round top of a speed breaker. It lies across the road (along z).
 const humpShape = new THREE.CylinderGeometry(1, 1, 1, breakerStyle.roundSides * 2, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2);
 
@@ -49,6 +79,7 @@ class PieceList {
   constructor(
     private shape: THREE.BufferGeometry,
     private groundHeightAt: GroundHeight,
+    private material: THREE.Material = detailMaterial,
   ) {}
 
   /**
@@ -72,7 +103,7 @@ class PieceList {
 
   toMesh(): THREE.InstancedMesh | null {
     if (this.placements.length === 0) return null;
-    const mesh = new THREE.InstancedMesh(this.shape, detailMaterial, this.placements.length);
+    const mesh = new THREE.InstancedMesh(this.shape, this.material, this.placements.length);
     this.placements.forEach((placement, index) => {
       mesh.setMatrixAt(index, placement);
       mesh.setColorAt(index, this.colours[index]);
@@ -135,7 +166,12 @@ export function buildRoadDetails(details: RoadDetails, groundHeightAt: GroundHei
   const bitsInDirt = new PieceList(boxShape, groundHeightAt);
   const humps = new PieceList(humpShape, groundHeightAt);
   const manholeCovers = new PieceList(manholeCoverShape, groundHeightAt);
-  const potholes = new PieceList(potholeShape, groundHeightAt);
+  const patches = patchShapes.map((shape) => new PieceList(shape, groundHeightAt, patchMaterial));
+  /** Which outline and colour a patch has: by its place, so it is the same on every visit. */
+  const addPatch = ([x, z, headingDegrees, lengthMetres, widthMetres]: number[], heightMetres: number, colours: string[]) => {
+    const random = new SeededRandom(`patch:${x}:${z}`);
+    random.pick(patches).add({ x, z, headingDegrees }, 0, 0, lengthMetres / 2, heightMetres, widthMetres / 2, random.pick(colours));
+  };
 
   for (const [x, z, headingDegrees, lengthMetres] of groupsOf(details.speedBreakers, 5)) {
     // The same pieces vehicles ride over (roadBumps.ts), so what is seen is what is felt.
@@ -150,8 +186,10 @@ export function buildRoadDetails(details: RoadDetails, groundHeightAt: GroundHei
     manholeCovers.add(spot, 0, 0, manholeStyle.coverRadiusMetres, manholeStyle.coverHeightMetres, manholeStyle.coverRadiusMetres, manholeStyle.coverColour);
   }
 
-  for (const [x, z, headingDegrees, lengthMetres, widthMetres] of groupsOf(details.potholes, 5)) {
-    potholes.add({ x, z, headingDegrees }, 0, 0, lengthMetres / 2, potholeStyle.heightMetres, widthMetres / 2, potholeStyle.colour);
+  for (const pothole of groupsOf(details.potholes, 5)) addPatch(pothole, potholeStyle.heightMetres, [potholeStyle.colour]);
+  for (const [kind, spots] of Object.entries(details.patches)) {
+    const { heightMetres, colours } = patchStyle.kinds[kind];
+    for (const patch of groupsOf(spots, 5)) addPatch(patch, heightMetres, colours);
   }
 
   let kerbBandNumber = 0;
@@ -209,7 +247,7 @@ export function buildRoadDetails(details: RoadDetails, groundHeightAt: GroundHei
 
   const standing: THREE.Mesh[] = [boxes.toMesh()].filter((mesh) => mesh !== null);
   const { litterWithinMetres, dustWithinMetres } = sceneSettings.smallThings;
-  const flat: THREE.Mesh[] = [[bitsInDirt, litterWithinMetres] as const, ...[humps, manholeCovers, potholes].map((pieces) => [pieces, dustWithinMetres] as const)].flatMap(([pieces, withinMetres]) => {
+  const flat: THREE.Mesh[] = [[bitsInDirt, litterWithinMetres] as const, ...[humps, manholeCovers, ...patches].map((pieces) => [pieces, dustWithinMetres] as const)].flatMap(([pieces, withinMetres]) => {
     const mesh = pieces.toMesh();
     return mesh ? [drawCopiesOnlyNear(mesh, withinMetres)] : [];
   });

@@ -1,17 +1,19 @@
 // The shops on a road-facing wall. In opening hours most of them are a real recess in the
-// wall: shelves at the back, a counter or crates of goods at the front. After closing time a
-// shutter covers it. Every size, colour and name comes from data/config/building-styles.json → shopGroundFloor.
+// wall: shelves at the back, and at the front what that kind of shop has there. After closing time a
+// shutter covers it. The wall round them is the house's own. Every size, colour and name comes from data/config/building-styles.json → shopGroundFloor.
 
 import * as THREE from 'three';
 import { buildingStyles, colourHex } from '../config/worldConfig';
+import type { Building } from '../schema/mapOutputSchemas';
 import { createShopTextures, shopfrontLayout } from './facadeTextures';
 import { SeededRandom } from './seededRandom';
 import type { ShopBays } from './shopBays';
-import { addBlock, UNTINTED, type SurfaceCollector } from './surfaceCollector';
+import { addBlock, UNTINTED, type SurfaceCollector, type WallFrame } from './surfaceCollector';
 import { surfaceMaterial } from './surfaces';
 
 const { floorHeightMetres, bayWidthMetres, shopGroundFloor } = buildingStyles;
-const { signboard, inside, shops, openHours } = shopGroundFloor;
+const { signboard, highBoard, boardKinds, shutterTints, inside, shops, openHours } = shopGroundFloor;
+type Shop = (typeof shops)[number];
 
 // Shutters and signboards keep their own paint; the corner colours only darken the inside of a shop.
 const { picture, glow } = createShopTextures();
@@ -31,12 +33,138 @@ const darkenedBy = (darkness: number) => new THREE.Color().setScalar(1 - darknes
 const sideShade = darkenedBy(inside.sideDarkness);
 const ceilingShade = darkenedBy(inside.ceilingDarkness);
 
-/** The road-facing ground floor of a building with shops. `firstShop` is the first one's place in the list of shops. */
-export function addShopFront(collectors: { shops: SurfaceCollector; shutters: SurfaceCollector; stock: SurfaceCollector }, { frame, stretch, isOpen }: ShopBays, buildingId: string, firstShop: number): void {
+const colourOf = (name: string) => new THREE.Color(colourHex(name));
+
+/** The inside of one open shop, in metres along the real wall and up from the house's floor. */
+interface ShopRoom {
+  left: number;
+  right: number;
+  bottom: number;
+  top: number;
+}
+
+/** What stands or hangs at the front of an open shop: the thing that tells one kind of shop from another at a glance. */
+function addGoods(stock: SurfaceCollector, frame: WallFrame, { left, right, bottom, top }: ShopRoom, shop: Shop, random: SeededRandom): void {
+  const width = right - left;
+  const block = (along: [number, number], inward: [number, number], up: [number, number], colour: THREE.Color | string, hasBack = false) =>
+    addBlock(stock, frame, { along, inward, up }, typeof colour === 'string' ? colourOf(colour) : colour, hasBack);
+  const goods = () => colourOf(random.pick(shop.goodsColours));
+  const { widthShare, heightMetres: counterHeight, depthMetres: counterDepth, backFromFrontMetres, colour: counterColour } = inside.counter;
+  const counterTop = bottom + counterHeight;
+  const addCounter = (share: number, colour: string = counterColour) => block([left, left + width * share], [backFromFrontMetres, backFromFrontMetres + counterDepth], [bottom, counterTop], colour);
+
+  switch (shop.front) {
+    case 'counter':
+      addCounter(widthShare);
+      break;
+    case 'crates': {
+      const { count, heightMetres, depthMetres, colour } = inside.crates;
+      const crateWidth = width / count;
+      for (let crate = 0; crate < count; crate++) {
+        const crateLeft = left + crate * crateWidth;
+        const crateTop = bottom + random.between(heightMetres.min, heightMetres.max);
+        block([crateLeft + 0.02, crateLeft + crateWidth - 0.02], [0.06, 0.06 + depthMetres], [bottom, crateTop], colour);
+        // What is heaped in it, a little narrower and standing proud of the rim.
+        block([crateLeft + 0.07, crateLeft + crateWidth - 0.07], [0.11, 0.01 + depthMetres], [crateTop, crateTop + 0.09], shop.crateColours[crate % shop.crateColours.length]);
+      }
+      break;
+    }
+    case 'packets': {
+      // Strings of crisps and shampoo packets hang down from the top of the opening, jars stand on the counter.
+      addCounter(0.7);
+      for (let along = left + 0.06; along < right - 0.2; along += 0.2) {
+        if (random.next() < 0.3) continue;
+        const strip = goods();
+        const length = random.between(0.5, 1.15);
+        for (let down = 0; down < length; down += 0.17) block([along, along + 0.15], [0.02, 0.05], [top - down - 0.15, top - down], down % 0.34 < 0.17 ? strip : strip.clone().multiplyScalar(0.75));
+      }
+      for (let along = left + 0.08; along < left + width * 0.7 - 0.2; along += 0.24) block([along, along + 0.17], [backFromFrontMetres + 0.08, backFromFrontMetres + 0.25], [counterTop, counterTop + 0.22], goods(), true);
+      break;
+    }
+    case 'garments': {
+      // A rail across the opening, full of clothes, and more folded on a table.
+      const rail = top - 0.2;
+      block([left, right], [0.1, 0.13], [rail, rail + 0.03], 'steel-rail', true);
+      for (let along = left + 0.05; along < right - 0.35; along += random.between(0.24, 0.42)) block([along, along + random.between(0.2, 0.38)], [0.08, 0.15], [rail - random.between(0.7, 1.25), rail], goods(), true);
+      break;
+    }
+    case 'glass': {
+      // A glass front in a white frame: the door stands open.
+      const doorLeft = right - Math.min(0.95, width * 0.4);
+      block([left, doorLeft], [0.03, 0.05], [bottom, bottom + 0.55], 'house-whitewash', true);
+      for (const along of [left, (left + doorLeft) / 2, doorLeft]) block([along, along + 0.06], [0.02, 0.07], [bottom, top], 'house-whitewash', true);
+      block([left, right], [0.02, 0.07], [top - 0.35, top - 0.28], 'house-whitewash', true);
+      block([left + 0.06, doorLeft], [0.4, 0.85], [bottom, bottom + 0.95], 'glass-door');
+      break;
+    }
+    case 'workshop': {
+      // A bench, a vice, and iron leaning against the wall.
+      block([left + 0.1, left + width * 0.6], [0.75, 1.25], [bottom + 0.7, bottom + 0.78], 'cart-wood', true);
+      for (const along of [left + 0.12, left + width * 0.6 - 0.1]) block([along, along + 0.08], [0.8, 0.88], [bottom, bottom + 0.7], 'cart-wood', true);
+      block([left + width * 0.25, left + width * 0.25 + 0.2], [0.8, 1], [bottom + 0.78, bottom + 1], 'engine-metal', true);
+      for (let rod = 0; rod < 7; rod++) {
+        const along = right - 0.12 - rod * 0.09;
+        block([along, along + 0.04], [0.5 + rod * 0.06, 0.54 + rod * 0.06], [bottom, bottom + random.between(1.2, 2)], rod % 2 === 0 ? 'rust-patch' : 'pipe-grey', true);
+      }
+      break;
+    }
+    case 'sacks': {
+      const SACK = { along: 0.55, up: 0.2 };
+      const rowCount = Math.floor((width - 0.2) / SACK.along);
+      for (let row = 0; row < rowCount; row++) {
+        const layers = Math.round(random.between(2, 7));
+        for (let layer = 0; layer < layers; layer++) {
+          const shift = random.between(-0.04, 0.04);
+          const sack = colourOf(random.pick(['cream-plaster', 'mortar', 'cement-raw', 'plastic-white'])).multiplyScalar(random.between(0.8, 1));
+          block([left + 0.1 + row * SACK.along + shift, left + 0.06 + (row + 1) * SACK.along + shift], [0.45 + shift, 1.1], [bottom + layer * SACK.up, bottom + (layer + 0.93) * SACK.up], sack);
+        }
+      }
+      break;
+    }
+    case 'stove': {
+      // A tiled counter right at the front, a big pan on the fire, snacks behind glass.
+      block([left, left + width * 0.8], [0.02, 0.6], [bottom, bottom + 0.8], random.pick(['white-tile', 'red-tile', 'cement-raw', 'cladding-rust']));
+      const pan = left + width * 0.2;
+      block([pan - 0.3, pan + 0.3], [0.05, 0.55], [bottom + 0.8, bottom + 0.98], 'engine-metal', true);
+      block([pan - 0.24, pan + 0.24], [0.1, 0.5], [bottom + 0.98, bottom + 1], 'fruit-orange', true);
+      block([left + width * 0.45, left + width * 0.78], [0.1, 0.5], [bottom + 0.8, bottom + 1.3], 'glass-door', true);
+      break;
+    }
+    case 'furniture': {
+      const cloth = colourOf(random.pick(['house-maroon', 'house-chocolate', 'laundry-blue', 'trim-green']));
+      const sofaRight = left + width * 0.65;
+      block([left + 0.08, sofaRight], [0.15, 0.8], [bottom, bottom + 0.42], cloth);
+      block([left + 0.08, sofaRight], [0.8, 0.98], [bottom, bottom + 0.9], cloth);
+      for (const along of [left + 0.08, sofaRight - 0.16]) block([along, along + 0.16], [0.15, 0.8], [bottom + 0.42, bottom + 0.62], cloth);
+      block([sofaRight + 0.1, right - 0.05], [0.5, 1.1], [bottom, bottom + 1.85], 'cart-wood');
+      break;
+    }
+  }
+}
+
+/** Which boards a house has over its shops; one with its real name on a board (roadside.json → signs) needs none of ours. */
+function boardKindOf(building: Building, random: SeededRandom): (typeof boardKinds)[number]['value'] {
+  const kind = random.pickWeighted(boardKinds, boardKinds.map((option) => option.weight)).value;
+  return building.hasNamedBoard ? 'none' : kind;
+}
+
+/** The road-facing ground floor of a building with shops. `firstShop` is the first one's place in the list of shops; `wallColour` tints the house's own wall round them. */
+export function addShopFront(
+  collectors: { shops: SurfaceCollector; shutters: SurfaceCollector; stock: SurfaceCollector; wall: SurfaceCollector },
+  { frame, stretch, isOpen }: ShopBays,
+  building: Building,
+  firstShop: number,
+  wallColour: THREE.Color,
+): void {
   const { opening, board } = shopfrontLayout();
   const { spotAt, outward, right } = frame;
   // Seeded by building, so the same stock lies there on every visit.
-  const random = new SeededRandom(`shops:${buildingId}`);
+  const random = new SeededRandom(`shops:${building.id}`);
+  const boardKind = boardKindOf(building, random);
+  // A house's shutters were put in together: mostly all alike, faded a little differently.
+  const shutterTint = colourOf(random.pick(shutterTints));
+  /** How far in front of the wall the big boards hang: on the balcony if there is one, or else flat on the wall. */
+  const highBoardOut = building.balconies && building.floors > 1 ? buildingStyles.balcony.depthMetres + 0.06 : 0.1;
 
   for (let bay = 0; bay < isOpen.length; bay++) {
     const shopIndex = (firstShop + bay) % shops.length;
@@ -56,30 +184,46 @@ export function addShopFront(collectors: { shops: SurfaceCollector; shutters: Su
         [[pictureLeft + left, vBottom], [pictureLeft + rightEnd, vBottom], [pictureLeft + rightEnd, vTop], [pictureLeft + left, vTop]],
       );
     };
-
-    // The board stands out from the wall: its face, and thin edges in the board's own colour.
-    const standsOut = signboard.standsOutMetres;
-    addFront(collectors.shops, board.left, board.right, board.bottom, board.top, -standsOut);
-    const boardCorner: [number, number] = [pictureLeft + board.left + 0.03, board.bottom + 0.04];
-    const boardColourOnly = [boardCorner, boardCorner, boardCorner, boardCorner];
-    const [boardLeft, boardRight] = [alongAt(board.left), alongAt(board.right)];
     const below = new THREE.Vector3(0, -1, 0);
-    collectors.shops.addPiece([spotAt(boardLeft, -standsOut, board.bottom), spotAt(boardRight, -standsOut, board.bottom), spotAt(boardRight, 0, board.bottom), spotAt(boardLeft, 0, board.bottom)], below, ceilingShade, boardColourOnly);
-    for (const [along, facing] of [[boardLeft, right.clone().negate()], [boardRight, right]] as const) {
-      collectors.shops.addPiece([spotAt(along, -standsOut, board.bottom), spotAt(along, 0, board.bottom), spotAt(along, 0, board.top), spotAt(along, -standsOut, board.top)], facing, sideShade, boardColourOnly);
+
+    if (boardKind === 'over the shutter') {
+      // The board stands out from the wall: its face, and thin edges in the board's own colour.
+      const standsOut = signboard.standsOutMetres;
+      addFront(collectors.shops, board.left, board.right, board.bottom, board.top, -standsOut);
+      const boardCorner: [number, number] = [pictureLeft + board.left + 0.03, board.bottom + 0.04];
+      const boardColourOnly = [boardCorner, boardCorner, boardCorner, boardCorner];
+      const [boardLeft, boardRight] = [alongAt(board.left), alongAt(board.right)];
+      collectors.shops.addPiece([spotAt(boardLeft, -standsOut, board.bottom), spotAt(boardRight, -standsOut, board.bottom), spotAt(boardRight, 0, board.bottom), spotAt(boardLeft, 0, board.bottom)], below, ceilingShade, boardColourOnly);
+      for (const [along, facing] of [[boardLeft, right.clone().negate()], [boardRight, right]] as const) {
+        collectors.shops.addPiece([spotAt(along, -standsOut, board.bottom), spotAt(along, 0, board.bottom), spotAt(along, 0, board.top), spotAt(along, -standsOut, board.top)], facing, sideShade, boardColourOnly);
+      }
+    } else if (boardKind === 'high' && (bay === 0 || random.next() < 0.7)) {
+      const { bottomMetres, heightMetres } = highBoard;
+      const [boardLeft, boardRight] = [alongAt(0.06), alongAt(bayWidthMetres - 0.06)];
+      const level = floorHeightMetres * 2;
+      const [bottom, top] = [bottomMetres, bottomMetres + heightMetres];
+      collectors.shops.addPiece(
+        [spotAt(boardLeft, -highBoardOut, bottom), spotAt(boardRight, -highBoardOut, bottom), spotAt(boardRight, -highBoardOut, top), spotAt(boardLeft, -highBoardOut, top)],
+        outward,
+        UNTINTED,
+        [[pictureLeft + 0.06, level], [pictureLeft + bayWidthMetres - 0.06, level], [pictureLeft + bayWidthMetres - 0.06, level + heightMetres], [pictureLeft + 0.06, level + heightMetres]],
+      );
     }
 
+    // The house's own wall round the opening, and the step under it.
+    const addWall = (left: number, rightEnd: number, bottom: number, top: number) => {
+      const [from, to] = [alongAt(left), alongAt(rightEnd)];
+      collectors.wall.addPiece([spotAt(from, 0, bottom), spotAt(to, 0, bottom), spotAt(to, 0, top), spotAt(from, 0, top)], outward, wallColour, [[from, bottom], [to, bottom], [to, top], [from, top]]);
+    };
+    addWall(0, opening.left, 0, floorHeightMetres);
+    addWall(opening.right, bayWidthMetres, 0, floorHeightMetres);
+    addWall(opening.left, opening.right, opening.top, floorHeightMetres);
+    addFront(collectors.shops, opening.left, opening.right, 0, opening.bottom, 0);
     if (!isOpen[bay]) {
-      addFront(collectors.shops, 0, bayWidthMetres, 0, floorHeightMetres, 0);
+      addFront(collectors.shops, opening.left, opening.right, opening.bottom, opening.top, 0, 0, shutterTint);
       continue;
     }
-
-    // The wall round the opening.
-    addFront(collectors.shops, 0, opening.left, 0, floorHeightMetres, 0);
-    addFront(collectors.shops, opening.right, bayWidthMetres, 0, floorHeightMetres, 0);
-    addFront(collectors.shops, opening.left, opening.right, 0, opening.bottom, 0);
-    addFront(collectors.shops, opening.left, opening.right, opening.top, floorHeightMetres, 0);
-    addFront(collectors.shutters, opening.left, opening.right, opening.bottom, opening.top, 0.05);
+    addFront(collectors.shutters, opening.left, opening.right, opening.bottom, opening.top, 0.05, 0, shutterTint);
 
     // The room behind it.
     addFront(collectors.shops, opening.left, opening.right, opening.bottom, opening.top, inside.depthMetres, 1);
@@ -98,23 +242,6 @@ export function addShopFront(collectors: { shops: SurfaceCollector; shutters: Su
     for (const [level, facing, shadeOfIt] of [[opening.bottom, new THREE.Vector3(0, 1, 0), sideShade], [opening.top, below, ceilingShade]] as const) {
       collectors.shops.addPiece([spotAt(left, 0, level), spotAt(rightEnd, 0, level), spotAt(rightEnd, depth, level), spotAt(left, depth, level)], facing, shadeOfIt, bareWallOnly);
     }
-
-    if (shop.front === 'counter') {
-      const { widthShare, heightMetres, depthMetres, backFromFrontMetres, colour } = inside.counter;
-      const counterRight = left + (rightEnd - left) * widthShare;
-      const place = { along: [left, counterRight] as [number, number], inward: [backFromFrontMetres, backFromFrontMetres + depthMetres] as [number, number] };
-      addBlock(collectors.stock, frame, { ...place, up: [opening.bottom, opening.bottom + heightMetres] }, new THREE.Color(colourHex(colour)));
-    } else {
-      const { count, heightMetres, depthMetres, colour } = inside.crates;
-      const crateWidth = (rightEnd - left) / count;
-      for (let crate = 0; crate < count; crate++) {
-        const crateLeft = left + crate * crateWidth;
-        const top = opening.bottom + random.between(heightMetres.min, heightMetres.max);
-        addBlock(collectors.stock, frame, { along: [crateLeft + 0.02, crateLeft + crateWidth - 0.02], inward: [0.06, 0.06 + depthMetres], up: [opening.bottom, top] }, new THREE.Color(colourHex(colour)));
-        // What is heaped in it, a little narrower and standing proud of the rim.
-        const heaped = new THREE.Color(colourHex(shop.crateColours[crate % shop.crateColours.length]));
-        addBlock(collectors.stock, frame, { along: [crateLeft + 0.07, crateLeft + crateWidth - 0.07], inward: [0.11, 0.01 + depthMetres], up: [top, top + 0.09] }, heaped);
-      }
-    }
+    addGoods(collectors.stock, frame, { left, right: rightEnd, bottom: opening.bottom, top: opening.top }, shop, random);
   }
 }

@@ -82,5 +82,14 @@
     { "name": "MCD Toll Road", "osmWayIds": [188607999], "evidence": ["Vikas, 25 and 26 Dec 2026, in chat"] },
     { "name": "Mathura Road", "osmWayIds": [170455027, 170455189, 188616223, 387683750, 581239046, 760525682, 843178843, 1164727873, 1164727874, 1184652573], "evidence": ["OpenStreetMap"] }
   ],
-  "galis": []
+  "galis": [
+    {"number": "21", "osmWayIds": [-18860797801], "evidence": ["Vikas, 26 Dec 2026, in chat: this gali is number 21", "The blue board at its mouth, read in Street View of Apr 2022, 26 Dec 2026"]},
+    {"number": "22", "osmWayIds": [188607977], "evidence": ["The blue board at its mouth, read in Street View of Apr 2022, 26 Dec 2026"]},
+    {"number": "20", "osmWayIds": [188607958], "evidence": ["The blue board at its mouth, read in Street View of Apr 2022, 26 Dec 2026"]},
+    {"number": "19", "osmWayIds": [188607984], "evidence": ["The blue board at its mouth, read in Street View of Apr 2022, 26 Dec 2026"]},
+    {"number": "18", "osmWayIds": [-18860795301], "evidence": ["The blue board at its mouth, read in Street View of Apr 2022, 26 Dec 2026"]},
+    {"number": "23", "osmWayIds": [188607964], "evidence": ["Counted on from the boards of galis 18 to 22 beside it, which go up towards the north; its own board could not be read"]},
+    {"number": "17", "osmWayIds": [188607963], "evidence": ["Counted on from the boards of galis 18 to 22 beside it, which go up towards the north; its own board could not be read"]},
+    {"number": "16", "osmWayIds": [188607960], "evidence": ["Counted on from the boards of galis 18 to 22 beside it, which go up towards the north; its own board could not be read"]}
+  ]
 }

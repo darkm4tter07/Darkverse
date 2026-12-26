@@ -13,6 +13,7 @@ import { buildRoadDetails } from './roadDetails';
 import { buildRoadDustMesh, type RoadSurface } from './roadDust';
 import { buildFencesGroup, buildRoadsideThingsMesh } from './roadside';
 import { buildStillPeopleGroup } from '../npcs/stillPeople';
+import { buildHandmadeFronts, disposeHandmadeWalls } from './handmadeFronts';
 import { buildSignsMesh, disposeSigns } from './signs';
 import { buildDoorBulbLightMesh, buildParkedVehicles, buildPolesMesh, buildShedsMesh, buildStreetLampsGroup, buildWiresLines, type ParkedSpot, type ParkedVehicles } from './streetFurniture';
 import type { RaisedGround } from './raisedGround';
@@ -67,6 +68,7 @@ export class ChunkStreamer {
   private wasSeenFromAbove = false;
   private readonly waterTanks = new Map<string, THREE.InstancedMesh>();
   private readonly signs = new Map<string, THREE.Mesh>();
+  private readonly handmadeWalls = new Map<string, THREE.Mesh[]>();
   private readonly chunksBeingFetched = new Set<string>();
   // Chunks that failed to load, with the clock time (ms) before which they are not asked for again.
   private readonly failedChunksRetryAt = new Map<string, number>();
@@ -79,6 +81,7 @@ export class ChunkStreamer {
   isBeingDrawn = false;
   /** While playing, streets are built one at a time; behind the loading screen as fast as they come. */
   private buildsOneAtATime = false;
+  /** Settled when the street being built now is done. */
   private lastBuild: Promise<void> = Promise.resolve();
 
   /** `takenVehicleIds`: parked vehicles the player has taken, which no longer belong in their chunk. */
@@ -170,14 +173,19 @@ export class ChunkStreamer {
     for (const trees of this.simpleTrees.values()) trees.visible = !isDrawingAll;
   }
 
-  /** The buildings in the chunk at `point` and the eight around it, chunk by chunk: what can block a camera near there. */
-  buildingsNear(point: THREE.Vector3): Building[][] {
+  /** The buildings near `point`, chunk by chunk: what can block a camera near there. */
+  buildingsNear(point: WorldPoint): Building[][] {
+    return this.chunksNear(point).map((chunk) => chunk.buildings);
+  }
+
+  /** The map data of the chunk at `point` and the eight around it. */
+  chunksNear(point: WorldPoint): ChunkData[] {
     const { column, row } = chunkGridPosition(chunkKeyAt(point.x, point.z));
-    const near: Building[][] = [];
+    const near: ChunkData[] = [];
     for (let columnOffset = -1; columnOffset <= 1; columnOffset++) {
       for (let rowOffset = -1; rowOffset <= 1; rowOffset++) {
         const chunk = this.loadedChunkData.get(`${column + columnOffset}_${row + rowOffset}`);
-        if (chunk) near.push(chunk.buildings);
+        if (chunk) near.push(chunk);
       }
     }
     return near;
@@ -262,10 +270,20 @@ export class ChunkStreamer {
     for (const [key, tanks] of this.waterTanks) shapeWaterTanksFor(tanks, chunksAway(key) > buildingStyles.waterTank.farBeyondChunks);
   }
 
-  /** Resolves in a frame of its own. */
-  private waitForTurnToBuild(): Promise<void> {
-    this.lastBuild = this.lastBuild.then(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
-    return this.lastBuild;
+  /** Resolves when it is this street's turn; it must call what it gets when it is done, or no other street is ever built. */
+  private async waitForTurnToBuild(): Promise<() => void> {
+    const before = this.lastBuild;
+    let done = () => {};
+    this.lastBuild = new Promise((resolve) => (done = resolve));
+    await before;
+    await this.takeABreath();
+    return done;
+  }
+
+  /** While playing, lets a few frames be drawn before going on: a whole street in one frame can be seen as a jerk. */
+  private async takeABreath(): Promise<void> {
+    if (!this.buildsOneAtATime) return;
+    for (let frame = 0; frame < sceneSettings.chunkLoading.framesBetweenParts; frame++) await new Promise((resolve) => requestAnimationFrame(resolve));
   }
 
   /** Sends a new chunk to the graphics card at once: it is drawn for a moment, wherever the camera looks, but deep under the ground. */
@@ -300,12 +318,13 @@ export class ChunkStreamer {
 
   private async load(key: string): Promise<void> {
     this.chunksBeingFetched.add(key);
+    let doneBuilding = () => {};
     try {
       const response = await fetch(gameFileAddress(`chunks/${key}.json`));
       if (!response.ok) throw new Error(`The server answered ${response.status}`);
       // Checked against the schema so a broken map file fails loudly here, not as odd drawing later.
       const chunk = chunkSchema.parse(await response.json());
-      if (this.buildsOneAtATime) await this.waitForTurnToBuild();
+      if (this.buildsOneAtATime) doneBuilding = await this.waitForTurnToBuild();
       // The camera may have moved on while this was downloading.
       if (!this.wantedKeys.has(key)) return;
 
@@ -315,16 +334,20 @@ export class ChunkStreamer {
       const groundHeightAt = this.raisedGround.heightAt;
       const roads = buildRoadsMesh(chunk.roads, this.roadSurfaces, this.raisedGround);
       group.add(roads);
+      await this.takeABreath();
       const roadDetails = buildRoadDetails(chunk.roadDetails, groundHeightAt);
       for (const mesh of roadDetails.standing) group.add(mesh);
       const pavements = buildPavementsMesh(chunk, groundHeightAt);
       if (pavements) group.add(pavements);
       const buildings = buildBuildingsGroup(chunk.buildings, groundHeightAt);
       if (buildings) group.add(buildings);
+      await this.takeABreath();
       // Shown only near the player: what sticks out of the walls, dust, rubble, bumps and holes on the roads, and people in their shops.
       const closeUpDetails = buildLitterGroup(chunk.streetMess, (x, z) => groundHeightAt(x, z) + (isOnARoad(chunk, x, z) ? streetStyles.surfaceHeightsMetres.road : 0));
+      await this.takeABreath();
       const houseDetails = buildCloseUpDetailsMesh(chunk.buildings, groundHeightAt);
       if (houseDetails) closeUpDetails.add(houseDetails);
+      await this.takeABreath();
       const roadDust = buildRoadDustMesh(chunk.roads, this.roadSurfaces, this.paving, this.raisedGround);
       if (roadDust) closeUpDetails.add(roadDust);
       for (const mesh of roadDetails.flat) closeUpDetails.add(mesh);
@@ -361,13 +384,17 @@ export class ChunkStreamer {
         group.add(signs);
         this.signs.set(key, signs);
       }
+      const handmade = buildHandmadeFronts(chunk.buildings, groundHeightAt);
+      for (const wall of handmade.walls) group.add(wall);
+      if (handmade.things) group.add(handmade.things);
+      if (handmade.walls.length > 0) this.handmadeWalls.set(key, handmade.walls);
       const stillPeople = buildStillPeopleGroup(chunk.stillPeople, groundHeightAt);
       if (stillPeople) closeUpDetails.add(stillPeople);
       this.addParkedVehicles(key, group, chunk);
 
       const shadows = joinShadowsOf([buildings, poles, streetLamps, sheds, waterTanks, roadsideThings].filter((part) => part !== null));
       if (shadows) group.add(shadows);
-      keepOnlyOnTheCard([roads, pavements, buildings, houseDetails, roadDust, shadows]);
+      keepOnlyOnTheCard([roads, pavements, buildings, houseDetails, roadDust, shadows, ...handmade.walls, handmade.things]);
 
       this.scene.add(group);
       this.loadedChunks.set(key, group);
@@ -380,6 +407,7 @@ export class ChunkStreamer {
       console.error(`Chunk ${key} failed to load`, error);
       this.failedChunksRetryAt.set(key, performance.now() + sceneSettings.chunkLoading.retryFailedAfterSeconds * 1000);
     } finally {
+      doneBuilding();
       this.chunksBeingFetched.delete(key);
     }
   }
@@ -411,9 +439,11 @@ export class ChunkStreamer {
     this.nearOnly.delete(key);
     this.warmingUp.delete(key);
     this.waterTanks.delete(key);
-    // The one thing with a material of its own: the picture with this chunk's writing.
+    // The things with a material of their own: the picture with this chunk's writing, and those of its handmade walls.
     const signs = this.signs.get(key);
     if (signs) disposeSigns(signs);
     this.signs.delete(key);
+    disposeHandmadeWalls(this.handmadeWalls.get(key) ?? []);
+    this.handmadeWalls.delete(key);
   }
 }
