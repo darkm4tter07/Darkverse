@@ -1,0 +1,1562 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "drawing": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "roundSides": {
+          "type": "integer",
+          "minimum": 6,
+          "maximum": 64
+        },
+        "pipeSides": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 32
+        },
+        "pipeStepMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A bent pipe gets a new piece this often."
+        },
+        "cornerSteps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "softEdgeDegrees": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 180,
+          "description": "Faces that meet at less than this look like one smooth surface."
+        },
+        "dialPixels": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 1024
+        },
+        "dialGlow": {
+          "type": "object",
+          "properties": {
+            "day": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "night": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            }
+          },
+          "required": [
+            "day",
+            "night"
+          ],
+          "additionalProperties": false,
+          "description": "How brightly the dials light up by themselves."
+        },
+        "needleSettleSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How slowly a needle follows."
+        }
+      },
+      "required": [
+        "roundSides",
+        "pipeSides",
+        "pipeStepMetres",
+        "cornerSteps",
+        "softEdgeDegrees",
+        "dialPixels",
+        "dialGlow",
+        "needleSettleSeconds"
+      ],
+      "additionalProperties": false
+    },
+    "mirrors": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "pixels": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "everyFrames": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "fieldOfViewDegrees": {
+          "type": "number",
+          "minimum": 5,
+          "maximum": 90,
+          "description": "From top to bottom."
+        },
+        "seesMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "behindVehicleMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "upMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "tiltDegrees": {
+          "type": "number",
+          "minimum": 45,
+          "maximum": 135
+        },
+        "plainColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What a mirror looks like where the Graphics level draws no reflections."
+        },
+        "tintShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How much of the light a mirror gives back."
+        }
+      },
+      "required": [
+        "pixels",
+        "everyFrames",
+        "fieldOfViewDegrees",
+        "seesMetres",
+        "behindVehicleMetres",
+        "upMetres",
+        "tiltDegrees",
+        "plainColour",
+        "tintShare"
+      ],
+      "additionalProperties": false
+    },
+    "dialFaces": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "needle"
+              },
+              "measures": {
+                "type": "string",
+                "enum": [
+                  "speed",
+                  "revs",
+                  "still"
+                ],
+                "description": "speed in km/h; revs as the engine turns; still = stands at stillAt (the game has no fuel to run out of)."
+              },
+              "stillAt": {
+                "type": "number"
+              },
+              "gears": {
+                "description": "For revs: how many times they climb and drop again on the way to top speed.",
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "from": {
+                "type": "number"
+              },
+              "to": {
+                "type": "number"
+              },
+              "numberEvery": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "marksBetween": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "hidesNumbers": {
+                "type": "boolean"
+              },
+              "redFrom": {
+                "type": "number"
+              },
+              "startDegrees": {
+                "type": "number",
+                "description": "Where the lowest number is, clockwise from the top."
+              },
+              "sweepDegrees": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "How far round the highest number is from there."
+              },
+              "label": {
+                "type": "string"
+              },
+              "faceColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "markColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "needleColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              }
+            },
+            "required": [
+              "kind",
+              "measures",
+              "from",
+              "to",
+              "numberEvery",
+              "marksBetween",
+              "startDegrees",
+              "sweepDegrees",
+              "label",
+              "faceColour",
+              "markColour",
+              "needleColour"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "screen"
+              },
+              "label": {
+                "type": "string"
+              },
+              "bars": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "How many blocks the battery or fuel row has; 0 = none."
+              },
+              "barsLit": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "faceColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "markColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              }
+            },
+            "required": [
+              "kind",
+              "label",
+              "bars",
+              "barsLit",
+              "faceColour",
+              "markColour"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "fixed"
+              },
+              "text": {
+                "type": "string"
+              },
+              "faceColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "markColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              }
+            },
+            "required": [
+              "kind",
+              "text",
+              "faceColour",
+              "markColour"
+            ],
+            "additionalProperties": false,
+            "description": "A lit sign that never changes, like the fare meter of an auto nobody has hired."
+          }
+        ]
+      }
+    },
+    "cockpits": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "description": "Why this value is what it is. Not used by the game.",
+            "type": "string"
+          },
+          "eyes": {
+            "type": "object",
+            "properties": {
+              "aboveSeatMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Above the driver’s hips; above the ground for someone who walks behind a cart."
+              },
+              "aheadOfSeatMetres": {
+                "type": "number"
+              },
+              "fieldOfViewDegrees": {
+                "type": "number",
+                "minimum": 20,
+                "maximum": 110
+              },
+              "tiltDegrees": {
+                "type": "number",
+                "minimum": 5,
+                "maximum": 120,
+                "description": "Where the driver looks: 90 is level, less looks down at the road."
+              }
+            },
+            "required": [
+              "aboveSeatMetres",
+              "aheadOfSeatMetres",
+              "fieldOfViewDegrees",
+              "tiltDegrees"
+            ],
+            "additionalProperties": false
+          },
+          "outsideStaysBehindMetres": {
+            "description": "Of the vehicle as others see it (street-styles.json) only the parts that lie behind this stay, measured from its middle; the cockpit takes the place of the rest. Left out = all of it stays.",
+            "type": "number"
+          },
+          "steering": {
+            "description": "What turns with the handlebar or the steering wheel. Everything here is measured from the middle of the part marked driverHolds in street-styles.json, and a steering wheel’s parts lean with it.",
+            "type": "object",
+            "properties": {
+              "parts": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "shape": {
+                          "type": "string",
+                          "const": "block"
+                        },
+                        "colour": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "A colour name from data/config/palettes.json."
+                        },
+                        "middle": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 3,
+                          "maxItems": 3,
+                          "description": "[along, up, across] in metres: front, up and the driver’s right are +."
+                        },
+                        "size": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            },
+                            {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            },
+                            {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 3,
+                          "maxItems": 3
+                        },
+                        "roundMetres": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "leanDegrees": {
+                          "description": "Leans it: positive = its top goes towards the rear, negative = towards the front.",
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        },
+                        "turnDegrees": {
+                          "description": "Turns it to the right, seen from above.",
+                          "type": "number"
+                        },
+                        "note": {
+                          "description": "Why this value is what it is. Not used by the game.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "shape",
+                        "colour",
+                        "middle",
+                        "size"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A box; roundMetres takes the edges off."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "shape": {
+                          "type": "string",
+                          "const": "pipe"
+                        },
+                        "colour": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "A colour name from data/config/palettes.json."
+                        },
+                        "through": {
+                          "minItems": 2,
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 3,
+                            "maxItems": 3,
+                            "description": "[along, up, across] in metres: front, up and the driver’s right are +."
+                          }
+                        },
+                        "radiusMetres": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "note": {
+                          "description": "Why this value is what it is. Not used by the game.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "shape",
+                        "colour",
+                        "through",
+                        "radiusMetres"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A round bar, bent smoothly through every spot listed."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "shape": {
+                          "type": "string",
+                          "const": "pulled"
+                        },
+                        "colour": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "A colour name from data/config/palettes.json."
+                        },
+                        "outline": {
+                          "minItems": 3,
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        },
+                        "across": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2
+                        },
+                        "roundMetres": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "note": {
+                          "description": "Why this value is what it is. Not used by the game.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "shape",
+                        "colour",
+                        "outline",
+                        "across"
+                      ],
+                      "additionalProperties": false,
+                      "description": "An outline seen from the side, as [along, up] corners, pulled across the vehicle from one side to the other: a dashboard, a bonnet, a roof."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "shape": {
+                          "type": "string",
+                          "const": "sheet"
+                        },
+                        "colour": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "A colour name from data/config/palettes.json."
+                        },
+                        "middle": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 3,
+                          "maxItems": 3,
+                          "description": "[along, up, across] in metres: front, up and the driver’s right are +."
+                        },
+                        "outline": {
+                          "minItems": 3,
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "prefixItems": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ],
+                            "items": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        },
+                        "holes": {
+                          "type": "array",
+                          "items": {
+                            "minItems": 3,
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number"
+                                }
+                              ],
+                              "items": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            }
+                          }
+                        },
+                        "thicknessMetres": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "roundMetres": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "leanDegrees": {
+                          "description": "Leans it: positive = its top goes towards the rear, negative = towards the front.",
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        },
+                        "note": {
+                          "description": "Why this value is what it is. Not used by the game.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "shape",
+                        "colour",
+                        "middle",
+                        "outline",
+                        "thicknessMetres"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Cut out of a sheet that faces the driver: the outline and its holes are [across, up] corners, measured from middle."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "shape": {
+                          "type": "string",
+                          "const": "ring"
+                        },
+                        "colour": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "A colour name from data/config/palettes.json."
+                        },
+                        "middle": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 3,
+                          "maxItems": 3,
+                          "description": "[along, up, across] in metres: front, up and the driver’s right are +."
+                        },
+                        "acrossMetres": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "thicknessMetres": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "leanDegrees": {
+                          "description": "Leans it: positive = its top goes towards the rear, negative = towards the front.",
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        },
+                        "note": {
+                          "description": "Why this value is what it is. Not used by the game.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "shape",
+                        "colour",
+                        "middle",
+                        "acrossMetres",
+                        "thicknessMetres"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A ring facing the driver, acrossMetres wide on the outside."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "shape": {
+                          "type": "string",
+                          "const": "ball"
+                        },
+                        "colour": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "A colour name from data/config/palettes.json."
+                        },
+                        "middle": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 3,
+                          "maxItems": 3,
+                          "description": "[along, up, across] in metres: front, up and the driver’s right are +."
+                        },
+                        "size": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            },
+                            {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            },
+                            {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 3,
+                          "maxItems": 3
+                        },
+                        "note": {
+                          "description": "Why this value is what it is. Not used by the game.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "shape",
+                        "colour",
+                        "middle",
+                        "size"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "dials": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "face": {
+                      "type": "string",
+                      "description": "A key of dialFaces."
+                    },
+                    "middle": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "description": "[along, up, across] in metres: front, up and the driver’s right are +."
+                    },
+                    "size": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "description": "[width, height] in metres."
+                    },
+                    "leanDegrees": {
+                      "description": "Leans it: positive = its top goes towards the rear, negative = towards the front.",
+                      "type": "number",
+                      "minimum": -180,
+                      "maximum": 180
+                    }
+                  },
+                  "required": [
+                    "face",
+                    "middle",
+                    "size"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "mirrors": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "middle": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "description": "[along, up, across] in metres: front, up and the driver’s right are +."
+                    },
+                    "size": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "description": "[width, height] of the glass in metres."
+                    },
+                    "roundMetres": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "leanDegrees": {
+                      "description": "Leans it: positive = its top goes towards the rear, negative = towards the front.",
+                      "type": "number",
+                      "minimum": -180,
+                      "maximum": 180
+                    },
+                    "turnDegrees": {
+                      "description": "Turns it to the right, seen from above.",
+                      "type": "number"
+                    },
+                    "shows": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "A share from 0 (never) to 1 (always)."
+                        },
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "A share from 0 (never) to 1 (always)."
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "description": "Which part of the view behind it shows, from the far left (0) to the far right (1)."
+                    }
+                  },
+                  "required": [
+                    "middle",
+                    "size",
+                    "roundMetres",
+                    "shows"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "turnsTimes": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "How many degrees it turns for each degree the front wheel does."
+              },
+              "mostTurnDegrees": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 120,
+                "description": "Never further than this: the hands stay where they hold it."
+              },
+              "leanDegrees": {
+                "type": "number",
+                "minimum": -60,
+                "maximum": 60,
+                "description": "Handlebars only: how far the column they turn about leans back. A steering wheel turns about its own middle."
+              }
+            },
+            "required": [
+              "parts",
+              "turnsTimes",
+              "mostTurnDegrees",
+              "leanDegrees"
+            ],
+            "additionalProperties": false
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "shape": {
+                      "type": "string",
+                      "const": "block"
+                    },
+                    "colour": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    },
+                    "middle": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "description": "[along, up, across] in metres: front, up and the driver’s right are +."
+                    },
+                    "size": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "roundMetres": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "leanDegrees": {
+                      "description": "Leans it: positive = its top goes towards the rear, negative = towards the front.",
+                      "type": "number",
+                      "minimum": -180,
+                      "maximum": 180
+                    },
+                    "turnDegrees": {
+                      "description": "Turns it to the right, seen from above.",
+                      "type": "number"
+                    },
+                    "note": {
+                      "description": "Why this value is what it is. Not used by the game.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "shape",
+                    "colour",
+                    "middle",
+                    "size"
+                  ],
+                  "additionalProperties": false,
+                  "description": "A box; roundMetres takes the edges off."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "shape": {
+                      "type": "string",
+                      "const": "pipe"
+                    },
+                    "colour": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    },
+                    "through": {
+                      "minItems": 2,
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ],
+                        "items": false,
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "description": "[along, up, across] in metres: front, up and the driver’s right are +."
+                      }
+                    },
+                    "radiusMetres": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "note": {
+                      "description": "Why this value is what it is. Not used by the game.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "shape",
+                    "colour",
+                    "through",
+                    "radiusMetres"
+                  ],
+                  "additionalProperties": false,
+                  "description": "A round bar, bent smoothly through every spot listed."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "shape": {
+                      "type": "string",
+                      "const": "pulled"
+                    },
+                    "colour": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    },
+                    "outline": {
+                      "minItems": 3,
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ],
+                        "items": false,
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    },
+                    "across": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "roundMetres": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "note": {
+                      "description": "Why this value is what it is. Not used by the game.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "shape",
+                    "colour",
+                    "outline",
+                    "across"
+                  ],
+                  "additionalProperties": false,
+                  "description": "An outline seen from the side, as [along, up] corners, pulled across the vehicle from one side to the other: a dashboard, a bonnet, a roof."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "shape": {
+                      "type": "string",
+                      "const": "sheet"
+                    },
+                    "colour": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    },
+                    "middle": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "description": "[along, up, across] in metres: front, up and the driver’s right are +."
+                    },
+                    "outline": {
+                      "minItems": 3,
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "prefixItems": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ],
+                        "items": false,
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    },
+                    "holes": {
+                      "type": "array",
+                      "items": {
+                        "minItems": 3,
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "items": false,
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      }
+                    },
+                    "thicknessMetres": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "roundMetres": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "leanDegrees": {
+                      "description": "Leans it: positive = its top goes towards the rear, negative = towards the front.",
+                      "type": "number",
+                      "minimum": -180,
+                      "maximum": 180
+                    },
+                    "note": {
+                      "description": "Why this value is what it is. Not used by the game.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "shape",
+                    "colour",
+                    "middle",
+                    "outline",
+                    "thicknessMetres"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Cut out of a sheet that faces the driver: the outline and its holes are [across, up] corners, measured from middle."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "shape": {
+                      "type": "string",
+                      "const": "ring"
+                    },
+                    "colour": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    },
+                    "middle": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "description": "[along, up, across] in metres: front, up and the driver’s right are +."
+                    },
+                    "acrossMetres": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "thicknessMetres": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "leanDegrees": {
+                      "description": "Leans it: positive = its top goes towards the rear, negative = towards the front.",
+                      "type": "number",
+                      "minimum": -180,
+                      "maximum": 180
+                    },
+                    "note": {
+                      "description": "Why this value is what it is. Not used by the game.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "shape",
+                    "colour",
+                    "middle",
+                    "acrossMetres",
+                    "thicknessMetres"
+                  ],
+                  "additionalProperties": false,
+                  "description": "A ring facing the driver, acrossMetres wide on the outside."
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "shape": {
+                      "type": "string",
+                      "const": "ball"
+                    },
+                    "colour": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    },
+                    "middle": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "description": "[along, up, across] in metres: front, up and the driver’s right are +."
+                    },
+                    "size": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 3,
+                      "maxItems": 3
+                    },
+                    "note": {
+                      "description": "Why this value is what it is. Not used by the game.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "shape",
+                    "colour",
+                    "middle",
+                    "size"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "dials": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "face": {
+                  "type": "string",
+                  "description": "A key of dialFaces."
+                },
+                "middle": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "description": "[along, up, across] in metres: front, up and the driver’s right are +."
+                },
+                "size": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "[width, height] in metres."
+                },
+                "leanDegrees": {
+                  "description": "Leans it: positive = its top goes towards the rear, negative = towards the front.",
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                }
+              },
+              "required": [
+                "face",
+                "middle",
+                "size"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "mirrors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "middle": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "description": "[along, up, across] in metres: front, up and the driver’s right are +."
+                },
+                "size": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "[width, height] of the glass in metres."
+                },
+                "roundMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "leanDegrees": {
+                  "description": "Leans it: positive = its top goes towards the rear, negative = towards the front.",
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                },
+                "turnDegrees": {
+                  "description": "Turns it to the right, seen from above.",
+                  "type": "number"
+                },
+                "shows": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1,
+                      "description": "A share from 0 (never) to 1 (always)."
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1,
+                      "description": "A share from 0 (never) to 1 (always)."
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Which part of the view behind it shows, from the far left (0) to the far right (1)."
+                }
+              },
+              "required": [
+                "middle",
+                "size",
+                "roundMetres",
+                "shows"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "eyes",
+          "parts"
+        ],
+        "additionalProperties": false
+      },
+      "description": "By vehicle, or by the body it borrows (street-styles.json → vehicleBodies); a vehicle’s own comes first. Drawn at the body’s size and stretched with it."
+    }
+  },
+  "required": [
+    "drawing",
+    "mirrors",
+    "dialFaces",
+    "cockpits"
+  ],
+  "additionalProperties": false
+}

@@ -7,6 +7,7 @@ import type { GameState } from '../game/gameState';
 import type { MapViewId, MenuAction, PauseTabId } from '../schema/screenSchemas';
 import type { Quest } from '../schema/storySchemas';
 import { buildRowList, make, withKeycaps, type RowList } from './dom';
+import { isTouchScreen } from '../game/controlPreferences';
 
 const pauseMenu = document.querySelector<HTMLDivElement>('#pause-menu')!;
 const { pause } = screens;
@@ -30,6 +31,7 @@ export function showPauseMenu(tab: PauseTabId, mapView: MapViewId, state: GameSt
 
   const tabs = make('div', 'tabs');
   for (const tabChoice of pause.tabs) {
+    if (tabChoice.id === 'controls' && !isTouchScreen) continue;
     const tabButton = make('button', 'tab', tabChoice.label);
     tabButton.classList.toggle('on', tabChoice.id === tab);
     tabButton.addEventListener('click', () => callbacks.onTab(tabChoice.id));
@@ -44,8 +46,8 @@ export function showPauseMenu(tab: PauseTabId, mapView: MapViewId, state: GameSt
   const body = make('div', 'pause-body');
   if (tab === 'quests') body.append(...buildQuestsTab(state, callbacks));
   else if (tab === 'inventory') body.append(buildInventoryTab(state));
-  else if (tab === 'settings') {
-    settingsRows = buildRowList(pause.settingsRows, callbacks.onSettingsRow);
+  else if (tab === 'settings' || tab === 'controls') {
+    settingsRows = buildRowList(tab === 'settings' ? pause.settingsRows : pause.controlsRows, callbacks.onSettingsRow);
     body.append(settingsRows.element);
   }
 

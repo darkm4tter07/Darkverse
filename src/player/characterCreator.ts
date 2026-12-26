@@ -4,6 +4,7 @@
 import { character, colourHex } from '../config/worldConfig';
 import { make } from '../ui/dom';
 import { characterLooksSchema, type CharacterLooks } from './characterLooks';
+import { isTouchScreen } from '../game/controlPreferences';
 
 const creatorScreen = document.querySelector<HTMLDivElement>('#character-creator')!;
 const { options, text } = character;
@@ -117,5 +118,6 @@ export function openCharacterCreator(startingLooks: CharacterLooks, isNewCharact
   creatorScreen.replaceChildren(backButton, panel);
   creatorScreen.hidden = false;
   callbacks.onChange({ ...looks });
-  if (isNewCharacter) nameInput.focus();
+  // On a phone the keyboard would cover half of this screen before anyone has seen it.
+  if (isNewCharacter && !isTouchScreen) nameInput.focus();
 }

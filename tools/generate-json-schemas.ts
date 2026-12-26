@@ -18,10 +18,13 @@ import {
   streetStylesSchema,
   validationRulesSchema,
 } from '../src/schema/configSchemas';
-import { areaSurveySchema, measuredRoadPositionsSchema, measuredRoadWidthsSchema, observedRoadWidthsSchema, paintedRoadsSchema, realityBlocksSchema, realityBuildingsSchema, realityRoadsSchema, realityRoadsideSchema, realityZonesSchema } from '../src/schema/realitySchemas';
+import { areaSurveySchema, measuredRoadPositionsSchema, measuredRoadWidthsSchema, observedRoadWidthsSchema, paintedRoadsSchema, realityBlocksSchema, realityPlacesSchema, realityBuildingsSchema, realityRoadsSchema, realityRoadsideSchema, realityZonesSchema } from '../src/schema/realitySchemas';
+import { cockpitsSchema } from '../src/schema/cockpitSchema';
 import { cameraLookSchema, surfacesSchema } from '../src/schema/lookSchemas';
 import { screensSchema } from '../src/schema/screenSchemas';
 import { skySchema } from '../src/schema/skySchemas';
+import { placeNamesSchema } from '../src/schema/placeNamesSchema';
+import { touchControlsSchema } from '../src/schema/touchControlsSchema';
 import { itemsSchema, npcSpawnsSchema, npcTypesSchema, progressionSchema, questSchema, streetAnimalsSchema } from '../src/schema/storySchemas';
 
 const SCHEMAS_FOR_FOLDER: Record<string, Record<string, z.ZodType>> = {
@@ -37,6 +40,7 @@ const SCHEMAS_FOR_FOLDER: Record<string, Record<string, z.ZodType>> = {
     sky: skySchema,
     'validation-rules': validationRulesSchema,
     character: characterSchema,
+    cockpits: cockpitsSchema,
     driving: drivingSchema,
     traffic: trafficSchema,
     'npc-types': npcTypesSchema,
@@ -45,11 +49,14 @@ const SCHEMAS_FOR_FOLDER: Record<string, Record<string, z.ZodType>> = {
     items: itemsSchema,
     progression: progressionSchema,
     screens: screensSchema,
+    'touch-controls': touchControlsSchema,
+    'place-names': placeNamesSchema,
   },
   'data/reality/schemas': {
     roads: realityRoadsSchema,
     buildings: realityBuildingsSchema,
     blocks: realityBlocksSchema,
+    places: realityPlacesSchema,
     zones: realityZonesSchema,
     roadside: realityRoadsideSchema,
     'measured-road-widths': measuredRoadWidthsSchema,

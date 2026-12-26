@@ -251,6 +251,24 @@
           "exclusiveMinimum": 0,
           "description": "How far out to the side an arm is lifted to show a hand to traffic; 1.57 is level with the shoulder."
         },
+        "ownEyes": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "hiddenAboveMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Measured on the model as it was made (1.67 m tall), from its feet."
+            }
+          },
+          "required": [
+            "hiddenAboveMetres"
+          ],
+          "additionalProperties": false
+        },
         "drawing": {
           "type": "object",
           "properties": {
@@ -1047,6 +1065,7 @@
         "seatSinkMetres",
         "feetAboveGroundMetres",
         "raisedHandRadians",
+        "ownEyes",
         "drawing",
         "standing",
         "walk",
@@ -1130,11 +1149,6 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "description": "How long arms and legs take to go from standing to walking and back."
-        },
-        "joystickReachPixels": {
-          "type": "number",
-          "exclusiveMinimum": 0,
-          "description": "On a phone: how far the joystick knob is dragged from its middle for full speed."
         },
         "jump": {
           "type": "object",
@@ -1304,7 +1318,6 @@
         "strideMetres",
         "speedUpMetresPerSecondSquared",
         "limbsSettleSeconds",
-        "joystickReachPixels",
         "jump",
         "crouch",
         "slopes",
@@ -1389,24 +1402,174 @@
           "exclusiveMinimum": 0,
           "description": "How quickly the camera catches up with the player; higher is snappier."
         },
-        "dragDegreesPerPixel": {
+        "firstPerson": {
           "type": "object",
           "properties": {
-            "turn": {
-              "type": "number",
-              "exclusiveMinimum": 0
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
             },
-            "tilt": {
+            "fieldOfViewDegrees": {
               "type": "number",
-              "exclusiveMinimum": 0
+              "minimum": 20,
+              "maximum": 110
+            },
+            "sprintWidensDegrees": {
+              "type": "number",
+              "minimum": 0
+            },
+            "eyesBelowTopMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "eyesAheadMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "tiltDegrees": {
+              "type": "number",
+              "description": "Where the eyes start: 90 looks level, less looks down."
+            },
+            "tiltRangeDegrees": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false,
+              "description": "From nearly straight down to nearly straight up; 90 is level."
+            },
+            "lowestTiltWhileDrivingDegrees": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 90,
+              "description": "A driver looks down no further than this: as far as the dials and the knees. 0 is straight down, 90 is level."
+            },
+            "bobMetres": {
+              "type": "object",
+              "properties": {
+                "walking": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "sprinting": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "walking",
+                "sprinting"
+              ],
+              "additionalProperties": false
+            },
+            "crouchDownMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "aboveWaterMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "lookDegreesPerPixel": {
+              "type": "object",
+              "properties": {
+                "turn": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "tilt": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "turn",
+                "tilt"
+              ],
+              "additionalProperties": false
+            },
+            "turnToSpeakerPerSecond": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "How quickly the eyes find whoever the player talks to; higher is quicker."
             }
           },
           "required": [
-            "turn",
-            "tilt"
+            "fieldOfViewDegrees",
+            "sprintWidensDegrees",
+            "eyesBelowTopMetres",
+            "eyesAheadMetres",
+            "tiltDegrees",
+            "tiltRangeDegrees",
+            "lowestTiltWhileDrivingDegrees",
+            "bobMetres",
+            "crouchDownMetres",
+            "aboveWaterMetres",
+            "lookDegreesPerPixel",
+            "turnToSpeakerPerSecond"
+          ],
+          "additionalProperties": false
+        },
+        "sidewaysFollowPower": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "On foot the camera follows less the more sideways the player walks; higher = it leaves sideways walkers alone sooner."
+        },
+        "dragDegreesPerPixel": {
+          "type": "object",
+          "properties": {
+            "mouse": {
+              "type": "object",
+              "properties": {
+                "turn": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "tilt": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "turn",
+                "tilt"
+              ],
+              "additionalProperties": false
+            },
+            "finger": {
+              "type": "object",
+              "properties": {
+                "turn": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "tilt": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "turn",
+                "tilt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "mouse",
+            "finger"
           ],
           "additionalProperties": false,
-          "description": "How far the camera turns (left-right) and tilts (up-down) per pixel of mouse or finger drag."
+          "description": "How far the camera turns (left-right) and tilts (up-down) per pixel dragged. A phone is small, so a finger needs more than a mouse."
         },
         "wheelZoomPerPixel": {
           "type": "number",
@@ -1439,6 +1602,8 @@
         "portrait",
         "lookAtHeightMetres",
         "followSharpness",
+        "firstPerson",
+        "sidewaysFollowPower",
         "dragDegreesPerPixel",
         "wheelZoomPerPixel",
         "closestToWallMetres",
@@ -1519,6 +1684,39 @@
           "type": "number",
           "minimum": 0
         },
+        "names": {
+          "type": "object",
+          "properties": {
+            "regionPixels": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "roadPixels": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "regionsUntilPixelsPerMetre": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "galisFromPixelsPerMetre": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "sameNameApartPixels": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "regionPixels",
+            "roadPixels",
+            "regionsUntilPixelsPerMetre",
+            "galisFromPixelsPerMetre",
+            "sameNameApartPixels"
+          ],
+          "additionalProperties": false
+        },
         "note": {
           "description": "Why this value is what it is. Not used by the game.",
           "type": "string"
@@ -1528,7 +1726,8 @@
         "startRangeMetres",
         "closestRangeMetres",
         "zoomPerScrollNotch",
-        "questDotEdgeMarginPixels"
+        "questDotEdgeMarginPixels",
+        "names"
       ],
       "additionalProperties": false
     },

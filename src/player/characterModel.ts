@@ -34,6 +34,8 @@ export interface CharacterFigure {
   /** Moves the arms and legs. `stridePhase` grows as the player walks; `effort` is 0 standing, 1 walking, 2 jogging, 3 sprinting. */
   /** `idle`: for someone who may be standing about: their own clock, and whether they are talking with others. Left out, they stand perfectly still. */
   animate(stridePhase: number, effort: number, idle?: { seconds: number; isInCompany: boolean }): void;
+  /** Hides the head and chest from the camera, for looking out through this person's own eyes: the arms, the lap and the legs stay. */
+  lookOut(isLookingOut: boolean): void;
   /** A pose from character.json → figure.poses, or null to stand and walk normally. `holds`: what the hands close round, for someone driving. */
   setPose(pose: FigurePose | null, holds?: Holds): void;
   /** How far into the pose they are: 0 = still standing up straight, 1 = fully in it. For sitting down and getting up. */
@@ -116,6 +118,9 @@ export function buildCharacterFigure(looks: FigureLooks, heightShare = 1): Chara
     group,
     hipHeightMetres: hipJointHeightMetres() * stretch - figure.seatSinkMetres,
     heightMetres: height,
+    lookOut(isLookingOut) {
+      body.isLookingOut = isLookingOut;
+    },
     setPose(newPose, newHolds) {
       pose = newPose;
       holds = newHolds ?? null;

@@ -36,6 +36,14 @@ export interface VehicleShape {
   wheelSets: WheelSet[];
 }
 
+/** How much longer, taller and wider this model is than the body it borrows was drawn: [along, up, across]. */
+export function stretchOf(type: string): [number, number, number] {
+  const { body: bodyName, lengthMetres, heightMetres, widthMetres } = vehicleModels[type];
+  const drawnAt = bodyName && vehicleBodies[bodyName]?.drawnAt;
+  if (!drawnAt) return [1, 1, 1];
+  return [lengthMetres / drawnAt.lengthMetres, heightMetres! / drawnAt.heightMetres, widthMetres / drawnAt.widthMetres];
+}
+
 /** The parts of a vehicle at its real size: its own, or its borrowed body stretched to fit. */
 function partsOf(type: string): VehiclePart[] {
   const model = vehicleModels[type];
@@ -44,9 +52,7 @@ function partsOf(type: string): VehiclePart[] {
   const body = vehicleBodies[model.body!];
   if (!body) throw new Error(`"${type}" borrows the body "${model.body}", which isn't in street-styles.json → vehicleBodies`);
 
-  const alongStretch = model.lengthMetres / body.drawnAt.lengthMetres;
-  const upStretch = model.heightMetres! / body.drawnAt.heightMetres;
-  const acrossStretch = model.widthMetres / body.drawnAt.widthMetres;
+  const [alongStretch, upStretch, acrossStretch] = stretchOf(type);
   return body.parts.map((part) => {
     const [along, up, across] = part.size;
     const offset: [number, number, number] = [part.offset[0] * alongStretch, part.offset[1] * upStretch, part.offset[2] * acrossStretch];
@@ -65,11 +71,11 @@ function partGeometry(part: VehiclePart, axle = { alongMetres: 0, upMetres: 0 })
   let geometry: THREE.BufferGeometry;
   if (part.shape === 'wheel' || part.shape === 'bar') {
     geometry = new THREE.CylinderGeometry(height / 2, height / 2, width, vehicleDrawing.roundSides).rotateX(Math.PI / 2);
+  } else if (part.shape === 'ring') {
+    // A steering wheel: it faces along the vehicle, and the driver looks through it.
+    geometry = new THREE.TorusGeometry((height - length) / 2, length / 2, vehicleDrawing.steeringWheel.rimSides, vehicleDrawing.steeringWheel.aroundSides).rotateY(Math.PI / 2);
   } else if (part.shape === 'tube') {
     geometry = new THREE.CylinderGeometry(height / 2, height / 2, length, vehicleDrawing.roundSides).rotateZ(Math.PI / 2);
-  } else if (part.shape === 'ring') {
-    // Built lying in the up-and-along plane; turned to face the driver.
-    geometry = new THREE.TorusGeometry((height - length) / 2, length / 2, vehicleDrawing.grips.ringRoundSides, vehicleDrawing.roundSides).rotateY(Math.PI / 2);
   } else {
     geometry = new THREE.BoxGeometry(length, height, width);
     if (part.topInset) {
@@ -154,10 +160,16 @@ export interface DriverHold {
   thumbTowards: THREE.Vector3;
 }
 
-/** Where the driver's hands go: near both ends of a handlebar, thumbs towards the middle, or at both sides of a steering wheel, thumbs up. */
-export function driverHoldsOf(type: string): Record<'left' | 'right', DriverHold> {
+/** The handlebar, steering wheel or cart handle that the driver holds. */
+export function steeringPartOf(type: string): VehiclePart {
   const part = partsOf(type).find((each) => each.driverHolds);
   if (!part) throw new Error(`Nothing on the "${type}" is marked driverHolds in street-styles.json, so its driver has nothing to hold`);
+  return part;
+}
+
+/** Where the driver's hands go: near both ends of a handlebar, thumbs towards the middle, or at both sides of a steering wheel, thumbs up. */
+export function driverHoldsOf(type: string): Record<'left' | 'right', DriverHold> {
+  const part = steeringPartOf(type);
   const { fromBarEndMetres, aboveWheelMiddleDegrees } = vehicleDrawing.grips;
   const [thickness, height, width] = part.size;
   const middle = new THREE.Vector3(...part.offset);
@@ -201,6 +213,19 @@ export function vehicleShape(type: string): VehicleShape {
       wheelSets,
     };
     shapes.set(type, shape);
+  }
+  return shape;
+}
+
+const shapesBehind = new Map<string, Pick<VehicleShape, 'paintedParts' | 'bodyParts'>>();
+/** What the driver still sees of the vehicle's own shape: the solid parts, wheels aside, that lie wholly behind this far along the body it borrows. The cockpit is drawn in place of the rest. */
+export function vehicleShapeBehind(type: string, metresAlong: number): Pick<VehicleShape, 'paintedParts' | 'bodyParts'> {
+  let shape = shapesBehind.get(type);
+  if (!shape) {
+    const parts = partsOf(type).filter((part) => part.shape !== 'wheel' && part.colour !== vehicleDrawing.glass.colour && part.offset[0] + part.size[0] / 2 <= metresAlong * stretchOf(type)[0]);
+    const joined = (pieces: VehiclePart[]) => (pieces.length > 0 ? mergeGeometries(pieces.map((part) => partGeometry(part))) : null);
+    shape = { paintedParts: joined(parts.filter((part) => part.colour === 'body')), bodyParts: joined(parts.filter((part) => part.colour !== 'body')) };
+    shapesBehind.set(type, shape);
   }
   return shape;
 }

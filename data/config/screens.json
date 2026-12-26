@@ -4,10 +4,15 @@
 
   "gameName": "Darkverse",
   "saveFileName": "darkverse-save.json",
+  "themes": [
+    { "id": "story", "label": "Story" },
+    { "id": "paint", "label": "Road paint" }
+  ],
 
   "title": {
     "placeLine": "Molarband Extension · New Delhi",
     "startPrompt": "Press [Enter] or tap anywhere to start",
+    "startPromptOnPhones": "Tap anywhere to start",
     "versionLine": "v0.3 · Early build",
     "cameraTurnDegreesPerSecond": 3,
     "note": "The camera slowly circles the player behind the title and the main menu"
@@ -37,11 +42,23 @@
         "heading": "Settings",
         "rows": [
           { "id": "changeLooks", "label": "Change looks" },
+          { "id": "nextTheme", "label": "Theme: {theme}" },
           { "id": "nextGraphicsLevel", "label": "Graphics: {graphics}" },
           { "id": "toggleShadows", "label": "Shadows: {shadows}" },
+          { "id": "controls", "label": "Controls" },
           { "id": "dayLength", "label": "Day length: {dayMinutes} min" },
           { "id": "exportSave", "label": "Export save" },
           { "id": "importSave", "label": "Import save" },
+          { "id": "back", "label": "Back" }
+        ]
+      },
+      "controls": {
+        "heading": "Controls",
+        "rows": [
+          { "id": "nextWalkWith", "label": "Walk with: {walkWith}" },
+          { "id": "nextSprintWith", "label": "Sprint: {sprintWith}" },
+          { "id": "nextSteerWith", "label": "Cars and autos: {steerWith}" },
+          { "id": "nextButtonSize", "label": "Button size: {buttonSize}" },
           { "id": "back", "label": "Back" }
         ]
       },
@@ -84,14 +101,24 @@
     "waitAtMostSeconds": 25,
     "note": "minimumSeconds keeps the screen up long enough to read the tip, even when the map is already loaded. The player is let in once everything heavy is ready: the streets (streetsShareOfBar of the bar), the pictures of surfaces and clouds, the trees; the bar waits at beforeLastStepShare while the graphics card gets ready to draw it all",
     "tips": [
-      "Hold Shift to sprint. The white bar at the bottom is your stamina.",
+      "Hold Shift to sprint; on its own it runs the way you are facing. The white bar at the bottom is your stamina.",
       "Press Space to jump. Run at a railing and you clear it.",
       "Press C to crouch, and C again to stand up.",
       "Stand next to any parked vehicle and press F to drive it.",
       "The amber dot on the mini-map is where your quest wants you to go.",
+      "Press V to see through your own eyes. Click once and the mouse looks around.",
       "Walk up to anyone and press E to talk. People here speak Hindi.",
       "Drag to look around and scroll to zoom.",
       "Your progress is saved in this browser. Export a save file from Settings to keep a copy."
+    ],
+    "tipsOnPhones": [
+      "Put your left thumb anywhere on the left side to walk. Hold the running figure to sprint; on its own it runs the way you are facing.",
+      "Drag on the right side to look around.",
+      "Tap the camera to see through your own eyes, on foot and in every vehicle.",
+      "Stand next to any parked vehicle and tap the yellow vehicle button to drive it.",
+      "Prefer arrows or a steering wheel? Choose your controls in the pause menu, under Controls.",
+      "The amber dot on the mini-map is where your quest wants you to go.",
+      "Add the game to your home screen to play it full screen."
     ]
   },
 
@@ -113,7 +140,8 @@
       { "id": "map", "label": "Map" },
       { "id": "quests", "label": "Quests" },
       { "id": "inventory", "label": "Inventory" },
-      { "id": "settings", "label": "Settings" }
+      { "id": "settings", "label": "Settings" },
+      { "id": "controls", "label": "Controls" }
     ],
     "resume": "Resume [Esc]",
     "switchTabHint": "[Q] [E] Switch tab",
@@ -142,12 +170,19 @@
     },
     "settingsRows": [
       { "id": "changeLooks", "label": "Change looks" },
+      { "id": "nextTheme", "label": "Theme: {theme}" },
       { "id": "nextGraphicsLevel", "label": "Graphics: {graphics}" },
       { "id": "toggleShadows", "label": "Shadows: {shadows}" },
           { "id": "dayLength", "label": "Day length: {dayMinutes} min" },
       { "id": "exportSave", "label": "Export save" },
       { "id": "importSave", "label": "Import save" },
       { "id": "quitToMenu", "label": "Quit to main menu" }
+    ],
+    "controlsRows": [
+      { "id": "nextWalkWith", "label": "Walk with: {walkWith}" },
+      { "id": "nextSprintWith", "label": "Sprint: {sprintWith}" },
+      { "id": "nextSteerWith", "label": "Cars and autos: {steerWith}" },
+      { "id": "nextButtonSize", "label": "Button size: {buttonSize}" }
     ]
   },
 

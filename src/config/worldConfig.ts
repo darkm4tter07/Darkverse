@@ -6,6 +6,7 @@ import * as z from 'zod';
 import cameraLookFile from '../../data/config/camera-look.json';
 import buildingStylesFile from '../../data/config/building-styles.json';
 import characterFile from '../../data/config/character.json';
+import cockpitsFile from '../../data/config/cockpits.json';
 import drivingFile from '../../data/config/driving.json';
 import generationRulesFile from '../../data/config/generation-rules.json';
 import itemsFile from '../../data/config/items.json';
@@ -13,6 +14,7 @@ import mapAreaFile from '../../data/config/map-area.json';
 import npcSpawnsFile from '../../data/config/npc-spawns.json';
 import npcTypesFile from '../../data/config/npc-types.json';
 import palettesFile from '../../data/config/palettes.json';
+import placeNamesFile from '../../data/config/place-names.json';
 import progressionFile from '../../data/config/progression.json';
 import sceneFile from '../../data/config/scene.json';
 import skyFile from '../../data/config/sky.json';
@@ -20,6 +22,7 @@ import screensFile from '../../data/config/screens.json';
 import streetAnimalsFile from '../../data/config/street-animals.json';
 import streetStylesFile from '../../data/config/street-styles.json';
 import surfacesFile from '../../data/config/surfaces.json';
+import touchControlsFile from '../../data/config/touch-controls.json';
 import trafficFile from '../../data/config/traffic.json';
 import validationRulesFile from '../../data/config/validation-rules.json';
 import {
@@ -34,9 +37,12 @@ import {
   trafficSchema,
   validationRulesSchema,
 } from '../schema/configSchemas';
+import { cockpitsSchema } from '../schema/cockpitSchema';
 import { cameraLookSchema, surfacesSchema } from '../schema/lookSchemas';
+import { placeNamesSchema } from '../schema/placeNamesSchema';
 import { screensSchema } from '../schema/screenSchemas';
 import { skySchema } from '../schema/skySchemas';
+import { touchControlsSchema } from '../schema/touchControlsSchema';
 import { itemsSchema, npcSpawnsSchema, npcTypesSchema, progressionSchema, streetAnimalsSchema } from '../schema/storySchemas';
 
 /** Checks a data file against its schema; a mistake stops everything with a readable message. */
@@ -57,6 +63,7 @@ export const scene = parseDataFile('data/config/scene.json', sceneSchema, sceneF
 export const sky = parseDataFile('data/config/sky.json', skySchema, skyFile);
 export const validationRules = parseDataFile('data/config/validation-rules.json', validationRulesSchema, validationRulesFile);
 export const character = parseDataFile('data/config/character.json', characterSchema, characterFile);
+export const cockpits = parseDataFile('data/config/cockpits.json', cockpitsSchema, cockpitsFile);
 export const driving = parseDataFile('data/config/driving.json', drivingSchema, drivingFile);
 export const npcTypes = parseDataFile('data/config/npc-types.json', npcTypesSchema, npcTypesFile);
 export const npcSpawns = parseDataFile('data/config/npc-spawns.json', npcSpawnsSchema, npcSpawnsFile);
@@ -64,6 +71,8 @@ export const streetAnimals = parseDataFile('data/config/street-animals.json', st
 export const items = parseDataFile('data/config/items.json', itemsSchema, itemsFile);
 export const progression = parseDataFile('data/config/progression.json', progressionSchema, progressionFile);
 export const traffic = parseDataFile('data/config/traffic.json', trafficSchema, trafficFile);
+export const touchControls = parseDataFile('data/config/touch-controls.json', touchControlsSchema, touchControlsFile);
+export const placeNames = parseDataFile('data/config/place-names.json', placeNamesSchema, placeNamesFile);
 export const screens = parseDataFile('data/config/screens.json', screensSchema, screensFile);
 
 /** How a vehicle drives: the driving.json profile of the kind its model belongs to. */

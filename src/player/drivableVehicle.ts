@@ -7,6 +7,7 @@ import { driving, streetStyles, drivingProfileOf } from '../config/worldConfig';
 import type { ChunkData } from '../schema/mapOutputSchemas';
 import type { FootbridgeWalkways } from '../world/footbridges';
 import type { WorldPoint } from '../world/projection';
+import { cockpitStyleOf } from '../world/cockpit';
 import { MovingVehicleBody } from '../world/movingVehicle';
 import type { Ground } from '../world/nalaShape';
 import { groundTiltUnder, type GroundHeight, type GroundTilt } from '../world/raisedGround';
@@ -56,6 +57,8 @@ export class DrivableVehicle {
   // How the ramp or bank under it tips it; level on flat ground.
   private tilt: GroundTilt = { noseUpRadians: 0, rightSideUpRadians: 0 };
   readonly profile;
+  /** Where the driver's eyes are and how they look out (cockpits.json). */
+  readonly eyes;
   private readonly model;
   /** The vehicle's shape for bumping into things: circles along its length, as wide as the vehicle. */
   private readonly collisionCircles: Array<{ alongMetres: number; radiusMetres: number }>;
@@ -71,6 +74,7 @@ export class DrivableVehicle {
   ) {
     const model = streetStyles.vehicles[type];
     this.profile = drivingProfileOf(type);
+    this.eyes = cockpitStyleOf(type).eyes;
     this.model = model;
     // The model faces east (its front is +x); it's moved and turned each frame.
     this.body = new MovingVehicleBody(type, colour);
@@ -120,6 +124,29 @@ export class DrivableVehicle {
     return this.body.rideHeightMetres;
   }
 
+  /** Where the driver's eyes are, and which way their head is turned: it goes along with every bounce and lean of the seat. */
+  get driversEyes(): { spot: THREE.Vector3; turn: THREE.Quaternion } {
+    const { aboveSeatMetres, aheadOfSeatMetres } = this.eyes;
+    const [along, up, across] = driverSeatOf(this.type, this.profile.seat);
+    return this.body.placeOnSprings([along + aheadOfSeatMetres, up + aboveSeatMetres, across]);
+  }
+
+  /** Whether the player sees it from the driver's seat; then the cockpit is drawn, not the outside. */
+  showToDriver(isSeenByDriver: boolean): void {
+    this.body.showToDriver(isSeenByDriver);
+  }
+
+  /** The cockpit's dials follow the driving. */
+  showNumbers(secondsPassed: number, mirrorsReflect: boolean): void {
+    const metresPerSecond = Math.abs(this.speed);
+    this.body.showNumbers({ kilometresPerHour: metresPerSecond * 3.6, shareOfTopSpeed: Math.min(1, metresPerSecond / this.profile.handling.topSpeedMetresPerSecond) }, secondsPassed, mirrorsReflect);
+  }
+
+  /** Whether there are mirrors in sight that need the street behind drawn for them. */
+  get showsMirrors(): boolean {
+    return this.body.showsMirrors;
+  }
+
   /** How hard a bump was just hit, 0 to 1, or 0 if none was; asking clears it, so each hit is heard once. */
   takeJolt(): number {
     const jolt = this.joltWaiting;
@@ -142,6 +169,7 @@ export class DrivableVehicle {
 
   /** The driver has got out. */
   emptySeat(): void {
+    this.body.showToDriver(false);
     this.body.removeRiders();
   }
 
@@ -210,12 +238,16 @@ export class DrivableVehicle {
     // Water drags at the wheels.
     if (ground.waterDepthMetres > 0) this.speed *= Math.max(0, 1 - driving.water.speedLostSharePerSecond * secondsPassed);
 
-    this.steerDegrees = moveTowards(this.steerDegrees, wish.right * handling.maxSteerDegrees, handling.steerDegreesPerSecond * secondsPassed);
+    // Capped by the vehicle's own limit and by what its tyres can hold: the faster it goes, the wider it has to turn.
+    const movingAt = Math.max(0.1, Math.abs(this.speed));
+    const mostTurn = Math.min(handling.maxTurnDegreesPerSecond, THREE.MathUtils.radToDeg(driving.grip.sidewaysMetresPerSecondSquared / movingAt));
+    // The wheels never turn further than that takes. Any further, and after letting go it would keep turning until they had come all the way back.
+    const mostSteer = Math.min(handling.maxSteerDegrees, THREE.MathUtils.radToDeg(Math.atan((THREE.MathUtils.degToRad(mostTurn) * handling.wheelbaseMetres) / movingAt)));
+    const isStraightening = Math.abs(wish.right) < 0.05 || wish.right * this.steerDegrees < 0;
+    const steerPerSecond = handling.steerDegreesPerSecond * (mostSteer / handling.maxSteerDegrees) * (isStraightening ? driving.steering.straightensTimesFaster : 1);
+    this.steerDegrees = THREE.MathUtils.clamp(moveTowards(this.steerDegrees, wish.right * mostSteer, steerPerSecond * secondsPassed), -mostSteer, mostSteer);
     // Bicycle model: how fast it turns depends on speed and steering angle; in reverse it turns the other way, as real ones do.
     const turnRadiansPerSecond = (this.speed * Math.tan(THREE.MathUtils.degToRad(this.steerDegrees))) / handling.wheelbaseMetres;
-    // Capped by the vehicle's own limit and by what its tyres can hold: the faster it goes, the wider it has to turn.
-    const gripDegreesPerSecond = THREE.MathUtils.radToDeg(driving.grip.sidewaysMetresPerSecondSquared / Math.max(0.1, Math.abs(this.speed)));
-    const mostTurn = Math.min(handling.maxTurnDegreesPerSecond, gripDegreesPerSecond);
     const turnDegreesPerSecond = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(turnRadiansPerSecond), -mostTurn, mostTurn);
     this.headingDegrees = (this.headingDegrees + turnDegreesPerSecond * secondsPassed + 360) % 360;
 
@@ -249,6 +281,7 @@ export class DrivableVehicle {
     this.feelKerbs(secondsPassed, chunksWithBumps);
     this.body.leanWithDriving(secondsPassed, this.speed, this.headingDegrees);
     this.rideOver(secondsPassed, chunksWithBumps);
+    this.body.steerTo(this.steerDegrees);
     return movedMetres;
   }
 

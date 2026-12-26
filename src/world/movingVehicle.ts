@@ -7,9 +7,11 @@
 import * as THREE from 'three';
 import { colourHex, driving, drivingProfileOf, streetStyles, traffic, type PassengerSeat } from '../config/worldConfig';
 import type { CharacterFigure } from '../player/characterModel';
+import { Cockpit } from './cockpit';
+import type { DrivingNumbers } from './dials';
 import { addsLight, lightPoolPicture } from './streetFurniture';
 import { surfaceMaterial, type SurfaceMaterial } from './surfaces';
-import { driverHoldsOf, driverSeatOf, passengerSeatUpOf, vehicleGlassMaterial, vehiclePartsMaterial, vehicleShape, type DriverHold, type WheelSet } from './vehicleModels';
+import { driverHoldsOf, driverSeatOf, passengerSeatUpOf, vehicleGlassMaterial, vehiclePartsMaterial, vehicleShape, vehicleShapeBehind, type DriverHold, type WheelSet } from './vehicleModels';
 import { shadowMesh } from './shadowShapes';
 
 const springs = driving.bumps.suspension;
@@ -108,6 +110,13 @@ export interface SpotBesideVehicle {
   facingDegrees: number;
 }
 
+/** What the driver sees looking through their eyes. */
+interface DriversView {
+  cockpit: Cockpit;
+  /** What stays in sight of the vehicle's own shape. */
+  ownParts: THREE.Object3D[];
+}
+
 export class MovingVehicleBody {
   /** The whole vehicle. Whoever owns it puts it in place and turns it; the model's front is +x. */
   readonly group = new THREE.Group();
@@ -126,16 +135,25 @@ export class MovingVehicleBody {
   private readonly nod = new Sprung();
   // Leaning over because the wheels on one side stand higher, on a kerb.
   private readonly sideTilt = new Sprung();
+  /** The bodywork as others see it. */
+  private readonly outsideParts: THREE.Mesh[] = [];
+  /** Built the first time someone looks through the driver's eyes. */
+  private driversView: DriversView | null = null;
+  private isSeenByDriver = false;
+  private steerDegrees = 0;
+  /** What the driver's hands hold: where that is with the wheels straight, and the same places as given to the figure, which move when it is turned. */
+  private driverGrips: Array<{ atRest: DriverHold; held: DriverHold; seat: THREE.Object3D }> = [];
   /** From the middle of an axle out to its wheels; 0 for a two-wheeler. */
   private readonly halfTrackMetres: number;
 
   constructor(
     private readonly type: string,
-    colourName: string,
+    private readonly colourName: string,
   ) {
     const shape = vehicleShape(type);
-    if (shape.paintedParts) this.sprungParts.add(new THREE.Mesh(shape.paintedParts, paintMaterialOf(colourName)));
-    if (shape.bodyParts) this.sprungParts.add(new THREE.Mesh(shape.bodyParts, vehiclePartsMaterial));
+    if (shape.paintedParts) this.outsideParts.push(new THREE.Mesh(shape.paintedParts, paintMaterialOf(colourName)));
+    if (shape.bodyParts) this.outsideParts.push(new THREE.Mesh(shape.bodyParts, vehiclePartsMaterial));
+    if (this.outsideParts.length > 0) this.sprungParts.add(...this.outsideParts);
     this.sprungParts.position.y = roadSurfaceMetres;
     this.isTwoWheeler = leanRules.twoWheelers.includes(streetStyles.vehicles[type].kind);
     this.halfTrackMetres = this.isTwoWheeler ? 0 : (streetStyles.vehicles[type].widthMetres * streetStyles.vehicleDrawing.trackShareOfWidth) / 2;
@@ -154,7 +172,11 @@ export class MovingVehicleBody {
     // With the body, not the wheels: when it dips in braking it must not sink into its own shadow.
     this.sprungParts.add(shadow);
     // Glass lets the light through.
-    if (shape.glassParts) this.sprungParts.add(new THREE.Mesh(shape.glassParts, vehicleGlassMaterial));
+    if (shape.glassParts) {
+      const glass = new THREE.Mesh(shape.glassParts, vehicleGlassMaterial);
+      this.sprungParts.add(glass);
+      this.outsideParts.push(glass);
+    }
     // Added after the line above: light casts no shadow.
     const vehicleLights = buildVehicleLights(type);
     if (vehicleLights) this.group.add(vehicleLights);
@@ -264,14 +286,78 @@ export class MovingVehicleBody {
     const { pose, seat: seatOfItsKind } = drivingProfileOf(this.type);
     this.addRider(figure, driverSeatOf(this.type, seatOfItsKind));
     const { group } = figure;
-    // From the vehicle's directions to the figure's own: it stands at its seat, turned to face the front.
-    const asTheySeeIt = ({ spot, thumbTowards }: DriverHold) => ({
-      spot: spot.sub(group.position).applyQuaternion(group.quaternion.clone().invert()),
-      thumbTowards: thumbTowards.applyQuaternion(group.quaternion.clone().invert()),
-    });
     const { left, right } = driverHoldsOf(this.type);
-    figure.setPose(pose, { left: asTheySeeIt(left), right: asTheySeeIt(right) });
+    this.driverGrips = [left, right].map((atRest) => ({ atRest, held: { spot: new THREE.Vector3(), thumbTowards: new THREE.Vector3() }, seat: group }));
+    this.moveHands();
+    const [leftGrip, rightGrip] = this.driverGrips;
+    figure.setPose(pose, { left: leftGrip.held, right: rightGrip.held });
     figure.animate(0, 0);
+  }
+
+  /** Puts the driver's hands where what they hold is now. From the vehicle's directions to the figure's own: it stands at its seat, turned to face the front. */
+  private moveHands(): void {
+    for (const { atRest, held, seat } of this.driverGrips) {
+      held.spot.copy(atRest.spot);
+      held.thumbTowards.copy(atRest.thumbTowards);
+      // Others see the handlebar standing still (it is part of the bodywork), so there the hands do too.
+      if (this.isSeenByDriver) this.driversView?.cockpit.carryHand(held.spot, held.thumbTowards);
+      const intoFigure = seat.quaternion.clone().invert();
+      held.spot.sub(seat.position).applyQuaternion(intoFigure);
+      held.thumbTowards.applyQuaternion(intoFigure);
+    }
+  }
+
+  // ---- Through the driver's eyes ----
+
+  private buildDriversView(): DriversView {
+    const paint = paintMaterialOf(this.colourName);
+    const cockpit = new Cockpit(this.type, paint);
+    const { outsideStaysBehindMetres } = cockpit.style;
+    if (outsideStaysBehindMetres === undefined) return { cockpit, ownParts: this.outsideParts };
+    const { paintedParts, bodyParts } = vehicleShapeBehind(this.type, outsideStaysBehindMetres);
+    const ownParts = [
+      ...(paintedParts ? [new THREE.Mesh(paintedParts, paint)] : []),
+      ...(bodyParts ? [new THREE.Mesh(bodyParts, vehiclePartsMaterial)] : []),
+    ];
+    for (const part of ownParts) part.receiveShadow = true;
+    this.sprungParts.add(...ownParts);
+    return { cockpit, ownParts };
+  }
+
+  /** Shows the cockpit in place of the outside, or the outside again. Its shadow stays that of the whole vehicle. */
+  showToDriver(isSeenByDriver: boolean): void {
+    if (this.isSeenByDriver === isSeenByDriver) return;
+    this.isSeenByDriver = isSeenByDriver;
+    if (!this.driversView) {
+      this.driversView = this.buildDriversView();
+      this.sprungParts.add(this.driversView.cockpit.group);
+    }
+    const { cockpit, ownParts } = this.driversView;
+    cockpit.group.visible = isSeenByDriver;
+    for (const part of ownParts) part.visible = isSeenByDriver;
+    for (const part of this.outsideParts) part.visible = !isSeenByDriver || ownParts.includes(part);
+    this.steerTo(this.steerDegrees);
+  }
+
+  /** Turns the wheel or handlebar in the driver's hands. */
+  steerTo(steerDegrees: number): void {
+    this.steerDegrees = steerDegrees;
+    this.driversView?.cockpit.steerTo(steerDegrees);
+    this.moveHands();
+  }
+
+  showNumbers(numbers: DrivingNumbers, secondsPassed: number, mirrorsReflect: boolean): void {
+    if (this.isSeenByDriver) this.driversView?.cockpit.showNumbers(numbers, secondsPassed, mirrorsReflect);
+  }
+
+  get showsMirrors(): boolean {
+    return this.isSeenByDriver && this.driversView !== null && this.driversView.cockpit.hasMirrors;
+  }
+
+  /** A spot given as [along, up, across] in the seats' own terms, and which way it is turned there, bounce and leaning included. */
+  placeOnSprings([along, up, across]: [number, number, number]): { spot: THREE.Vector3; turn: THREE.Quaternion } {
+    this.sprungParts.updateWorldMatrix(true, false);
+    return { spot: this.sprungParts.localToWorld(new THREE.Vector3(along, up, across)), turn: this.sprungParts.getWorldQuaternion(new THREE.Quaternion()) };
   }
 
   /** Seats a figure at `seat` = [along, up, across]. `facing` is which way they look. The body owns the figure from here on. */
@@ -317,6 +403,7 @@ export class MovingVehicleBody {
   }
 
   removeRiders(): void {
+    this.driverGrips = [];
     for (const figure of [...this.riders.keys()]) this.removeRider(figure);
   }
 

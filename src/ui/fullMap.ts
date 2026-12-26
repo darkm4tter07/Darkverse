@@ -4,8 +4,10 @@
 
 import { character } from '../config/worldConfig';
 import { chunkSchema, type MapManifest } from '../schema/mapOutputSchemas';
+import { centreOf, pointsFromFlat } from '../world/geometry';
+import { regionAt } from '../world/placeNames';
 import type { WorldPoint } from '../world/projection';
-import { drawPlayerArrow, drawQuestDot, drawStreetsAndBuildings, readMapColours, type FlatMapChunk, type MapColours } from './mapDrawing';
+import { drawName, drawPlayerArrow, drawQuestDot, drawStreetsAndBuildings, readMapColours, type FlatMapChunk, type MapColours } from './mapDrawing';
 
 const settings = character.fullMap;
 
@@ -13,6 +15,8 @@ export class FullMap {
   private readonly context: CanvasRenderingContext2D;
   private readonly colours: MapColours;
   private readonly chunks: FlatMapChunk[] = [];
+  // The stretches of road that have a name, longest first: that is where a name fits best.
+  private namedStretches: Array<{ name: string; isGali: boolean; region: string; from: WorldPoint; to: WorldPoint; metres: number }> = [];
   private hasStartedLoading = false;
   // The world point in the middle of the screen, and how much of the world shows around it.
   private centre: WorldPoint = { x: 0, z: 0 };
@@ -95,6 +99,7 @@ export class FullMap {
       x: width / 2 + (spot.x - this.centre.x) * this.pixelsPerMetre,
       y: height / 2 + (spot.z - this.centre.z) * this.pixelsPerMetre,
     });
+    this.drawNames(onScreen, isNear);
     for (const target of targets) {
       // A quest that is off the screen keeps its dot at the nearest edge, so the way to it is still shown.
       const dot = onScreen(target);
@@ -103,6 +108,39 @@ export class FullMap {
     }
     const arrow = onScreen(player);
     drawPlayerArrow(context, colours, arrow.x, arrow.y, playerHeadingDegrees);
+  }
+
+  /** Regions while zoomed out, roads always, galis once zoomed in; each along its road, and only where it fits. */
+  private drawNames(onScreen: (spot: WorldPoint) => { x: number; y: number }, isNear: (x: number, z: number) => boolean): void {
+    const { context, colours, pixelsPerMetre } = this;
+    const { regionPixels, roadPixels, regionsUntilPixelsPerMetre, galisFromPixelsPerMetre, sameNameApartPixels } = settings.names;
+    const drawnAt = new Map<string, Array<{ x: number; y: number }>>();
+    const { fontFamily } = getComputedStyle(this.canvas);
+    context.font = `600 ${roadPixels}px ${fontFamily}`;
+    for (const stretch of this.namedStretches) {
+      const { name, isGali, region } = stretch;
+      if ((isGali && pixelsPerMetre < galisFromPixelsPerMetre) || !isNear(stretch.from.x, stretch.from.z)) continue;
+      // A stretch ends at the edge of its chunk, but a big road goes on past it: only a gali has to be as long as its name.
+      if (isGali && stretch.metres * pixelsPerMetre < context.measureText(name).width + roadPixels) continue;
+      const [from, to] = [onScreen(stretch.from), onScreen(stretch.to)];
+      const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+      // Every region has its own Gali 1.
+      const key = isGali ? `${region}: ${name}` : name;
+      const sameName = drawnAt.get(key) ?? [];
+      if (sameName.some((spot) => Math.hypot(spot.x - middle.x, spot.y - middle.y) < sameNameApartPixels)) continue;
+      drawnAt.set(key, [...sameName, middle]);
+      // Turned along the road, but never upside down.
+      const [left, right] = from.x <= to.x ? [from, to] : [to, from];
+      drawName(context, colours, name, middle, Math.atan2(right.y - left.y, right.x - left.x));
+    }
+    if (pixelsPerMetre > regionsUntilPixelsPerMetre) return;
+    context.font = `700 ${regionPixels}px ${fontFamily}`;
+    const { bounds } = this.manifest;
+    for (const { name, outline } of this.manifest.regions) {
+      // Some regions reach far beyond the map: their name goes in the middle of what is on it.
+      const corners = pointsFromFlat(outline).map(({ x, z }) => ({ x: Math.min(Math.max(x, bounds.minX), bounds.maxX), z: Math.min(Math.max(z, bounds.minZ), bounds.maxZ) }));
+      drawName(context, colours, name, onScreen(centreOf(corners)));
+    }
   }
 
   /** Reads every chunk's streets and buildings once; the map fills in as they arrive. */
@@ -119,6 +157,13 @@ export class FullMap {
             roads: chunk.roads.map((road) => ({ points: road.points, widthMetres: road.widthMetres })),
             buildings: chunk.buildings.map((building) => ({ footprint: building.footprint })),
           });
+          for (const { name, kind, points } of chunk.roads) {
+            if (!name) continue;
+            const [from, to] = [{ x: points[0], z: points[1] }, { x: points.at(-2)!, z: points.at(-1)! }];
+            const region = regionAt({ x: (from.x + to.x) / 2, z: (from.z + to.z) / 2 }, this.manifest.regions)?.name ?? '';
+            this.namedStretches.push({ name, isGali: kind === 'gali', region, from, to, metres: Math.hypot(to.x - from.x, to.z - from.z) });
+          }
+          this.namedStretches.sort((one, other) => other.metres - one.metres);
           this.needsRedraw = true;
         });
     }

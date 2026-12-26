@@ -1,0 +1,696 @@
+/* The "Story" theme: as quiet as GTA 5. Black see-through strips, white words, a wide map in the corner, and nothing that is not needed.
+   It only changes looks and places; what each part is and when it shows is in style.css. */
+
+:root[data-theme='story'] {
+  --ground: #101214;
+  --text-soft: #e3e6e9;
+  --muted: #b4bac1;
+  /* Where to go. */
+  --accent: #f2c94c;
+  --good: #7cc66a;
+  --patch: rgba(0, 0, 0, 0.5);
+  --strip: rgba(0, 0, 0, 0.66);
+  --glass: rgba(0, 0, 0, 0.74);
+  /* Barlow has no rupee sign; Hind does. */
+  --heading-font: Barlow, Hind, system-ui, sans-serif;
+  --body-font: Barlow, Hind, system-ui, sans-serif;
+  --lean: none;
+  --kerb: linear-gradient(var(--good), var(--good));
+  --map-width: 196px;
+  --map-height: 118px;
+
+  /* ---- Shared pieces ---- */
+
+  .title {
+    font: 700 30px/1.1 var(--heading-font);
+  }
+
+  .label {
+    color: var(--text);
+    font: 600 16px/1.2 var(--heading-font);
+  }
+
+  .accent-line {
+    width: 56px;
+    height: 4px;
+    clip-path: none;
+  }
+
+  .btn {
+    min-height: 44px;
+    padding: 0 20px;
+    font: 600 16px/1 var(--heading-font);
+  }
+
+  .btn-main,
+  .row.on,
+  .chip.on,
+  .tab.on,
+  .map-view-button.on,
+  .say:hover,
+  .say:focus-visible,
+  .round:hover {
+    background: #fff;
+    color: #000;
+  }
+
+  .btn-quiet {
+    background: var(--strip);
+  }
+
+  .btn-quiet:hover {
+    background: rgba(255, 255, 255, 0.24);
+  }
+
+  .key {
+    background: #fff;
+    color: #000;
+  }
+
+  .bar {
+    height: 5px;
+  }
+
+  .row-list {
+    gap: 2px;
+  }
+
+  .row {
+    min-height: 44px;
+    padding: 0 16px;
+    background: var(--strip);
+    color: var(--text);
+    font: 500 17px/1.2 var(--heading-font);
+  }
+
+  .row.on {
+    background: #fff;
+    color: #000;
+    font-weight: 600;
+  }
+
+  body:not([data-pause-tab='map']) .shade {
+    background: rgba(0, 0, 0, 0.55);
+  }
+
+  .shade-menu {
+    background: rgba(0, 0, 0, 0.42);
+  }
+
+  /* ---- Title, menu, creator, loading ---- */
+
+  .game-name {
+    margin: 6px 0 16px;
+    font-size: clamp(64px, 9vw, 112px);
+    line-height: 0.95;
+  }
+
+  .menu-game-name {
+    font-size: 40px;
+  }
+
+  .last-save {
+    padding: 16px;
+    background: var(--strip);
+  }
+
+  .last-save-name {
+    font: 700 26px/1.1 var(--heading-font);
+  }
+
+  .creator-panel > .title {
+    font-size: 24px;
+  }
+
+  .creator-caption {
+    font: 500 16px/1.2 var(--heading-font);
+  }
+
+  .creator-name,
+  #go-to-input {
+    border-bottom: 0;
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  .creator-name:focus {
+    outline: 2px solid #fff;
+  }
+
+  #go-to-input.is-invalid {
+    outline: 2px solid #ff8f8f;
+  }
+
+  .chip {
+    padding: 0 16px;
+    font: 500 16px/1 var(--heading-font);
+  }
+
+  .sw {
+    width: 44px;
+  }
+
+  .sw.on {
+    border: 0;
+    /* White inside black shows on every colour. */
+    box-shadow:
+      inset 0 0 0 3px #fff,
+      inset 0 0 0 5px #000;
+  }
+
+  .loading-place {
+    font-size: 46px;
+  }
+
+  /* ---- While playing ---- */
+
+  #mini-map {
+    top: auto;
+    bottom: 36px;
+    width: var(--map-width);
+    height: var(--map-height);
+    border: 0;
+    border-radius: 0;
+    opacity: 0.94;
+  }
+
+  /* Two thin bars under the map: how long the player can still sprint, and how far to the next level. */
+  #stamina-bar,
+  #xp-bar {
+    position: fixed;
+    left: calc(24px + var(--cutout-left));
+    bottom: 26px;
+    display: block;
+    width: calc(var(--map-width) / 2 - 2px);
+    height: 6px;
+    background: rgba(0, 0, 0, 0.6);
+  }
+
+  /* Nobody sprints in a vehicle: the other bar takes the whole width. */
+  body[data-mode='drive'] #stamina-bar {
+    display: none;
+  }
+
+  #stamina-fill {
+    background: var(--good);
+  }
+
+  #stamina-bar.is-winded #stamina-fill {
+    background: #d9584a;
+  }
+
+  #xp-bar {
+    left: calc(26px + var(--map-width) / 2 + var(--cutout-left));
+  }
+
+  body[data-mode='drive'] #xp-bar {
+    left: calc(24px + var(--cutout-left));
+    width: var(--map-width);
+  }
+
+  #xp-fill {
+    background: #5b9bd0;
+  }
+
+  #level {
+    display: none;
+  }
+
+  #money {
+    color: var(--good);
+    font: 600 28px/1 var(--heading-font);
+    text-shadow:
+      0 0 3px #000,
+      0 1px 2px #000;
+  }
+
+  #clock {
+    color: var(--text-soft);
+    font-size: 13px;
+  }
+
+  .round {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+  }
+
+  .round svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* One line at the foot of the screen says what to do. */
+  #objective {
+    top: auto;
+    right: 0;
+    bottom: 26px;
+    left: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0 8px;
+    max-width: 44vw;
+    margin: 0 auto;
+    text-shadow:
+      0 0 4px #000,
+      0 1px 2px #000;
+  }
+
+  #objective-quest {
+    display: none;
+  }
+
+  #objective-line {
+    margin: 0;
+    font: 500 18px/1.3 var(--body-font);
+  }
+
+  #objective-distance {
+    margin: 0;
+    padding: 0;
+    background: none;
+    color: var(--accent);
+    font: 600 18px/1.3 var(--body-font);
+    text-shadow: inherit;
+  }
+
+  /* What the player can do here, in the top corner. */
+  #prompt-area {
+    top: 24px;
+    bottom: auto;
+    left: calc(24px + var(--cutout-left));
+    transform: none;
+  }
+
+  #interact-prompt {
+    padding: 9px 13px;
+    background: var(--glass);
+    font: 500 16px/1.3 var(--body-font);
+    text-shadow: none;
+  }
+
+  #interact-prompt .key {
+    height: 22px;
+    min-width: 22px;
+    background: #fff;
+    font-size: 13px;
+  }
+
+  /* While driving it is only a reminder. */
+  body[data-mode='drive'] #interact-prompt {
+    animation: leave 0.8s 7s forwards;
+  }
+
+  #place {
+    position: fixed;
+    right: calc(24px + var(--cutout-right));
+    bottom: 30px;
+    display: block;
+    font: 600 24px/1.2 var(--heading-font);
+    text-align: right;
+    text-shadow:
+      0 0 4px #000,
+      0 1px 2px #000;
+    pointer-events: none;
+  }
+
+  #place > div {
+    animation: leave 0.8s forwards;
+  }
+
+  .place-area {
+    font-size: 17px;
+    font-weight: 500;
+  }
+
+  body[data-mode='talk'] :is(#place, #objective) {
+    display: none;
+  }
+
+  #speedometer {
+    right: auto;
+    bottom: 28px;
+    left: calc(38px + var(--map-width) + var(--cutout-left));
+    gap: 5px;
+  }
+
+  #speed-number {
+    min-width: 0;
+    font: 600 38px/0.8 var(--heading-font);
+  }
+
+  #speed-unit {
+    padding: 0;
+    background: none;
+    color: var(--text);
+    font: 500 14px/1 var(--body-font);
+    text-shadow: inherit;
+  }
+
+  #frame-rate {
+    bottom: 6px;
+  }
+
+  .notice {
+    padding: 7px 14px;
+    background: var(--glass);
+    color: var(--text);
+    font: 500 17px/1.2 var(--heading-font);
+    text-shadow: none;
+  }
+
+  .say {
+    font-size: 16px;
+  }
+
+  .quest-complete-band > .title {
+    font-size: 46px;
+  }
+
+  #quest-complete > .btn {
+    background: #fff;
+    color: #000;
+  }
+
+  /* ---- Pause menu: tabs as one row of blocks ---- */
+
+  .pause-header {
+    gap: 18px;
+  }
+
+  .tabs {
+    display: flex;
+    flex: 1;
+    gap: 2px;
+  }
+
+  .tab {
+    flex: 1;
+    margin: 0;
+    padding: 0 6px;
+    border-top: 4px solid transparent;
+    background: var(--strip);
+    color: var(--text);
+    font: 500 16px/1 var(--heading-font);
+  }
+
+  .tab.on {
+    border-top-color: var(--good);
+    background: #fff;
+    color: #000;
+    font-weight: 600;
+  }
+
+  .map-view-button {
+    font: 500 16px/1 var(--heading-font);
+  }
+
+  .quest-row {
+    font-size: 16px;
+  }
+
+  /* ---- Thumb controls: small dark discs, white only for what can be done now ---- */
+
+  #touch-controls {
+    /* The discs are see-through themselves. */
+    --at-rest: 0.86;
+    --disc: rgba(38, 42, 46, 0.52);
+  }
+
+  .touch-button {
+    width: calc(46px * var(--size));
+    height: calc(46px * var(--size));
+    border-radius: 50%;
+    background: var(--disc);
+  }
+
+  .touch-button svg {
+    width: calc(22px * var(--size));
+    height: calc(22px * var(--size));
+    filter: none;
+  }
+
+  #sprint-button {
+    width: calc(66px * var(--size));
+    height: calc(66px * var(--size));
+  }
+
+  #sprint-button svg {
+    width: calc(36px * var(--size));
+    height: calc(36px * var(--size));
+  }
+
+  :is(.on-foot-buttons, .pedals, .offered-buttons) {
+    gap: 9px;
+  }
+
+  .offered-buttons {
+    bottom: calc(24px + 66px * var(--size) + var(--cutout-bottom));
+  }
+
+  body[data-mode='drive'] .offered-buttons {
+    bottom: calc(26px + 86px * var(--size) + var(--cutout-bottom));
+  }
+
+  body:not([data-mode='drive']) #vehicle-button,
+  #talk-button {
+    width: calc(52px * var(--size));
+    height: calc(52px * var(--size));
+    background: #fff;
+    color: #000;
+    opacity: 0.94;
+  }
+
+  body[data-mode='drive'] #vehicle-button {
+    width: calc(46px * var(--size));
+    height: calc(46px * var(--size));
+    background: var(--disc);
+  }
+
+  #vehicle-button .get-in svg {
+    width: calc(32px * var(--size));
+  }
+
+  #gas-button,
+  #brake-button {
+    width: calc(66px * var(--size));
+    height: calc(86px * var(--size));
+    border-radius: 10px;
+    background: var(--disc);
+    color: #fff;
+    font: 600 calc(15px * var(--size)) / 1 var(--body-font);
+  }
+
+  #brake-button {
+    height: calc(66px * var(--size));
+    text-shadow: none;
+  }
+
+  #gas-button.is-held,
+  #brake-button.is-held {
+    background: #fff;
+    color: #000;
+  }
+
+  .touch-button.is-held,
+  .touch-button:active {
+    background: #fff;
+    color: #000;
+  }
+
+  #move-zone svg {
+    filter: none;
+  }
+
+  #move-zone .is-held {
+    fill: #fff;
+  }
+
+  #walk-stick,
+  #walk-arrows {
+    width: calc(112px * var(--size));
+    height: calc(112px * var(--size));
+    border-radius: 50%;
+    background: var(--disc);
+  }
+
+  #walk-stick svg {
+    display: none;
+  }
+
+  #walk-arrows {
+    width: calc(132px * var(--size));
+    height: calc(132px * var(--size));
+    padding: calc(20px * var(--size));
+  }
+
+  .knob,
+  .is-held > .knob {
+    background: rgba(255, 255, 255, 0.88);
+    box-shadow: none;
+  }
+
+  #steer-arrows {
+    width: calc(152px * var(--size));
+    height: calc(68px * var(--size));
+  }
+
+  #steer-arrows .disc {
+    display: block;
+    fill: var(--disc);
+  }
+
+  #steer-arrows path {
+    transform: scale(0.52);
+    transform-origin: center;
+    transform-box: fill-box;
+  }
+
+  #steer-arrows .is-held .disc {
+    fill: #fff;
+  }
+
+  #steer-arrows .is-held path {
+    fill: #000;
+  }
+
+  #steer-wheel {
+    width: calc(122px * var(--size));
+    height: calc(122px * var(--size));
+    opacity: 0.6;
+  }
+
+  #steer-slider {
+    height: calc(48px * var(--size));
+    border-radius: 999px;
+    background: var(--disc);
+  }
+
+  #steer-slider .knob {
+    border-radius: 999px;
+  }
+
+  /* ---- A phone: the thumbs have both lower corners, so the map goes to the top ---- */
+
+  @media (max-height: 500px), (pointer: coarse) {
+    --map-width: 132px;
+    --map-height: 78px;
+
+    .game-name {
+      font-size: 72px;
+    }
+
+    .menu-game-name {
+      font-size: 30px;
+    }
+
+    .row {
+      min-height: 42px;
+      font-size: 16px;
+    }
+
+    .tab {
+      padding: 0 4px;
+      font-size: 15px;
+    }
+
+    #mini-map {
+      top: 14px;
+      bottom: auto;
+      left: calc(16px + var(--cutout-left));
+      width: var(--map-width);
+      height: var(--map-height);
+    }
+
+    #stamina-bar,
+    #xp-bar {
+      top: calc(16px + var(--map-height));
+      bottom: auto;
+      left: calc(16px + var(--cutout-left));
+    }
+
+    #xp-bar {
+      left: calc(18px + var(--map-width) / 2 + var(--cutout-left));
+    }
+
+    #level-row {
+      display: flex;
+    }
+
+    body[data-mode='drive'] #xp-bar {
+      left: calc(16px + var(--cutout-left));
+    }
+
+    #prompt-area {
+      top: 14px;
+      left: calc(28px + var(--map-width) + var(--cutout-left));
+    }
+
+    #interact-prompt {
+      display: block;
+      padding: 7px 11px;
+      font-size: 14px;
+    }
+
+    /* The buttons show it already. */
+    body[data-mode='drive'] #interact-prompt {
+      display: none;
+    }
+
+    #speedometer {
+      top: 18px;
+      bottom: auto;
+      left: calc(28px + var(--map-width) + var(--cutout-left));
+      transform: none;
+    }
+
+    #speed-number {
+      font-size: 32px;
+    }
+
+    #hud-buttons {
+      top: 14px;
+    }
+
+    #stats {
+      top: 21px;
+      right: calc(120px + var(--cutout-right));
+    }
+
+    #money {
+      font-size: 24px;
+    }
+
+    #objective {
+      top: auto;
+      right: 0;
+      bottom: calc(14px + var(--cutout-bottom));
+      left: 0;
+      max-width: 38vw;
+      text-align: center;
+    }
+
+    #objective-line,
+    #objective-distance {
+      font-size: 15px;
+    }
+
+    #place {
+      top: 64px;
+      bottom: auto;
+      right: calc(16px + var(--cutout-right));
+      font-size: 18px;
+    }
+
+    .place-area {
+      font-size: 14px;
+    }
+  }
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}

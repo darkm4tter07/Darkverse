@@ -1,0 +1,35 @@
+{
+  "$schema": "./schemas/touch-controls.schema.json",
+  "note": "The controls on phones and tablets. choices: what the player can pick in the Controls settings; the first option of each is what everyone starts with. Walking starts like San Andreas on a phone: a stick on the left; sprint, jump and crouch on the right",
+  "choices": {
+    "walkWith": [
+      { "id": "stick", "label": "Stick" },
+      { "id": "arrows", "label": "4 arrows" }
+    ],
+    "sprintWith": [
+      { "id": "hold", "label": "Hold the button" },
+      { "id": "tap", "label": "Tap on, tap off" },
+      { "id": "push", "label": "Push the stick all the way" }
+    ],
+    "steerWith": [
+      { "id": "arrows", "label": "2 arrows" },
+      { "id": "slider", "label": "Slider" },
+      { "id": "wheel", "label": "Steering wheel" }
+    ],
+    "buttonSize": [
+      { "id": "medium", "label": "Medium", "scale": 1 },
+      { "id": "large", "label": "Large", "scale": 1.2 },
+      { "id": "small", "label": "Small", "scale": 0.85 }
+    ]
+  },
+  "stick": {
+    "note": "Pushed at least runFromShare of the way it runs, only for those who chose that. fineSteeringPower is for the slider: 1 = steers evenly, higher = gentler near the middle",
+    "reachPixels": 52,
+    "ignoreBelowShare": 0.12,
+    "runFromShare": 0.95,
+    "fineSteeringPower": 1.6
+  },
+  "arrows": { "ignoreBelowPixels": 10 },
+  "wheel": { "fullTurnDegrees": 100 },
+  "text": { "sprintButton": "Sprint", "jumpButton": "Jump", "crouchButton": "Crouch" }
+}

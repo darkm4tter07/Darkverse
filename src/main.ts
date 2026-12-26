@@ -8,11 +8,14 @@
 
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
-import { cameraLook, character, traffic as trafficRules, colourHex, driving, drivingProfileOf, fillIn, generationRules, palettes, progression, scene as sceneSettings, screens, sky as skySettings, streetStyles, vehicleNameOf, npcSpawns, streetAnimals } from './config/worldConfig';
+import { cameraLook, character, traffic as trafficRules, colourHex, driving, drivingProfileOf, fillIn, generationRules, palettes, placeNames, progression, scene as sceneSettings, screens, sky as skySettings, streetStyles, vehicleNameOf, npcSpawns, streetAnimals } from './config/worldConfig';
 import { Conversation, dialogueFor } from './game/conversation';
 import { GameState } from './game/gameState';
 import { graphicsNow, keepSmooth, startSmoothAgain } from './game/frameRateKeeper';
 import { startupShare } from './game/startupWork';
+import { isTouchScreen, pickNextControl } from './game/controlPreferences';
+import { pickNextTheme, showTheme } from './game/themePreference';
+import { regionFrom } from './world/placeNames';
 import { graphicsLevel, pickNextGraphicsLevel, shadowsAreOn, edgeSamplesAtPageLoad, toggleShadows } from './game/graphicsPreferences';
 import { Crowd, type Person } from './npcs/crowd';
 import { readRoadNetwork } from './npcs/roadNetwork';
@@ -26,10 +29,10 @@ import { loadCharacterLooks, saveCharacterLooks, type CharacterLooks } from './p
 import { circleAround, CollisionWorld } from './player/collision';
 import { DrivableVehicle } from './player/drivableVehicle';
 import { paceShareOnSlope } from './player/slopePace';
-import { FollowCamera } from './player/followCamera';
+import { FollowCamera, type Head } from './player/followCamera';
 import { soundHorn, soundThud, startEngine, stopEngine, updateEngine } from './player/vehicleSounds';
 import { PlayerInput } from './player/playerInput';
-import { manifestSchema, walkingNetworkSchema, type ChunkData, type ParkedVehicle } from './schema/mapOutputSchemas';
+import { manifestSchema, walkingNetworkSchema, type ChunkData, type ParkedVehicle, type Region } from './schema/mapOutputSchemas';
 import type { MapViewId, MenuAction, MenuPageId, PauseTabId } from './schema/screenSchemas';
 import type { Quest } from './schema/storySchemas';
 import { QuestCast, type QuestCharacter } from './story/questCast';
@@ -41,7 +44,7 @@ import { MiniMap } from './ui/miniMap';
 import { handlePauseKey, hidePauseMenu, showPauseMenu, type PauseCallbacks } from './ui/pauseMenu';
 import { exportSaveFile, pickSaveFile } from './ui/saveFiles';
 import { handleMenuKey, hideLoadingScreen, hideMenu, hideTitleScreen, showLoadingProgress, showLoadingScreen, showMenu, showTitleScreen, type LastSave } from './ui/startScreens';
-import { announce, hideDialogue, hideQuestComplete, notify, showDialogue, showObjective, showObjectiveDistance, showQuestComplete, showStats } from './ui/storyScreens';
+import { announce, hideDialogue, hideQuestComplete, notify, showDialogue, showObjective, showObjectiveDistance, showQuestComplete, showPlace, showSpeed, showStats } from './ui/storyScreens';
 import { ChunkStreamer } from './world/chunkStreamer';
 import { buildAreasMesh, buildPavedGroundMesh, buildBanksMesh, buildGroundMesh } from './world/meshBuilders';
 import { isInsidePolygon, pointsFromFlat } from './world/geometry';
@@ -59,8 +62,9 @@ import { RaisedGround } from './world/raisedGround';
 import { roadSurfacesOf } from './world/roadDust';
 import { buildFlyoversGroup, showFlyoversNear } from './world/flyovers';
 import { buildFootbridge, FootbridgeWalkways } from './world/footbridges';
-import { directionOfHeading, headingAndTiltBetween, offsetForHeadingAndTilt } from './world/viewAngles';
+import { directionOfHeading, headingDifference, headingAndTiltBetween, offsetForHeadingAndTilt } from './world/viewAngles';
 import { CameraPicture } from './world/cameraPicture';
+import { drawRearView } from './world/rearView';
 import { giveGroundDepth, setShadowDepth, surfacesAreRich, wetTheStreets } from './world/surfaces';
 import { Surroundings } from './world/surroundings';
 
@@ -72,6 +76,7 @@ const colourOf = (colourName: string) => new THREE.Color(colourHex(colourName));
 // Renderer, scene, light
 // ---------------------------------------------------------------------------
 
+showTheme();
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 // Roads and parks lie a few cm apart: an ordinary depth buffer would make them flicker when seen from far away. The reversed
 // kind is as exact as the logarithmic one and lets the graphics card skip whatever is hidden behind a wall, which is most of a
@@ -239,6 +244,8 @@ const player = {
   /** Whether they want to be crouched, and how far down they are right now (0 to 1). */
   isCrouching: false,
   crouchedShare: 0,
+  /** How far the eyes are from standing height (0) to just over the water (1). */
+  eyesSwimmingShare: 0,
   // Sprint stamina: 1 = full, 0 = empty. Out of breath ("winded") means jogging until it refills enough.
   stamina: 1,
   isWinded: false,
@@ -427,11 +434,6 @@ function restoreSavedVehicles(): void {
   currentVehicle = isTestVisit ? null : (freeVehicles.find((vehicle) => vehicle.id === gameState.vehicles?.drivingId && !vehicle.isSunk) ?? null);
 }
 
-/** The shortest turn from one compass heading to another, -180 to 180 degrees. */
-function headingDifference(from: number, to: number): number {
-  return ((to - from + 540) % 360) - 180;
-}
-
 /**
  * Sprinting drains stamina; anything else refills it. Running out leaves the player
  * winded: holding sprint only jogs until the bar is back to `sprintAgainAtShare`.
@@ -486,8 +488,10 @@ function land(): void {
 
 /** C bends the knees, C again straightens them; so does sprinting, and water. */
 function crouch(secondsPassed: number, mustStandUp: boolean): void {
-  if (input.takeCrouchPress()) player.isCrouching = !player.isCrouching;
-  if (mustStandUp) player.isCrouching = false;
+  const wasPressed = input.takeCrouchPress();
+  if (wasPressed) player.isCrouching = !player.isCrouching;
+  // Not in the moment they bend down: a stick still pushed all the way only stops meaning "sprint" from the next frame on.
+  else if (mustStandUp) player.isCrouching = false;
   const mostChange = secondsPassed / movement.crouch.secondsToBend;
   player.crouchedShare += THREE.MathUtils.clamp(Number(player.isCrouching) - player.crouchedShare, -mostChange, mostChange);
   figure?.setCrouching(player.crouchedShare);
@@ -502,8 +506,11 @@ function standUp(): void {
 
 /** Moves the player for one frame; returns the heading they're walking in, or null when standing. */
 function walk(secondsPassed: number): number | null {
+  if (input.touch) input.touch.pushingRuns = !player.isCrouching;
   const wish = input.readMovement();
-  const effort = Math.min(1, Math.hypot(wish.forward, wish.right));
+  // Sprint by itself, without a direction, runs the way the player is facing.
+  const sprintsAhead = wish.running && wish.forward === 0 && wish.right === 0;
+  const effort = sprintsAhead ? 1 : Math.min(1, Math.hypot(wish.forward, wish.right));
   // In the nala: wading while the water is shallow, swimming once it is deep.
   const groundHere = groundAt(player.position);
   const isInWater = groundHere.waterDepthMetres > 0;
@@ -513,10 +520,11 @@ function walk(secondsPassed: number): number | null {
   crouch(secondsPassed, wish.running || isInWater);
 
   // "Forward" is away from the camera, like in third-person games.
-  const forward = directionOfHeading(followCamera.headingDegrees);
+  const forward = directionOfHeading(sprintsAhead ? player.headingDegrees : followCamera.headingDegrees);
   const right = { x: -forward.z, z: forward.x };
-  const directionX = forward.x * wish.forward + right.x * wish.right;
-  const directionZ = forward.z * wish.forward + right.z * wish.right;
+  const pushedAhead = sprintsAhead ? 1 : wish.forward;
+  const directionX = forward.x * pushedAhead + right.x * wish.right;
+  const directionZ = forward.z * pushedAhead + right.z * wish.right;
   const length = Math.hypot(directionX, directionZ);
   // The slope of the ramp or bank in the direction walked: rise over distance, uphill positive. Water has its own pace.
   const lookAhead = movement.slopes.lookAheadMetres;
@@ -591,10 +599,84 @@ function driveVehicle(vehicle: DrivableVehicle, secondsPassed: number): number |
   return isMoving ? vehicle.headingDegrees : null;
 }
 
+let secondsUntilPlaceIsLookedUp = 0;
+let regionNow: Region | null = null;
+/** Names the part of town when it changes, and a vehicle just got into, in the corner of the screen. */
+function lookUpPlace(secondsPassed: number): void {
+  secondsUntilPlaceIsLookedUp -= secondsPassed;
+  if (secondsUntilPlaceIsLookedUp > 0) return;
+  secondsUntilPlaceIsLookedUp = placeNames.lookAgainSeconds;
+  regionNow = regionFrom(regionNow, player.position, manifest.regions);
+  showPlace({ name: regionNow?.name ?? placeNames.neighbourhood, area: regionNow?.town ?? null }, currentVehicle ? vehicleNameOf(currentVehicle.type) : null);
+}
+
+/** Whether the picture is what the player's own eyes see; on the pause menu's map it is the map's. */
+function isSeenThroughEyes(): boolean {
+  return followCamera.view === 'eyes' && (isPlaying() || mode === 'talk' || (mode === 'paused' && pauseTab !== 'map'));
+}
+
+/** Where the head of whoever drives this is. */
+function driverHeadIn(vehicle: DrivableVehicle): Head {
+  const { spot: eyes, turn } = vehicle.driversEyes;
+  // The front of a vehicle is +x and its right +z: how far each points up or down is how far the head is tipped.
+  const noseUpRadians = Math.asin(new THREE.Vector3(1, 0, 0).applyQuaternion(turn).y);
+  const leanRadians = -Math.asin(new THREE.Vector3(0, 0, 1).applyQuaternion(turn).y);
+  return { eyes, vehicleHeadingDegrees: vehicle.headingDegrees, leanRadians, noseUpRadians, fieldOfViewDegrees: vehicle.eyes.fieldOfViewDegrees };
+}
+
+const wantsLessMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+/** Where the player's head is on foot: down when crouching, up in a jump, just over the water when swimming, and rocking with the steps. */
+function headOnFoot(secondsPassed: number): Head {
+  const { firstPerson } = character.camera;
+  const forward = directionOfHeading(followCamera.headingDegrees);
+  const eyes = player.position.clone();
+  const sprintShare = THREE.MathUtils.smoothstep(player.metresPerSecond, movement.walkMetresPerSecond, movement.sprintMetresPerSecond);
+  const isSwimming = isDeepEnoughToSwim(groundAt(player.position));
+  const standingUpMetres = (figure?.heightMetres ?? driving.camera.standingEyesMetres) - firstPerson.eyesBelowTopMetres + player.airMetres - player.crouchedShare * firstPerson.crouchDownMetres;
+  const swimmingUpMetres = movement.water.bodyBelowSurfaceMetres + firstPerson.aboveWaterMetres;
+  // The body takes a moment to float up, and the eyes go over just as slowly, or they would dip under the water.
+  const mostChange = (movement.water.settleMetresPerSecond * secondsPassed) / Math.max(0.1, standingUpMetres - swimmingUpMetres);
+  player.eyesSwimmingShare += THREE.MathUtils.clamp(Number(isSwimming) - player.eyesSwimmingShare, -mostChange, mostChange);
+  eyes.y += THREE.MathUtils.lerp(standingUpMetres, swimmingUpMetres, player.eyesSwimmingShare);
+  if (!isSwimming) {
+    if (player.airMetres === 0 && !wantsLessMotion.matches) {
+      const { walking, sprinting } = firstPerson.bobMetres;
+      const stepShare = Math.min(1, player.metresPerSecond / movement.walkMetresPerSecond);
+      const bob = THREE.MathUtils.lerp(walking, sprinting, sprintShare) * stepShare;
+      // Highest over the standing leg, lowest with the feet apart; from side to side once for every two steps.
+      eyes.y += (0.5 - Math.abs(Math.sin(player.stridePhase))) * bob;
+      const aside = Math.cos(player.stridePhase) * bob * 0.5;
+      eyes.x += -forward.z * aside;
+      eyes.z += forward.x * aside;
+    }
+  }
+  eyes.x += forward.x * firstPerson.eyesAheadMetres;
+  eyes.z += forward.z * firstPerson.eyesAheadMetres;
+  return { eyes, vehicleHeadingDegrees: null, leanRadians: 0, noseUpRadians: 0, fieldOfViewDegrees: firstPerson.fieldOfViewDegrees + firstPerson.sprintWidensDegrees * sprintShare };
+}
+
+/** Points the camera, from behind or through the player's eyes. */
+function followThePlayer(secondsPassed: number, focus: THREE.Vector3, movingHeading: number | null): void {
+  const isInGame = isPlaying() || mode === 'talk' || mode === 'paused';
+  const head = !isInGame ? undefined : currentVehicle ? driverHeadIn(currentVehicle) : headOnFoot(secondsPassed);
+  if (head && mode === 'talk' && talkPartner && isSeenThroughEyes()) {
+    const { position, figure: partnerFigure } = partnerOf(talkPartner);
+    const face = new THREE.Vector3(position.x, position.y + (partnerFigure?.heightMetres ?? driving.camera.standingEyesMetres) - character.camera.firstPerson.eyesBelowTopMetres, position.z);
+    followCamera.turnEyesTo(face, head.eyes, secondsPassed);
+  }
+  followCamera.update(secondsPassed, focus, movingHeading, chunkStreamer.buildingsNear(player.position), head);
+  // On foot the body faces where the eyes look, also when stepping aside.
+  if (mode === 'walk' && isSeenThroughEyes()) player.headingDegrees = followCamera.headingDegrees;
+  input.letMouseLook(input.enabled && isSeenThroughEyes());
+}
+
 /** Where the figure stands (or sits) this frame. */
 function placeFigure(): void {
   if (!figure) return;
-  figure.group.visible = !currentVehicle?.profile.ridersAreHidden;
+  // On foot nothing of the player is in their own sight; driving, their hands and legs are.
+  figure.group.visible = !currentVehicle?.profile.ridersAreHidden && !(isSeenThroughEyes() && !currentVehicle);
+  figure.lookOut(isSeenThroughEyes());
+  currentVehicle?.showToDriver(isSeenThroughEyes());
   // Driving, the figure is part of the vehicle's body and goes where that goes.
   if (currentVehicle) return;
   figure.group.position.copy(player.position).setY(player.position.y + player.airMetres);
@@ -629,7 +711,13 @@ function setMode(newMode: Mode): void {
   // style.css shows and hides the HUD parts by this.
   document.body.dataset.mode = newMode;
   input.enabled = newMode === 'walk' || newMode === 'drive';
-  if (!input.enabled) showPrompt(null);
+  if (newMode === 'walk' || newMode === 'drive') input.touch?.setVehicle(newMode === 'drive' && currentVehicle ? currentVehicle.type : null);
+  if (!input.enabled) {
+    // Menus and the talk box are clicked with the mouse.
+    input.letMouseLook(false);
+    showPrompt(null);
+    input.touch?.offerButtons({});
+  }
   resizeToWindow();
   if (newMode !== 'paused') {
     mapControls.enabled = false;
@@ -639,18 +727,19 @@ function setMode(newMode: Mode): void {
   }
 }
 
-/** The "[F] Drive" / "[E] Talk" line at the bottom, plus the matching phone buttons. Null hides them. */
+/** The "[F] Drive" / "[E] Talk" line at the bottom. Null hides it. */
 let promptLineShown: string | null = null;
-function showPrompt(prompt: { line: string; button: string; talks?: boolean } | null): void {
-  const line = prompt?.line ?? null;
+function showPrompt(line: string | null): void {
   // Called every frame, so only touch the page when the line changes.
   if (line !== promptLineShown) {
     promptLineShown = line;
     interactPrompt.hidden = line === null;
     interactPrompt.replaceChildren(withKeycaps(line ?? ''));
   }
-  input.showActionButton(prompt?.button ?? null, prompt?.talks ?? false);
-  input.showHornButton(mode === 'drive' && currentVehicle ? driving.text.hornButton : null);
+}
+
+function followVehicle(vehicle: DrivableVehicle): void {
+  followCamera.goBehindTheVehicle(vehicle.headingDegrees, { lengthMetres: streetStyles.vehicles[vehicle.type].lengthMetres, heightMetres: vehicle.heightMetres, eyesTiltDegrees: vehicle.eyes.tiltDegrees });
 }
 
 function getInto(vehicle: DrivableVehicle): void {
@@ -659,7 +748,7 @@ function getInto(vehicle: DrivableVehicle): void {
   startEngine(vehicle.profile.engine);
   seatOrStandFigure();
   setMode('drive');
-  followCamera.goBehindTheVehicle(vehicle.headingDegrees, streetStyles.vehicles[vehicle.type].lengthMetres, vehicle.heightMetres);
+  followVehicle(vehicle);
 }
 
 function getOut(vehicle: DrivableVehicle): void {
@@ -688,8 +777,7 @@ function startPlaying(): void {
   }
   startEngine(currentVehicle.profile.engine);
   setMode('drive');
-  followCamera.goBehindTheVehicle(currentVehicle.headingDegrees, streetStyles.vehicles[currentVehicle.type].lengthMetres, currentVehicle.heightMetres);
-  followCamera.snapTo(player.position, chunkStreamer.buildingsNear(player.position));
+  followVehicle(currentVehicle);
 }
 
 // ---------------------------------------------------------------------------
@@ -813,6 +901,8 @@ function goToSavedPlace(): void {
   isStoppingToGetOut = false;
   restoreSavedVehicles();
   putPlayerAt(place ?? spawn);
+  regionNow = null;
+  player.eyesSwimmingShare = 0;
   player.headingDegrees = place?.headingDegrees ?? character.spawn.headingDegrees;
   if (!addressOptions.has('hour')) skyAbove.hour = place?.hourOfDay ?? skySettings.dayNight.startHour;
 }
@@ -848,15 +938,24 @@ function openMenu(page: MenuPageId): void {
   showMenu(page, lastSaveSummary(), runMenuAction);
 }
 
-/** What each row does, on the main menu and on the pause menu's Settings tab. */
+/** Back to the page this one was opened from. */
+function leaveMenuPage(): void {
+  openMenu(menuPage === 'controls' ? 'settings' : 'main');
+}
+
+/** The settings rows that step through the phone controls (touch-controls.json). */
+const CONTROL_ROWS = { nextWalkWith: 'walkWith', nextSprintWith: 'sprintWith', nextSteerWith: 'steerWith', nextButtonSize: 'buttonSize' } as const;
+
+/** What each row does, on the main menu and on the pause menu's Settings and Controls tabs. */
 function runMenuAction(action: MenuAction): void {
   if (action === 'continue') startLoading();
   // Starting over with a character already here asks first, because it erases them.
   else if (action === 'newGame') looks ? openMenu('confirmNewGame') : openCreator(true);
   else if (action === 'eraseAndStart') openCreator(true);
   else if (action === 'settings') openMenu('settings');
+  else if (action === 'controls') openMenu('controls');
   else if (action === 'credits') openMenu('credits');
-  else if (action === 'back') openMenu('main');
+  else if (action === 'back') leaveMenuPage();
   else if (action === 'changeLooks') openCreator(false);
   else if (action === 'exportSave') {
     // So the file holds this moment, not the last autosave.
@@ -864,7 +963,16 @@ function runMenuAction(action: MenuAction): void {
     exportSaveFile(gameState);
   }
   else if (action === 'importSave') pickSaveFile(loadPickedSave, () => notify(progression.text.importFailed));
-  else if (action === 'toggleShadows' || action === 'nextGraphicsLevel') {
+  else if (action in CONTROL_ROWS) {
+    pickNextControl(CONTROL_ROWS[action as keyof typeof CONTROL_ROWS]);
+    // Draw the row again so it says the new choice.
+    if (mode === 'paused') showPauseTab('controls');
+    else openMenu('controls');
+  } else if (action === 'nextTheme') {
+    pickNextTheme();
+    if (mode === 'paused') showPauseTab('settings');
+    else openMenu('settings');
+  } else if (action === 'toggleShadows' || action === 'nextGraphicsLevel') {
     if (action === 'toggleShadows') toggleShadows();
     else pickNextGraphicsLevel();
     sun.castShadow = shadowsAreOn();
@@ -1002,7 +1110,8 @@ function showPauseTab(tab: PauseTabId): void {
   // Undefined when the pause menu is only now opening.
   const tabBefore = document.body.dataset.pauseTab;
   if (tab === 'map' && tabBefore !== 'map') {
-    // Coming to the Map tab starts both maps above the player.
+    // Coming to the Map tab starts both maps above the player, without the lens of the player's eyes.
+    resizeToWindow();
     pointMapAt(player.position, mapCameraSettings.startDistanceMetres, followCamera.headingDegrees, mapCameraSettings.startTiltDegrees);
     fullMap.centreOn(player.position);
     // From another tab the choice is the pause menu's; from the game, openPause has already made it.
@@ -1046,7 +1155,7 @@ function resumePlaying(): void {
 
 /** Q and E step through the tabs, wrapping round at the ends. */
 function stepPauseTab(step: number): void {
-  const tabIds = screens.pause.tabs.map((tab) => tab.id);
+  const tabIds = screens.pause.tabs.map((tab) => tab.id).filter((id) => id !== 'controls' || isTouchScreen);
   showPauseTab(tabIds[(tabIds.indexOf(pauseTab) + step + tabIds.length) % tabIds.length]);
 }
 
@@ -1079,7 +1188,7 @@ window.addEventListener('keydown', (event) => {
   if (mode === 'title') {
     if ((key === 'enter' || key === ' ') && isWorldReady) openMenu('main');
   } else if (mode === 'menu') {
-    if (key === 'escape') openMenu('main');
+    if (key === 'escape') leaveMenuPage();
     else handleMenuKey(event);
   } else if (mode === 'paused') {
     // M and I close the tab they opened, the way they do in most games.
@@ -1142,14 +1251,23 @@ if (savedView) {
 // ---------------------------------------------------------------------------
 
 function resizeToWindow(): void {
-  renderer.setSize(window.innerWidth, window.innerHeight, false);
-  camera.aspect = window.innerWidth / window.innerHeight;
+  // The page's own size, not the window's: an iPhone gives the window of a home screen app too little height (style.css).
+  const { clientWidth: width, clientHeight: height } = document.body;
+  renderer.setSize(width, height, false);
+  camera.aspect = width / height;
+  // The driver's view has a wider lens; every other one, the maps too, starts from the usual.
+  camera.fov = mapCameraSettings.fieldOfViewDegrees;
   // In the creator the panel covers the right side, so the picture is slid over to keep the figure in view.
-  if (mode === 'creator') camera.setViewOffset(window.innerWidth, window.innerHeight, window.innerWidth * character.creatorViewShiftShare, 0, window.innerWidth, window.innerHeight);
+  if (mode === 'creator') camera.setViewOffset(width, height, width * character.creatorViewShiftShare, 0, width, height);
   else camera.clearViewOffset();
   camera.updateProjectionMatrix();
 }
-window.addEventListener('resize', resizeToWindow);
+// Watches the page itself: turning a phone, its new size can come later than the window's own notice.
+new ResizeObserver(resizeToWindow).observe(document.body);
+// Esc takes the mouse back from the game without the key reaching the page, so losing the mouse is what pauses.
+document.addEventListener('pointerlockchange', () => {
+  if (!document.pointerLockElement && input.isMouseWanted && isPlaying()) openPause(firstPauseTab);
+});
 resizeToWindow();
 
 const clock = new THREE.Clock();
@@ -1232,21 +1350,24 @@ renderer.setAnimationLoop(() => {
     let movingHeading: number | null = null;
     if (mode === 'walk') {
       movingHeading = walk(secondsPassed);
-      // Next to someone: offer to talk (E). Next to a vehicle: offer to get in (F). Talking wins the prompt.
+      // Next to someone: offer to talk (E). Next to a vehicle: offer to get in (F). Talking wins the line; on a phone each has its own button.
       const partner = nearestTalkPartner();
       const reachable = reachableVehicle();
       const type = reachable ? ('free' in reachable ? reachable.free.type : reachable.parked.type) : null;
-      if (partner) showPrompt({ line: fillIn(progression.text.talkPrompt, { name: partnerOf(partner).name }), button: progression.text.talkButton, talks: true });
-      else showPrompt(type ? { line: fillIn(drivingProfileOf(type).enterPrompt, { name: vehicleNameOf(type) }), button: driving.text.enterButton } : null);
+      if (partner) showPrompt(fillIn(progression.text.talkPrompt, { name: partnerOf(partner).name }));
+      else showPrompt(type ? fillIn(drivingProfileOf(type).enterPrompt, { name: vehicleNameOf(type) }) : null);
+      input.touch?.offerButtons({ talk: partner ? progression.text.talkButton : undefined, vehicle: type ? driving.text.enterButton : undefined });
       // Both presses are used up every frame, so one made with nobody around doesn't fire later.
       const wantsToTalk = input.takeTalkPress();
       const wantsToGetIn = input.takeActionPress();
       input.takeHornPress();
+      if (input.takeViewPress()) followCamera.nextView();
       if (wantsToTalk && partner) startTalking(partner);
       else if (wantsToGetIn && reachable) getInto('free' in reachable ? reachable.free : takeParkedVehicle(reachable.parked, reachable.chunk));
     } else if (mode === 'drive' && currentVehicle) {
       movingHeading = driveVehicle(currentVehicle, secondsPassed);
       const wantsToHonk = input.takeHornPress();
+      if (input.takeViewPress()) followCamera.nextView();
       const wantsToGetOut = input.takeActionPress();
       input.takeTalkPress();
       input.takeJumpPress();
@@ -1262,7 +1383,8 @@ renderer.setAnimationLoop(() => {
           saveGame();
         }
       } else {
-        showPrompt({ line: driving.text.exitPrompt, button: driving.text.exitButton });
+        showPrompt(driving.text.exitPrompt);
+        input.touch?.offerButtons({ vehicle: driving.text.exitButton, horn: driving.text.hornButton });
         if (wantsToHonk) {
           soundHorn(currentVehicle.profile.horn);
           if (!isUpOnFlyover(currentVehicle.position)) animals.hearHorn({ x: currentVehicle.position.x, z: currentVehicle.position.z, headingDegrees: currentVehicle.headingDegrees });
@@ -1281,7 +1403,10 @@ renderer.setAnimationLoop(() => {
     if (mode === 'title' || mode === 'menu') followCamera.applyChanges({ turnDegrees: screens.title.cameraTurnDegreesPerSecond * secondsPassed, tiltDegrees: 0, zoomFactor: 1 });
     // In a vehicle the camera follows some of the body's bounce, so a breaker taken fast shakes the view.
     const cameraFocus = mode === 'drive' && currentVehicle ? player.position.clone().setY(player.position.y + currentVehicle.rideHeightMetres * driving.bumps.cameraShakeShare) : player.position.clone().setY(player.position.y + player.airMetres - player.crouchedShare * movement.crouch.cameraDownMetres);
-    followCamera.update(secondsPassed, cameraFocus, movingHeading, chunkStreamer.buildingsNear(player.position));
+    followThePlayer(secondsPassed, cameraFocus, movingHeading);
+    showSpeed(mode === 'drive' && currentVehicle ? currentVehicle.speed : null);
+    currentVehicle?.showNumbers(secondsPassed, graphicsNow().camera.mirrors);
+    if (isPlaying()) lookUpPlace(secondsPassed);
     chunkStreamer.update(player.position, character.camera.chunkRadius, graphicsLevel().spareChunks, isPlaying());
     focus = player.position;
     viewDistance = camera.position.distanceTo(player.position);
@@ -1389,6 +1514,7 @@ renderer.setAnimationLoop(() => {
     const going = directionOfHeading(player.headingDegrees);
     const playerSpeed = currentVehicle?.speed ?? 0;
     if (isDrawing) cameraPicture.draw(scene, camera, graphicsNow().camera, daylight, skySecondsPassed, traffic.vehiclesToBlur(), { speedX: going.x * playerSpeed, speedZ: going.z * playerSpeed });
+    if (isDrawing && currentVehicle?.showsMirrors && graphicsNow().camera.mirrors) drawRearView(renderer, scene, currentVehicle.group, streetStyles.vehicles[currentVehicle.type].lengthMetres);
   }
   millisecondsSpent.draw += performance.now() - drawStartedAt;
   millisecondsSpent.miniMap += miniMapMillisecondsThisFrame;

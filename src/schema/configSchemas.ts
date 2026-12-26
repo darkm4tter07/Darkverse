@@ -1113,9 +1113,10 @@ export const streetStylesSchema = z.strictObject({
     note,
     glass: z.strictObject({ note, colour: colourName, opacity: share }).meta({ description: 'Every part of this colour is a see-through window.' }),
     roundSides: z.number().int().min(6),
+    steeringWheel: z.strictObject({ note, rimSides: z.number().int().min(3), aroundSides: z.number().int().min(6) }),
     trackShareOfWidth: share.meta({ description: 'How far apart the left and right wheels are, as a share of the vehicle’s width.' }),
     roundSidesNote: note,
-    grips: z.strictObject({ note, fromBarEndMetres: metres, aboveWheelMiddleDegrees: z.number().min(-90).max(90), ringRoundSides: z.number().int().min(3) }),
+    grips: z.strictObject({ note, fromBarEndMetres: metres, aboveWheelMiddleDegrees: z.number().min(-90).max(90) }),
     wheelSpokes: z.strictObject({ note, bars: z.number().int().min(1), colour: colourName, lengthShare: share, thicknessMetres: positiveMetres, standsProudMetres: metres }),
   }),
   vehicleBodies: z.record(z.string(), vehicleBody),
@@ -1282,7 +1283,8 @@ export const characterSchema = z.strictObject({
       seatSinkMetres: metres,
       feetAboveGroundMetres: metres,
       raisedHandRadians: z.number().positive().meta({ description: 'How far out to the side an arm is lifted to show a hand to traffic; 1.57 is level with the shoulder.' }),
-      drawing: z.strictObject({
+      ownEyes: z.strictObject({ note, hiddenAboveMetres: positiveMetres.meta({ description: 'Measured on the model as it was made (1.67 m tall), from its feet.' }) }),
+    drawing: z.strictObject({
         note,
         levels: z.array(z.strictObject({ model: z.enum(['near', 'mid', 'far', 'tiny']), upToMetres: positiveMetres, castsShadow: z.boolean() })).min(1),
         unseenBeyondMetres: positiveMetres,
@@ -1368,7 +1370,6 @@ export const characterSchema = z.strictObject({
     strideMetres: positiveMetres.meta({ description: 'How far one step carries the player; sets how fast the legs swing.' }),
     speedUpMetresPerSecondSquared: z.number().positive().meta({ description: 'How quickly the player gets up to speed; stopping is at once.' }),
     limbsSettleSeconds: z.number().positive().meta({ description: 'How long arms and legs take to go from standing to walking and back.' }),
-    joystickReachPixels: z.number().positive().meta({ description: 'On a phone: how far the joystick knob is dragged from its middle for full speed.' }),
     jump: z
       .strictObject({
         note,
@@ -1417,9 +1418,28 @@ export const characterSchema = z.strictObject({
       .meta({ description: 'How the camera frames the player’s face while the character creator is open.' }),
     lookAtHeightMetres: metres,
     followSharpness: z.number().positive().meta({ description: 'How quickly the camera catches up with the player; higher is snappier.' }),
+    firstPerson: z.strictObject({
+      note,
+      fieldOfViewDegrees: z.number().min(20).max(110),
+      sprintWidensDegrees: z.number().nonnegative(),
+      eyesBelowTopMetres: metres,
+      eyesAheadMetres: metres,
+      tiltDegrees: z.number().meta({ description: 'Where the eyes start: 90 looks level, less looks down.' }),
+      tiltRangeDegrees: range.meta({ description: 'From nearly straight down to nearly straight up; 90 is level.' }),
+      lowestTiltWhileDrivingDegrees: z.number().min(0).max(90).meta({ description: 'A driver looks down no further than this: as far as the dials and the knees. 0 is straight down, 90 is level.' }),
+      bobMetres: z.strictObject({ walking: metres, sprinting: metres }),
+      crouchDownMetres: metres,
+      aboveWaterMetres: metres,
+      lookDegreesPerPixel: z.strictObject({ turn: z.number().positive(), tilt: z.number().positive() }),
+      turnToSpeakerPerSecond: z.number().positive().meta({ description: 'How quickly the eyes find whoever the player talks to; higher is quicker.' }),
+    }),
+    sidewaysFollowPower: z.number().positive().meta({ description: 'On foot the camera follows less the more sideways the player walks; higher = it leaves sideways walkers alone sooner.' }),
     dragDegreesPerPixel: z
-      .strictObject({ turn: z.number().positive(), tilt: z.number().positive() })
-      .meta({ description: 'How far the camera turns (left-right) and tilts (up-down) per pixel of mouse or finger drag.' }),
+      .strictObject({
+        mouse: z.strictObject({ turn: z.number().positive(), tilt: z.number().positive() }),
+        finger: z.strictObject({ turn: z.number().positive(), tilt: z.number().positive() }),
+      })
+      .meta({ description: 'How far the camera turns (left-right) and tilts (up-down) per pixel dragged. A phone is small, so a finger needs more than a mouse.' }),
     wheelZoomPerPixel: z.number().positive().meta({ description: 'How fast the mouse wheel zooms: the distance is multiplied by e^(this × pixels scrolled).' }),
     closestToWallMetres: metres.meta({ description: 'When a building is between camera and player, the camera moves in to this far in front of it.' }),
     chunkRadius: z.number().int().positive(),
@@ -1432,6 +1452,7 @@ export const characterSchema = z.strictObject({
     closestRangeMetres: positiveMetres,
     zoomPerScrollNotch: z.number().gt(1).meta({ description: 'How many times bigger the map gets for one notch of the mouse wheel.' }),
     questDotEdgeMarginPixels: z.number().nonnegative(),
+    names: z.strictObject({ regionPixels: z.number().positive(), roadPixels: z.number().positive(), regionsUntilPixelsPerMetre: z.number().positive(), galisFromPixelsPerMetre: z.number().positive(), sameNameApartPixels: z.number().nonnegative() }),
     note,
   }),
   text: z.record(z.string(), z.string()).meta({ description: 'The character creator’s words, in English.' }),
@@ -1523,6 +1544,10 @@ export const drivingSchema = z.strictObject({
       noseDownDegreesPerSecond: z.number().positive(),
     })
     .meta({ description: 'What happens to a vehicle driven into the nala.' }),
+  steering: z.strictObject({
+    note,
+    straightensTimesFaster: z.number().min(1).meta({ description: 'After letting go, or steering the other way, the wheels come back this many times faster than they turned in.' }),
+  }),
   grip: z.strictObject({
     note,
     sidewaysMetresPerSecondSquared: z.number().positive(),
@@ -1539,7 +1564,11 @@ export const drivingSchema = z.strictObject({
     pitchMaxDegrees: z.number().nonnegative(),
     settleSeconds: z.number().positive(),
   }),
-  camera: z.strictObject({ distanceMetres: positiveMetres, timesItsLength: z.number().positive(), tiltDegrees: z.number().min(5).max(85), lookAtHeightMetres: metres, swingBehindDegreesPerSecond: z.number().nonnegative(), note }),
+  camera: z.strictObject({ distanceMetres: positiveMetres, timesItsLength: z.number().positive(), tiltDegrees: z.number().min(5).max(85), lookAtHeightMetres: metres, swingBehindDegreesPerSecond: z.number().nonnegative(), note,
+    standingEyesMetres: positiveMetres,
+    standingEyesNote: note,
+    topView: z.strictObject({ note, heightMetres: positiveMetres, tiltDegrees: z.number().min(1).max(60).meta({ description: 'How far from straight down.' }) }),
+  }),
   bumps: z.strictObject({
     note,
     potholeDepthMetres: positiveMetres,
