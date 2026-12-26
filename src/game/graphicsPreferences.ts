@@ -3,8 +3,18 @@
 
 import * as z from 'zod';
 import { fillIn, scene as sceneSettings, screens } from '../config/worldConfig';
+import { levelThatCrashed, startGraphicsTrial } from './graphicsTrial';
 
-const { levels, startLevel } = sceneSettings.graphics;
+const { startLevel, touchDeviceLimits } = sceneSettings.graphics;
+// The map tools share some of the game's code and run without a browser: the plainest level will do there.
+const isInBrowser = typeof window !== 'undefined';
+const isTouchDevice = isInBrowser && window.matchMedia('(pointer: coarse)').matches;
+/** A phone closes a page that takes too much memory, so there the levels leave out what costs the most of it. */
+const levels = sceneSettings.graphics.levels.map((level) =>
+  isTouchDevice
+    ? { ...level, spareChunks: Math.min(level.spareChunks, touchDeviceLimits.spareChunks), edgeSamples: level.edgeSamples > touchDeviceLimits.edgeSamples ? touchDeviceLimits.edgeSamples : level.edgeSamples }
+    : level,
+);
 type GraphicsLevel = (typeof levels)[number];
 
 // Both are optional: a player may have set only one of the two rows.
@@ -41,15 +51,24 @@ function hasWeakGraphicsChip(): boolean {
 }
 
 const saved = savedPreferences();
-// The map tools share some of the game's code and run without a browser: the plainest level will do there.
-const isInBrowser = typeof window !== 'undefined';
-const isTouchDevice = isInBrowser && window.matchMedia('(pointer: coarse)').matches;
 // For testing: ?graphics=low in the address, like ?hour and ?weather (sky.json). It is not remembered.
 const levelInAddress = isInBrowser ? levelWithId(new URLSearchParams(window.location.search).get('graphics') ?? undefined) : undefined;
 // A saved level that scene.json no longer has falls back to the device's start level.
 let currentLevel = !isInBrowser ? levels[0] : levelInAddress ?? levelWithId(saved.levelId) ?? levelWithId(isTouchDevice ? startLevel.touchDevices : hasWeakGraphicsChip() ? startLevel.weakComputers : startLevel.computers)!;
 /** Only what the player set with the Shadows row; undefined = as the level has it. */
 let chosenShadows = levelInAddress ? undefined : saved.shadows;
+
+/** What the page before this one crashed on and what is used instead, for telling the player; null when all went well. */
+export const loweredGraphics = lowerAfterCrash();
+function lowerAfterCrash(): { from: string; to: string } | null {
+  const crashedAt = levels.findIndex((level) => level.id === levelThatCrashed);
+  // On the lowest level there is nothing left to take away.
+  if (levelInAddress || crashedAt < 1) return null;
+  currentLevel = levels[crashedAt - 1];
+  remember();
+  return { from: levels[crashedAt].name, to: currentLevel.name };
+}
+if (isInBrowser && !levelInAddress) startGraphicsTrial(currentLevel.id);
 
 /** Smooth edges can't be switched while the page is open, so this is the level's value from when it loaded. */
 export const edgeSamplesAtPageLoad = currentLevel.edgeSamples;

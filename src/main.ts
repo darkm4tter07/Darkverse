@@ -16,7 +16,8 @@ import { startupShare } from './game/startupWork';
 import { isTouchScreen, pickNextControl } from './game/controlPreferences';
 import { pickNextTheme, showTheme } from './game/themePreference';
 import { regionFrom } from './world/placeNames';
-import { graphicsLevel, pickNextGraphicsLevel, shadowsAreOn, edgeSamplesAtPageLoad, toggleShadows } from './game/graphicsPreferences';
+import { graphicsLevel, pickNextGraphicsLevel, shadowsAreOn, edgeSamplesAtPageLoad, toggleShadows, loweredGraphics } from './game/graphicsPreferences';
+import { continueGraphicsTrial } from './game/graphicsTrial';
 import { Crowd, type Person } from './npcs/crowd';
 import { readRoadNetwork } from './npcs/roadNetwork';
 import { loadAnimals } from './npcs/animalDrawing';
@@ -95,6 +96,7 @@ showShadowShapesOnlyInShadows(renderer);
 canvas.addEventListener('webglcontextrestored', () => {
   renderer.shadowMap.autoUpdate = false;
   showShadowShapesOnlyInShadows(renderer);
+  chunkStreamer.buildAllAgain();
 });
 let framesDrawn = 0;
 /** Nothing is drawn before the first streets and their drawing programs are there: worked out one by one while drawing, they held a slow computer at 2 frames a second for 40 seconds. */
@@ -1042,6 +1044,7 @@ function startOver(): void {
 }
 
 let loadingStartedAt = 0;
+let hasToldOfLoweredGraphics = false;
 let programs: 'not started' | 'under way' | 'ready' = 'not started';
 function startLoading(): void {
   hideMenu();
@@ -1069,6 +1072,8 @@ function updateLoading(): void {
   hideLoadingScreen();
   startPlaying();
   if (looks) notify(fillIn(screens.hud.welcome, { name: looks.name }));
+  if (loweredGraphics && !hasToldOfLoweredGraphics) notify(fillIn(screens.hud.graphicsLowered, loweredGraphics));
+  hasToldOfLoweredGraphics = true;
 }
 
 // ---------------------------------------------------------------------------
@@ -1407,6 +1412,7 @@ renderer.setAnimationLoop(() => {
     showSpeed(mode === 'drive' && currentVehicle ? currentVehicle.speed : null);
     currentVehicle?.showNumbers(secondsPassed, graphicsNow().camera.mirrors);
     if (isPlaying()) lookUpPlace(secondsPassed);
+    if (isPlaying()) continueGraphicsTrial(secondsPassed);
     chunkStreamer.update(player.position, character.camera.chunkRadius, graphicsLevel().spareChunks, isPlaying());
     focus = player.position;
     viewDistance = camera.position.distanceTo(player.position);

@@ -1192,6 +1192,8 @@ export const sceneSchema = z.strictObject({
           }),
         ),
       }),
+      touchDeviceLimits: z.strictObject({ note, spareChunks: z.number().int().nonnegative(), edgeSamples: z.union([z.literal(0), z.literal(2), z.literal(4)]) }).meta({ description: 'The most of what costs memory that a phone or tablet gets on any level.' }),
+      trialSeconds: z.number().positive().meta({ description: 'Until the game has been played this long, a page that closes by itself counts as a crash, and the next start takes the graphics level below.' }),
       startLevel: z.strictObject({ note, computers: z.string(), touchDevices: z.string(), weakGraphicsChips: z.array(z.string().min(1)), weakComputers: z.string() }).meta({ description: 'The level id used until the player picks one.' }),
       levels: z
         .array(

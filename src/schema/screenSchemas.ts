@@ -81,6 +81,7 @@ export const screensSchema = z.strictObject({
     pauseButton: z.string(),
     miniMapButton: z.string().meta({ description: 'The tooltip of the mini-map, which opens the full map when clicked.' }),
     welcome: z.string(),
+    graphicsLowered: z.string().meta({ description: 'Shown when the game starts again after it crashed: {from} is the Graphics level it crashed on, {to} the lower one it took instead.' }),
     clock: z.string().meta({ description: 'The game time and the weather, under the level. {time} is a 24-hour clock.' }),
     rotatePhone: z.string(),
     frameRate: z.strictObject({

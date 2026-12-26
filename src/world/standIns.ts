@@ -189,9 +189,12 @@ function sizeOf(parts: ModelPart[]): { halfWidth: number; height: number } {
 
 /** One sheet with a row for each model and a column for each side it is seen from. */
 function photograph(renderer: THREE.WebGLRenderer, models: ModelPart[][], sizes: { halfWidth: number; height: number }[], pixelsWide: number, pixelsHigh: number): THREE.WebGLRenderTarget {
-  const sheet = new THREE.WebGLRenderTarget(pixelsWide * sides, pixelsHigh * models.length, {
+  const [sheetWidth, sheetHeight] = [pixelsWide * sides, pixelsHigh * models.length];
+  // Smooth edges take several times the memory of the pictures themselves, so they are drawn on a sheet that is thrown away.
+  const draft = new THREE.WebGLRenderTarget(sheetWidth, sheetHeight, { count: 2, samples: 4 });
+  const sheet = new THREE.WebGLRenderTarget(sheetWidth, sheetHeight, {
     count: 2,
-    samples: 4,
+    depthBuffer: false,
     generateMipmaps: true,
     minFilter: THREE.LinearMipmapLinearFilter,
     magFilter: THREE.LinearFilter,
@@ -224,12 +227,15 @@ function photograph(renderer: THREE.WebGLRenderer, models: ModelPart[][], sizes:
   const colourBefore = renderer.getClearColor(new THREE.Color());
   const alphaBefore = renderer.getClearAlpha();
   const targetBefore = renderer.getRenderTarget();
-  renderer.setRenderTarget(sheet);
+  renderer.setRenderTarget(draft);
   renderer.setClearColor(0x000000, 0);
   renderer.clear();
   renderer.render(studio, studioCamera);
   renderer.setRenderTarget(targetBefore);
   renderer.setClearColor(colourBefore, alphaBefore);
+  renderer.initRenderTarget(sheet);
+  draft.textures.forEach((picture, index) => renderer.copyTextureToTexture(picture, sheet.textures[index]));
+  draft.dispose();
   for (const material of materials) material.dispose();
   return sheet;
 }

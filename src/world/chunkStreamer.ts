@@ -15,6 +15,7 @@ import { buildStillPeopleGroup } from '../npcs/stillPeople';
 import { buildSignsMesh, disposeSigns } from './signs';
 import { buildDoorBulbLightMesh, buildParkedVehicles, buildPolesMesh, buildShedsMesh, buildStreetLampsGroup, buildWiresLines, type ParkedSpot, type ParkedVehicles } from './streetFurniture';
 import type { RaisedGround } from './raisedGround';
+import { keepOnlyOnTheCard } from './cardMemory';
 import { distanceToSegment, pointsFromFlat } from './geometry';
 import { buildPavementsMesh } from './pavements';
 import { chunkGridPosition, chunkKeyAt, type WorldPoint } from './projection';
@@ -318,7 +319,8 @@ export class ChunkStreamer {
       group.name = `chunk ${key}`;
       // Everything stands on the ground, which is not level on the banks of the raised roads.
       const groundHeightAt = this.raisedGround.heightAt;
-      group.add(buildRoadsMesh(chunk.roads, this.roadSurfaces, this.raisedGround));
+      const roads = buildRoadsMesh(chunk.roads, this.roadSurfaces, this.raisedGround);
+      group.add(roads);
       const roadDetails = buildRoadDetails(chunk.roadDetails, groundHeightAt);
       for (const mesh of roadDetails.standing) group.add(mesh);
       const pavements = buildPavementsMesh(chunk, groundHeightAt);
@@ -371,6 +373,7 @@ export class ChunkStreamer {
 
       const shadows = joinShadowsOf([buildings, poles, streetLamps, sheds, waterTanks, roadsideThings].filter((part) => part !== null));
       if (shadows) group.add(shadows);
+      keepOnlyOnTheCard([roads, pavements, buildings, houseDetails, roadDust, shadows]);
 
       this.scene.add(group);
       this.loadedChunks.set(key, group);
@@ -385,6 +388,11 @@ export class ChunkStreamer {
     } finally {
       this.chunksBeingFetched.delete(key);
     }
+  }
+
+  /** After the graphics card was reset: it has lost the streets, and the page no longer has them either. */
+  buildAllAgain(): void {
+    for (const key of [...this.loadedChunks.keys()]) this.unload(key);
   }
 
   private unload(key: string): void {

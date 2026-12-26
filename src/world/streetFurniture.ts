@@ -2,6 +2,7 @@
 // Where they stand was decided by the map builder; how they look comes from
 // data/config/street-styles.json (vehicles are described there as lists of parts; see vehicleModels.ts).
 
+import { keepOnlyOnTheCard } from './cardMemory';
 import { drawPieces } from './nearOnly';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -162,12 +163,9 @@ export interface ParkedVehicles {
  */
 export function buildParkedVehicles(vehicles: ParkedVehicle[], groundHeightAt: GroundHeight): ParkedVehicles | null {
   if (vehicles.length === 0) return null;
-  const placement = new THREE.Matrix4();
   const turn = new THREE.Matrix4();
-  const paint = new THREE.Color();
-  const placedParts: THREE.BufferGeometry[] = [];
-  const placedGlass: THREE.BufferGeometry[] = [];
   const spots: ParkedSpot[] = [];
+  const placements: THREE.Matrix4[] = [];
   let [partCorners, glassCorners] = [0, 0];
 
   for (const vehicle of vehicles) {
@@ -177,33 +175,16 @@ export function buildParkedVehicles(vehicles: ParkedVehicle[], groundHeightAt: G
     turn.makeRotationFromEuler(vehicleTurnOnGround(vehicle.headingDegrees, groundTiltUnder(groundHeightAt, vehicle.x, vehicle.z, vehicle.headingDegrees, model.lengthMetres, model.widthMetres)));
     // On the road's surface, not the ground under it, or the tyres would sink in.
     const y = groundHeightAt(vehicle.x, vehicle.z) + streetStyles.surfaceHeightsMetres.road;
-    placement.makeTranslation(vehicle.x, y, vehicle.z).multiply(turn);
-    if (shape.glassParts) placedGlass.push(shape.glassParts.clone().applyMatrix4(placement));
+    placements.push(new THREE.Matrix4().makeTranslation(vehicle.x, y, vehicle.z).multiply(turn));
     const corners = { parts: cornerCountOf(shape.otherParts) + cornerCountOf(shape.paintedParts), glass: cornerCountOf(shape.glassParts) };
     spots.push({ type: vehicle.type, x: vehicle.x, y, z: vehicle.z, headingDegrees: vehicle.headingDegrees, colour: new THREE.Color(colourHex(vehicle.colour)), lengthMetres: model.lengthMetres, parts: [partCorners, corners.parts], glass: [glassCorners, corners.glass] });
     partCorners += corners.parts;
     glassCorners += corners.glass;
-    if (shape.otherParts) placedParts.push(shape.otherParts.clone().applyMatrix4(placement));
-    if (shape.paintedParts) {
-      const painted = shape.paintedParts.clone().applyMatrix4(placement);
-      // The painted parts are white in the shared model; here they take this vehicle's own colour.
-      paint.set(colourHex(vehicle.colour));
-      const colours = painted.getAttribute('color');
-      for (let corner = 0; corner < colours.count; corner++) colours.setXYZ(corner, paint.r, paint.g, paint.b);
-      placedParts.push(painted);
-    }
   }
 
-  const mesh = new THREE.Mesh(mergeGeometries(placedParts), parkedVehiclesMaterial);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  const group = new THREE.Group().add(mesh);
-  const glass = placedGlass.length > 0 ? new THREE.Mesh(mergeGeometries(placedGlass), vehicleGlassMaterial) : null;
-  if (glass) group.add(glass);
-  for (const part of [...placedParts, ...placedGlass]) part.dispose();
-
-  const [allParts, allGlass] = [mesh.geometry.index!.array.slice(), glass?.geometry.index!.array.slice()];
-  let drawnBefore = spots.map((_, spot) => spot).join();
+  const group = new THREE.Group();
+  let joined: JoinedVehicles | null = null;
+  let drawnBefore = '';
   return {
     group,
     spots,
@@ -212,10 +193,56 @@ export function buildParkedVehicles(vehicles: ParkedVehicle[], groundHeightAt: G
       const drawnNow = near.map((spot) => spots.indexOf(spot)).join();
       if (drawnNow === drawnBefore) return;
       drawnBefore = drawnNow;
-      drawPieces(mesh, allParts, near.map((spot) => spot.parts));
-      if (glass) drawPieces(glass, allGlass!, near.map((spot) => spot.glass));
+      if (near.length === 0) {
+        for (const mesh of [joined?.parts, joined?.glass]) mesh?.geometry.dispose();
+        group.clear();
+        joined = null;
+        return;
+      }
+      if (!joined) {
+        joined = joinVehicles(spots, placements);
+        group.add(joined.parts);
+        if (joined.glass) group.add(joined.glass);
+      }
+      drawPieces(joined.parts, joined.allParts, near.map((spot) => spot.parts));
+      if (joined.glass) drawPieces(joined.glass, joined.allGlass!, near.map((spot) => spot.glass));
     },
   };
+}
+
+interface JoinedVehicles {
+  parts: THREE.Mesh;
+  glass: THREE.Mesh | null;
+  allParts: ArrayLike<number>;
+  allGlass?: ArrayLike<number>;
+}
+
+/** Only made while the player is near: for all streets around together these shapes took 63 MB, and most were never drawn. */
+function joinVehicles(spots: ParkedSpot[], placements: THREE.Matrix4[]): JoinedVehicles {
+  const placedParts: THREE.BufferGeometry[] = [];
+  const placedGlass: THREE.BufferGeometry[] = [];
+  spots.forEach((spot, index) => {
+    const shape = vehicleShape(spot.type);
+    const placement = placements[index];
+    if (shape.glassParts) placedGlass.push(shape.glassParts.clone().applyMatrix4(placement));
+    if (shape.otherParts) placedParts.push(shape.otherParts.clone().applyMatrix4(placement));
+    if (shape.paintedParts) {
+      const painted = shape.paintedParts.clone().applyMatrix4(placement);
+      // The painted parts are white in the shared model; here they take this vehicle's own colour.
+      const colours = painted.getAttribute('color');
+      for (let corner = 0; corner < colours.count; corner++) colours.setXYZ(corner, spot.colour.r, spot.colour.g, spot.colour.b);
+      placedParts.push(painted);
+    }
+  });
+
+  const parts = new THREE.Mesh(mergeGeometries(placedParts), parkedVehiclesMaterial);
+  parts.castShadow = true;
+  parts.receiveShadow = true;
+  const glass = placedGlass.length > 0 ? new THREE.Mesh(mergeGeometries(placedGlass), vehicleGlassMaterial) : null;
+  for (const part of [...placedParts, ...placedGlass]) part.dispose();
+
+  keepOnlyOnTheCard([parts, glass]);
+  return { parts, glass, allParts: parts.geometry.index!.array.slice(), allGlass: glass?.geometry.index!.array.slice() };
 }
 
 const cornerCountOf = (geometry: THREE.BufferGeometry | null) => geometry?.index?.count ?? 0;

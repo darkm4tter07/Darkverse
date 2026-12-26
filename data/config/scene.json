@@ -63,6 +63,12 @@
         { "sharpnessShare": 0.42, "shadowsEveryFrames": 6, "peopleShare": 0.5, "groundDepth": false, "camera": { "motionBlur": false, "hazeSteps": 0, "cornerShade": false, "mirrors": false } }
       ]
     },
+    "touchDeviceLimits": {
+      "note": "Phones and tablets close a page that takes too much memory (iPhones say 'A problem repeatedly occurred'). Whatever the level says, they get no more than this. Measured on High at iPhone size: 960 MB before this and other savings, 398 MB after",
+      "spareChunks": 0,
+      "edgeSamples": 2
+    },
+    "trialSeconds": 30,
     "startLevel": {
       "note": "Until the player picks a level. weakGraphicsChips: words in the name of the graphics chip that mark one built into the processor; those computers start on Low",
       "computers": "high",
