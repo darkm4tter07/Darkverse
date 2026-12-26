@@ -575,6 +575,7 @@ export const buildingStylesSchema = z.strictObject({
       nameHeightShare: share.meta({ description: 'Height of the lettering as a share of the board; a long name is drawn smaller so it fits.' }),
     }),
     texturePixelsPerMetre: z.number().int().positive().meta({ description: 'Sharper than the house walls, so the names can be read.' }),
+    glowPixelsPerMetre: z.number().int().positive().meta({ description: 'How sharp the light of the open shops and their boards is. Light is soft: half of texturePixelsPerMetre looks the same and takes a quarter of the memory.' }),
     openHours: z.strictObject({ from: z.number().min(0).max(24), to: z.number().min(0).max(24) }).meta({ description: 'Hours of the game clock.' }),
     openShare: share.meta({ description: 'The share of shops on the road that open at all; the rest keep their shutter down.' }),
     inside: z.strictObject({
