@@ -6,6 +6,7 @@ import * as z from 'zod';
 import cameraLookFile from '../../data/config/camera-look.json';
 import buildingStylesFile from '../../data/config/building-styles.json';
 import characterFile from '../../data/config/character.json';
+import cockpitsFile from '../../data/config/cockpits.json';
 import drivingFile from '../../data/config/driving.json';
 import generationRulesFile from '../../data/config/generation-rules.json';
 import itemsFile from '../../data/config/items.json';
@@ -36,6 +37,7 @@ import {
   trafficSchema,
   validationRulesSchema,
 } from '../schema/configSchemas';
+import { cockpitsSchema } from '../schema/cockpitSchema';
 import { cameraLookSchema, surfacesSchema } from '../schema/lookSchemas';
 import { placeNamesSchema } from '../schema/placeNamesSchema';
 import { screensSchema } from '../schema/screenSchemas';
@@ -61,6 +63,7 @@ export const scene = parseDataFile('data/config/scene.json', sceneSchema, sceneF
 export const sky = parseDataFile('data/config/sky.json', skySchema, skyFile);
 export const validationRules = parseDataFile('data/config/validation-rules.json', validationRulesSchema, validationRulesFile);
 export const character = parseDataFile('data/config/character.json', characterSchema, characterFile);
+export const cockpits = parseDataFile('data/config/cockpits.json', cockpitsSchema, cockpitsFile);
 export const driving = parseDataFile('data/config/driving.json', drivingSchema, drivingFile);
 export const npcTypes = parseDataFile('data/config/npc-types.json', npcTypesSchema, npcTypesFile);
 export const npcSpawns = parseDataFile('data/config/npc-spawns.json', npcSpawnsSchema, npcSpawnsFile);

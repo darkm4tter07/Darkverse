@@ -65,14 +65,8 @@
     "tiltDegrees": 70,
     "lookAtHeightMetres": 1.4,
     "swingBehindDegreesPerSecond": 200,
-    "driverView": {
-      "note": "Through the driver's eyes: V on a keyboard, the camera button on a phone. On foot behind a handcart the eyes are standingEyesMetres above the ground",
-      "eyesAboveSeatMetres": 0.7,
-      "eyesAheadOfSeatMetres": 0.1,
-      "standingEyesMetres": 1.6,
-      "fieldOfViewDegrees": 62,
-      "tiltDegrees": 83
-    },
+    "standingEyesMetres": 1.6,
+    "standingEyesNote": "How high above the ground the eyes of someone are whose own height is not known. Where the eyes are in a vehicle is in cockpits.json",
     "topView": {
       "note": "Straight down but for tiltDegrees, turning with the vehicle, so left on the screen is always the driver's left",
       "heightMetres": 34,

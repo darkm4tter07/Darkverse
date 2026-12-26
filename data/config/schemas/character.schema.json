@@ -251,6 +251,24 @@
           "exclusiveMinimum": 0,
           "description": "How far out to the side an arm is lifted to show a hand to traffic; 1.57 is level with the shoulder."
         },
+        "ownEyes": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "hiddenAboveMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Measured on the model as it was made (1.67 m tall), from its feet."
+            }
+          },
+          "required": [
+            "hiddenAboveMetres"
+          ],
+          "additionalProperties": false
+        },
         "drawing": {
           "type": "object",
           "properties": {
@@ -1047,6 +1065,7 @@
         "seatSinkMetres",
         "feetAboveGroundMetres",
         "raisedHandRadians",
+        "ownEyes",
         "drawing",
         "standing",
         "walk",
@@ -1428,6 +1447,12 @@
               "additionalProperties": false,
               "description": "From nearly straight down to nearly straight up; 90 is level."
             },
+            "lowestTiltWhileDrivingDegrees": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 90,
+              "description": "A driver looks down no further than this: as far as the dials and the knees. 0 is straight down, 90 is level."
+            },
             "bobMetres": {
               "type": "object",
               "properties": {
@@ -1485,6 +1510,7 @@
             "eyesAheadMetres",
             "tiltDegrees",
             "tiltRangeDegrees",
+            "lowestTiltWhileDrivingDegrees",
             "bobMetres",
             "crouchDownMetres",
             "aboveWaterMetres",

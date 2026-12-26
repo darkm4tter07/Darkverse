@@ -64,6 +64,7 @@ import { buildFlyoversGroup, showFlyoversNear } from './world/flyovers';
 import { buildFootbridge, FootbridgeWalkways } from './world/footbridges';
 import { directionOfHeading, headingDifference, headingAndTiltBetween, offsetForHeadingAndTilt } from './world/viewAngles';
 import { CameraPicture } from './world/cameraPicture';
+import { drawRearView } from './world/rearView';
 import { giveGroundDepth, setShadowDepth, surfacesAreRich, wetTheStreets } from './world/surfaces';
 import { Surroundings } from './world/surroundings';
 
@@ -616,17 +617,11 @@ function isSeenThroughEyes(): boolean {
 
 /** Where the head of whoever drives this is. */
 function driverHeadIn(vehicle: DrivableVehicle): Head {
-  const { eyesAboveSeatMetres, eyesAheadOfSeatMetres, standingEyesMetres, fieldOfViewDegrees } = driving.camera.driverView;
-  const forward = directionOfHeading(vehicle.headingDegrees);
-  const eyes = vehicle.driverSeat;
-  const isStanding = vehicle.profile.seat[1] === 0;
-  const lean = vehicle.leanRadians;
-  const headUpMetres = (isStanding ? standingEyesMetres : eyes.y - vehicle.position.y + eyesAboveSeatMetres) + vehicle.rideHeightMetres;
-  // Leaning turns the head about the line where the wheels touch the road, as the vehicle does with the body.
-  eyes.x += forward.x * eyesAheadOfSeatMetres - forward.z * Math.sin(lean) * headUpMetres;
-  eyes.z += forward.z * eyesAheadOfSeatMetres + forward.x * Math.sin(lean) * headUpMetres;
-  eyes.y = vehicle.position.y + Math.cos(lean) * headUpMetres;
-  return { eyes, vehicleHeadingDegrees: vehicle.headingDegrees, leanRadians: lean, fieldOfViewDegrees };
+  const { spot: eyes, turn } = vehicle.driversEyes;
+  // The front of a vehicle is +x and its right +z: how far each points up or down is how far the head is tipped.
+  const noseUpRadians = Math.asin(new THREE.Vector3(1, 0, 0).applyQuaternion(turn).y);
+  const leanRadians = -Math.asin(new THREE.Vector3(0, 0, 1).applyQuaternion(turn).y);
+  return { eyes, vehicleHeadingDegrees: vehicle.headingDegrees, leanRadians, noseUpRadians, fieldOfViewDegrees: vehicle.eyes.fieldOfViewDegrees };
 }
 
 const wantsLessMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -637,7 +632,7 @@ function headOnFoot(secondsPassed: number): Head {
   const eyes = player.position.clone();
   const sprintShare = THREE.MathUtils.smoothstep(player.metresPerSecond, movement.walkMetresPerSecond, movement.sprintMetresPerSecond);
   const isSwimming = isDeepEnoughToSwim(groundAt(player.position));
-  const standingUpMetres = (figure?.heightMetres ?? driving.camera.driverView.standingEyesMetres) - firstPerson.eyesBelowTopMetres + player.airMetres - player.crouchedShare * firstPerson.crouchDownMetres;
+  const standingUpMetres = (figure?.heightMetres ?? driving.camera.standingEyesMetres) - firstPerson.eyesBelowTopMetres + player.airMetres - player.crouchedShare * firstPerson.crouchDownMetres;
   const swimmingUpMetres = movement.water.bodyBelowSurfaceMetres + firstPerson.aboveWaterMetres;
   // The body takes a moment to float up, and the eyes go over just as slowly, or they would dip under the water.
   const mostChange = (movement.water.settleMetresPerSecond * secondsPassed) / Math.max(0.1, standingUpMetres - swimmingUpMetres);
@@ -657,7 +652,7 @@ function headOnFoot(secondsPassed: number): Head {
   }
   eyes.x += forward.x * firstPerson.eyesAheadMetres;
   eyes.z += forward.z * firstPerson.eyesAheadMetres;
-  return { eyes, vehicleHeadingDegrees: null, leanRadians: 0, fieldOfViewDegrees: firstPerson.fieldOfViewDegrees + firstPerson.sprintWidensDegrees * sprintShare };
+  return { eyes, vehicleHeadingDegrees: null, leanRadians: 0, noseUpRadians: 0, fieldOfViewDegrees: firstPerson.fieldOfViewDegrees + firstPerson.sprintWidensDegrees * sprintShare };
 }
 
 /** Points the camera, from behind or through the player's eyes. */
@@ -666,7 +661,7 @@ function followThePlayer(secondsPassed: number, focus: THREE.Vector3, movingHead
   const head = !isInGame ? undefined : currentVehicle ? driverHeadIn(currentVehicle) : headOnFoot(secondsPassed);
   if (head && mode === 'talk' && talkPartner && isSeenThroughEyes()) {
     const { position, figure: partnerFigure } = partnerOf(talkPartner);
-    const face = new THREE.Vector3(position.x, position.y + (partnerFigure?.heightMetres ?? driving.camera.driverView.standingEyesMetres) - character.camera.firstPerson.eyesBelowTopMetres, position.z);
+    const face = new THREE.Vector3(position.x, position.y + (partnerFigure?.heightMetres ?? driving.camera.standingEyesMetres) - character.camera.firstPerson.eyesBelowTopMetres, position.z);
     followCamera.turnEyesTo(face, head.eyes, secondsPassed);
   }
   followCamera.update(secondsPassed, focus, movingHeading, chunkStreamer.buildingsNear(player.position), head);
@@ -678,8 +673,10 @@ function followThePlayer(secondsPassed: number, focus: THREE.Vector3, movingHead
 /** Where the figure stands (or sits) this frame. */
 function placeFigure(): void {
   if (!figure) return;
-  // Seen through their own eyes, the player's head would fill the picture.
-  figure.group.visible = !currentVehicle?.profile.ridersAreHidden && !isSeenThroughEyes();
+  // On foot nothing of the player is in their own sight; driving, their hands and legs are.
+  figure.group.visible = !currentVehicle?.profile.ridersAreHidden && !(isSeenThroughEyes() && !currentVehicle);
+  figure.lookOut(isSeenThroughEyes());
+  currentVehicle?.showToDriver(isSeenThroughEyes());
   // Driving, the figure is part of the vehicle's body and goes where that goes.
   if (currentVehicle) return;
   figure.group.position.copy(player.position).setY(player.position.y + player.airMetres);
@@ -741,13 +738,17 @@ function showPrompt(line: string | null): void {
   }
 }
 
+function followVehicle(vehicle: DrivableVehicle): void {
+  followCamera.goBehindTheVehicle(vehicle.headingDegrees, { lengthMetres: streetStyles.vehicles[vehicle.type].lengthMetres, heightMetres: vehicle.heightMetres, eyesTiltDegrees: vehicle.eyes.tiltDegrees });
+}
+
 function getInto(vehicle: DrivableVehicle): void {
   currentVehicle = vehicle;
   figure?.setSwimming(false);
   startEngine(vehicle.profile.engine);
   seatOrStandFigure();
   setMode('drive');
-  followCamera.goBehindTheVehicle(vehicle.headingDegrees, streetStyles.vehicles[vehicle.type].lengthMetres, vehicle.heightMetres);
+  followVehicle(vehicle);
 }
 
 function getOut(vehicle: DrivableVehicle): void {
@@ -776,7 +777,7 @@ function startPlaying(): void {
   }
   startEngine(currentVehicle.profile.engine);
   setMode('drive');
-  followCamera.goBehindTheVehicle(currentVehicle.headingDegrees, streetStyles.vehicles[currentVehicle.type].lengthMetres, currentVehicle.heightMetres);
+  followVehicle(currentVehicle);
 }
 
 // ---------------------------------------------------------------------------
@@ -1404,6 +1405,7 @@ renderer.setAnimationLoop(() => {
     const cameraFocus = mode === 'drive' && currentVehicle ? player.position.clone().setY(player.position.y + currentVehicle.rideHeightMetres * driving.bumps.cameraShakeShare) : player.position.clone().setY(player.position.y + player.airMetres - player.crouchedShare * movement.crouch.cameraDownMetres);
     followThePlayer(secondsPassed, cameraFocus, movingHeading);
     showSpeed(mode === 'drive' && currentVehicle ? currentVehicle.speed : null);
+    currentVehicle?.showNumbers(secondsPassed, graphicsNow().camera.mirrors);
     if (isPlaying()) lookUpPlace(secondsPassed);
     chunkStreamer.update(player.position, character.camera.chunkRadius, graphicsLevel().spareChunks, isPlaying());
     focus = player.position;
@@ -1512,6 +1514,7 @@ renderer.setAnimationLoop(() => {
     const going = directionOfHeading(player.headingDegrees);
     const playerSpeed = currentVehicle?.speed ?? 0;
     if (isDrawing) cameraPicture.draw(scene, camera, graphicsNow().camera, daylight, skySecondsPassed, traffic.vehiclesToBlur(), { speedX: going.x * playerSpeed, speedZ: going.z * playerSpeed });
+    if (isDrawing && currentVehicle?.showsMirrors && graphicsNow().camera.mirrors) drawRearView(renderer, scene, currentVehicle.group, streetStyles.vehicles[currentVehicle.type].lengthMetres);
   }
   millisecondsSpent.draw += performance.now() - drawStartedAt;
   millisecondsSpent.miniMap += miniMapMillisecondsThisFrame;

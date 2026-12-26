@@ -19,6 +19,7 @@ import {
   validationRulesSchema,
 } from '../src/schema/configSchemas';
 import { areaSurveySchema, measuredRoadPositionsSchema, measuredRoadWidthsSchema, observedRoadWidthsSchema, paintedRoadsSchema, realityBlocksSchema, realityPlacesSchema, realityBuildingsSchema, realityRoadsSchema, realityRoadsideSchema, realityZonesSchema } from '../src/schema/realitySchemas';
+import { cockpitsSchema } from '../src/schema/cockpitSchema';
 import { cameraLookSchema, surfacesSchema } from '../src/schema/lookSchemas';
 import { screensSchema } from '../src/schema/screenSchemas';
 import { skySchema } from '../src/schema/skySchemas';
@@ -39,6 +40,7 @@ const SCHEMAS_FOR_FOLDER: Record<string, Record<string, z.ZodType>> = {
     sky: skySchema,
     'validation-rules': validationRulesSchema,
     character: characterSchema,
+    cockpits: cockpitsSchema,
     driving: drivingSchema,
     traffic: trafficSchema,
     'npc-types': npcTypesSchema,

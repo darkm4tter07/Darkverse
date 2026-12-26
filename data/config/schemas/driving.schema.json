@@ -307,45 +307,13 @@
           "description": "Why this value is what it is. Not used by the game.",
           "type": "string"
         },
-        "driverView": {
-          "type": "object",
-          "properties": {
-            "note": {
-              "description": "Why this value is what it is. Not used by the game.",
-              "type": "string"
-            },
-            "eyesAboveSeatMetres": {
-              "type": "number",
-              "exclusiveMinimum": 0
-            },
-            "eyesAheadOfSeatMetres": {
-              "type": "number",
-              "minimum": 0
-            },
-            "standingEyesMetres": {
-              "type": "number",
-              "exclusiveMinimum": 0
-            },
-            "fieldOfViewDegrees": {
-              "type": "number",
-              "minimum": 20,
-              "maximum": 110
-            },
-            "tiltDegrees": {
-              "type": "number",
-              "minimum": 5,
-              "maximum": 90,
-              "description": "90 looks level, less looks down at the road."
-            }
-          },
-          "required": [
-            "eyesAboveSeatMetres",
-            "eyesAheadOfSeatMetres",
-            "standingEyesMetres",
-            "fieldOfViewDegrees",
-            "tiltDegrees"
-          ],
-          "additionalProperties": false
+        "standingEyesMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "standingEyesNote": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
         },
         "topView": {
           "type": "object",
@@ -378,7 +346,7 @@
         "tiltDegrees",
         "lookAtHeightMetres",
         "swingBehindDegreesPerSecond",
-        "driverView",
+        "standingEyesMetres",
         "topView"
       ],
       "additionalProperties": false

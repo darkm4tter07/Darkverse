@@ -52,6 +52,7 @@
     "seatSinkMetres": 0.06,
     "feetAboveGroundMetres": 0.055,
     "raisedHandRadians": 1.6,
+    "ownEyes": { "note": "Looking out through someone's own eyes, the model's body above this height, but for the arms, is left out: it would be in the way", "hiddenAboveMetres": 1.0 },
     "drawing": {
       "note": "Nearer people are drawn from a finer model. Each level is used up to upToMetres from the camera; nobody is drawn beyond unseenBeyondMetres, where they are a few dots tall. The smallest ones cast no shadow",
       "levels": [
@@ -185,6 +186,7 @@
       "eyesAheadMetres": 0.08,
       "tiltDegrees": 88,
       "tiltRangeDegrees": { "min": 15, "max": 160 },
+      "lowestTiltWhileDrivingDegrees": 48,
       "bobMetres": { "walking": 0.022, "sprinting": 0.055 },
       "crouchDownMetres": 0.55,
       "aboveWaterMetres": 0.2,

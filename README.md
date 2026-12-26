@@ -22,6 +22,12 @@ All taken in the game, on the High graphics level.
 | ![The footbridge over the by-pass](docs/screenshots/footbridge.jpg) The footbridge over the by-pass | ![Shops and buses along the by-pass](docs/screenshots/by-pass.jpg) Shops and buses along the by-pass |
 | ![Evening sky over the by-pass](docs/screenshots/evening.jpg) Evening | ![The by-pass at dusk](docs/screenshots/dusk.jpg) Lights coming on at dusk |
 
+Through the driver's own eyes (press V while driving). Every kind of vehicle has its own cockpit, with working dials and mirrors:
+
+| | | |
+|---|---|---|
+| ![Driving a Maruti Swift, hands on the wheel](docs/screenshots/drivers-view-car.jpg) A small car | ![Riding a Royal Enfield Bullet, with round chrome mirrors](docs/screenshots/drivers-view-motorbike.jpg) A Bullet | ![Driving an auto, with a garland over the windscreen and a fare meter](docs/screenshots/drivers-view-auto.jpg) An auto |
+
 ![The game's own map](docs/screenshots/map.jpg)
 
 ## Features

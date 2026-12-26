@@ -19,12 +19,12 @@ interface CameraProfile {
   lookAtHeightMetres: number;
   swingBehindDegreesPerSecond: number;
   /** The size of the vehicle it follows; left out on foot. */
-  vehicle?: { lengthMetres: number; heightMetres: number };
+  vehicle?: { lengthMetres: number; heightMetres: number; eyesTiltDegrees: number };
 }
 const ON_FOOT: CameraProfile = character.camera;
 const IN_VEHICLE: CameraProfile = driving.camera;
 
-const { driverView, topView } = driving.camera;
+const { topView } = driving.camera;
 const { firstPerson } = settings;
 type View = 'behind' | 'eyes' | 'top';
 // In the order the player steps through them.
@@ -37,6 +37,8 @@ export interface Head {
   /** The way the vehicle they sit in points; null on foot, where they turn by themselves. */
   vehicleHeadingDegrees: number | null;
   leanRadians: number;
+  /** Looking up along with a vehicle whose nose is up, on a ramp or a breaker. */
+  noseUpRadians: number;
   fieldOfViewDegrees: number;
 }
 
@@ -98,7 +100,8 @@ export class FollowCamera {
     this.headingDegrees = (this.headingDegrees + changes.turnDegrees + 360) % 360;
     // Behind the player, dragging down lowers the camera, which then looks up; through the eyes it simply looks down.
     const isThroughEyes = this.view === 'eyes';
-    const { min, max } = isThroughEyes ? firstPerson.tiltRangeDegrees : settings.tiltRangeDegrees;
+    const { min: lowest, max } = isThroughEyes ? firstPerson.tiltRangeDegrees : settings.tiltRangeDegrees;
+    const min = isThroughEyes && this.profile.vehicle ? firstPerson.lowestTiltWhileDrivingDegrees : lowest;
     this.tiltDegrees = THREE.MathUtils.clamp(this.tiltDegrees + (isThroughEyes ? -changes.tiltDegrees : changes.tiltDegrees), min, max);
     this.distanceMetres = THREE.MathUtils.clamp(this.distanceMetres * changes.zoomFactor, settings.minDistanceMetres, settings.maxDistanceMetres);
   }
@@ -127,7 +130,7 @@ export class FollowCamera {
 
   /** The new view starts looking ahead, without gliding there from the old one. */
   private startView(): void {
-    const eyesTiltDegrees = this.profile.vehicle ? driverView.tiltDegrees : firstPerson.tiltDegrees;
+    const eyesTiltDegrees = this.profile.vehicle?.eyesTiltDegrees ?? firstPerson.tiltDegrees;
     this.tiltDegrees = this.view === 'eyes' ? eyesTiltDegrees : this.profile.tiltDegrees;
     this.secondsSinceDragged = Infinity;
     this.vehicleHeadingBefore = null;
@@ -147,9 +150,9 @@ export class FollowCamera {
   }
 
   /** Further back and higher, behind a vehicle the player is driving. */
-  goBehindTheVehicle(vehicleHeadingDegrees: number, vehicleLengthMetres: number, vehicleHeightMetres: number): void {
+  goBehindTheVehicle(vehicleHeadingDegrees: number, vehicle: { lengthMetres: number; heightMetres: number; eyesTiltDegrees: number }): void {
     // At the usual distance the camera would be inside a bus.
-    this.useProfile({ ...IN_VEHICLE, distanceMetres: Math.max(IN_VEHICLE.distanceMetres, vehicleLengthMetres * driving.camera.timesItsLength), vehicle: { lengthMetres: vehicleLengthMetres, heightMetres: vehicleHeightMetres } }, vehicleHeadingDegrees);
+    this.useProfile({ ...IN_VEHICLE, distanceMetres: Math.max(IN_VEHICLE.distanceMetres, vehicle.lengthMetres * driving.camera.timesItsLength), vehicle }, vehicleHeadingDegrees);
   }
 
   private useProfile(profile: CameraProfile, headingDegrees: number): void {
@@ -189,7 +192,7 @@ export class FollowCamera {
     this.useLens(isThroughEyes ? head.fieldOfViewDegrees : scene.camera.fieldOfViewDegrees);
     if (isThroughEyes) {
       this.camera.position.copy(head.eyes);
-      this.lookAtPoint.copy(head.eyes).sub(offsetForHeadingAndTilt(this.headingDegrees, this.tiltDegrees));
+      this.lookAtPoint.copy(head.eyes).sub(offsetForHeadingAndTilt(this.headingDegrees, this.tiltDegrees + THREE.MathUtils.radToDeg(head.noseUpRadians)));
       this.camera.lookAt(this.lookAtPoint);
       // On a two-wheeler the head leans into the turn with the rest.
       this.camera.rotateZ(-head.leanRadians);

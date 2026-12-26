@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { streetStyles } from '../config/worldConfig';
 import { lightWindows } from './buildingMeshes';
+import { lightDials } from './dials';
 import { lightHeadlights } from './movingVehicle';
 import { openShops } from './shopfronts';
 import { lightStreetLamps } from './streetFurniture';
@@ -17,5 +18,6 @@ export function lightTheNight(sunDegreesUp: number, hourOfDay: number): void {
   lightStreetLamps(litShare);
   lightWindows(litShare);
   lightHeadlights(litShare);
+  lightDials(litShare);
   openShops(hourOfDay, litShare);
 }

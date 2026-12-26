@@ -1283,7 +1283,8 @@ export const characterSchema = z.strictObject({
       seatSinkMetres: metres,
       feetAboveGroundMetres: metres,
       raisedHandRadians: z.number().positive().meta({ description: 'How far out to the side an arm is lifted to show a hand to traffic; 1.57 is level with the shoulder.' }),
-      drawing: z.strictObject({
+      ownEyes: z.strictObject({ note, hiddenAboveMetres: positiveMetres.meta({ description: 'Measured on the model as it was made (1.67 m tall), from its feet.' }) }),
+    drawing: z.strictObject({
         note,
         levels: z.array(z.strictObject({ model: z.enum(['near', 'mid', 'far', 'tiny']), upToMetres: positiveMetres, castsShadow: z.boolean() })).min(1),
         unseenBeyondMetres: positiveMetres,
@@ -1425,6 +1426,7 @@ export const characterSchema = z.strictObject({
       eyesAheadMetres: metres,
       tiltDegrees: z.number().meta({ description: 'Where the eyes start: 90 looks level, less looks down.' }),
       tiltRangeDegrees: range.meta({ description: 'From nearly straight down to nearly straight up; 90 is level.' }),
+      lowestTiltWhileDrivingDegrees: z.number().min(0).max(90).meta({ description: 'A driver looks down no further than this: as far as the dials and the knees. 0 is straight down, 90 is level.' }),
       bobMetres: z.strictObject({ walking: metres, sprinting: metres }),
       crouchDownMetres: metres,
       aboveWaterMetres: metres,
@@ -1563,7 +1565,8 @@ export const drivingSchema = z.strictObject({
     settleSeconds: z.number().positive(),
   }),
   camera: z.strictObject({ distanceMetres: positiveMetres, timesItsLength: z.number().positive(), tiltDegrees: z.number().min(5).max(85), lookAtHeightMetres: metres, swingBehindDegreesPerSecond: z.number().nonnegative(), note,
-    driverView: z.strictObject({ note, eyesAboveSeatMetres: positiveMetres, eyesAheadOfSeatMetres: metres, standingEyesMetres: positiveMetres, fieldOfViewDegrees: z.number().min(20).max(110), tiltDegrees: z.number().min(5).max(90).meta({ description: '90 looks level, less looks down at the road.' }) }),
+    standingEyesMetres: positiveMetres,
+    standingEyesNote: note,
     topView: z.strictObject({ note, heightMetres: positiveMetres, tiltDegrees: z.number().min(1).max(60).meta({ description: 'How far from straight down.' }) }),
   }),
   bumps: z.strictObject({
