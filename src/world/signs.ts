@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { colourHex, streetStyles } from '../config/worldConfig';
 import type { ChunkData } from '../schema/mapOutputSchemas';
+import { keepPictureOnlyOnTheCard } from './cardMemory';
 import type { GroundHeight } from './raisedGround';
 import { surfaceMaterial, type SurfaceMaterial } from './surfaces';
 
@@ -84,7 +85,7 @@ export function buildSignsMesh(signs: Sign[], groundHeightAt: GroundHeight): THR
   paint();
   // The lettering's font comes from the web; until it has arrived the signs are painted in whatever the device has.
   // The words go along, because the Hindi letters are only fetched when some are asked for.
-  void document.fonts.load(`600 40px ${style.font}`, signs.flatMap((sign) => sign.lines).join('')).then(paint, () => undefined);
+  const isFinished = document.fonts.load(`600 40px ${style.font}`, signs.flatMap((sign) => sign.lines).join('')).then(paint, () => undefined);
 
   const boards = places.map(({ sign, left, top, width, height }) => {
     const board = new THREE.BoxGeometry(sign.widthMetres, sign.heightMetres, style.thicknessMetres);
@@ -104,6 +105,7 @@ export function buildSignsMesh(signs: Sign[], groundHeightAt: GroundHeight): THR
   const mesh = new THREE.Mesh(mergeGeometries(boards), surfaceMaterial('smooth-paint', { map: picture }));
   mesh.castShadow = true;
   for (const board of boards) board.dispose();
+  keepPictureOnlyOnTheCard(picture, isFinished);
   return mesh;
 }
 

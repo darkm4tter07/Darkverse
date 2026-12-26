@@ -8,6 +8,7 @@ import { colourHex, buildingStyles, scene as sceneSettings, streetStyles } from 
 import { handmadeWallDotsPerMetre } from '../game/graphicsPreferences';
 import type { Building } from '../schema/mapOutputSchemas';
 import { plainMaterial } from './buildingMeshes';
+import { keepPictureOnlyOnTheCard } from './cardMemory';
 import { floorHeightOf, handmadeWallsOf, streetHeightAt, type HandmadeWall } from './handmadeWalls';
 import { drawJoinedOnlyNear } from './nearOnly';
 import type { GroundHeight } from './raisedGround';
@@ -209,7 +210,8 @@ export function buildHandmadeFronts(buildings: Building[], groundHeightAt: Groun
       };
       paint();
       // The letters' font comes from the web, the Hindi ones only when some are asked for.
-      void document.fonts.load(`600 40px ${streetStyles.signs.font}`, handmade.front.paint.flatMap(({ words }) => words ?? []).join('')).then(paint, () => undefined);
+      const isFinished = document.fonts.load(`600 40px ${streetStyles.signs.font}`, handmade.front.paint.flatMap(({ words }) => words ?? []).join('')).then(paint, () => undefined);
+      keepPictureOnlyOnTheCard(picture, isFinished);
       const wall = new SurfaceCollector(base);
       addWall(handmade, topMetres, wall, rooms);
       const mesh = wall.toMesh(surfaceMaterial('plaster', { map: picture, side: THREE.DoubleSide }));

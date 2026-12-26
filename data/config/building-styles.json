@@ -87,6 +87,7 @@
       "nameHeightShare": 0.6
     },
     "texturePixelsPerMetre": 84,
+    "glowPixelsPerMetre": 42,
     "openHours": { "from": 9, "to": 22 },
     "openShare": 0.6,
     "inside": {

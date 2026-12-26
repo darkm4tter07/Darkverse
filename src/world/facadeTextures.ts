@@ -345,12 +345,12 @@ const SHOP_PICTURE_ROWS = 3;
  */
 export function createShopTextures(): { picture: THREE.CanvasTexture; glow: THREE.CanvasTexture } {
   const { bayWidthMetres, floorHeightMetres, shopGroundFloor } = buildingStyles;
-  const { wallColour, step, shutter, signboard, highBoard, inside, shops, texturePixelsPerMetre } = shopGroundFloor;
+  const { wallColour, step, shutter, signboard, highBoard, inside, shops, texturePixelsPerMetre, glowPixelsPerMetre } = shopGroundFloor;
   const textureWidth = bayWidthMetres * shops.length;
   const { opening, board } = shopfrontLayout();
   const textureHeight = SHOP_PICTURE_ROWS * floorHeightMetres;
   const painted = createFacadeCanvas(textureWidth, textureHeight, texturePixelsPerMetre);
-  const lit = createFacadeCanvas(textureWidth, textureHeight, texturePixelsPerMetre);
+  const lit = createFacadeCanvas(textureWidth, textureHeight, glowPixelsPerMetre);
   const picture = toRepeatingTexture(painted.canvas, textureWidth, textureHeight);
   const glow = toRepeatingTexture(lit.canvas, textureWidth, textureHeight);
 
@@ -427,14 +427,15 @@ export function createShopTextures(): { picture: THREE.CanvasTexture; glow: THRE
 
     lit.fillBox('#000000', 0, 0, textureWidth, textureHeight);
     // Everything inside a shop is in its light: the middle row. The big boards above it are lit as weakly as the small ones.
-    const { width, height } = painted.canvas;
-    const rowPixels = height / SHOP_PICTURE_ROWS;
-    lit.context.drawImage(painted.canvas, 0, rowPixels, width, rowPixels, 0, rowPixels, width, rowPixels);
+    const copyBand = (bottomMetres: number, bandMetres: number) => {
+      const fromTopMetres = textureHeight - bottomMetres - bandMetres;
+      const { width } = painted.canvas;
+      lit.context.drawImage(painted.canvas, 0, fromTopMetres * texturePixelsPerMetre, width, bandMetres * texturePixelsPerMetre, 0, fromTopMetres * glowPixelsPerMetre, lit.canvas.width, bandMetres * glowPixelsPerMetre);
+    };
+    copyBand(floorHeightMetres, floorHeightMetres);
     lit.context.globalAlpha = inside.signGlowShare;
-    const boardTopPixels = height - board.top * texturePixelsPerMetre;
-    const boardPixels = (board.top - board.bottom) * texturePixelsPerMetre;
-    lit.context.drawImage(painted.canvas, 0, boardTopPixels, width, boardPixels, 0, boardTopPixels, width, boardPixels);
-    lit.context.drawImage(painted.canvas, 0, 0, width, rowPixels, 0, 0, width, rowPixels);
+    copyBand(board.bottom, board.top - board.bottom);
+    copyBand(floorHeightMetres * 2, floorHeightMetres);
     lit.context.globalAlpha = 1;
     picture.needsUpdate = true;
     glow.needsUpdate = true;

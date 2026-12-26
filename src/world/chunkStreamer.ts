@@ -395,7 +395,7 @@ export class ChunkStreamer {
 
       const shadows = joinShadowsOf([buildings, poles, streetLamps, sheds, waterTanks, roadsideThings].filter((part) => part !== null));
       if (shadows) group.add(shadows);
-      keepOnlyOnTheCard([roads, pavements, buildings, houseDetails, roadDust, shadows, ...handmade.walls, handmade.things]);
+      keepOnlyOnTheCard([roads, pavements, buildings, houseDetails, roadDust, shadows, ...handmade.walls, handmade.rooms, handmade.things]);
 
       this.scene.add(group);
       this.loadedChunks.set(key, group);
