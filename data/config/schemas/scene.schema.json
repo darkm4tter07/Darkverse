@@ -486,6 +486,11 @@
           "maximum": 9007199254740991,
           "description": "How sharp the pictures of the ground floors put in by hand are (data/reality/buildings.json → handmadeFronts). Every wall has a picture of its own: at 96 the 126 walls around the 3rd 60 Feet Road take 150 MB, at half of that a quarter."
         },
+        "handmadeLetterDots": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "On a phone or tablet such a wall gets only touchDeviceLimits.handmadeWallDotsPerMetre, but as many more (up to handmadeWallDotsPerMetre) as its smallest letters need to be this many dots high: under about 10 they cannot be read."
+        },
         "trialSeconds": {
           "type": "number",
           "exclusiveMinimum": 0,
@@ -646,6 +651,7 @@
         "keepSmooth",
         "touchDeviceLimits",
         "handmadeWallDotsPerMetre",
+        "handmadeLetterDots",
         "trialSeconds",
         "startLevel",
         "levels"

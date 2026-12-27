@@ -385,9 +385,7 @@ export class ChunkStreamer {
         this.signs.set(key, signs);
       }
       const handmade = buildHandmadeFronts(chunk.buildings, groundHeightAt);
-      for (const wall of handmade.walls) group.add(wall);
-      if (handmade.rooms) group.add(handmade.rooms);
-      if (handmade.things) group.add(handmade.things);
+      for (const mesh of [...handmade.walls, ...handmade.rooms, ...handmade.things]) group.add(mesh);
       if (handmade.walls.length > 0) this.handmadeWalls.set(key, handmade.walls);
       const stillPeople = buildStillPeopleGroup(chunk.stillPeople, groundHeightAt);
       if (stillPeople) closeUpDetails.add(stillPeople);
@@ -395,7 +393,7 @@ export class ChunkStreamer {
 
       const shadows = joinShadowsOf([buildings, poles, streetLamps, sheds, waterTanks, roadsideThings].filter((part) => part !== null));
       if (shadows) group.add(shadows);
-      keepOnlyOnTheCard([roads, pavements, buildings, houseDetails, roadDust, shadows, ...handmade.walls, handmade.rooms, handmade.things]);
+      keepOnlyOnTheCard([roads, pavements, buildings, houseDetails, roadDust, shadows, ...handmade.walls, ...handmade.rooms, ...handmade.things]);
 
       this.scene.add(group);
       this.loadedChunks.set(key, group);

@@ -21,11 +21,15 @@ export const shopfrontMaterial = surfaceMaterial('smooth-paint', { vertexColors:
 /** The shutters of the shops that open. Not drawn at all while they are up. */
 export const nightShutterMaterial = surfaceMaterial('smooth-paint', { vertexColors: true, map: picture });
 
+/** The rooms and goods of the shops put in by hand (handmadeFronts.ts): plain colours, lit by the same lamps. */
+export const litRoomMaterial = surfaceMaterial('plaster', { vertexColors: true, side: THREE.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0 }, { shinesInItsColour: true });
+
 /** Opens or closes the shops for the hour of the game clock; their lamps get stronger as it gets dark (`litShare` 0 by day, 1 at night). */
 export function openShops(hourOfDay: number, litShare: number): void {
   const areOpen = hourOfDay >= openHours.from && hourOfDay < openHours.to;
   nightShutterMaterial.visible = !areOpen;
   shopfrontMaterial.emissiveIntensity = areOpen ? THREE.MathUtils.lerp(inside.glowByDay, inside.glowAtNight, litShare) : 0;
+  litRoomMaterial.emissiveIntensity = shopfrontMaterial.emissiveIntensity * inside.plainRoomGlowShare;
 }
 
 /** The colour of a surface that much darker than its picture. */

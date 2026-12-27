@@ -71,6 +71,7 @@
       "handmadeWallDotsPerMetre": 48
     },
     "handmadeWallDotsPerMetre": 96,
+    "handmadeLetterDots": 12,
     "trialSeconds": 30,
     "startLevel": {
       "note": "Until the player picks a level. weakGraphicsChips: words in the name of the graphics chip that mark one built into the processor; those computers start on Low",

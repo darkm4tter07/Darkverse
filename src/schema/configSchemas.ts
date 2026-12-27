@@ -590,6 +590,8 @@ export const buildingStylesSchema = z.strictObject({
       glowByDay: share.meta({ description: 'How strongly the lights inside show by day.' }),
       glowAtNight: share,
       signGlowShare: share.meta({ description: 'How bright a lit signboard is compared with the inside of the shop.' }),
+      plainRoomGlowShare: share.meta({ description: 'The same for the rooms of the ground floors put in by hand: their bare light walls would be one white patch at full strength.' }),
+      unlitRoomColours: z.array(colourName).meta({ description: 'Rooms of the ground floors put in by hand that stay dark at night: those with this colour inside.' }),
     }),
     shops: z
       .array(
@@ -1296,6 +1298,7 @@ export const sceneSchema = z.strictObject({
       }),
       touchDeviceLimits: z.strictObject({ note, spareChunks: z.number().int().nonnegative(), edgeSamples: z.union([z.literal(0), z.literal(2), z.literal(4)]), handmadeWallDotsPerMetre: z.number().int().positive() }).meta({ description: 'The most of what costs memory that a phone or tablet gets on any level.' }),
       handmadeWallDotsPerMetre: z.number().int().positive().meta({ description: 'How sharp the pictures of the ground floors put in by hand are (data/reality/buildings.json → handmadeFronts). Every wall has a picture of its own: at 96 the 126 walls around the 3rd 60 Feet Road take 150 MB, at half of that a quarter.' }),
+      handmadeLetterDots: z.number().positive().meta({ description: 'On a phone or tablet such a wall gets only touchDeviceLimits.handmadeWallDotsPerMetre, but as many more (up to handmadeWallDotsPerMetre) as its smallest letters need to be this many dots high: under about 10 they cannot be read.' }),
       trialSeconds: z.number().positive().meta({ description: 'Until the game has been played this long, a page that closes by itself counts as a crash, and the next start takes the graphics level below.' }),
       startLevel: z.strictObject({ note, computers: z.string(), touchDevices: z.string(), weakGraphicsChips: z.array(z.string().min(1)), weakComputers: z.string() }).meta({ description: 'The level id used until the player picks one.' }),
       levels: z

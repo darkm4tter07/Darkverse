@@ -101,7 +101,9 @@
       "shelfColour": "shelf-wood",
       "glowByDay": 0.3,
       "glowAtNight": 0.95,
-      "signGlowShare": 0.35
+      "signGlowShare": 0.35,
+      "plainRoomGlowShare": 0.5,
+      "unlitRoomColours": ["store-dark"]
     },
     "shops": [
       {"name": "KIRANA STORE", "smallPrint": "ATTA • DAL • CHAWAL • TEL", "boardColour": "signboard-red", "letteringColour": "sign-lettering", "shutterColour": "shutter-grey", "wallColour": "shop-inside-cream", "shelves": 5, "itemWidthMetres": {"min": 0.08, "max": 0.2}, "goodsColours": ["laundry-red", "laundry-yellow", "laundry-blue", "laundry-green", "laundry-orange", "plastic-white"], "front": "packets", "crateColours": ["sabzi-brown", "curtain-cream", "fruit-orange", "sabzi-brown"]},
