@@ -391,29 +391,37 @@ const plainDotWork = /* glsl */ `
   }
 `;
 
+const ownLightWork = /* glsl */ `
+  #ifdef SURFACE_SHINES
+    totalEmissiveRadiance *= diffuseColor.rgb;
+  #endif
+`;
+
 interface SurfaceOptions {
   /** The thing moves: its pictures are laid on the model, not on the world. */
   moves?: boolean;
   /** Streets and open earth: they get depth close by, and puddles. */
   isGround?: boolean;
+  /** Its own light (emissive) has the colour of each corner: a lit room, not a white lamp. */
+  shinesInItsColour?: boolean;
   /** A change of its own to three's shader, made before this one (peopleDrawing.ts); it has to set `mat3 surfaceBend`. */
   bends?: (shader: THREE.WebGLProgramParametersWithUniforms) => void;
 }
 
 /** A material for things made of `kindName`, except where their corners say another kind (surfaceKind). */
 export function surfaceMaterial(kindName: string, parameters: THREE.MeshLambertMaterialParameters & { roughnessMap?: THREE.Texture }, options: SurfaceOptions = {}): SurfaceMaterial {
-  const { moves = false, isGround = false, bends } = options;
+  const { moves = false, isGround = false, shinesInItsColour = false, bends } = options;
   if (!surfacesAreRich) {
     const { roughnessMap: _notOnLow, ...plainParameters } = parameters;
     // Pictures of how far things stand out come with the shine picture; plain colours do without both.
     if (parameters.roughnessMap) delete plainParameters.bumpMap;
     const plain = new THREE.MeshLambertMaterial(plainParameters);
-    plain.defines = { SURFACE_KIND: surfaceNumber(kindName), ...(moves && { SURFACE_MOVES: '' }) };
+    plain.defines = { SURFACE_KIND: surfaceNumber(kindName), ...(moves && { SURFACE_MOVES: '' }), ...(shinesInItsColour && { SURFACE_SHINES: '' }) };
     plain.onBeforeCompile = (shader) => {
       bends?.(shader);
       Object.assign(shader.uniforms, sharedNumbers);
       shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${plainCornerNumbers}`).replace('#include <project_vertex>', `#include <project_vertex>\n${plainCornerWork}`);
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${plainDotNumbers}`).replace('#include <color_fragment>', `#include <color_fragment>\n${plainDotWork}`);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${plainDotNumbers}`).replace('#include <color_fragment>', `#include <color_fragment>\n${plainDotWork}`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${ownLightWork}`);
     };
     plain.customProgramCacheKey = () => `plain-surface:${bends ? 'bends' : ''}`;
     return plain;
@@ -427,6 +435,7 @@ export function surfaceMaterial(kindName: string, parameters: THREE.MeshLambertM
     SURFACE_GRASS: surfaceNumber('grass'),
     ...(moves && { SURFACE_MOVES: '' }),
     ...(isGround && { SURFACE_GROUND: '' }),
+    ...(shinesInItsColour && { SURFACE_SHINES: '' }),
     ...(bends && { SURFACE_BENDS: '' }),
   };
   material.onBeforeCompile = (shader) => {
@@ -437,6 +446,7 @@ export function surfaceMaterial(kindName: string, parameters: THREE.MeshLambertM
       .replace('#include <common>', `#include <common>\n${dotNumbers}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${dotWork}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${leanWork}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${ownLightWork}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${glowWork}`)
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n#ifdef SURFACE_GROUND\n  gl_FragColor.a = 1.0 - surfaceMirror;\n#endif');
   };

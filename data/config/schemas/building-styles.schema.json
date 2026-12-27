@@ -891,6 +891,21 @@
               "minimum": 0,
               "maximum": 1,
               "description": "How bright a lit signboard is compared with the inside of the shop."
+            },
+            "plainRoomGlowShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "The same for the rooms of the ground floors put in by hand: their bare light walls would be one white patch at full strength."
+            },
+            "unlitRoomColours": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "description": "Rooms of the ground floors put in by hand that stay dark at night: those with this colour inside."
             }
           },
           "required": [
@@ -903,7 +918,9 @@
             "shelfColour",
             "glowByDay",
             "glowAtNight",
-            "signGlowShare"
+            "signGlowShare",
+            "plainRoomGlowShare",
+            "unlitRoomColours"
           ],
           "additionalProperties": false
         },

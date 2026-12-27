@@ -83,6 +83,11 @@
     { "name": "Mathura Road", "osmWayIds": [170455027, 170455189, 188616223, 387683750, 581239046, 760525682, 843178843, 1164727873, 1164727874, 1184652573], "evidence": ["OpenStreetMap"] }
   ],
   "galis": [
+    {"number": "70", "osmWayIds": [188607988], "evidence": ["The address on the dry cleaner's board at its corner, read in Street View of Apr 2022, 27 Dec 2026"]},
+    {"number": "71", "osmWayIds": [188607994], "evidence": ["The blue board at its mouth, read in Street View of Apr 2022, 27 Dec 2026"]},
+    {"number": "72", "osmWayIds": [188607957], "evidence": ["Counted on from gali 71 beside it: the numbers go up towards the south (the school further on gives its address as gali 80, 81); its own board could not be read"]},
+    {"number": "73", "osmWayIds": [188607971], "evidence": ["Counted on from gali 71 beside it: the numbers go up towards the south (the school further on gives its address as gali 80, 81); its own board could not be read"]},
+    {"number": "74", "osmWayIds": [188607979], "evidence": ["Counted on from gali 71 beside it: the numbers go up towards the south (the school further on gives its address as gali 80, 81); its own board could not be read"]},
     {"number": "21", "osmWayIds": [-18860797801], "evidence": ["Vikas, 26 Dec 2026, in chat: this gali is number 21", "The blue board at its mouth, read in Street View of Apr 2022, 26 Dec 2026"]},
     {"number": "22", "osmWayIds": [188607977], "evidence": ["The blue board at its mouth, read in Street View of Apr 2022, 26 Dec 2026"]},
     {"number": "20", "osmWayIds": [188607958], "evidence": ["The blue board at its mouth, read in Street View of Apr 2022, 26 Dec 2026"]},
