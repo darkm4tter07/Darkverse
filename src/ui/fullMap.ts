@@ -171,7 +171,7 @@ export class FullMap {
       const sameName = drawnAt.get(key) ?? [];
       if (sameName.some((spot) => Math.hypot(spot.x - middle.x, spot.y - middle.y) < sameNameApartPixels)) continue;
       const { namesApartPixels, streetsFromPixelsPerMetre } = settings.outerCity;
-      if (stretch.isOuter && stretch.kind !== 'main' && pixelsPerMetre < streetsFromPixelsPerMetre) continue;
+      if (stretch.isOuter ? stretch.kind !== 'main' && pixelsPerMetre < streetsFromPixelsPerMetre : pixelsPerMetre < settings.outerCity.detailedMapFromPixelsPerMetre) continue;
       if (stretch.isOuter && [...drawnAt.values()].flat().some((spot) => Math.hypot(spot.x - middle.x, spot.y - middle.y) < namesApartPixels)) continue;
       drawnAt.set(key, [...sameName, middle]);
       // Turned along the road, but never upside down.
@@ -181,10 +181,15 @@ export class FullMap {
     if (pixelsPerMetre > regionsUntilPixelsPerMetre) return;
     context.font = `700 ${regionPixels}px ${fontFamily}`;
     const { bounds } = this.manifest;
+    const regionsDrawnAt: Array<{ x: number; y: number }> = [];
     for (const { name, outline } of this.manifest.regions) {
       // Some regions reach far beyond the map: their name goes in the middle of what is on it.
       const corners = pointsFromFlat(outline).map(({ x, z }) => ({ x: Math.min(Math.max(x, bounds.minX), bounds.maxX), z: Math.min(Math.max(z, bounds.minZ), bounds.maxZ) }));
-      drawName(context, colours, name, onScreen(centreOf(corners)));
+      const middle = onScreen(centreOf(corners));
+      // Seen with the whole city the regions are so small that their names would lie on top of each other.
+      if (pixelsPerMetre < settings.outerCity.streetsFromPixelsPerMetre && regionsDrawnAt.some((spot) => Math.hypot(spot.x - middle.x, spot.y - middle.y) < settings.outerCity.namesApartPixels)) continue;
+      regionsDrawnAt.push(middle);
+      drawName(context, colours, name, middle);
     }
   }
 

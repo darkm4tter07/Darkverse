@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { gameFileAddress } from '../config/gameFiles';
-import { buildingStyles, colourHex, scene as sceneSettings } from '../config/worldConfig';
+import { buildingStyles, colourHex, scene as sceneSettings, streetStyles } from '../config/worldConfig';
 import type { Area, ChunkData, RoadPiece, WaterLine } from '../schema/mapOutputSchemas';
 import { outerIndexSchema, outerOverviewSchema, outerTileSchema, type OuterChunk, type OuterIndex, type OuterOverview, type OuterTile } from '../schema/outerSchemas';
 import { distanceToSegment, isInsidePolygon, metresToLine, pointsFromFlat } from './geometry';
@@ -302,7 +302,10 @@ export class OuterCity {
     }
     for (const { widthMetres, points } of loaded.waterLines) metresFromDryLand = Math.max(metresFromDryLand, widthMetres / 2 - metresToLine(spot, points));
     if (metresFromDryLand <= 0) return 0;
-    for (const { widthMetres, points } of roadsNear()) metresFromDryLand = Math.min(metresFromDryLand, metresToLine(spot, points) - widthMetres / 2);
+    for (const { kind, widthMetres, points } of roadsNear()) {
+      const roadWithDustMetres = widthMetres + streetStyles.roadSurface.shoulder.extraWidthMetres[kind];
+      metresFromDryLand = Math.min(metresFromDryLand, metresToLine(spot, points) - roadWithDustMetres / 2);
+    }
     return Math.min(settings.water.deepestMetres, Math.max(0, metresFromDryLand) * settings.water.deeperPerMetre);
   }
 
