@@ -1,6 +1,7 @@
 // The player's chosen name and looks, saved in this browser so they're there next visit.
 // Every choice must be one of the options in data/config/character.json.
 
+import { storageKey } from '../config/browserStorage';
 import * as z from 'zod';
 import { character } from '../config/worldConfig';
 
@@ -21,7 +22,7 @@ export const characterLooksSchema = z.strictObject({
 export type CharacterLooks = z.infer<typeof characterLooksSchema>;
 
 // Browser storage can be missing or blocked (private windows), so reads and writes never throw.
-const STORAGE_KEY = 'gali-quest:character';
+const STORAGE_KEY = storageKey('character');
 
 /** The saved character, or null when there isn't one (or it no longer fits the options). */
 export function loadCharacterLooks(): CharacterLooks | null {

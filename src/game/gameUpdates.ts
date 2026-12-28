@@ -1,12 +1,13 @@
 // Tells the player about new versions of the game: that the one now loading is new to them, and that a newer one came out while they play.
 // Words and timing: data/config/screens.json → updates.
 
+import { storageKey } from '../config/browserStorage';
 import { thisBuild } from '../config/gameFiles';
 import { screens } from '../config/worldConfig';
 import { loadCharacterLooks } from '../player/characterLooks';
 
 // Browser storage can be missing or blocked (private windows), so reads and writes never throw.
-const STORAGE_KEY = 'gali-quest:build';
+const STORAGE_KEY = storageKey('build');
 
 function lastPlayedBuild(): string | null {
   try {

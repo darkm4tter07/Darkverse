@@ -1,12 +1,13 @@
 // The look of the screens (Settings → Theme), remembered in this browser. The themes are in data/config/screens.json;
 // until the player chooses, the first is used. What each looks like is in src/style.css and src/theme-story.css.
 
+import { storageKey } from '../config/browserStorage';
 import { screens } from '../config/worldConfig';
 
 const { themes } = screens;
 
 // Browser storage can be missing or blocked (private windows), so reads and writes never throw.
-const STORAGE_KEY = 'gali-quest:theme';
+const STORAGE_KEY = storageKey('theme');
 
 function savedThemeId(): string | null {
   try {

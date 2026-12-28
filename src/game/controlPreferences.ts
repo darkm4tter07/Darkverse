@@ -1,6 +1,7 @@
 // How the player wants the phone controls (Settings → Controls), remembered in this browser.
 // The options are in data/config/touch-controls.json; until they choose, the first of each is used.
 
+import { storageKey } from '../config/browserStorage';
 import { touchControls } from '../config/worldConfig';
 
 const { choices } = touchControls;
@@ -10,7 +11,7 @@ type OptionOf<Choice extends ControlChoice> = (typeof choices)[Choice][number];
 export const isTouchScreen = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
 // Browser storage can be missing or blocked (private windows), so reads and writes never throw.
-const STORAGE_KEY = 'gali-quest:controls';
+const STORAGE_KEY = storageKey('controls');
 
 function savedIds(): Partial<Record<ControlChoice, unknown>> {
   try {

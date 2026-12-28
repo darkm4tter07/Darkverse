@@ -3,6 +3,7 @@
 // (actions); it can be saved in the browser and exported to or imported from a file.
 // Starting money, XP per level and the like come from data/config/progression.json.
 
+import { storageKey } from '../config/browserStorage';
 import * as z from 'zod';
 import { items, progression } from '../config/worldConfig';
 import type { Action, Condition, Quest } from '../schema/storySchemas';
@@ -64,9 +65,9 @@ const saveSchema = z.strictObject({
 type SaveData = z.infer<typeof saveSchema>;
 
 // Browser storage can be missing or blocked (private windows), so reads and writes never throw.
-const STORAGE_KEY = 'gali-quest:save';
+const STORAGE_KEY = storageKey('save');
 // A save the game could not read is kept here, because the next autosave writes over the first key.
-const REJECTED_SAVE_KEY = 'gali-quest:save-rejected';
+const REJECTED_SAVE_KEY = storageKey('save-rejected');
 
 /** What a saved text holds, or null when it isn't JSON at all (which no save can be, so it is rejected like any other bad save). */
 function parsedOrNull(savedText: string): unknown {

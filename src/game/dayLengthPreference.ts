@@ -1,12 +1,13 @@
 // How long the player wants one game day to take (Settings → Day and night), remembered in this browser.
 // Until they choose, it is data/config/sky.json → dayNight → realMinutesPerDay.
 
+import { storageKey } from '../config/browserStorage';
 import { sky } from '../config/worldConfig';
 
 const { realMinutesPerDay, playerCanSetMinutes } = sky.dayNight;
 
 // Browser storage can be missing or blocked (private windows), so reads and writes never throw.
-const STORAGE_KEY = 'gali-quest:day-length-minutes';
+const STORAGE_KEY = storageKey('day-length-minutes');
 
 /** A number of minutes moved onto the slider's nearest step, inside its limits. */
 function onTheSlider(minutes: number): number {

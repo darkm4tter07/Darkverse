@@ -1,6 +1,7 @@
 // The player's own graphics choices (Settings → Graphics and Shadows), remembered in this browser.
 // Until they choose, the device's start level from data/config/scene.json → graphics is used.
 
+import { storageKey } from '../config/browserStorage';
 import * as z from 'zod';
 import { fillIn, scene as sceneSettings, screens } from '../config/worldConfig';
 import { levelThatCrashed, startGraphicsTrial } from './graphicsTrial';
@@ -23,7 +24,7 @@ type GraphicsPreferences = z.infer<typeof graphicsPreferencesSchema>;
 
 // Browser storage can be missing or blocked (private windows), so reads and writes never throw.
 // "2": the first kind saved the level's own shadows as if the player had chosen them.
-const STORAGE_KEY = 'gali-quest:graphics-2';
+const STORAGE_KEY = storageKey('graphics-2');
 
 function savedPreferences(): GraphicsPreferences {
   try {

@@ -2,9 +2,10 @@
 // So the level the page starts with is on trial until the game has run for a while: a page that finds the trial
 // of the one before it unfinished knows that level was too much (graphicsPreferences.ts then takes a lower one).
 
+import { storageKey } from '../config/browserStorage';
 import { scene as sceneSettings } from '../config/worldConfig';
 
-const STORAGE_KEY = 'gali-quest:graphics-trial';
+const STORAGE_KEY = storageKey('graphics-trial');
 
 function readTrial(): string | null {
   try {
