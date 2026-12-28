@@ -188,9 +188,10 @@ export class ChunkStreamer {
       this.streetsVersion += 1;
       return;
     }
+    if (!this.skyline.hasToLook(eyes, this.streetsVersion)) return;
     const isInPlace = ([key]: [string, unknown]) => this.shownKeys.has(key) && !this.warmingUp.has(key);
     const walls = [...this.hidingWalls].filter(isInPlace).map(([, hidingWalls]) => hidingWalls);
-    if (!this.skyline.lookFrom(eyes, walls, this.streetsVersion)) return;
+    this.skyline.lookFrom(eyes, walls, this.streetsVersion);
     this.isHidingBehindHouses = true;
     for (const [, parts] of [...this.boxedParts].filter(isInPlace)) for (const { part, box } of parts) hideBehindHouses(part, this.skyline.hides(box));
   }
@@ -369,6 +370,7 @@ export class ChunkStreamer {
       await this.takeABreath();
       const roadDetails = buildRoadDetails(chunk.roadDetails, groundHeightAt);
       for (const mesh of roadDetails.standing) group.add(mesh);
+      await this.takeABreath();
       const pavements = buildPavementsMesh(chunk, groundHeightAt);
       if (pavements) group.add(pavements);
       const buildings = buildBuildingsGroup(chunk.buildings, groundHeightAt);
@@ -385,6 +387,7 @@ export class ChunkStreamer {
       for (const mesh of roadDetails.flat) closeUpDetails.add(mesh);
       group.add(closeUpDetails);
       this.closeUpDetails.set(key, closeUpDetails);
+      await this.takeABreath();
       const waterTanks = buildWaterTanksMesh(chunk.buildings, groundHeightAt);
       if (waterTanks) {
         group.add(waterTanks);
@@ -411,6 +414,7 @@ export class ChunkStreamer {
       if (fences) group.add(fences);
       const roadsideThings = buildRoadsideThingsMesh(chunk.roadsideThings, groundHeightAt);
       if (roadsideThings) group.add(roadsideThings);
+      await this.takeABreath();
       const signs = buildSignsMesh(chunk.signs, groundHeightAt);
       if (signs) {
         group.add(signs);
@@ -422,12 +426,15 @@ export class ChunkStreamer {
         group.add(handmade.wall);
         this.handmadeWalls.set(key, handmade.wall);
       }
+      await this.takeABreath();
       const stillPeople = buildStillPeopleGroup(chunk.stillPeople, groundHeightAt);
       if (stillPeople) closeUpDetails.add(stillPeople);
       this.addParkedVehicles(key, group, chunk);
 
+      await this.takeABreath();
       const shadows = joinShadowsOf([buildings, poles, streetLamps, sheds, waterTanks, roadsideThings].filter((part) => part !== null));
       if (shadows) group.add(shadows);
+      await this.takeABreath();
       group.updateMatrixWorld(true);
       this.boxedParts.set(key, boxedPartsOf(group));
       this.hidingWalls.set(key, hidingWallsOf(chunk.buildings, groundHeightAt));

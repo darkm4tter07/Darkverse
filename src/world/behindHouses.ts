@@ -87,15 +87,17 @@ export class Skyline {
   private readonly seenFrom = new THREE.Vector3(Infinity, 0, 0);
   private seenWalls = -1;
 
-  /** Works the skyline out anew if the camera has moved or the walls are others (`wallsVersion`). Returns whether it did. */
-  lookFrom(eyes: THREE.Vector3, squares: Iterable<HidingWalls>, wallsVersion: number): boolean {
-    if (this.seenWalls === wallsVersion && eyes.distanceTo(this.seenFrom) < lookAgainAfterMetres) return false;
+  /** Whether the camera has moved, or the walls are others (`wallsVersion`), since the last look. */
+  hasToLook(eyes: THREE.Vector3, wallsVersion: number): boolean {
+    return this.seenWalls !== wallsVersion || eyes.distanceTo(this.seenFrom) >= lookAgainAfterMetres;
+  }
+
+  lookFrom(eyes: THREE.Vector3, squares: Iterable<HidingWalls>, wallsVersion: number): void {
     this.seenFrom.copy(eyes);
     this.seenWalls = wallsVersion;
     this.steepness.fill(-Infinity);
     for (const walls of squares) for (let wall = 0; wall < walls.length; wall += 5) this.addWall(walls[wall] - eyes.x, walls[wall + 1] - eyes.z, walls[wall + 2] - eyes.x, walls[wall + 3] - eyes.z, walls[wall + 4] - eyes.y);
     for (let place = directions; place < this.steepness.length; place++) this.steepness[place] = Math.max(this.steepness[place], this.steepness[place - directions]);
-    return true;
   }
 
   private addWall(startX: number, startZ: number, endX: number, endZ: number, topMetres: number): void {

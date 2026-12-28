@@ -245,6 +245,8 @@ export class RaisedGround implements GroundToFollow {
 
   /** How long a flat piece within `radiusMetres` of a spot may be and still lie on the ground: short on a bank, longer on the gentle slope of the land. */
   longestPieceNear(x: number, z: number, radiusMetres: number): number {
+    // So small a piece lies well anywhere: no need to look for banks, which every edge of every road would do.
+    if (radiusMetres * 2 <= this.longestPieces.onBanksMetres) return this.longestPieces.onBanksMetres;
     return this.isBankNear(x, z, radiusMetres) ? this.longestPieces.onBanksMetres : this.land.longestPieceNear(x, z, radiusMetres);
   }
 
@@ -262,11 +264,18 @@ export class RaisedGround implements GroundToFollow {
   private isBankNear(x: number, z: number, radiusMetres: number): boolean {
     for (const square of squaresIn(x - radiusMetres, x + radiusMetres, z - radiusMetres, z + radiusMetres)) {
       for (const bank of this.banksBySquare.get(square) ?? []) {
-        let isNearTheBank = false;
-        RaisedGround.forEachStretchNear(bank, x, z, (distanceMetres, roadHeightMetres) => {
-          if (roadHeightMetres > 0 && distanceMetres < bank.reachMetres + radiusMetres) isNearTheBank = true;
-        });
-        if (isNearTheBank) return true;
+        const withinMetres = bank.reachMetres + radiusMetres;
+        for (const stretch of bank.stretches) {
+          // Nearly all of them are ruled out by this alone.
+          if (stretch.startHeight <= 0 && stretch.endHeight <= 0) continue;
+          if (x < Math.min(stretch.startX, stretch.endX) - withinMetres || x > Math.max(stretch.startX, stretch.endX) + withinMetres) continue;
+          if (z < Math.min(stretch.startZ, stretch.endZ) - withinMetres || z > Math.max(stretch.startZ, stretch.endZ) + withinMetres) continue;
+          let isNearTheBank = false;
+          RaisedGround.forEachStretchNear({ stretches: [stretch] }, x, z, (distanceMetres, roadHeightMetres) => {
+            isNearTheBank = roadHeightMetres > 0 && distanceMetres < withinMetres;
+          });
+          if (isNearTheBank) return true;
+        }
       }
     }
     return false;
