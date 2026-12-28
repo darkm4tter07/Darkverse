@@ -178,7 +178,7 @@ export class FullMap {
       const [left, right] = from.x <= to.x ? [from, to] : [to, from];
       drawName(context, colours, name, middle, Math.atan2(right.y - left.y, right.x - left.x));
     }
-    if (pixelsPerMetre > regionsUntilPixelsPerMetre) return;
+    if (pixelsPerMetre > regionsUntilPixelsPerMetre || pixelsPerMetre < settings.outerCity.detailedMapFromPixelsPerMetre) return;
     context.font = `700 ${regionPixels}px ${fontFamily}`;
     const { bounds } = this.manifest;
     const regionsDrawnAt: Array<{ x: number; y: number }> = [];
