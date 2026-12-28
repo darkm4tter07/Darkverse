@@ -3,25 +3,40 @@
   "note": "How the map builder turns OSM, satellite and land cover data into the world. Change these, then run npm run map:build.",
 
   "roadTypes": {
-    "motorway": { "kind": "main", "widthMetres": 12, "housesAlongside": false },
-    "motorway_link": { "kind": "main", "widthMetres": 7, "housesAlongside": false },
-    "trunk": { "kind": "main", "widthMetres": 12, "housesAlongside": false },
-    "trunk_link": { "kind": "main", "widthMetres": 7, "housesAlongside": false },
-    "primary": { "kind": "main", "widthMetres": 10, "housesAlongside": false },
-    "primary_link": { "kind": "main", "widthMetres": 7, "housesAlongside": false },
-    "secondary": { "kind": "main", "widthMetres": 9, "housesAlongside": false, "note": "Main roads here have canal banks, flyovers or walls beside them, not house fronts" },
-    "secondary_link": { "kind": "main", "widthMetres": 6, "housesAlongside": false },
-    "tertiary": { "kind": "local", "widthMetres": 7, "housesAlongside": true },
-    "tertiary_link": { "kind": "local", "widthMetres": 6, "housesAlongside": false },
-    "unclassified": { "kind": "local", "widthMetres": 5, "housesAlongside": true },
-    "residential": { "kind": "gali", "widthMetres": 3.5, "housesAlongside": true, "note": "Guess. Measured widths (data/reality/measured-road-widths.json) replace it where the satellite outlines allow. Was 4.5 until 22 Dec 2026: of the 99 galis whose measurement can be believed, 81 come out at 3 to 4 m, and the satellite picture shows the same narrow lanes, so 4.5 drew the unmeasured galis wider than their neighbours" },
-    "living_street": { "kind": "gali", "widthMetres": 3.5, "housesAlongside": true },
-    "service": { "kind": "gali", "widthMetres": 3.5, "housesAlongside": true },
-    "track": { "kind": "dirt", "widthMetres": 3, "housesAlongside": false },
-    "pedestrian": { "kind": "footpath", "widthMetres": 3, "housesAlongside": false },
-    "footway": { "kind": "footpath", "widthMetres": 2, "housesAlongside": false },
-    "path": { "kind": "footpath", "widthMetres": 1.5, "housesAlongside": false },
-    "steps": { "kind": "footpath", "widthMetres": 2, "housesAlongside": false }
+    "motorway": { "kind": "main", "widthMetres": 12, "speedKmh": 90, "housesAlongside": false },
+    "motorway_link": { "kind": "main", "widthMetres": 7, "speedKmh": 40, "housesAlongside": false },
+    "trunk": { "kind": "main", "widthMetres": 12, "speedKmh": 60, "housesAlongside": false },
+    "trunk_link": { "kind": "main", "widthMetres": 7, "speedKmh": 35, "housesAlongside": false },
+    "primary": { "kind": "main", "widthMetres": 10, "speedKmh": 50, "housesAlongside": false },
+    "primary_link": { "kind": "main", "widthMetres": 7, "speedKmh": 30, "housesAlongside": false },
+    "secondary": { "kind": "main", "widthMetres": 9, "speedKmh": 45, "housesAlongside": false, "note": "Main roads here have canal banks, flyovers or walls beside them, not house fronts" },
+    "secondary_link": { "kind": "main", "widthMetres": 6, "speedKmh": 30, "housesAlongside": false },
+    "tertiary": { "kind": "local", "widthMetres": 7, "speedKmh": 35, "housesAlongside": true },
+    "tertiary_link": { "kind": "local", "widthMetres": 6, "speedKmh": 25, "housesAlongside": false },
+    "unclassified": { "kind": "local", "widthMetres": 5, "speedKmh": 25, "housesAlongside": true },
+    "residential": { "kind": "gali", "widthMetres": 3.5, "speedKmh": 18, "housesAlongside": true, "note": "Guess. Measured widths (data/reality/measured-road-widths.json) replace it where the satellite outlines allow. Was 4.5 until 22 Dec 2026: of the 99 galis whose measurement can be believed, 81 come out at 3 to 4 m, and the satellite picture shows the same narrow lanes, so 4.5 drew the unmeasured galis wider than their neighbours" },
+    "living_street": { "kind": "gali", "widthMetres": 3.5, "speedKmh": 15, "housesAlongside": true },
+    "service": { "kind": "gali", "widthMetres": 3.5, "speedKmh": 15, "housesAlongside": true },
+    "track": { "kind": "dirt", "widthMetres": 3, "speedKmh": 12, "housesAlongside": false },
+    "pedestrian": { "kind": "footpath", "widthMetres": 3, "speedKmh": 5, "housesAlongside": false },
+    "footway": { "kind": "footpath", "widthMetres": 2, "speedKmh": 5, "housesAlongside": false },
+    "path": { "kind": "footpath", "widthMetres": 1.5, "speedKmh": 5, "housesAlongside": false },
+    "steps": { "kind": "footpath", "widthMetres": 2, "speedKmh": 5, "housesAlongside": false }
+  },
+
+  "paintedLanes": {
+    "note": "White lines on the bigger roads: OpenStreetMap says how many lanes some have, the others get as many as fit. Traffic drives in them (src/world/lanes.ts)",
+    "onRoadKinds": ["main"],
+    "laneMetres": 3.5,
+    "narrowestLaneMetres": 2.6,
+    "edgesMetres": 1
+  },
+  "junctions": {
+    "note": "Traffic signals and zebra crossings stand where OpenStreetMap has them. Signals no further than togetherMetres apart belong to one junction and change together",
+    "togetherMetres": 45,
+    "zebraDepthMetres": 3,
+    "zebraBeyondCrossingRoadMetres": 0.8,
+    "stopLineBeforeZebraMetres": 1
   },
 
   "shopChanceByRoadKind": { "main": 0.4, "local": 0.4, "gali": 0.08, "footpath": 0.4, "dirt": 0.08 },
@@ -484,9 +499,9 @@
     "note": "Where the map builder puts speed breakers, sewer covers, potholes and side drains. How they look is in street-styles.json → roadDetails. null = none on that kind of road. After changing anything here run npm run map:build",
     "keepClearOfOtherRoadsMetres": 1.5,
     "speedBreakers": {
-      "note": "gapMetres is the distance between two breakers on the same road; short galis often end before the first one. paintedShare is still written into the map files but no longer drawn: every breaker is bare now (street-styles.json → roadDetails.speedBreakers)",
+      "note": "gapMetres is the distance between two breakers on the same road; big roads have none, or nobody could drive there at the speed of a big road; short galis often end before the first one. paintedShare is still written into the map files but no longer drawn: every breaker is bare now (street-styles.json → roadDetails.speedBreakers)",
       "byRoadKind": {
-        "main": { "gapMetres": { "min": 110, "max": 220 }, "paintedShare": 0.8 },
+        "main": null,
         "local": { "gapMetres": { "min": 60, "max": 130 }, "paintedShare": 0.45 },
         "gali": { "gapMetres": { "min": 45, "max": 120 }, "paintedShare": 0.12 },
         "footpath": null,

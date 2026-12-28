@@ -21,6 +21,7 @@ import type { Area, Building, ChunkData, Flyover, Footbridge, MapManifest, Nala,
 import { circlesCovering } from '../src/player/collision';
 import { shopBaysOf } from '../src/world/shopBays';
 import { HeightNet } from '../src/world/heightNet';
+import { lanesFor } from '../src/world/lanes';
 import { NalaShape } from '../src/world/nalaShape';
 import { RaisedGround } from '../src/world/raisedGround';
 import { chunkKeyAt, toLatLon, toWorld, type WorldPoint } from '../src/world/projection';
@@ -37,6 +38,8 @@ import { compassHeading, rampWallsAt } from '../src/world/flyoverShape';
 import { pickLooks, pickRooftopAndBalconies, pickWaterTank } from '../src/world/houseLooks';
 import { parkedVehicleCorners, pickParkedColour, pickParkedModel } from './parking';
 import { RoadSegments } from './roadSegments';
+import { findRoadControls, type MarkedPoints } from './roadControls';
+import { knownLanes, speedKmhOf } from './roadTags';
 import { walkAlong } from './walkAlong';
 import { closeGaps, isTwisted, trimOffRoads, undoOverlaps, withoutLeftoverCorners, type Plot } from './houseOutlines';
 
@@ -52,6 +55,7 @@ interface OsmNode {
   id: number;
   lat: number;
   lon: number;
+  tags?: Record<string, string>;
 }
 interface OsmWay {
   type: 'way';
@@ -67,8 +71,11 @@ const osm = (await readJson(DATA_FILES.osm)) as OsmFile;
 
 const nodePositions = new Map<number, WorldPoint>();
 const ways: OsmWay[] = [];
+/** What stands on single points of the roads, such as a traffic signal. */
+const nodeTags = new Map<number, Record<string, string>>();
 for (const element of osm.elements) {
   if (element.type === 'node') nodePositions.set(element.id, toWorld(element.lat, element.lon));
+  if (element.type === 'node' && element.tags) nodeTags.set(element.id, element.tags);
   if (element.type === 'way') ways.push(element);
 }
 
@@ -542,6 +549,14 @@ function roadTypeOf(way: OsmWay): { kind: RoadKind; widthMetres: number; widthSo
   if (osmWidth !== undefined) return { kind, widthMetres: osmWidth, widthSource: 'osm' };
   if (measuredWidth !== undefined) return { kind, widthMetres: measuredWidth, widthSource: estimatedWayIds.has(way.id) ? 'estimated' : observedWayIds.has(way.id) ? 'observed' : 'measured' };
   return { kind, widthMetres: ruleForType.widthMetres, widthSource: 'rule' };
+}
+
+/** OSM draws a one-way road in the direction it is driven; "-1" means the other way round. */
+const isOneWayRoad = ({ tags }: OsmWay) => tags?.oneway === 'yes' || tags?.oneway === '-1' || tags?.junction === 'roundabout';
+/** How many lanes are painted on it, 0 for none. */
+function paintedLanesOf(way: OsmWay): number {
+  const { kind, widthMetres } = roadTypeOf(way);
+  return roadCorrectionOf(way)?.lanes ?? lanesFor(kind, widthMetres, isOneWayRoad(way), knownLanes(way.tags ?? {}));
 }
 
 /** How likely a house facing this road has a shop on its ground floor. */
@@ -2228,7 +2243,7 @@ const flyovers = reality.flyovers.map((flyover): Flyover => {
     );
     if (!isOnRoadBelow) pillars.push(roundToDecimetre(point.x), roundToDecimetre(point.z), Math.round(compassHeading(direction)));
   });
-  return { name: flyover.name, centreLine, heightsMetres, halfWidthMetres, pillars };
+  return { name: flyover.name, centreLine, heightsMetres, halfWidthMetres, ...(paintedLanesOf(way) ? { lanes: paintedLanesOf(way) } : {}), pillars };
 });
 
 // The foot of a footbridge's ramp may stand on the bank of a raised road: that run then ends at the bank's height, not under it.
@@ -2939,7 +2954,7 @@ for (const way of roadWays) {
     if (currentPiece && key === currentKey) {
       currentPiece.points.push(roundToDecimetre(end.x), roundToDecimetre(end.z));
     } else {
-      currentPiece = { osmWayId: way.id, kind, widthMetres, widthSource, points: flatten([start, end]), ...nameOf(way), ...(roadCorrectionOf(way)?.lanes ? { lanes: roadCorrectionOf(way)!.lanes } : {}), ...(flyoverByWayId.has(way.id) ? { isFlyover: true } : {}) };
+      currentPiece = { osmWayId: way.id, kind, widthMetres, widthSource, points: flatten([start, end]), ...nameOf(way), ...(paintedLanesOf(way) ? { lanes: paintedLanesOf(way) } : {}), ...(flyoverByWayId.has(way.id) ? { isFlyover: true } : {}) };
       currentKey = key;
       chunkFor(key).roads.push(currentPiece);
     }
@@ -2986,7 +3001,7 @@ await writeFile(`${DATA_FILES.mapOutputFolder}/manifest.json`, JSON.stringify(ma
 // The walking network: every OSM point on a walkable road inside the map, and the
 // stretches of road between neighbouring points. Shared points join roads at junctions.
 const pointNumberByNodeId = new Map<number, number>();
-const walkingNetwork: WalkingNetwork = { points: [], links: [], linkHalfWidths: [], linkClearHalfWidths: [], flyoverLinks: [], linkKinds: [], oneWayLinks: [] };
+const walkingNetwork: Omit<WalkingNetwork, 'signals' | 'zebras'> = { points: [], links: [], linkHalfWidths: [], linkClearHalfWidths: [], flyoverLinks: [], linkKinds: [], oneWayLinks: [], linkSpeedsKmh: [], linkLanes: [] };
 
 // Every building's outline with the box around it, to find the walls near a stretch of road quickly.
 const buildingOutlines = buildings.map((building) => {
@@ -3039,18 +3054,27 @@ for (const way of roadWays) {
     const from = nodePositions.get(way.nodes[index]);
     const to = nodePositions.get(way.nodes[index + 1]);
     if (!from || !to || !isInsideMapBox(from) || !isInsideMapBox(to)) continue;
-    // OSM draws a one-way road in the direction it is driven; "-1" means the other way round.
-    const isOneWay = way.tags?.oneway === 'yes' || way.tags?.oneway === '-1' || way.tags?.junction === 'roundabout';
     const [first, second] = way.tags?.oneway === '-1' ? [index + 1, index] : [index, index + 1];
-    if (isOneWay) walkingNetwork.oneWayLinks.push(walkingNetwork.linkKinds.length);
+    if (isOneWayRoad(way)) walkingNetwork.oneWayLinks.push(walkingNetwork.linkKinds.length);
     walkingNetwork.links.push(pointNumberFor(way.nodes[first]), pointNumberFor(way.nodes[second]));
     walkingNetwork.linkHalfWidths.push(widthMetres / 2);
     walkingNetwork.linkClearHalfWidths.push(clearHalfWidthOf(from, to, widthMetres / 2));
     if (flyoverByWayId.has(way.id)) walkingNetwork.flyoverLinks.push(walkingNetwork.linkKinds.length);
     walkingNetwork.linkKinds.push(kind);
+    walkingNetwork.linkSpeedsKmh.push(speedKmhOf(way.tags ?? {}));
+    walkingNetwork.linkLanes.push(paintedLanesOf(way));
   }
 }
-await writeFile(`${DATA_FILES.mapOutputFolder}/walking-network.json`, JSON.stringify(walkingNetwork));
+const markedPoints: MarkedPoints = { signals: new Map(), crossings: [] };
+for (const [nodeId, tags] of nodeTags) {
+  const point = pointNumberByNodeId.get(nodeId);
+  if (point === undefined || reality.pointsLeftOut.has(nodeId)) continue;
+  const onlyWay = tags['traffic_signals:direction'];
+  if (tags.highway === 'traffic_signals') markedPoints.signals.set(point, onlyWay === 'forward' || onlyWay === 'backward' ? onlyWay : undefined);
+  if (tags.highway === 'crossing') markedPoints.crossings.push(point);
+}
+const roadControls = findRoadControls(walkingNetwork, markedPoints);
+await writeFile(`${DATA_FILES.mapOutputFolder}/walking-network.json`, JSON.stringify({ ...walkingNetwork, ...roadControls }));
 
 const countOf = (source: Building['source']) => buildings.filter((building) => building.source === source).length;
 console.log(`Roads: ${roadWays.length} OSM ways (${reality.roads.length} corrected by hand, ${reality.measuredRoadWidths.length} measured, ${stretchWidthByWayId.size} stretches of changing width, ${reality.measuredRoadPositions.length} points moved to the middle of their gap)`);
@@ -3073,5 +3097,5 @@ console.log(`Blue boards at the mouths of galis: ${galiBoardCount}`);
 console.log(`Houses above the street: ${raisedHouses}, with a way up: ${buildings.filter((building) => building.entrance).length}`);
 console.log(`Raised roads: ${raisedRoads.length - reality.raisedRoads.length} galis; ${raisedRoads.slice(0, reality.raisedRoads.length).map((road) => `${road.name} (${road.centreLine.length / 2} points, up to ${Math.max(...road.heightsMetres)} m)`).join('; ') || 'none'}`);
 if (nala) console.log(`Nala: ${nala.centreLine.length / 2} points dug in, ${nala.walls.length / 6} wall pieces, ${Object.values(nala.litter).reduce((sum, spots) => sum + spots.length / 4, 0)} bits of litter`);
-console.log(`Walking network: ${walkingNetwork.points.length / 2} points, ${walkingNetwork.links.length / 2} links`);
+console.log(`Walking network: ${walkingNetwork.points.length / 2} points, ${walkingNetwork.links.length / 2} links; ${roadControls.signals.length} junctions with signals, ${roadControls.zebras.length / 4} zebra crossings`);
 console.log(`Wrote ${chunks.size} chunks + manifest + walking network to ${DATA_FILES.mapOutputFolder}/`);

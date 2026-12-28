@@ -236,6 +236,7 @@ export const flyoverSchema = z
     centreLine: flatPoints.refine((numbers) => numbers.length >= 4, { message: 'A flyover needs at least 2 points' }),
     heightsMetres: z.array(z.number().nonnegative()).meta({ description: 'How far the road stands above the ground at each centre-line point; 0 where a ramp meets the ground.' }),
     halfWidthMetres: positiveMetres,
+    lanes: z.number().int().positive().optional().meta({ description: 'Painted lanes; left out = none.' }),
     pillars: flatGroupsOf(3, 'Flat [x, z, headingDegrees, ...] list; the heading is the road’s, and the crossbeam lies across it.'),
   })
   .refine((flyover) => flyover.heightsMetres.length === flyover.centreLine.length / 2, { message: 'heightsMetres needs one height for every centre-line point' });
@@ -276,6 +277,27 @@ export const manifestSchema = z.strictObject({
     .meta({ description: 'Garbage lying on open ground (the dump yards), keyed by kind; drawn like the nala’s litter (street-styles.json → nala → litter).' }),
 });
 
+/** Traffic signals that change together, and the ways into their junction (tools/roadControls.ts finds them). */
+export const signalJunctionSchema = z.strictObject({
+  approaches: z
+    .array(
+      z.strictObject({
+        from: z.number().int().nonnegative(),
+        to: z.number().int().nonnegative(),
+        stopShortMetres: z.number().nonnegative().meta({ description: 'How far before the point `to` the stop line is; that can be more than this stretch is long.' }),
+        phase: z.union([z.literal(0), z.literal(1)]).meta({ description: 'Those with the same number have green at the same time.' }),
+        x: z.number(),
+        z: z.number(),
+        headingDegrees: z.number(),
+        halfWidthMetres: positiveMetres,
+        isOneWay: z.boolean(),
+      }),
+    )
+    .min(1)
+    .meta({ description: 'Each is a stretch of road (two point numbers) at whose end a signal stands; x and z are where its stop line crosses the middle of the road.' }),
+});
+export const zebrasSchema = flatGroupsOf(4, 'Zebra crossings. Flat [x, z, headingDegrees of the road, half the road’s width, ...] list.');
+
 /**
  * The road network: points along the roads people walk or traffic drives on, and the stretches between them.
  * Written to public/chunks/walking-network.json; people and traffic each use the kinds of road meant for them.
@@ -293,6 +315,10 @@ export const walkingNetworkSchema = z.strictObject({
   flyoverLinks: z.array(z.number().int().nonnegative()).meta({ description: 'The numbers of the links that run over a flyover; the rest are on the ground.' }),
   linkKinds: z.array(roadKind).meta({ description: 'What kind of road each link is, in the same order as the links: it decides who walks or drives there.' }),
   oneWayLinks: z.array(z.number().int().nonnegative()).meta({ description: 'The numbers of the links that are driven only from their first point to their second.' }),
+  linkSpeedsKmh: z.array(z.number().positive()).meta({ description: 'How fast traffic drives on each link when it is free, in the same order as the links.' }),
+  linkLanes: z.array(z.number().int().nonnegative()).meta({ description: 'How many painted lanes each link has, both ways together; 0 = none.' }),
+  signals: z.array(signalJunctionSchema),
+  zebras: zebrasSchema,
 });
 
 export type RoadPiece = z.infer<typeof roadPieceSchema>;
@@ -309,4 +335,6 @@ export type Terrain = z.infer<typeof terrainSchema>;
 export type Flyover = z.infer<typeof flyoverSchema>;
 export type Footbridge = z.infer<typeof footbridgeSchema>;
 export type MapManifest = z.infer<typeof manifestSchema>;
+export type SignalJunction = z.infer<typeof signalJunctionSchema>;
+export type SignalApproach = SignalJunction['approaches'][number];
 export type WalkingNetwork = z.infer<typeof walkingNetworkSchema>;

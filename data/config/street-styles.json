@@ -24,7 +24,8 @@
       "heightMetres": 0.065,
       "extraWidthMetres": { "main": 2.4, "local": 1.6, "gali": 0.9, "footpath": 0, "dirt": 2.4 }
     },
-    "laneLines": { "note": "Dulled by dust and tyres", "colour": "lane-paint", "widthMetres": 0.14, "dashMetres": 3, "gapMetres": 6, "edgeInsetMetres": 0.3 },
+    "crossings": { "note": "Zebra bars and stop lines at the traffic signals and wherever the map has a crossing, in the paint of the lane lines", "barMetres": 0.5, "gapMetres": 0.5, "stopLineMetres": 0.4 },
+    "laneLines": { "note": "Dulled by dust and tyres", "colour": "lane-paint", "widthMetres": 0.14, "dashMetres": 3, "gapMetres": 6, "edgeInsetMetres": 0.3, "aboveDeckMetres": 0.01, "stopAtCrossing": { "fromDegrees": 30, "fromWidthShare": 0.6 } },
     "edgeDust": {
       "note": "The streets here have no kerb: dust and dried mud lie over the edge and thin out towards the middle, unevenly. Judged by eye",
       "colour": "dusty-ground",
@@ -1091,6 +1092,17 @@
   },
 
   "poles": { "radiusMetres": { "top": 0.09, "bottom": 0.14 }, "sides": 6, "colour": "concrete-pole" },
+  "trafficSignals": {
+    "note": "Where they stand comes from the map (walking-network.json → signals), how long they last from traffic.json → signals. One pole on the left at the stop line, and one on the right where nobody comes the other way. The three lamps hang one under the other, red on top",
+    "drawnWithinMetres": 260,
+    "lookAgainAfterMetres": 15,
+    "besideRoadMetres": 0.7,
+    "pole": { "heightMetres": 3.7, "widthMetres": 0.16, "bandMetres": 0.45, "colours": ["divider-kerb-black", "divider-kerb-white"], "bandsUpToMetres": 2.3, "colourAbove": "mast-steel" },
+    "box": { "bottomMetres": 2.55, "heightMetres": 1.1, "widthMetres": 0.4, "depthMetres": 0.24, "colour": "divider-kerb-black" },
+    "lampRadiusMetres": 0.14,
+    "lamps": { "red": "signal-red", "amber": "signal-amber", "green": "signal-green" },
+    "unlitBrightness": 0.12
+  },
   "streetLamps": {
     "note": "A lamp on every onEveryNthPole-th electric pole, heightShareOfPole of the way up. By day it is a dull head (headColour); from the moment the sun is comeOnBelowSunDegrees above the horizon it starts to glow (lightColour), fully lit once the sun is fullyOnBelowSunDegrees (negative = below the horizon). The pool is the patch of light it throws on the ground: it is painted light, not a real lamp, so a hundred of them cost the graphics card almost nothing, but they do not light people or walls",
     "onEveryNthPole": 1,

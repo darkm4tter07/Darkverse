@@ -32,6 +32,11 @@
             "type": "number",
             "exclusiveMinimum": 0
           },
+          "speedKmh": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "How fast traffic drives there when the road is free, where OpenStreetMap has no speed limit."
+          },
           "housesAlongside": {
             "type": "boolean"
           },
@@ -43,11 +48,91 @@
         "required": [
           "kind",
           "widthMetres",
+          "speedKmh",
           "housesAlongside"
         ],
         "additionalProperties": false
       },
       "description": "Keyed by the OSM \"highway\" tag. Roads with other tags are left out."
+    },
+    "paintedLanes": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "onRoadKinds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "main",
+              "local",
+              "gali",
+              "footpath",
+              "dirt"
+            ]
+          }
+        },
+        "laneMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "narrowestLaneMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A road too narrow for the lanes the data gives it gets fewer, down to this width each."
+        },
+        "edgesMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "What a road is wider than its lanes, both edges together."
+        }
+      },
+      "required": [
+        "onRoadKinds",
+        "laneMetres",
+        "narrowestLaneMetres",
+        "edgesMetres"
+      ],
+      "additionalProperties": false,
+      "description": "Which roads have white lines, and how many lanes."
+    },
+    "junctions": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "togetherMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "zebraDepthMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How long its white bars are, along the road."
+        },
+        "zebraBeyondCrossingRoadMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Kept free between the zebra and the road that crosses."
+        },
+        "stopLineBeforeZebraMetres": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "togetherMetres",
+        "zebraDepthMetres",
+        "zebraBeyondCrossingRoadMetres",
+        "stopLineBeforeZebraMetres"
+      ],
+      "additionalProperties": false,
+      "description": "Traffic signals, stop lines and zebra crossings."
     },
     "shopChanceByRoadKind": {
       "type": "object",
@@ -3968,6 +4053,8 @@
   },
   "required": [
     "roadTypes",
+    "paintedLanes",
+    "junctions",
     "shopChanceByRoadKind",
     "outerArea",
     "clearedRoads",

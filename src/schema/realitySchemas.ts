@@ -131,6 +131,10 @@ export const realityRoadsSchema = z.strictObject({
     )
     .optional()
     .meta({ description: 'Roads OSM has that are not there, or that added has in a better place.' }),
+  pointsLeftOut: z
+    .array(z.strictObject({ name: z.string(), osmNodeIds: z.array(z.number().int()).min(1), evidence }))
+    .optional()
+    .meta({ description: 'Traffic signals and crossings OSM has that are not there.' }),
   roads: z.array(
     z.strictObject({
       name: z.string(),
@@ -141,7 +145,7 @@ export const realityRoadsSchema = z.strictObject({
         .optional()
         .meta({ description: 'Moves the road sideways off the line OSM drew: this far to the left of the direction OSM drew it in (negative = to the right). For a one-way road, which keeps left here, left is away from the divider.' }),
       kind: roadKind.optional(),
-      lanes: z.number().int().min(1).max(6).optional().meta({ description: 'How many lanes are painted on it. Given = drawn as grey tar like a main road, whatever its kind, with lines between the lanes and along both edges.' }),
+      lanes: z.number().int().min(0).max(6).optional().meta({ description: 'How many lanes are painted on it. Given = drawn as grey tar like a main road, whatever its kind, with lines between the lanes and along both edges. 0 = no lines at all, although generation-rules.json → paintedLanes would paint some.' }),
       withPoles: z.boolean().optional().meta({ description: 'true = electric poles along this road although its kind has none (generation-rules.json → poles → onRoadKinds).' }),
       pavementOn: z.enum(['left', 'right', 'both', 'none']).optional().meta({ description: 'A raised pavement along this road too, on this side of the direction OSM drew it in. Main roads have one on both sides without this.' }),
       shopChance: share.optional().meta({ description: 'How likely a house facing this road has a shop on its ground floor.' }),

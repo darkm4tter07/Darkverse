@@ -7,7 +7,7 @@ import { chunkSchema, type Building, type ChunkData, type MapManifest } from '..
 import { boxedPartsOf, hideBehindHouses, hidingWallsOf, Skyline, type BoxedPart, type HidingWalls } from './behindHouses';
 import { buildBuildingsGroup, doorBulbSpots } from './buildingMeshes';
 import { buildCloseUpDetailsMesh } from './closeUpDetails';
-import { buildRoadsMesh, buildTreesGroup, buildWaterTanksMesh, shapeCanopiesFor, shapeWaterTanksFor } from './meshBuilders';
+import { type CrossPaint, buildRoadsMesh, buildTreesGroup, buildWaterTanksMesh, shapeCanopiesFor, shapeWaterTanksFor } from './meshBuilders';
 import { buildLitterGroup, heapModel } from './nalaMeshes';
 import { nearOnlyIn, type NearOnly } from './nearOnly';
 import { chunkIsWholeIn, chunkReachesInto, type Bounds } from './mapBounds';
@@ -103,6 +103,7 @@ export class ChunkStreamer {
     private readonly takenVehicleIds: ReadonlySet<string>,
     private readonly raisedGround: RaisedGround,
     private readonly roadSurfaces: RoadSurface[],
+    private readonly crossPaints: CrossPaint[],
     private readonly outerCity: OuterCity,
   ) {
     this.detailedKeys = new Set(manifest.chunkKeys);
@@ -382,7 +383,7 @@ export class ChunkStreamer {
       group.name = `chunk ${key}`;
       // Everything stands on the ground, which is not level on the banks of the raised roads.
       const groundHeightAt = this.raisedGround.heightAt;
-      const roads = buildRoadsMesh(chunk.roads, this.roadSurfaces, this.raisedGround);
+      const roads = buildRoadsMesh(chunk.roads, this.roadSurfaces, this.crossPaints.filter(({ x, z }) => chunkKeyAt(x, z) === key), this.raisedGround);
       group.add(roads);
       await this.takeABreath();
       const roadDetails = buildRoadDetails(chunk.roadDetails, groundHeightAt);

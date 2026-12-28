@@ -61,9 +61,27 @@ export const generationRulesSchema = z.strictObject({
   roadTypes: z
     .record(
       z.string(),
-      z.strictObject({ kind: roadKind, widthMetres: positiveMetres, housesAlongside: z.boolean(), note }),
+      z.strictObject({ kind: roadKind, widthMetres: positiveMetres, speedKmh: z.number().positive().meta({ description: 'How fast traffic drives there when the road is free, where OpenStreetMap has no speed limit.' }), housesAlongside: z.boolean(), note }),
     )
     .meta({ description: 'Keyed by the OSM "highway" tag. Roads with other tags are left out.' }),
+  paintedLanes: z
+    .strictObject({
+      note,
+      onRoadKinds: z.array(roadKind),
+      laneMetres: positiveMetres,
+      narrowestLaneMetres: positiveMetres.meta({ description: 'A road too narrow for the lanes the data gives it gets fewer, down to this width each.' }),
+      edgesMetres: metres.meta({ description: 'What a road is wider than its lanes, both edges together.' }),
+    })
+    .meta({ description: 'Which roads have white lines, and how many lanes.' }),
+  junctions: z
+    .strictObject({
+      note,
+      togetherMetres: positiveMetres,
+      zebraDepthMetres: positiveMetres.meta({ description: 'How long its white bars are, along the road.' }),
+      zebraBeyondCrossingRoadMetres: metres.meta({ description: 'Kept free between the zebra and the road that crosses.' }),
+      stopLineBeforeZebraMetres: metres,
+    })
+    .meta({ description: 'Traffic signals, stop lines and zebra crossings.' }),
   shopChanceByRoadKind: z.record(roadKind, share),
   outerArea: z
     .strictObject({
@@ -1110,9 +1128,12 @@ export const streetStylesSchema = z.strictObject({
       .refine((kinds) => roadKind.options.every((kind) => kinds.filter((listed) => listed === kind).length === 1), { message: 'List every road kind exactly once' }),
     drawOrderNote: note,
     shoulder: z.strictObject({ note, colour: colourName, heightMetres: metres, extraWidthMetres: z.record(roadKind, metres) }),
+    crossings: z
+      .strictObject({ note, barMetres: positiveMetres, gapMetres: positiveMetres, stopLineMetres: positiveMetres })
+      .meta({ description: 'Zebra crossings and stop lines; how long the bars are is in generation-rules.json → junctions.' }),
     laneLines: z
-      .strictObject({ note, colour: colourName, widthMetres: positiveMetres, dashMetres: positiveMetres, gapMetres: positiveMetres, edgeInsetMetres: metres })
-      .meta({ description: 'The white paint on roads that have lanes (roads.json → roads → lanes): dashes between the lanes, a line along both edges.' }),
+      .strictObject({ note, colour: colourName, widthMetres: positiveMetres, dashMetres: positiveMetres, gapMetres: positiveMetres, edgeInsetMetres: metres, aboveDeckMetres: positiveMetres, stopAtCrossing: z.strictObject({ fromDegrees: z.number().positive().max(90), fromWidthShare: share }) })
+      .meta({ description: 'The white paint on roads that have lanes (generation-rules.json → paintedLanes, or roads.json → roads → lanes): dashes between the lanes, a line along both edges. aboveDeckMetres: how high it lies on a flyover. stopAtCrossing: there is no paint where a road at least this share as wide lies across.' }),
     edgeDust: z
       .strictObject({
         note,
@@ -1241,6 +1262,17 @@ export const streetStylesSchema = z.strictObject({
     }),
   }),
   poles: z.strictObject({ radiusMetres: z.strictObject({ top: positiveMetres, bottom: positiveMetres }), sides: z.number().int().min(3), colour: colourName }),
+  trafficSignals: z.strictObject({
+    note,
+    drawnWithinMetres: positiveMetres,
+    lookAgainAfterMetres: positiveMetres,
+    besideRoadMetres: metres.meta({ description: 'From the edge of the road to the middle of the pole.' }),
+    pole: z.strictObject({ heightMetres: positiveMetres, widthMetres: positiveMetres, bandMetres: positiveMetres, colours: z.array(colourName).min(1), bandsUpToMetres: positiveMetres, colourAbove: colourName }).meta({ description: 'Painted in bands up to bandsUpToMetres.' }),
+    box: z.strictObject({ bottomMetres: positiveMetres, heightMetres: positiveMetres, widthMetres: positiveMetres, depthMetres: positiveMetres, colour: colourName }).meta({ description: 'What the lamps sit in.' }),
+    lampRadiusMetres: positiveMetres,
+    lamps: z.strictObject({ red: colourName, amber: colourName, green: colourName }),
+    unlitBrightness: share,
+  }),
   streetLamps: z.strictObject({
     note,
     onEveryNthPole: z.number().int().min(1),
@@ -1886,7 +1918,7 @@ export const trafficSchema = z.strictObject({
           .meta({ description: 'Leave out for vehicles that are at home on every road they use.' }),
         ownLaneShare: range.meta({ description: 'Each one gets its own favourite spot across the road from this range (0 = the middle, 1 = the left edge), tried before lanes → tryInOrder.' }),
         filtersPastSlowerTraffic: z.boolean().meta({ description: 'True for kinds that change lane to slip past slower traffic, as two-wheelers do; false for those that just follow it.' }),
-        cruiseMetresPerSecond: range.meta({ description: 'Each one gets its own usual speed from this range. 5 m/s = 18 km/h.' }),
+        fastestMetresPerSecond: range.meta({ description: 'Each one gets its own top speed from this range, for a big, free road. 10 m/s = 36 km/h. How fast it goes elsewhere is up to the road (speed → roadNote).' }),
         driverTypes: npcTypeIds,
         note,
       }),
@@ -1904,6 +1936,27 @@ export const trafficSchema = z.strictObject({
     waitBeforeGoingRoundSeconds: z.number().nonnegative(),
     sidewaysShareOfSpeed: share,
     sidewaysMetresPerSecond: z.strictObject({ min: z.number().positive(), max: z.number().positive() }),
+    painted: z.strictObject({
+      note,
+      lookAheadSeconds: z.number().positive(),
+      clearMetres: metres,
+      moveOverSeconds: z.number().nonnegative(),
+      bendDegrees: z.number().positive().meta({ description: 'Up to such a bend the road still counts as straight on, and they look for a free lane beyond it.' }),
+      turnFromDegrees: z.number().positive(),
+      turnRoundFromDegrees: z.number().positive().meta({ description: 'A turn sharper than this is turning right round.' }),
+      turnLaneWithinMetres: metres,
+    }),
+  }),
+  signals: z.strictObject({
+    note,
+    greenSeconds: z.number().positive(),
+    amberSeconds: z.number().positive(),
+    allRedSeconds: z.number().nonnegative(),
+    peopleCrossSeconds: z.number().positive(),
+    nextJunctionLaterSeconds: z.number().nonnegative().meta({ description: 'How much later each junction is in its round than the one before it in the list.' }),
+    stopBeforeLineMetres: metres,
+    passedLineMetres: metres.meta({ description: 'Whoever is this far over the stop line drives on.' }),
+    longestQueue: z.number().int().positive().meta({ description: 'So many vehicles, one behind the other, wait patiently for a signal.' }),
   }),
   oneWay: z.strictObject({
     note,
@@ -1921,6 +1974,7 @@ export const trafficSchema = z.strictObject({
     mostWheelTurnDegrees: z.number().min(5).max(80),
     shuffleMetresPerSecond: z.number().nonnegative().meta({ description: 'Standing or crawling, a vehicle turns as if it rolled this fast: a driver shuffling back and forth.' }),
     easeOffMetresPerSecondSquared: z.number().positive(),
+    bendsFreelyDegrees: z.number().nonnegative().meta({ description: 'Nobody slows for a bend smaller than this.' }),
     arriveWithinMetres: positiveMetres,
     arriveWithinHalfWidths: z.number().positive().meta({ description: 'On a narrow road the turn into the next one starts this many half-widths before the corner instead.' }),
     turnDegreesPerSecond: z.number().positive(),
@@ -1928,14 +1982,20 @@ export const trafficSchema = z.strictObject({
     fullTurnAtMetresPerSecond: metresPerSecond,
     slowestAtDegrees: z.number().positive(),
     crawlShare: share,
+    crawlAtMostMetresPerSecond: metresPerSecond.meta({ description: 'Round a sharp corner nobody goes faster than this, however fast the road is.' }),
   }),
   speed: z.strictObject({
+    roadNote: note,
+    temper: range.meta({ description: 'Each driver gets a number from this range: 1 = exactly as fast as the road says.' }),
+    forEachMetreOfWidth: z.number().positive().meta({ description: 'Metres per second for each metre of width, on every kind of road but main ones.' }),
     note,
     accelerationMetresPerSecondSquared: z.number().positive(),
     brakingMetresPerSecondSquared: z.number().positive(),
     gentleBrakingMetresPerSecondSquared: z.number().positive(),
     overBumpMetresPerSecond: metresPerSecond,
     slowForBumpWithinMetres: positiveMetres,
+    bumpAheadMetresPerSecond: metresPerSecond.meta({ description: 'Down to this they slow as soon as they see a breaker or pothole ahead.' }),
+    seesBumpWithinSeconds: z.number().positive().meta({ description: 'So many seconds of driving ahead.' }),
   }),
   noAccidents: z.strictObject({
     note,
@@ -1946,6 +2006,8 @@ export const trafficSchema = z.strictObject({
     squeezeSideGapMetres: metres,
     squeezeMetresPerSecond: z.number().positive(),
     lookAheadMetres: positiveMetres,
+    lookAheadSeconds: z.number().positive().meta({ description: 'Going fast they look this many seconds ahead, if that is further than lookAheadMetres.' }),
+    followSeconds: z.number().nonnegative().meta({ description: 'The time they keep to whoever drives ahead.' }),
     standingStillBelowMetresPerSecond: metresPerSecond.meta({ description: 'Slower than this counts as standing: others go round it, and it starts counting as stuck.' }),
     patienceTimesForPeople: z.number().min(1),
     giveUpAfterSeconds: range,
@@ -1965,6 +2027,8 @@ export const trafficSchema = z.strictObject({
     blockedRoadCostMetres: metres,
     blockedRoadSeconds: z.number().nonnegative(),
     tries: z.number().int().positive(),
+    wayAtMostMetres: positiveMetres.meta({ description: 'A place that takes a longer way than this (dearer roads counted as such) is given up.' }),
+    wanderRoads: z.number().int().positive().meta({ description: 'Having found no place to go, they take this many turnings by chance.' }),
   }),
   reversing: z.strictObject({
     note,
@@ -1991,6 +2055,15 @@ export const trafficSchema = z.strictObject({
     honkWithinMetres: positiveMetres,
     againAfterSeconds: range,
     heardWithinMetres: positiveMetres,
+  }),
+  playersHorn: z.strictObject({
+    note,
+    heardWithinMetres: positiveMetres,
+    besideMetres: positiveMetres.meta({ description: 'Only those no further than this to either side of where the player is heading.' }),
+    sameWayWithinDegrees: z.number().positive().max(180),
+    chance: share,
+    makesWaySeconds: range,
+    paceShare: share,
   }),
   roadsideHalts: z.strictObject({
     note,

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { colourHex, generationRules, streetStyles } from '../config/worldConfig';
 import type { Flyover } from '../schema/mapOutputSchemas';
 import { boxAround, nearestPointOnSegment, pointsFromFlat, type Box } from './geometry';
+import { edgeLineMetres } from './lanes';
 import type { WorldPoint } from './projection';
 import type { RaisedGround } from './raisedGround';
 import { createSurfaceMaterial } from './roadTextures';
@@ -136,7 +137,13 @@ export class Flyovers {
     private readonly ground: RaisedGround,
     private readonly carries: 'road' | 'railway' = 'road',
   ) {
-    this.deckMaterial = carries === 'road' ? createSurfaceMaterial('main', { color: new THREE.Color(colourHex(style.deckColour)) }) : concreteMaterial;
+    if (carries === 'railway') this.deckMaterial = concreteMaterial;
+    else {
+      // The tar without a line down its middle: the lanes are painted by addLaneLines.
+      this.deckMaterial = createSurfaceMaterial('local', { color: new THREE.Color(colourHex(style.deckColour)) });
+      // The paint lies so close on the tar that from afar the two would flicker through each other.
+      Object.assign(this.deckMaterial, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
+    }
     this.planned = flyovers.map((flyover) => ({ flyover, box: boxAround(pointsFromFlat(flyover.centreLine)), built: null }));
     for (const flyover of flyovers) for (const end of [0, flyover.heightsMetres.length - 1]) this.byEnd.set(endKey(flyover, end), [...(this.byEnd.get(endKey(flyover, end)) ?? []), flyover]);
   }
@@ -196,6 +203,34 @@ export class Flyovers {
 const pointOf = (flyover: Flyover, index: number): WorldPoint => ({ x: flyover.centreLine[index * 2], z: flyover.centreLine[index * 2 + 1] });
 const endKey = (flyover: Flyover, index: number): string => `${flyover.centreLine[index * 2].toFixed(1)},${flyover.centreLine[index * 2 + 1].toFixed(1)}`;
 
+/** The white lines on a deck, as addLaneLines (meshBuilders.ts) paints them on the ground. They go into the concrete's mesh, which has nearly the colour of old paint and saves drawing one more thing. */
+function addDeckLines(pieces: Pieces, lanes: number, sections: CrossSection[], halfWidthMetres: number, others: Neighbour[]): void {
+  const { laneLines } = streetStyles.roadSurface;
+  const edgeMetres = edgeLineMetres(halfWidthMetres * 2);
+  const everyMetres = laneLines.dashMetres + laneLines.gapMetres;
+  for (let index = 0; index + 1 < sections.length; index++) {
+    const [near, far] = [sections[index], sections[index + 1]];
+    const lengthMetres = far.alongMetres - near.alongMetres;
+    if (lengthMetres === 0) continue;
+    const spotAt = (alongMetres: number, leftMetres: number) => {
+      const spot = ({ middle, left, roadMetres }: CrossSection) => new THREE.Vector3(middle.x + left.x * leftMetres, roadMetres + laneLines.aboveDeckMetres, middle.z + left.z * leftMetres);
+      return spot(near).lerp(spot(far), alongMetres / lengthMetres);
+    };
+    const addPaint = (from: number, to: number, leftMetres: number) => {
+      // Where a ramp joins, the line would run across the other road.
+      if (standsOnAnother(spotAt((from + to) / 2, leftMetres), others)) return;
+      const [leftSide, rightSide] = [leftMetres + laneLines.widthMetres / 2, leftMetres - laneLines.widthMetres / 2];
+      pieces.add([spotAt(from, leftSide), spotAt(from, rightSide), spotAt(to, rightSide), spotAt(to, leftSide)]);
+    };
+    const pieceCount = Math.max(1, Math.round(lengthMetres / style.parapet.pieceMetres));
+    for (const side of [edgeMetres - style.parapet.thicknessMetres, style.parapet.thicknessMetres - edgeMetres]) for (let piece = 0; piece < pieceCount; piece++) addPaint((lengthMetres * piece) / pieceCount, (lengthMetres * (piece + 1)) / pieceCount, side);
+    for (let dash = Math.floor(near.alongMetres / everyMetres) * everyMetres - near.alongMetres; dash < lengthMetres; dash += everyMetres) {
+      const [from, to] = [Math.max(0, dash), Math.min(lengthMetres, dash + laneLines.dashMetres)];
+      for (let lane = 1; lane < lanes && to > from; lane++) addPaint(from, to, edgeMetres - (2 * edgeMetres * lane) / lanes);
+    }
+  }
+}
+
 function buildFlyover(flyover: Flyover, sections: CrossSection[], others: Neighbour[], ground: RaisedGround, deckMaterial: THREE.Material, carries: 'road' | 'railway'): THREE.Group {
   const deck = new Pieces();
   const concrete = new Pieces();
@@ -209,7 +244,6 @@ function buildFlyover(flyover: Flyover, sections: CrossSection[], others: Neighb
     const [near, far] = [sections[index], sections[index + 1]];
     deck.add(
       [spot(near, half, near.roadMetres), spot(near, -half, near.roadMetres), spot(far, -half, far.roadMetres), spot(far, half, far.roadMetres)],
-      // The picture's middle line runs down the middle of the road, as on the ground (meshBuilders.ts → addThickLine).
       [[half, near.alongMetres], [-half, near.alongMetres], [-half, far.alongMetres], [half, far.alongMetres]],
     );
     concrete.add([spot(near, half, near.undersideMetres), spot(far, half, far.undersideMetres), spot(far, -half, far.undersideMetres), spot(near, -half, near.undersideMetres)]);
@@ -233,6 +267,7 @@ function buildFlyover(flyover: Flyover, sections: CrossSection[], others: Neighb
       }
     }
   }
+  if (flyover.lanes) addDeckLines(concrete, flyover.lanes, sections, half, others);
   flyoverGroup.add(deck.toMesh(deckMaterial), concrete.toMesh(concreteMaterial));
   if (carries === 'railway') flyoverGroup.add(buildTracks(sections));
 

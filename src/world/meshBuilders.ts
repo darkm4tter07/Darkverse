@@ -3,18 +3,21 @@
 
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { buildingStyles, colourHex, streetStyles } from '../config/worldConfig';
-import type { Area, Building, RoadPiece, WaterLine } from '../schema/mapOutputSchemas';
+import { buildingStyles, colourHex, generationRules, streetStyles } from '../config/worldConfig';
+import type { Area, Building, RoadPiece, WalkingNetwork, WaterLine } from '../schema/mapOutputSchemas';
 import { buildingBaseHeight, buildingHeight } from './buildingMeshes';
 import type { WorldPoint } from './projection';
 import type { Bounds } from './mapBounds';
+import { edgeLineMetres } from './lanes';
 import type { GroundHeight, GroundToFollow, RaisedGround } from './raisedGround';
 import { surfacesNear, type RoadSurface } from './roadDust';
 import { createSurfaceMaterial } from './roadTextures';
 import { SeededRandom } from './seededRandom';
 import { distanceToSegment, pointsFromFlat } from './geometry';
 import { foliagePicture, type TreeSpot } from './grownTrees';
+import { groupsOf } from './roadDetails';
 import { surfaceMaterial, surfacesByColour, surfacesAreRich } from './surfaces';
+import { directionOfHeading } from './viewAngles';
 
 const surfaceHeightsMetres = streetStyles.surfaceHeightsMetres;
 const raisedGroundStyle = streetStyles.raisedGround;
@@ -283,13 +286,31 @@ const ROADS_DEPTH_ORDER = -1;
 // Over the roads, but before their depth is recorded.
 const PAVED_PAINT_ORDER = -1.5;
 
+/** Whether a road about as big as this one lies across it: the middle of a junction has no lines. */
+function crosses(road: RoadPiece, { start, end, halfWidth }: RoadSurface): boolean {
+  const { fromDegrees, fromWidthShare } = streetStyles.roadSurface.laneLines.stopAtCrossing;
+  if (halfWidth * 2 < road.widthMetres * fromWidthShare) return false;
+  const line = pointsFromFlat(road.points);
+  const other = { x: end.x - start.x, z: end.z - start.z };
+  const middle = { x: (start.x + end.x) / 2, z: (start.z + end.z) / 2 };
+  // Measured against the stretch of the road that is nearest: further on it may have turned.
+  let [nearestMetres, sineOfAngle] = [Infinity, 0];
+  for (let index = 0; index + 1 < line.length; index++) {
+    const [from, to] = [line[index], line[index + 1]];
+    const metres = distanceToSegment(middle.x, middle.z, from, to);
+    const lengths = Math.hypot(to.x - from.x, to.z - from.z) * Math.hypot(other.x, other.z);
+    if (metres < nearestMetres && lengths > 0) [nearestMetres, sineOfAngle] = [metres, Math.abs((to.x - from.x) * other.z - (to.z - from.z) * other.x) / lengths];
+  }
+  return sineOfAngle > Math.sin((fromDegrees * Math.PI) / 180);
+}
+
 /** White paint: dashes between the lanes and a line along both edges. Roads record no depth while they are painted, so the lines can lie flat on the tar. */
 function addLaneLines(builder: FlatSurfaceBuilder, road: RoadPiece, lanes: number, widerRoads: RoadSurface[]): void {
   const { laneLines } = streetStyles.roadSurface;
   const colour = colourOf(laneLines.colour);
-  const edgeMetres = road.widthMetres / 2 - laneLines.edgeInsetMetres;
+  const edgeMetres = edgeLineMetres(road.widthMetres);
   const line = pointsFromFlat(road.points);
-  // Where it runs into a wider road, its paint stops at that road's edge.
+  // Where it runs into a wider road or crosses one about as big, its paint stops at that road's edge.
   const isOnWiderRoad = (spot: WorldPoint) => widerRoads.some(({ start, end, halfWidth }) => distanceToSegment(spot.x, spot.z, start, end) < halfWidth);
   let travelled = 0;
   line.slice(1).forEach((end, index) => {
@@ -319,8 +340,40 @@ function addLaneLines(builder: FlatSurfaceBuilder, road: RoadPiece, lanes: numbe
   });
 }
 
+/** What is painted across a road (walking-network.json → zebras, and the stop lines of its signals). */
+export interface CrossPaint {
+  x: number;
+  z: number;
+  headingDegrees: number;
+  halfWidthMetres: number;
+  /** 'zebra', or a stop line: over the whole of a one-way road, else over the left half. */
+  kind: 'zebra' | 'stop line' | 'stop line on the left';
+}
+
+export function crossPaintsOf({ signals, zebras }: Pick<WalkingNetwork, 'signals' | 'zebras'>): CrossPaint[] {
+  const paints = signals.flatMap(({ approaches }) => approaches.map(({ x, z, headingDegrees, halfWidthMetres, isOneWay }): CrossPaint => ({ x, z, headingDegrees, halfWidthMetres, kind: isOneWay ? 'stop line' : 'stop line on the left' })));
+  for (const [x, z, headingDegrees, halfWidthMetres] of groupsOf(zebras, 4)) paints.push({ x, z, headingDegrees, halfWidthMetres, kind: 'zebra' });
+  return paints;
+}
+
+function addCrossPaint(builder: FlatSurfaceBuilder, { x, z, headingDegrees, halfWidthMetres, kind }: CrossPaint): void {
+  const { laneLines, crossings } = streetStyles.roadSurface;
+  const colour = colourOf(laneLines.colour);
+  const along = directionOfHeading(headingDegrees);
+  const edgeMetres = edgeLineMetres(halfWidthMetres * 2);
+  const addBar = (fromLeft: number, toLeft: number, alongMetres: number) => {
+    const corner = (left: number, ahead: number) => ({ x: x + along.x * ahead + along.z * left, z: z + along.z * ahead - along.x * left, u: 0, v: 0 });
+    builder.addFlatPiece([corner(fromLeft, -alongMetres / 2), corner(fromLeft, alongMetres / 2), corner(toLeft, alongMetres / 2), corner(toLeft, -alongMetres / 2)], surfaceHeightsMetres.road, colour);
+  };
+  if (kind !== 'zebra') return addBar(kind === 'stop line' ? -edgeMetres : 0, edgeMetres, crossings.stopLineMetres);
+  const everyMetres = crossings.barMetres + crossings.gapMetres;
+  const barCount = Math.floor((edgeMetres * 2 + crossings.gapMetres) / everyMetres);
+  const firstMetres = -(barCount * everyMetres - crossings.gapMetres) / 2;
+  for (let bar = 0; bar < barCount; bar++) addBar(firstMetres + bar * everyMetres, firstMetres + bar * everyMetres + crossings.barMetres, generationRules.junctions.zebraDepthMetres);
+}
+
 /** The roads on the ground; those on pillars are drawn by flyovers.ts. `allSurfaces`: see roadSurfacesOf (roadDust.ts). */
-export function buildRoadsMesh(allRoads: RoadPiece[], allSurfaces: RoadSurface[], raisedGround: RaisedGround): THREE.Mesh {
+export function buildRoadsMesh(allRoads: RoadPiece[], allSurfaces: RoadSurface[], crossPaints: CrossPaint[], raisedGround: RaisedGround): THREE.Mesh {
   const roads = allRoads.filter((road) => !road.isFlyover);
   const builder = new FlatSurfaceBuilder(raisedGround);
   const { shoulder, tileMetres } = streetStyles.roadSurface;
@@ -346,7 +399,8 @@ export function buildRoadsMesh(allRoads: RoadPiece[], allSurfaces: RoadSurface[]
   const roadsWithLanes = roads.filter((road) => road.lanes);
   for (const road of roadsWithLanes) builder.addThickLine(road.points, road.widthMetres, surfaceHeightsMetres.road, colourOf(streetStyles.roadColours.main), { sideways: 0, along: (road.osmWayId * 0.61) % tileMetres });
   builder.useMaterialForCornersSoFar(roadDrawOrder.indexOf('local') + 1);
-  for (const road of roadsWithLanes) addLaneLines(builder, road, road.lanes!, surfacesNear([road], allSurfaces).filter(({ halfWidth }) => halfWidth > road.widthMetres / 2 + 0.1));
+  for (const road of roadsWithLanes) addLaneLines(builder, road, road.lanes!, surfacesNear([road], allSurfaces).filter((surface) => surface.halfWidth > road.widthMetres / 2 + 0.1 || crosses(road, surface)));
+  for (const paint of crossPaints) addCrossPaint(builder, paint);
   builder.useMaterialForCornersSoFar(lanePaintIndex);
   const roadsMesh = builder.toMesh(roadMaterials);
   roadsMesh.renderOrder = ROADS_PAINT_ORDER;

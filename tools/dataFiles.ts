@@ -52,6 +52,7 @@ export async function readReality() {
     viaducts: roadsFile.viaducts ?? [],
     footbridges: roadsFile.footbridges ?? [],
     roadsLeftOut: roadsFile.leftOut ?? [],
+    pointsLeftOut: new Set((roadsFile.pointsLeftOut ?? []).flatMap(({ osmNodeIds }) => osmNodeIds)),
     buildings: buildingsFile.buildings,
     tracedRoofs: buildingsFile.traced ?? [],
     blocks: (await readChecked(DATA_FILES.realityBlocks, realityBlocksSchema, { blocks: [] })).blocks,

@@ -220,7 +220,7 @@
             "type": "boolean",
             "description": "True for kinds that change lane to slip past slower traffic, as two-wheelers do; false for those that just follow it."
           },
-          "cruiseMetresPerSecond": {
+          "fastestMetresPerSecond": {
             "type": "object",
             "properties": {
               "min": {
@@ -235,7 +235,7 @@
               "max"
             ],
             "additionalProperties": false,
-            "description": "Each one gets its own usual speed from this range. 5 m/s = 18 km/h."
+            "description": "Each one gets its own top speed from this range, for a big, free road. 10 m/s = 36 km/h. How fast it goes elsewhere is up to the road (speed → roadNote)."
           },
           "driverTypes": {
             "minItems": 1,
@@ -258,7 +258,7 @@
           "roadKinds",
           "ownLaneShare",
           "filtersPastSlowerTraffic",
-          "cruiseMetresPerSecond",
+          "fastestMetresPerSecond",
           "driverTypes"
         ],
         "additionalProperties": false
@@ -334,6 +334,55 @@
             "max"
           ],
           "additionalProperties": false
+        },
+        "painted": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "lookAheadSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "clearMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "moveOverSeconds": {
+              "type": "number",
+              "minimum": 0
+            },
+            "bendDegrees": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Up to such a bend the road still counts as straight on, and they look for a free lane beyond it."
+            },
+            "turnFromDegrees": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "turnRoundFromDegrees": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A turn sharper than this is turning right round."
+            },
+            "turnLaneWithinMetres": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "lookAheadSeconds",
+            "clearMetres",
+            "moveOverSeconds",
+            "bendDegrees",
+            "turnFromDegrees",
+            "turnRoundFromDegrees",
+            "turnLaneWithinMetres"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -346,7 +395,64 @@
         "rethinkWhenBlockedSeconds",
         "waitBeforeGoingRoundSeconds",
         "sidewaysShareOfSpeed",
-        "sidewaysMetresPerSecond"
+        "sidewaysMetresPerSecond",
+        "painted"
+      ],
+      "additionalProperties": false
+    },
+    "signals": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "greenSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "amberSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "allRedSeconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "peopleCrossSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "nextJunctionLaterSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How much later each junction is in its round than the one before it in the list."
+        },
+        "stopBeforeLineMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "passedLineMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Whoever is this far over the stop line drives on."
+        },
+        "longestQueue": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "So many vehicles, one behind the other, wait patiently for a signal."
+        }
+      },
+      "required": [
+        "greenSeconds",
+        "amberSeconds",
+        "allRedSeconds",
+        "peopleCrossSeconds",
+        "nextJunctionLaterSeconds",
+        "stopBeforeLineMetres",
+        "passedLineMetres",
+        "longestQueue"
       ],
       "additionalProperties": false
     },
@@ -421,6 +527,11 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "bendsFreelyDegrees": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Nobody slows for a bend smaller than this."
+        },
         "arriveWithinMetres": {
           "type": "number",
           "exclusiveMinimum": 0
@@ -453,6 +564,11 @@
           "minimum": 0,
           "maximum": 1,
           "description": "A share from 0 (never) to 1 (always)."
+        },
+        "crawlAtMostMetresPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Round a sharp corner nobody goes faster than this, however fast the road is."
         }
       },
       "required": [
@@ -464,19 +580,47 @@
         "mostWheelTurnDegrees",
         "shuffleMetresPerSecond",
         "easeOffMetresPerSecondSquared",
+        "bendsFreelyDegrees",
         "arriveWithinMetres",
         "arriveWithinHalfWidths",
         "turnDegreesPerSecond",
         "turnShareWhenStopped",
         "fullTurnAtMetresPerSecond",
         "slowestAtDegrees",
-        "crawlShare"
+        "crawlShare",
+        "crawlAtMostMetresPerSecond"
       ],
       "additionalProperties": false
     },
     "speed": {
       "type": "object",
       "properties": {
+        "roadNote": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "temper": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "Each driver gets a number from this range: 1 = exactly as fast as the road says."
+        },
+        "forEachMetreOfWidth": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Metres per second for each metre of width, on every kind of road but main ones."
+        },
         "note": {
           "description": "Why this value is what it is. Not used by the game.",
           "type": "string"
@@ -500,14 +644,28 @@
         "slowForBumpWithinMetres": {
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "bumpAheadMetresPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Down to this they slow as soon as they see a breaker or pothole ahead."
+        },
+        "seesBumpWithinSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "So many seconds of driving ahead."
         }
       },
       "required": [
+        "temper",
+        "forEachMetreOfWidth",
         "accelerationMetresPerSecondSquared",
         "brakingMetresPerSecondSquared",
         "gentleBrakingMetresPerSecondSquared",
         "overBumpMetresPerSecond",
-        "slowForBumpWithinMetres"
+        "slowForBumpWithinMetres",
+        "bumpAheadMetresPerSecond",
+        "seesBumpWithinSeconds"
       ],
       "additionalProperties": false
     },
@@ -546,6 +704,16 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "lookAheadSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Going fast they look this many seconds ahead, if that is further than lookAheadMetres."
+        },
+        "followSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The time they keep to whoever drives ahead."
+        },
         "standingStillBelowMetresPerSecond": {
           "type": "number",
           "exclusiveMinimum": 0,
@@ -579,6 +747,8 @@
         "squeezeSideGapMetres",
         "squeezeMetresPerSecond",
         "lookAheadMetres",
+        "lookAheadSeconds",
+        "followSeconds",
         "standingStillBelowMetresPerSecond",
         "patienceTimesForPeople",
         "giveUpAfterSeconds"
@@ -662,6 +832,17 @@
           "type": "integer",
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991
+        },
+        "wayAtMostMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A place that takes a longer way than this (dearer roads counted as such) is given up."
+        },
+        "wanderRoads": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Having found no place to go, they take this many turnings by chance."
         }
       },
       "required": [
@@ -670,7 +851,9 @@
         "turnBackCostMetres",
         "blockedRoadCostMetres",
         "blockedRoadSeconds",
-        "tries"
+        "tries",
+        "wayAtMostMetres",
+        "wanderRoads"
       ],
       "additionalProperties": false
     },
@@ -836,6 +1019,66 @@
         "honkWithinMetres",
         "againAfterSeconds",
         "heardWithinMetres"
+      ],
+      "additionalProperties": false
+    },
+    "playersHorn": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "heardWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "besideMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Only those no further than this to either side of where the player is heading."
+        },
+        "sameWayWithinDegrees": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 180
+        },
+        "chance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "makesWaySeconds": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "paceShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        }
+      },
+      "required": [
+        "heardWithinMetres",
+        "besideMetres",
+        "sameWayWithinDegrees",
+        "chance",
+        "makesWaySeconds",
+        "paceShare"
       ],
       "additionalProperties": false
     },
@@ -1191,6 +1434,7 @@
     "drawing",
     "fleet",
     "lanes",
+    "signals",
     "oneWay",
     "steering",
     "speed",
@@ -1200,6 +1444,7 @@
     "reversing",
     "givingWay",
     "honking",
+    "playersHorn",
     "roadsideHalts",
     "taxi",
     "haltPlaces",

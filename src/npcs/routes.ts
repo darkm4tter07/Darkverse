@@ -15,8 +15,8 @@ export class RouteFinder {
     this.cameFrom = new Int32Array(network.points.length);
   }
 
-  /** The points to walk through after `start`, ending with `goal`; null if there is no way. */
-  find(start: number, goal: number, costOf: CostOfRoad): number[] | null {
+  /** The points to walk through after `start`, ending with `goal`; null if there is no way, or none that costs less than `costAtMost`. */
+  find(start: number, goal: number, costOf: CostOfRoad, costAtMost = Infinity): number[] | null {
     const { points, neighbours } = this.network;
     this.cheapest.fill(Infinity);
     this.cheapest[start] = 0;
@@ -27,6 +27,7 @@ export class RouteFinder {
     while (waiting.length > 0) {
       const { point, estimate } = takeBest(waiting);
       if (point === goal) return this.pathTo(goal);
+      if (estimate > costAtMost) return null;
       // An older, dearer entry for a point that has since been reached more cheaply.
       if (estimate > this.cheapest[point] + straightLine(point) + 0.001) continue;
       for (const link of neighbours[point]) {

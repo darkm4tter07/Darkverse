@@ -1256,6 +1256,34 @@
           ],
           "additionalProperties": false
         },
+        "crossings": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "barMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "gapMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "stopLineMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "barMetres",
+            "gapMetres",
+            "stopLineMetres"
+          ],
+          "additionalProperties": false,
+          "description": "Zebra crossings and stop lines; how long the bars are is in generation-rules.json → junctions."
+        },
         "laneLines": {
           "type": "object",
           "properties": {
@@ -1283,6 +1311,31 @@
             "edgeInsetMetres": {
               "type": "number",
               "minimum": 0
+            },
+            "aboveDeckMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "stopAtCrossing": {
+              "type": "object",
+              "properties": {
+                "fromDegrees": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 90
+                },
+                "fromWidthShare": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "A share from 0 (never) to 1 (always)."
+                }
+              },
+              "required": [
+                "fromDegrees",
+                "fromWidthShare"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -1290,10 +1343,12 @@
             "widthMetres",
             "dashMetres",
             "gapMetres",
-            "edgeInsetMetres"
+            "edgeInsetMetres",
+            "aboveDeckMetres",
+            "stopAtCrossing"
           ],
           "additionalProperties": false,
-          "description": "The white paint on roads that have lanes (roads.json → roads → lanes): dashes between the lanes, a line along both edges."
+          "description": "The white paint on roads that have lanes (generation-rules.json → paintedLanes, or roads.json → roads → lanes): dashes between the lanes, a line along both edges. aboveDeckMetres: how high it lies on a flyover. stopAtCrossing: there is no paint where a road at least this share as wide lies across."
         },
         "edgeDust": {
           "type": "object",
@@ -1722,6 +1777,7 @@
         "texturePixels",
         "drawOrder",
         "shoulder",
+        "crossings",
         "laneLines",
         "edgeDust",
         "wear"
@@ -2646,6 +2702,155 @@
       ],
       "additionalProperties": false
     },
+    "trafficSignals": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "drawnWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "lookAgainAfterMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "besideRoadMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "From the edge of the road to the middle of the pole."
+        },
+        "pole": {
+          "type": "object",
+          "properties": {
+            "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "widthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "bandMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "colours": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              }
+            },
+            "bandsUpToMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "colourAbove": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            }
+          },
+          "required": [
+            "heightMetres",
+            "widthMetres",
+            "bandMetres",
+            "colours",
+            "bandsUpToMetres",
+            "colourAbove"
+          ],
+          "additionalProperties": false,
+          "description": "Painted in bands up to bandsUpToMetres."
+        },
+        "box": {
+          "type": "object",
+          "properties": {
+            "bottomMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "widthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "depthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "colour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            }
+          },
+          "required": [
+            "bottomMetres",
+            "heightMetres",
+            "widthMetres",
+            "depthMetres",
+            "colour"
+          ],
+          "additionalProperties": false,
+          "description": "What the lamps sit in."
+        },
+        "lampRadiusMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "lamps": {
+          "type": "object",
+          "properties": {
+            "red": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "amber": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "green": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            }
+          },
+          "required": [
+            "red",
+            "amber",
+            "green"
+          ],
+          "additionalProperties": false
+        },
+        "unlitBrightness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        }
+      },
+      "required": [
+        "drawnWithinMetres",
+        "lookAgainAfterMetres",
+        "besideRoadMetres",
+        "pole",
+        "box",
+        "lampRadiusMetres",
+        "lamps",
+        "unlitBrightness"
+      ],
+      "additionalProperties": false
+    },
     "streetLamps": {
       "type": "object",
       "properties": {
@@ -3558,6 +3763,7 @@
     "roadDetails",
     "trees",
     "poles",
+    "trafficSignals",
     "streetLamps",
     "headlights",
     "wires",

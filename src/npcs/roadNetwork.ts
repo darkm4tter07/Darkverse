@@ -3,8 +3,11 @@
 // public/chunks/walking-network.json, which the map builder writes.
 
 import type { RoadKind } from '../schema/common';
-import type { WalkingNetwork } from '../schema/mapOutputSchemas';
+import type { SignalJunction, WalkingNetwork } from '../schema/mapOutputSchemas';
+import { laneMiddles } from '../world/lanes';
 import type { WorldPoint } from '../world/projection';
+
+const KMH_PER_METRE_PER_SECOND = 3.6;
 
 export interface RoadLink {
   /** The point this stretch of road leads to. */
@@ -19,6 +22,10 @@ export interface RoadLink {
   isFlyover: boolean;
   /** Driven only this way: there is no link back. */
   isOneWay: boolean;
+  /** How fast traffic drives here when the road is free. */
+  metresPerSecond: number;
+  /** How far left of the middle each painted lane that goes this way runs, the leftmost first; empty = no lines. */
+  laneMiddles: number[];
   /** Not a real road: where traffic turns round at the edge of the map. */
   isTurnRound?: boolean;
 }
@@ -33,6 +40,7 @@ export interface RoadNetwork {
   points: WorldPoint[];
   /** For each point, the stretches of road leaving it. */
   neighbours: RoadLink[][];
+  signals: SignalJunction[];
 }
 
 /**
@@ -53,11 +61,13 @@ export function readRoadNetwork(network: WalkingNetwork, roadKinds: readonly Roa
     if (!roadKinds.includes(kind)) continue;
     const isFlyover = flyoverLinks.has(link);
     const isOneWay = keepsToOneWay !== undefined && oneWayLinks.has(link);
-    neighbours[from].push({ point: to, halfWidth, clearHalfWidth, kind, isFlyover, isOneWay });
-    if (!isOneWay) neighbours[to].push({ point: from, halfWidth, clearHalfWidth, kind, isFlyover, isOneWay });
+    const lanes = network.linkLanes[link];
+    const looks = { halfWidth, clearHalfWidth, kind, isFlyover, isOneWay, metresPerSecond: network.linkSpeedsKmh[link] / KMH_PER_METRE_PER_SECOND, laneMiddles: lanes > 0 ? laneMiddles(halfWidth * 2, lanes, oneWayLinks.has(link)) : [] };
+    neighbours[from].push({ point: to, ...looks });
+    if (!isOneWay) neighbours[to].push({ point: from, ...looks });
   }
   if (keepsToOneWay) joinRoadEnds({ points, neighbours }, keepsToOneWay);
-  return { points, neighbours };
+  return { points, neighbours, signals: network.signals };
 }
 
 /**
@@ -65,7 +75,7 @@ export function readRoadNetwork(network: WalkingNetwork, roadKinds: readonly Roa
  * the end of the one is joined to the nearest spot of the other, so traffic turns round there instead of driving back the wrong way.
  * A road that goes on only as a gali too narrow for what arrives has ended too.
  */
-function joinRoadEnds({ points, neighbours }: RoadNetwork, { turnRoundWithinMetres, wideEnoughHalfWidthMetres }: OneWayRules): void {
+function joinRoadEnds({ points, neighbours }: Pick<RoadNetwork, 'points' | 'neighbours'>, { turnRoundWithinMetres, wideEnoughHalfWidthMetres }: OneWayRules): void {
   const directionOf = (from: number, to: number): WorldPoint => {
     const metres = Math.hypot(points[to].x - points[from].x, points[to].z - points[from].z) || 1;
     return { x: (points[to].x - points[from].x) / metres, z: (points[to].z - points[from].z) / metres };

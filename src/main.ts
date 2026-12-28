@@ -52,7 +52,8 @@ import { announce, hideDialogue, hideQuestComplete, notify, offerUpdate, showDia
 import { ChunkStreamer } from './world/chunkStreamer';
 import { isWithin, partsWithin } from './world/mapBounds';
 import { OuterCity } from './world/outerCity';
-import { buildAreasMesh, buildPavedGroundMesh, buildBanksMeshes, buildWaterGroup } from './world/meshBuilders';
+import { buildAreasMesh, buildPavedGroundMesh, buildBanksMeshes, buildWaterGroup, crossPaintsOf } from './world/meshBuilders';
+import { TrafficSignals } from './world/trafficSignals';
 import { HeightNet } from './world/heightNet';
 import { LandSheet } from './world/landSheet';
 import { Waterways } from './world/waterways';
@@ -213,7 +214,7 @@ scene.add(buildPavedGroundMesh(manifest.areas, raisedGround));
 // their chunks stop drawing them (and stop treating their old spot as solid).
 const takenVehicleIds = new Set<string>();
 const walkingNetwork = walkingNetworkSchema.parse(await (await walkingNetworkAnswer).json());
-const chunkStreamer = new ChunkStreamer(renderer, scene, manifest, takenVehicleIds, raisedGround, roadSurfacesOf(walkingNetwork), outerCity);
+const chunkStreamer = new ChunkStreamer(renderer, scene, manifest, takenVehicleIds, raisedGround, roadSurfacesOf(walkingNetwork), crossPaintsOf(walkingNetwork), outerCity);
 if (manifest.nala && nalaShape) chunkStreamer.addWholeMapThing(buildNalaGroup(nalaShape, manifest.nala, raisedGround.dryGroundAt));
 // The dump yards' kachra lies on open ground, wherever that ground is.
 chunkStreamer.addWholeMapThing(buildLitterGroup(manifest.groundLitter, raisedGround.heightAt));
@@ -223,6 +224,8 @@ await peopleAndAnimalsAreLoaded;
 // People keep off the main roads; traffic keeps off the footpaths (generation-rules.json).
 const crowd = new Crowd(scene, readRoadNetwork(walkingNetwork, generationRules.pedestrianRoadKinds), manifest.buildingCount, footingAt);
 const traffic = new Traffic(scene, readRoadNetwork(walkingNetwork, generationRules.drivableRoadKinds, trafficRules.oneWay), takenVehicleIds, raisedGround.heightAt, crowd, manifest.groundLitter);
+const trafficSignals = new TrafficSignals(traffic.signalClock, raisedGround.heightAt);
+scene.add(trafficSignals.group);
 const animals = new StreetAnimals(scene, readRoadNetwork(walkingNetwork, generationRules.pedestrianRoadKinds), surfaceAt, (circle) => collisionWorld.resolve(circle, circle.radius, chunkStreamer.chunksNear(circle), [], Infinity, 0, movement.stepUpMetres));
 const questCast = new QuestCast(scene, quests, raisedGround.heightAt);
 const gameState = new GameState(quests);
@@ -375,11 +378,13 @@ function whereOnFoot(wanted: { x: number; z: number }): { x: number; z: number }
   return collisionWorld.resolve(wanted, movement.collisionRadiusMetres, chunkStreamer.loadedChunksData, inTheWay, Infinity, clearsMetres, stepsUpMetres);
 }
 
+// Further than any vehicle is long. Not a game decision.
+const SIGNAL_POLES_WITHIN_METRES = 15;
 /** Outlines of everyone standing or walking nearby, the quest props and the traffic, for bumping into. */
 function peopleOutlines() {
   // People, animals and quest characters keep to the ground: up on a flyover the player passes over them.
   const onTheGround = isUpOnFlyover(player.position) ? [] : [...crowd.outlines(), ...questCast.outlines(), ...animals.outlines()];
-  return [...onTheGround, ...traffic.outlines(player.position.y)];
+  return [...onTheGround, ...traffic.outlines(player.position.y), ...(isUpOnFlyover(player.position) ? [] : trafficSignals.outlinesNear(player.position, SIGNAL_POLES_WITHIN_METRES))];
 }
 const followCamera = new FollowCamera(camera, player.headingDegrees);
 
@@ -1334,7 +1339,7 @@ resizeToWindow();
 
 const clock = new THREE.Clock();
 // Only while developing: lets the browser console read how much is being drawn (renderer.info), and what the people and the traffic are up to.
-if (import.meta.env.DEV) Object.assign(window, { darkverseRenderer: renderer, darkverseCrowd: crowd, darkverseTraffic: traffic, darkverseAnimals: animals, darkverseCamera: camera, darkversePlayer: player, darkverseSky: skyAbove, darkverseBirds: birds, darkverseChunks: chunkStreamer, darkverseVehicles: freeVehicles });
+if (import.meta.env.DEV) Object.assign(window, { darkverseRenderer: renderer, darkverseCrowd: crowd, darkverseTraffic: traffic, darkverseAnimals: animals, darkverseCamera: camera, darkverseFollowCamera: followCamera, darkversePlayer: player, darkverseSky: skyAbove, darkverseBirds: birds, darkverseChunks: chunkStreamer, darkverseVehicles: freeVehicles });
 // Only while developing: every few seconds the device tells the dev server how it is doing (see vite.config.ts).
 if (import.meta.env.DEV) {
   // How long a fixed amount of plain arithmetic takes: compares this device's raw speed with another's.
@@ -1450,6 +1455,7 @@ renderer.setAnimationLoop(() => {
         input.touch?.offerButtons({ vehicle: driving.text.exitButton, horn: driving.text.hornButton });
         if (wantsToHonk) {
           soundHorn(currentVehicle.profile.horn);
+          traffic.hearHorn({ x: currentVehicle.position.x, z: currentVehicle.position.z, headingDegrees: currentVehicle.headingDegrees });
           if (!isUpOnFlyover(currentVehicle.position)) animals.hearHorn({ x: currentVehicle.position.x, z: currentVehicle.position.z, headingDegrees: currentVehicle.headingDegrees });
         }
         if (wantsToGetOut) {
@@ -1484,6 +1490,7 @@ renderer.setAnimationLoop(() => {
   }
   outerCity.update(focus, graphicsLevel().farHousesWithinMetres, chunkStreamer.builtKeys);
   landSheet.update(focus, graphicsLevel().farHousesWithinMetres, isPlaying());
+  trafficSignals.update(focus);
   const loadedChunks = [...chunkStreamer.loadedChunksData];
   // The colony stands still while the pause menu is up.
   if (mode !== 'paused') {
@@ -1493,8 +1500,10 @@ renderer.setAnimationLoop(() => {
     const animalCircles = animals.circles();
     const vehiclesStanding = freeVehicles.filter((vehicle) => vehicle !== currentVehicle);
     const standingCircles = [...vehiclesStanding.flatMap(circlesWithHeight), ...questCharactersStanding];
+    const playerOnTheMove = currentVehicle?.onTheMove();
+    const playerVelocity = playerOnTheMove ? { x: playerOnTheMove.travelX * playerOnTheMove.metresPerSecond, z: playerOnTheMove.travelZ * playerOnTheMove.metresPerSecond } : { x: 0, z: 0 };
     const trafficStartedAt = performance.now();
-    traffic.update(secondsPassed, { player: player.position, playerHeightMetres: player.position.y, hourOfDay: skyAbove.hour, playerCircles, peopleCircles: crowd.circles(), shownHands: crowd.shownHands(), standingCircles, animalCircles, onHonk: (horn) => animals.hearHorn(horn), chunks: loadedChunks, stepsNear: (spot, reachMetres) => collisionWorld.stepsNear(spot, reachMetres, loadedChunks), canHonk: isPlaying() });
+    traffic.update(secondsPassed, { player: player.position, playerHeightMetres: player.position.y, hourOfDay: skyAbove.hour, playerCircles, playerVelocity, peopleCircles: crowd.circles(), shownHands: crowd.shownHands(), standingCircles, animalCircles, onHonk: (horn) => animals.hearHorn(horn), chunks: loadedChunks, stepsNear: (spot, reachMetres) => collisionWorld.stepsNear(spot, reachMetres, loadedChunks), canHonk: isPlaying() });
     const peopleStartedAt = performance.now();
     millisecondsSpent.traffic += peopleStartedAt - trafficStartedAt;
     // People step aside for traffic and for the player's vehicle, and can't walk through any vehicle.

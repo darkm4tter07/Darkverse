@@ -632,6 +632,41 @@
         "additionalProperties": false
       }
     },
+    "pointsLeftOut": {
+      "description": "Traffic signals and crossings OSM has that are not there.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "osmNodeIds": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "evidence": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What this correction is based on: a photo, a measurement, local knowledge. Where and when."
+          }
+        },
+        "required": [
+          "name",
+          "osmNodeIds",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
     "roads": {
       "type": "array",
       "items": {
@@ -668,9 +703,9 @@
             ]
           },
           "lanes": {
-            "description": "How many lanes are painted on it. Given = drawn as grey tar like a main road, whatever its kind, with lines between the lanes and along both edges.",
+            "description": "How many lanes are painted on it. Given = drawn as grey tar like a main road, whatever its kind, with lines between the lanes and along both edges. 0 = no lines at all, although generation-rules.json → paintedLanes would paint some.",
             "type": "integer",
-            "minimum": 1,
+            "minimum": 0,
             "maximum": 6
           },
           "withPoles": {

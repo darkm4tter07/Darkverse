@@ -243,7 +243,26 @@
       ]
     },
     {"name": "Entry lane from the footbridge to the 3rd 60 Feet Road", "osmWayIds": [188607989], "kind": "local", "widthMetres": 6, "shiftLeftMetres": 1, "shopChance": 0.03, "clearBuildingsStandingOnRoad": true, "poles": {"on": "right", "pastRoadEdgeMetres": 0.16}, "evidence": ["Vikas, 25 Dec 2026, in chat: there are no shops here, there are small houses, and the road slopes", "Width: measured against people, as Vikas asked. In Street View a grown man (taken as 1.7 m) stands about 85 pixels tall where the road between the drains is about 295 pixels wide: about 6 m. The roofs in the satellite picture are only about 4.3 m apart because the balconies hang over the road, which is what the paint (4.2 m) had measured", "Street View of Apr 2022 (inside the lane) and Apr 2026 (its mouth), looked at from 9 spots in several directions, 25 Dec 2026 (look-only; Vikas asked for it in chat)", "Poles: in Street View of Apr 2022 two of the three that can be seen stand on the west side, on the left when coming in"]},
+    {
+      "name": "Mathura Road under the Badarpur flyover, Delhi side: no painted lanes",
+      "osmWayIds": [188616223, 760525682, 594082008, 1282721541, 749654825, 749961530, 678109791, 1164727874],
+      "lanes": 0,
+      "evidence": [
+        "Street View of Mar and Apr 2026, looked at from 4 spots between the toll and the metro station, 28 Dec 2026 (look-only; Vikas asked for it in chat): bare tar, no lane lines and no edge lines",
+        "South of the toll, on the Faridabad side, there are lane lines and edge lines (Street View of Apr and May 2026, 2 spots)"
+      ]
+    },
     {"name": "3rd 60 Feet Road, its south end after the entry lane", "osmWayIds": [1248002826], "kind": "local", "shopChance": 0.5, "clearBuildingsStandingOnRoad": true, "evidence": ["Street View of Apr 2022 at 28.48476 and 28.48496, looked at 25 Dec 2026 (look-only): shutters and plain house fronts about half and half; the row of shops only begins further north", "Width: from the paint over the satellite picture (painted-roads.json)"]}
+  ],
+  "pointsLeftOut": [
+    {
+      "name": "By-pass at Sector 37: traffic signal and crossings",
+      "osmNodeIds": [8336802557, 8336802561, 8336802568, 8336802572, 8339515286, 8339515290, 11903801871, 11903801872, 11903801873, 11903801874, 13766701148],
+      "evidence": [
+        "Vikas, 28 Dec 2026, in chat: there is no traffic light on the by-pass",
+        "Street View of Apr 2026, looked at from both carriageways, 28 Dec 2026 (look-only; Vikas asked for it in chat): no signal, no zebra and no stop line, and the railing on the divider runs on without a gap. People cross by the footbridge"
+      ]
+    }
   ],
   "raised": [
     {
