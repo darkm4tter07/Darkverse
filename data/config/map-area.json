@@ -4,6 +4,12 @@
   "centre": { "lat": 28.4872621, "lon": 77.3139597 },
   "box": { "south": 28.482, "west": 77.302, "north": 28.4955, "east": 77.319 },
   "chunkSizeMetres": 128,
+  "outerArea": {
+    "note": "The city round the detailed map, about 8 km each way: simple houses and roads (28 Dec 2026, a trial before all of Delhi NCR). Changing the box needs npm run map:download-outer and npm run map:build-outer.",
+    "box": { "south": 28.41, "west": 77.23, "north": 28.56, "east": 77.4 },
+    "chunksPerTileSide": 8,
+    "mostDownloadMegabytes": 88
+  },
   "focusArea": {
     "note": "The area being made accurate first: the wedge between the highway and the canal, from Street Number 73 down to the MCD toll. Estimated from the 20 Dec 2026 reference screenshot, so the edges are approximate.",
     "south": 28.4832,

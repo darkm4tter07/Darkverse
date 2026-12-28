@@ -58,6 +58,57 @@
       "type": "number",
       "exclusiveMinimum": 0
     },
+    "outerArea": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "box": {
+          "type": "object",
+          "properties": {
+            "south": {
+              "type": "number"
+            },
+            "west": {
+              "type": "number"
+            },
+            "north": {
+              "type": "number"
+            },
+            "east": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "south",
+            "west",
+            "north",
+            "east"
+          ],
+          "additionalProperties": false
+        },
+        "chunksPerTileSide": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "One file holds this many chunks from west to east, and as many from north to south."
+        },
+        "mostDownloadMegabytes": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "npm run map:download-outer stops before it downloads more than this."
+        }
+      },
+      "required": [
+        "box",
+        "chunksPerTileSide",
+        "mostDownloadMegabytes"
+      ],
+      "additionalProperties": false,
+      "description": "The city round the detailed map: only simple houses and roads, worked out from open data and never corrected by hand."
+    },
     "focusArea": {
       "type": "object",
       "properties": {
@@ -135,6 +186,7 @@
     "centre",
     "box",
     "chunkSizeMetres",
+    "outerArea",
     "focusArea",
     "referencePicture"
   ],

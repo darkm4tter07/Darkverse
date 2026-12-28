@@ -32,6 +32,10 @@ import { nameGalis } from './galiNumbers';
 import { paintAlongRoad, paintMiddleAt, PaintSheet } from './paintedRoads';
 import { acrossOf, moveThatSuitsAll, type MoveAsked } from './roadMoves';
 import { centreOf, distanceToSegment, flatten, isInsidePolygon, nearestPointOnSegment, overlapArea, pointsFromFlat, polygonArea, rectangle, roundToDecimetre, segmentsCross } from '../src/world/geometry';
+import { pickLooks, pickRooftopAndBalconies, pickWaterTank } from '../src/world/houseLooks';
+import { parkedVehicleCorners, pickParkedColour, pickParkedModel } from './parking';
+import { RoadSegments } from './roadSegments';
+import { walkAlong } from './walkAlong';
 import { closeGaps, isTwisted, trimOffRoads, undoOverlaps, withoutLeftoverCorners, type Plot } from './houseOutlines';
 
 const rules = generationRules;
@@ -544,38 +548,9 @@ function shopChanceAlong(way: OsmWay): number {
   return roadCorrectionOf(way)?.shopChance ?? rules.shopChanceByRoadKind[roadTypeOf(way).kind];
 }
 
-/** Road segments with their half widths, bucketed by area, so "which road is near here?" only checks nearby ones. */
-interface RoadSegment {
-  wayId: number;
-  start: WorldPoint;
-  end: WorldPoint;
-  halfWidth: number;
-}
-const ROAD_BUCKET_METRES = 25;
-const roadSegmentsByBucket = new Map<string, RoadSegment[]>();
-for (const way of roadWays) {
-  const halfWidth = roadTypeOf(way).widthMetres / 2;
-  // Each segment is filed under every bucket within reach of it, so one lookup finds it.
-  const reach = halfWidth + rules.buildings.frontWallReachMetres;
-  const points = wayPoints(way);
-  for (let index = 0; index < points.length - 1; index++) {
-    const segment = { wayId: way.id, start: points[index], end: points[index + 1], halfWidth };
-    const firstColumn = Math.floor((Math.min(segment.start.x, segment.end.x) - reach) / ROAD_BUCKET_METRES);
-    const lastColumn = Math.floor((Math.max(segment.start.x, segment.end.x) + reach) / ROAD_BUCKET_METRES);
-    const firstRow = Math.floor((Math.min(segment.start.z, segment.end.z) - reach) / ROAD_BUCKET_METRES);
-    const lastRow = Math.floor((Math.max(segment.start.z, segment.end.z) + reach) / ROAD_BUCKET_METRES);
-    for (let column = firstColumn; column <= lastColumn; column++) {
-      for (let row = firstRow; row <= lastRow; row++) {
-        const key = `${column},${row}`;
-        if (!roadSegmentsByBucket.has(key)) roadSegmentsByBucket.set(key, []);
-        roadSegmentsByBucket.get(key)!.push(segment);
-      }
-    }
-  }
-}
-function roadSegmentsNear(point: WorldPoint): RoadSegment[] {
-  return roadSegmentsByBucket.get(`${Math.floor(point.x / ROAD_BUCKET_METRES)},${Math.floor(point.z / ROAD_BUCKET_METRES)}`) ?? [];
-}
+const roadSegments = new RoadSegments();
+for (const way of roadWays) roadSegments.addRoad(way.id, wayPoints(way), roadTypeOf(way).widthMetres / 2);
+const roadSegmentsNear = (point: WorldPoint) => roadSegments.near(point);
 
 const roadWayById = new Map(roadWays.map((way) => [way.id, way]));
 
@@ -1056,24 +1031,6 @@ for (const building of realBuildings) rememberOutline(building.outline);
 // Buildings: real ones first, then generated houses on the free plots
 // ---------------------------------------------------------------------------
 
-/** The tallest a building standing on this much ground may be (generation-rules.json → buildings → mostFloorsByFootprint). */
-function mostFloorsOn(footprintSquareMetres: number): number {
-  const limits = rules.buildings.mostFloorsByFootprint;
-  // The list runs from small to big; the last entry that starts at or below this size is the one that holds.
-  return limits.filter((limit) => limit.fromSquareMetres <= footprintSquareMetres).at(-1)!.mostFloors;
-}
-
-function pickLooks(random: SeededRandom, outline: WorldPoint[]) {
-  const { floors, wallColours, roofColours } = rules.buildings;
-  const pick = <Value>(options: Array<{ value: Value; weight: number }>) =>
-    random.pickWeighted(
-      options.map((option) => option.value),
-      options.map((option) => option.weight),
-    );
-  const wall = random.pickWeighted(wallColours, wallColours.map((option) => option.weight));
-  return { floors: Math.min(pick(floors), mostFloorsOn(polygonArea(outline))), wallColour: wall.value, wallFinish: wall.finish, roofColour: pick(roofColours) };
-}
-
 /**
  * Which wall of a real outline faces a road: the one whose middle is closest to a road's
  * edge, if that's within reach. Generated plots don't need this; their front is known.
@@ -1096,25 +1053,6 @@ function frontEdgeTowardsRoad(outline: WorldPoint[]): number | null {
     }
   }
   return closestEdge;
-}
-
-function pickRooftopAndBalconies(random: SeededRandom, outline: WorldPoint[], frontEdge: number | null, floors: number) {
-  const { stairRoom, balconies } = rules.buildings;
-  const frontLength = frontEdge === null ? 0 : Math.hypot(outline[(frontEdge + 1) % outline.length].x - outline[frontEdge].x, outline[(frontEdge + 1) % outline.length].z - outline[frontEdge].z);
-  const hasStairRoom = random.next() < stairRoom.share && polygonArea(outline) >= stairRoom.minRoofAreaSquareMetres;
-  const hasBalconies = random.next() < balconies.share && floors >= 2 && frontLength >= balconies.minFrontageMetres;
-  const hasLaundry = hasBalconies && random.next() < balconies.laundryShare;
-  return { frontEdge, stairRoom: hasStairRoom, balconies: hasBalconies, laundry: hasLaundry };
-}
-
-function pickWaterTank(random: SeededRandom, position: WorldPoint): Building['waterTank'] {
-  const { shareOfRoofs, colours } = rules.buildings.waterTanks;
-  if (random.next() > shareOfRoofs) return null;
-  const colour = random.pickWeighted(
-    colours.map((option) => option.value),
-    colours.map((option) => option.weight),
-  );
-  return { x: roundToDecimetre(position.x), z: roundToDecimetre(position.z), colour };
 }
 
 /** Whether a house stands on a corner is only known once its neighbours are there, so these are picked after all houses are placed. */
@@ -1157,11 +1095,6 @@ const overheadLines = [
 const isBesideAFlyover = (spot: WorldPoint) =>
   overheadLines.some(({ line, halfWidth }) => line.some((start, index) => index + 1 < line.length && distanceToSegment(spot.x, spot.z, start, line[index + 1]) < halfWidth + rules.flyovers.noHousesWithinMetres));
 
-/**
- * Walks along one side of a road segment, cutting it into plots. Each plot goes
- * as deep as the free land allows (up to a random limit), so the backs of houses
- * from two neighbouring galis meet in the middle of the block, like they do here.
- */
 function fillPlotsAlongSegment(way: OsmWay, segmentIndex: number, start: WorldPoint, end: WorldPoint, side: 1 | -1, pass: PlotPass): void {
   // After the first pass only strips are left between the houses: narrower and shallower plots will do.
   const isLeftoverPass = pass !== 'houses';
@@ -1549,30 +1482,6 @@ if (landCover) {
  * Walks along a line, calling `visit` at the first stop and then after every gap.
  * `direction` is the line's direction at that spot, `distanceAlong` how far along it is.
  */
-function walkAlong(line: WorldPoint[], firstStop: number, nextGap: () => number, visit: (point: WorldPoint, direction: WorldPoint, distanceAlong: number, totalLength: number) => void): void {
-  const segmentLengths = line.slice(0, -1).map((point, index) => Math.hypot(line[index + 1].x - point.x, line[index + 1].z - point.z));
-  const totalLength = segmentLengths.reduce((sum, length) => sum + length, 0);
-  let stop = firstStop;
-  let segmentIndex = 0;
-  let segmentStart = 0;
-  while (stop < totalLength && segmentIndex < segmentLengths.length) {
-    if (stop > segmentStart + segmentLengths[segmentIndex]) {
-      segmentStart += segmentLengths[segmentIndex];
-      segmentIndex++;
-      continue;
-    }
-    const length = segmentLengths[segmentIndex];
-    if (length > 0) {
-      const start = line[segmentIndex];
-      const end = line[segmentIndex + 1];
-      const direction = { x: (end.x - start.x) / length, z: (end.z - start.z) / length };
-      const along = stop - segmentStart;
-      visit({ x: start.x + direction.x * along, z: start.z + direction.z * along }, direction, stop, totalLength);
-    }
-    stop += nextGap();
-  }
-}
-
 // ---------------------------------------------------------------------------
 // The nala: one canal is dug into the ground, with a broken wall and garbage along its banks
 // ---------------------------------------------------------------------------
@@ -1951,40 +1860,6 @@ const parkedVehicles: ParkedVehicle[] = [];
 const modelsOfKind = vehicleModelsOfKind;
 const parking = rules.parkedVehicles;
 
-/** Which vehicle stands in a parking spot: first the kind (car, scooter…), then the model of that kind (Swift, Alto…). */
-function pickParkedModel(random: SeededRandom, kindsToPickFrom: Array<{ value: string; weight: number }>) {
-  const kind = random.pickWeighted(
-    kindsToPickFrom.map((option) => option.value),
-    kindsToPickFrom.map((option) => option.weight),
-  );
-  const modelsToPickFrom = modelsOfKind(kind);
-  if (modelsToPickFrom.length === 0) throw new Error(`generation-rules.json parks a "${kind}", but no vehicle in street-styles.json is of that kind`);
-  const type = random.pickWeighted(
-    modelsToPickFrom.map(([modelName]) => modelName),
-    modelsToPickFrom.map(([, model]) => model.commonness ?? 1),
-  );
-  return { type, model: streetStyles.vehicles[type] };
-}
-
-function pickParkedColour(random: SeededRandom, model: (typeof streetStyles.vehicles)[string]): string {
-  const coloursToPickFrom = model.colours ?? parking.colours;
-  return random.pickWeighted(
-    coloursToPickFrom.map((option) => option.value),
-    coloursToPickFrom.map((option) => option.weight),
-  );
-}
-
-/** The four corners of a vehicle standing at `centre` and pointing along `direction`, to check the ground under all of it. */
-function parkedVehicleCorners(centre: WorldPoint, direction: WorldPoint, model: { lengthMetres: number; widthMetres: number }): WorldPoint[] {
-  const halfLength = model.lengthMetres / 2;
-  const halfWidth = model.widthMetres / 2;
-  return [
-    [halfLength, halfWidth],
-    [halfLength, -halfWidth],
-    [-halfLength, halfWidth],
-    [-halfLength, -halfWidth],
-  ].map(([along, across]) => ({ x: centre.x + direction.x * along - direction.z * across, z: centre.z + direction.z * along + direction.x * across }));
-}
 for (const way of roadWaysOnGround) {
   const { kind, widthMetres } = roadTypeOf(way);
   const correction = roadCorrectionOf(way);

@@ -6,3 +6,5 @@ dist/
 .DS_Store
 .vite/
 world-package/
+# Big, and downloaded again with npm run map:download-outer.
+data/sources/overture/outer-area.json

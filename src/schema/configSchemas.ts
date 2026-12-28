@@ -13,6 +13,14 @@ export const mapAreaSchema = z.strictObject({
   centre: latLon,
   box: z.strictObject({ south: z.number(), west: z.number(), north: z.number(), east: z.number() }),
   chunkSizeMetres: positiveMetres,
+  outerArea: z
+    .strictObject({
+      note,
+      box: z.strictObject({ south: z.number(), west: z.number(), north: z.number(), east: z.number() }),
+      chunksPerTileSide: z.number().int().positive().meta({ description: 'One file holds this many chunks from west to east, and as many from north to south.' }),
+      mostDownloadMegabytes: z.number().positive().meta({ description: 'npm run map:download-outer stops before it downloads more than this.' }),
+    })
+    .meta({ description: 'The city round the detailed map: only simple houses and roads, worked out from open data and never corrected by hand.' }),
   focusArea: z
     .strictObject({ south: z.number(), west: z.number(), north: z.number(), east: z.number(), note })
     .meta({ description: 'The part of the map being made accurate first. Surveys and the 2D layout start here.' }),

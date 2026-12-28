@@ -10,6 +10,7 @@ import { measuredRoadPositionsSchema, measuredRoadWidthsSchema, observedRoadWidt
 export const DATA_FILES = {
   osm: 'data/sources/osm/area.json',
   satelliteBuildings: 'data/sources/overture/buildings.json',
+  outerArea: 'data/sources/overture/outer-area.json',
   landCover: 'data/sources/landcover/worldcover.json',
   terrain: 'data/sources/terrain/terrain.json',
   realityRoads: 'data/reality/roads.json',
@@ -24,6 +25,7 @@ export const DATA_FILES = {
   realityBlocks: 'data/reality/blocks.json',
   realityPlaces: 'data/reality/places.json',
   mapOutputFolder: 'public/chunks',
+  outerOutputFolder: 'public/outer',
 } as const;
 
 export async function readJson(path: string): Promise<unknown> {
