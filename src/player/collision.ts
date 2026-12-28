@@ -2,7 +2,6 @@
 // Low things (world/steps.ts) are a step or a wall, by who comes along: feet, small wheels or big ones.
 // The player is a circle on the ground; anything solid is a polygon on the ground.
 
-import { isWithin } from '../world/mapBounds';
 import { streetStyles } from '../config/worldConfig';
 import type { ChunkData, MapManifest } from '../schema/mapOutputSchemas';
 import { boxAround, isInsidePolygon, pointsFromFlat, rectangle, squaresIn, type Box } from '../world/geometry';
@@ -153,11 +152,9 @@ class StepIndex {
 }
 
 export class CollisionWorld {
-  // Things that are solid everywhere on the map, whichever chunks are loaded: the canal, the standing pieces of the nala's wall, and the heaps along the nala and in the dump yards.
-  private readonly waterObstacles: Obstacle[];
+  // Things that are solid everywhere on the map, whichever chunks are loaded: the standing pieces of the nala's wall, and the heaps along the nala and in the dump yards.
   private readonly nalaWallObstacles: Obstacle[] = [];
   private readonly wholeMapSteps: StepIndex;
-  private readonly detailedBounds: MapManifest['bounds'];
   // Worked out once per loaded chunk; keyed by the chunk data object, so an unloaded chunk's entry can be forgotten.
   // The box around them all is asked first: most chunks are out of reach, and these are asked for several times a frame.
   private readonly obstaclesByChunk = new WeakMap<ChunkData, { obstacles: Obstacle[]; box: Box }>();
@@ -170,8 +167,6 @@ export class CollisionWorld {
     /** How far anyone can go. */
     private readonly bounds: MapManifest['bounds'],
   ) {
-    this.detailedBounds = manifest.bounds;
-    this.waterObstacles = manifest.areas.filter((area) => area.kind === 'water').map((area) => obstacleFrom(pointsFromFlat(area.outline)));
     this.wholeMapSteps = new StepIndex(stepsOfWholeMap(manifest, nalaShape));
     const walls = manifest.nala?.walls ?? [];
     for (let index = 0; index < walls.length; index += 6) {
@@ -229,8 +224,6 @@ export class CollisionWorld {
       const { obstacles, box } = this.chunkObstacles(chunk);
       if (isNearby(box)) for (const obstacle of obstacles) if (obstacle.heightMetres > clearsMetres && isNearby(obstacle)) nearby.push(obstacle);
     }
-    // Beyond the detailed map the same canal runs under roads that have to stay open, and is swum in instead (outerCity.ts).
-    if (isWithin(this.detailedBounds, position)) nearby.push(...this.waterObstacles.filter(isNearby));
     nearby.push(...this.nalaWallObstacles.filter(isNearby), ...extras.filter(isNearby));
     const isInTheWay = (step: Step) => {
       if (climbsMetres < Infinity) return step.riseMetres > climbsMetres;

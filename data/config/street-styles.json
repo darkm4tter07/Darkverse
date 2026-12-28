@@ -989,10 +989,20 @@
     "squareMetres": 1.5,
     "longestFlatPieceMetres": 1.5,
     "sinkMetres": 0.03,
-    "sinkNote": "The bank is drawn this much lower than it really is, so its edge slips under the flat ground instead of flickering against it, and roads always stay above it",
-    "longestTerrainPieceMetres": 60,
-    "levelsOutOverMetres": 1500,
-    "levelsOutNote": "Only the detailed map has heights. From its edge the land runs out to street level (0) over this distance"
+    "sinkNote": "The bank is drawn this much lower than it really is, so its edge slips under the flat ground instead of flickering against it, and roads always stay above it"
+  },
+  "land": {
+    "note": "How the open ground of the whole city is drawn: in squares of cellMetres. Within fineWithinMetres of the player, and wherever there is a canal, river or pond to be seen, a square follows the slopes and banks; the others are coarse, in pieces of farPieceMetres, and lie farSinksMetres lower so that nothing sticks out through a street. Everything that lies on the ground is cut into flat pieces that stay within errorMetres of it, never shorter than shortestPieceMetres nor longer than longestPieceMetres. A fine square is built patchMetres at a time, one a frame, and hangs down by skirtMetres at its edges to close the gap to the coarse ones",
+    "cellMetres": 512,
+    "patchMetres": 128,
+    "fineWithinMetres": 700,
+    "farPieceMetres": 128,
+    "farSinksMetres": 1.2,
+    "skirtMetres": 4,
+    "errorMetres": 0.02,
+    "shortestPieceMetres": 8,
+    "longestPieceMetres": 60,
+    "waterBankPieceMetres": 3
   },
   "footbridges": {
     "note": "Foot-over-bridges for people: a painted steel deck with railings and diagonal braces under a tin roof, ramps, stairs, and round steel columns. Where one stands is in data/reality/roads.json → footbridges. The camera stays under the roofs with the player (character.json → camera → belowRoofMetres); they are left out only of the view from above",

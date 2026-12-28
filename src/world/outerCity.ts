@@ -4,13 +4,12 @@
 
 import * as THREE from 'three';
 import { gameFileAddress } from '../config/gameFiles';
-import { buildingStyles, colourHex, scene as sceneSettings, streetStyles } from '../config/worldConfig';
+import { buildingStyles, colourHex, scene as sceneSettings } from '../config/worldConfig';
 import type { Area, ChunkData, RoadPiece, WaterLine } from '../schema/mapOutputSchemas';
 import { outerIndexSchema, outerOverviewSchema, outerTileSchema, type OuterChunk, type OuterIndex, type OuterOverview, type OuterTile } from '../schema/outerSchemas';
-import { distanceToSegment, isInsidePolygon, metresToLine, pointsFromFlat } from './geometry';
 import { boxAlongLongestWall } from './houseBoxes';
-import { isWithin, type Bounds } from './mapBounds';
-import { buildAreasMesh } from './meshBuilders';
+import type { Bounds } from './mapBounds';
+import { buildAreasMesh, buildWaterGroup } from './meshBuilders';
 import { unpackChunk, unpackHouse, unpackRoads } from './outerChunk';
 import { cornerOfTile, tileKeyAt, tileKeyOfChunk, tileSizeMetres, toMetres, unpackLine } from './outerPlaces';
 import type { WorldPoint } from './projection';
@@ -67,15 +66,14 @@ export class OuterCity {
   private builtChunks: ReadonlySet<string> = new Set();
   private overviewAnswer: Promise<OuterOverview> | null = null;
 
-  static async load(scene: THREE.Scene, detailedBounds: Bounds, raisedGround: RaisedGround): Promise<OuterCity> {
+  static async load(scene: THREE.Scene, raisedGround: RaisedGround): Promise<OuterCity> {
     const index = outerIndexSchema.parse(await (await fetch(gameFileAddress('outer/index.json'))).json());
-    return new OuterCity(index, scene, detailedBounds, raisedGround);
+    return new OuterCity(index, scene, raisedGround);
   }
 
   private constructor(
     private readonly index: OuterIndex,
     private readonly scene: THREE.Scene,
-    private readonly detailedBounds: Bounds,
     private readonly raisedGround: RaisedGround,
   ) {
     this.tileKeys = new Set(index.tileKeys);
@@ -194,7 +192,8 @@ export class OuterCity {
       const loaded = await this.tileFor(tileKey);
       const group = new THREE.Group();
       group.name = `outer tile ${tileKey}`;
-      if (loaded.areas.length + loaded.waterLines.length > 0) group.add(buildAreasMesh(loaded.areas, loaded.waterLines, this.raisedGround));
+      if (loaded.areas.length > 0) group.add(buildAreasMesh(loaded.areas, this.raisedGround));
+      if (loaded.areas.length + loaded.waterLines.length > 0) group.add(buildWaterGroup(loaded.areas, loaded.waterLines, this.raisedGround));
       const { farHouses, housesByChunk } = await this.buildFarHouses(loaded);
       if (farHouses) group.add(farHouses);
       if (!this.wantedTiles.has(tileKey)) {
@@ -282,38 +281,5 @@ export class OuterCity {
     const keys = new Set([-reachMetres, reachMetres].flatMap((east) => [-reachMetres, reachMetres].map((south) => tileKeyAt(spot.x + east, spot.z + south))));
     const near = [...keys].flatMap((key) => this.arrived.get(key) ?? []);
     return { areas: near.flatMap((loaded) => loaded.areas), waterLines: near.flatMap((loaded) => loaded.waterLines) };
-  }
-
-  /**
-   * How deep the water is here; 0 on dry land and on a road over the water (`roadsNear`: only asked for in the water). It gets deeper
-   * bit by bit away from the bank and the road, so whoever falls in can always wade out again.
-   */
-  waterDepthAt(spot: WorldPoint, roadsNear: () => RoadPiece[]): number {
-    if (isWithin(this.detailedBounds, spot)) return 0;
-    const loaded = this.arrived.get(tileKeyAt(spot.x, spot.z));
-    if (!loaded) return 0;
-    let metresFromDryLand = 0;
-    for (const { kind, outline } of loaded.areas) {
-      if (kind !== 'water') continue;
-      const corners = pointsFromFlat(outline);
-      if (!isInsidePolygon(spot.x, spot.z, corners)) continue;
-      const banks = corners.map((start, index) => ({ start, end: corners[(index + 1) % corners.length] })).filter(({ start, end }) => !this.isWhereATileEnds(start, end, loaded.corner));
-      metresFromDryLand = Math.max(metresFromDryLand, Math.min(...banks.map(({ start, end }) => distanceToSegment(spot.x, spot.z, start, end))));
-    }
-    for (const { widthMetres, points } of loaded.waterLines) metresFromDryLand = Math.max(metresFromDryLand, widthMetres / 2 - metresToLine(spot, points));
-    if (metresFromDryLand <= 0) return 0;
-    for (const { kind, widthMetres, points } of roadsNear()) {
-      const roadWithDustMetres = widthMetres + streetStyles.roadSurface.shoulder.extraWidthMetres[kind];
-      metresFromDryLand = Math.min(metresFromDryLand, metresToLine(spot, points) - roadWithDustMetres / 2);
-    }
-    return Math.min(settings.water.deepestMetres, Math.max(0, metresFromDryLand) * settings.water.deeperPerMetre);
-  }
-
-  /** Water that goes on in the next tile has a straight cut there, not a bank. */
-  private isWhereATileEnds(start: WorldPoint, end: WorldPoint, corner: WorldPoint): boolean {
-    const { minX, maxX, minZ, maxZ } = this.detailedBounds;
-    const ROUNDING_METRES = 0.11;
-    const isAlong = (one: number, other: number, cuts: number[]) => cuts.some((cut) => Math.abs(one - cut) < ROUNDING_METRES && Math.abs(other - cut) < ROUNDING_METRES);
-    return isAlong(start.x, end.x, [corner.x, corner.x + tileSizeMetres, minX, maxX]) || isAlong(start.z, end.z, [corner.z, corner.z + tileSizeMetres, minZ, maxZ]);
   }
 }

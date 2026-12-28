@@ -10,19 +10,22 @@
 
 import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { generationRules, mapArea } from '../src/config/worldConfig';
-import { chunkSchema, manifestSchema, type Flyover, type RoadPiece } from '../src/schema/mapOutputSchemas';
-import { outerFlyoversSchema, outerIndexSchema, outerOverviewSchema, outerTileSchema, type OuterChunk, type OuterOverview, type OuterTile } from '../src/schema/outerSchemas';
+import { chunkSchema, manifestSchema, type Flyover, type RoadPiece, type Terrain } from '../src/schema/mapOutputSchemas';
+import { outerFlyoversSchema, outerIndexSchema, outerLandSchema, outerOverviewSchema, outerTileSchema, type OuterChunk, type OuterOverview, type OuterTile, type PackedNet } from '../src/schema/outerSchemas';
 import { boxAlongLongestWall } from '../src/world/houseBoxes';
-import { boxAround, centreOf, clipToConvexWindow, distanceToSegment, flatten, isConvex, isInsidePolygon, overlapArea, nearestPointOnSegment, pointsFromFlat, polygonArea, roundToDecimetre } from '../src/world/geometry';
+import { boxAround, centreOf, clipToConvexWindow, distanceToSegment, flatten, isConvex, isInsidePolygon, overlapArea, nearestPointOnSegment, pointsFromFlat, polygonArea, roundToDecimetre, withPointsEvery } from '../src/world/geometry';
 import { compassHeading, rampWallsAt } from '../src/world/flyoverShape';
+import { HeightNet } from '../src/world/heightNet';
 import { mostFloorsOn } from '../src/world/houseLooks';
 import { chunkKeyAt, toWorld, type WorldPoint } from '../src/world/projection';
 import { cornerOfTile, packLine, tileKeyAt, tileKeyOfChunk, tileSizeMetres, toDecimetres } from '../src/world/outerPlaces';
 import { SeededRandom } from '../src/world/seededRandom';
+import { Waterways } from '../src/world/waterways';
 import type { LonLatLine, OuterAreaSource } from './download-outer-area';
 import type { OuterRoadsSource, OuterWay } from './download-outer-roads';
 import { DATA_FILES, readJson, readReality } from './dataFiles';
 import { isTwisted, trimOffRoads } from './houseOutlines';
+import { estimateLand } from './landHeights';
 import { parkedVehicleCorners, pickParkedColour, pickParkedModel } from './parking';
 import { workOutHeights } from './roadHeights';
 import { RoadSegments } from './roadSegments';
@@ -111,6 +114,57 @@ function withoutSmallBends(line: WorldPoint[]): WorldPoint[] {
 }
 const mapCentre = { x: 0, z: 0 };
 
+// ---- The land and the water in it ----
+
+const { terrain, waterLevels } = await estimateLand();
+const packNet = ({ heightsMetres, ...net }: Terrain): PackedNet => ({ ...net, heights: heightsMetres.map((heightMetres, index) => Math.round(heightMetres * 10) - Math.round((heightsMetres[index - 1] ?? 0) * 10)) });
+const waterOutlines = source.areas.filter(({ kind }) => kind === 'water').map(({ outline }) => worldOutline(outline));
+
+interface WaterLine {
+  widthMetres: number;
+  /** From bank to bank. */
+  cutMetres: number;
+  isNala: boolean;
+  line: WorldPoint[];
+}
+const waterLines = source.waterLines.flatMap(({ class: kind, name, line }): WaterLine[] => {
+  // A canal that runs on from the detailed map stays as wide and as dirty as it is there.
+  const onDetailedMap = manifest.waterLines.find((waterLine) => name && waterLine.name === name);
+  const widthMetres = onDetailedMap?.widthMetres ?? outerRules.waterWidthsMetres[kind];
+  if (widthMetres === undefined) return [];
+  // Its banks lie outside its water, as they do there; those of all other water are a part of its width.
+  const banksBesideMetres = onDetailedMap?.isNala ? (manifest.nala?.bankWidthMetres ?? 0) : 0;
+  return [{ widthMetres, cutMetres: widthMetres + banksBesideMetres * 2, isNala: onDetailedMap?.isNala ?? outerRules.nalaKinds.includes(kind), line: worldLine(line) }];
+});
+/** Points at each end of the dug nala that the canal beyond it reaches into: more than its hole is shorter (nalaShape.ts), so the two meet without a gap. */
+const CANAL_REACHES_IN_POINTS = 6;
+const dugNala = pointsFromFlat(manifest.nala?.centreLine ?? []).slice(CANAL_REACHES_IN_POINTS, -CANAL_REACHES_IN_POINTS);
+/** The nala of the detailed map is dug on some way beyond it; and where the data has a canal's outline as well, the line down its middle is of no use. */
+const isShapedAlready = (spot: WorldPoint) =>
+  dugNala.slice(1).some((end, index) => distanceToSegment(spot.x, spot.z, dugNala[index], end) < SAME_WATER_METRES) || waterOutlines.some((outline) => isInsidePolygon(spot.x, spot.z, outline));
+const SAME_WATER_METRES = 5;
+const waterLinesToCut = waterLines.flatMap(({ line, ...looks }): WaterLine[] => {
+  const pieces: WorldPoint[][] = [[]];
+  for (const point of withPointsEvery(line, SAME_WATER_METRES)) {
+    if (isShapedAlready(point)) pieces.push([]);
+    else pieces.at(-1)!.push(point);
+  }
+  return pieces.filter((piece) => piece.length > 1).map((piece) => ({ ...looks, line: withoutStraightPoints(piece) }));
+});
+const landFile = {
+  terrain: packNet(terrain),
+  waterLevels: packNet(waterLevels),
+  water: waterOutlines.map((outline) => ({ outline: packLine(outline, mapCentre) })),
+  waterLines: waterLinesToCut.map(({ line, cutMetres, isNala }) => ({ width: toDecimetres(cutMetres), ...(isNala ? { isNala: true } : {}), line: packLine(line, mapCentre) })),
+  causeways: [] as Array<{ width: number; line: number[] }>,
+};
+const landNet = new HeightNet(terrain);
+const waterways = new Waterways(outerLandSchema.parse(landFile), landNet, manifest.nala);
+const dryLandAt = ({ x, z }: WorldPoint) => landNet.at(x, z);
+const isInWater = (spot: WorldPoint) => waterways.at(spot.x, spot.z, dryLandAt(spot)) !== null;
+/** How far the bed of a canal or river lies below the land beside it, 0 on dry land. */
+const cutMetresAt = (spot: WorldPoint) => dryLandAt(spot) - (waterways.at(spot.x, spot.z, dryLandAt(spot))?.bedMetres ?? dryLandAt(spot));
+
 // ---- Roads ----
 
 /** On screen everything is in English, and a mere number is not what people call a road. */
@@ -143,16 +197,6 @@ const isBigger = (roadClass: string) => laneRules.whenUnknown[roadClass] !== und
 const isYes = (tag: string | undefined) => tag !== undefined && tag !== 'no';
 // A footbridge or a subway for people would only be a path lying across the road here.
 const osmWays = osmRoads.ways.filter(({ tags, geometry }) => tags.highway && geometry.length > 1 && !(isForFeet(tags.highway) && (isYes(tags.bridge) || isYes(tags.tunnel))));
-
-/** Turns a line into one with a point every few metres, where heights can change. */
-function withPointsEvery(line: WorldPoint[], everyMetres: number): WorldPoint[] {
-  return line.flatMap((start, index) => {
-    const end = line[index + 1];
-    if (!end) return [start];
-    const pieceCount = Math.max(1, Math.ceil(Math.hypot(end.x - start.x, end.z - start.z) / everyMetres));
-    return Array.from({ length: pieceCount }, (_, piece) => ({ x: start.x + ((end.x - start.x) * piece) / pieceCount, z: start.z + ((end.z - start.z) * piece) / pieceCount }));
-  });
-}
 const isOneWay = ({ oneway, highway, junction }: Record<string, string>) => (oneway ? oneway !== 'no' : highway.startsWith('motorway') || junction === 'roundabout');
 const widthsOfLanes = ({ tags }: OuterWay) => {
   if (!isBigger(tags.highway)) return { widthMetres: typeOfRoad(tags.highway).widthMetres, narrowestMetres: typeOfRoad(tags.highway).widthMetres };
@@ -271,7 +315,7 @@ const heightsByLine = workOutHeights([
   ...biggerRoads.map(({ way, line, knownHeights, widthMetres }) => ({ id: -way.id, line, level: levelOf(way), halfWidth: widthMetres / 2, ...(knownHeights ? { knownHeights } : {}) })),
   ...railways.map((way) => ({ id: -way.id, line: withPointsEvery(wayLine(way), flyoverRules.pointEveryMetres), level: 0, halfWidth: RAILWAY_HALF_WIDTH_METRES, isRailway: true })),
   ...smallRoads.map(({ line, widthMetres }, index) => ({ id: FIRST_SMALL_ROAD_ID + index, line: withPointsEvery(line, flyoverRules.pointEveryMetres), level: 0, halfWidth: widthMetres / 2 })),
-]);
+], dryLandAt, isInWater);
 
 const roads: OuterRoad[] = [
   // What the detailed map draws of its flyovers, inside it and outside, it draws itself.
@@ -327,10 +371,10 @@ function addFlyover(name: string, line: WorldPoint[], heights: number[], widthMe
   const pillars: number[] = [];
   const { pillarsEveryMetres, solidBelowMetres } = rules.flyovers;
   walkAlong(line, pillarsEveryMetres / 2, () => pillarsEveryMetres, (point, direction, metresAlong) => {
-    if (heightAt(metresAlong) >= solidBelowMetres && isClearForPillar(point) && isOuter(point)) pillars.push(roundToDecimetre(point.x), roundToDecimetre(point.z), Math.round(compassHeading(direction)));
+    if (heightAt(metresAlong) + cutMetresAt(point) >= solidBelowMetres && isClearForPillar(point) && isOuter(point)) pillars.push(roundToDecimetre(point.x), roundToDecimetre(point.z), Math.round(compassHeading(direction)));
   });
   walkAlong(line, flyoverRules.pointEveryMetres / 2, () => flyoverRules.pointEveryMetres, (point, direction, metresAlong) => {
-    const walls = rampWallsAt(point, direction, heightAt(metresAlong), widthMetres / 2, flyoverRules.pointEveryMetres);
+    const walls = rampWallsAt(point, direction, heightAt(metresAlong) + cutMetresAt(point), widthMetres / 2, flyoverRules.pointEveryMetres);
     for (let wall = 0; wall < walls.length; wall += 4) {
       const [x, z, headingDegrees, lengthMetres] = walls.slice(wall, wall + 4);
       // Where another road joins the ramp its side is open.
@@ -356,6 +400,40 @@ function addFlyover(name: string, line: WorldPoint[], heights: number[], widthMe
     halfWidthMetres: roundToCentimetre(widthMetres / 2),
     pillars,
   });
+}
+
+// A road without a bridge that crosses water, or whose edge hangs over it, lies on a bank of earth there.
+function addCauseways(line: WorldPoint[], widthMetres: number): void {
+  let piece: WorldPoint[] = [];
+  const finishPiece = () => {
+    if (piece.length > 1) landFile.causeways.push({ width: toDecimetres(widthMetres), line: packLine(withoutStraightPoints(piece), mapCentre) });
+    piece = [];
+  };
+  const points = withPointsEvery(line, CAUSEWAY_STEP_METRES);
+  points.slice(1).forEach((end, index) => {
+    const start = points[index];
+    const lengthMetres = Math.hypot(end.x - start.x, end.z - start.z) || 1;
+    const across = { x: (-(end.z - start.z) / lengthMetres) * (widthMetres / 2), z: ((end.x - start.x) / lengthMetres) * (widthMetres / 2) };
+    const isWet = [start, halfway(start, end), end].some(({ x, z }) => [0, 1, -1].some((side) => isInWater({ x: x + across.x * side, z: z + across.z * side })));
+    if (!isWet) return finishPiece();
+    if (piece.length === 0) piece.push(start);
+    piece.push(end);
+  });
+  finishPiece();
+}
+const CAUSEWAY_STEP_METRES = 4;
+for (const road of roads) {
+  let onGround: WorldPoint[] = [];
+  road.line.forEach((point, index) => {
+    onGround.push(point);
+    if (index + 1 < road.line.length && !isRaisedAt(road, index)) return;
+    if (onGround.length > 1) addCauseways(onGround, road.widthMetres);
+    onGround = [];
+  });
+}
+for (const chunkKey of manifest.chunkKeys) {
+  const chunk = chunkSchema.parse(await readJson(`${DATA_FILES.mapOutputFolder}/${chunkKey}.json`));
+  for (const road of chunk.roads) if (!road.isFlyover) addCauseways(pointsFromFlat(road.points), road.widthMetres);
 }
 
 let raisedMetres = 0;
@@ -661,7 +739,6 @@ function plantTrees(random: SeededRandom, box: typeof bounds, { everyMetres, sha
     }
   }
 }
-const waterOutlines: WorldPoint[][] = [];
 /** What is left of a tile where the detailed map lies on it, as upright boxes. */
 function boxesOfTile(corner: WorldPoint): WorldPoint[][] {
   const hole = manifest.bounds;
@@ -694,22 +771,14 @@ for (const { kind, outline: ring } of source.areas) {
       }
     }
   }
-  if (kind !== 'park') {
-    waterOutlines.push(outline);
-    continue;
-  }
+  if (kind !== 'park') continue;
   const [xs, zs] = [outline.map(({ x }) => x), outline.map(({ z }) => z)];
   const random = new SeededRandom(`outer-park:${toDecimetres(outline[0].x)}:${toDecimetres(outline[0].z)}`);
   plantTrees(random, { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) }, outerRules.parkTrees, ({ x, z }) => isInsidePolygon(x, z, outline));
 }
-for (const { class: kind, name, line: lonLatLine } of source.waterLines) {
-  // A canal that runs on from the detailed map stays as wide and as dirty as it is there.
-  const onDetailedMap = manifest.waterLines.find((waterLine) => name && waterLine.name === name);
-  const widthMetres = onDetailedMap?.widthMetres ?? outerRules.waterWidthsMetres[kind];
-  if (widthMetres === undefined) continue;
-  const isNala = onDetailedMap?.isNala ?? outerRules.nalaKinds.includes(kind);
-  const line = cutAtBorders(worldLine(lonLatLine));
-  overview.waterLines.push({ width: toDecimetres(widthMetres), ...(isNala ? { isNala: true } : {}), line: packLine(withoutSmallBends(line), mapCentre) });
+for (const { widthMetres, isNala, line } of waterLines) overview.waterLines.push({ width: toDecimetres(widthMetres), ...(isNala ? { isNala: true } : {}), line: packLine(withoutSmallBends(line), mapCentre) });
+for (const { cutMetres, isNala, line: wholeLine } of waterLinesToCut) {
+  const line = cutAtBorders(wholeLine);
   // Cut where it goes from one tile into the next.
   let piece: WorldPoint[] = [];
   line.forEach((point, index) => {
@@ -718,14 +787,12 @@ for (const { class: kind, name, line: lonLatLine } of source.waterLines) {
     if (piece.length < 2) return;
     const isOutside = isOuter(halfway(piece[0], piece[1]));
     if (next && tileKeyAt(point.x, point.z) === here && isOuter(halfway(point, next)) === isOutside) return;
-    if (isOutside) tileFor(here).waterLines.push({ width: toDecimetres(widthMetres), ...(isNala ? { isNala: true } : {}), line: packLine(piece, cornerOfTile(here)) });
+    if (isOutside) tileFor(here).waterLines.push({ width: toDecimetres(cutMetres), ...(isNala ? { isNala: true } : {}), line: packLine(piece, cornerOfTile(here)) });
     piece = [point];
   });
 }
 
 // The data says nothing about open land; without a few trees it would be bare to the horizon. They are made up.
-const waterBoxes = waterOutlines.map((outline) => ({ outline, minX: Math.min(...outline.map(({ x }) => x)), maxX: Math.max(...outline.map(({ x }) => x)), minZ: Math.min(...outline.map(({ z }) => z)), maxZ: Math.max(...outline.map(({ z }) => z)) }));
-const isInWater = (spot: WorldPoint) => waterBoxes.some((water) => isIn(water, spot) && isInsidePolygon(spot.x, spot.z, water.outline));
 plantTrees(new SeededRandom('outer-land'), bounds, outerRules.openLandTrees, (spot) => !isInWater(spot));
 
 // ---- Writing ----
@@ -740,6 +807,8 @@ for (const tile of tiles.values()) {
 }
 const tileKeys = [...tiles.keys()].sort();
 await writeFile(`${DATA_FILES.outerOutputFolder}/flyovers.json`, JSON.stringify(outerFlyoversSchema.parse({ flyovers, viaducts })));
+outerLandSchema.parse(landFile);
+await writeFile(`${DATA_FILES.outerOutputFolder}/land.json`, JSON.stringify(landFile));
 await writeFile(`${DATA_FILES.outerOutputFolder}/overview.json`, JSON.stringify(outerOverviewSchema.parse(overview)));
 await writeFile(`${DATA_FILES.outerOutputFolder}/index.json`, JSON.stringify(outerIndexSchema.parse({ overtureRelease: source.release, osmDate: osmRoads.osmDate, bounds, tileKeys })));
 console.log(`Houses: ${keptHouses.length} (${trimmedOffRoads} cut back to the edge of a road, ${leftOutOnRoads} left out for standing on one, ${houses.length - keptHouses.length + madeUpHouses} drawn twice), ${madeUpHouses} of them made up in empty blocks`);

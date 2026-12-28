@@ -35,7 +35,7 @@ import { paceShareOnSlope } from './player/slopePace';
 import { FollowCamera, type Head } from './player/followCamera';
 import { soundHorn, soundThud, startEngine, stopEngine, updateEngine } from './player/vehicleSounds';
 import { PlayerInput } from './player/playerInput';
-import { outerFlyoversSchema } from './schema/outerSchemas';
+import { outerFlyoversSchema, outerLandSchema } from './schema/outerSchemas';
 import { manifestSchema, walkingNetworkSchema, type ChunkData, type ParkedVehicle, type Region } from './schema/mapOutputSchemas';
 import type { MapViewId, MenuAction, MenuPageId, PauseTabId } from './schema/screenSchemas';
 import type { Quest } from './schema/storySchemas';
@@ -52,7 +52,10 @@ import { announce, hideDialogue, hideQuestComplete, notify, offerUpdate, showDia
 import { ChunkStreamer } from './world/chunkStreamer';
 import { isWithin, partsWithin } from './world/mapBounds';
 import { OuterCity } from './world/outerCity';
-import { buildAreasMesh, buildPavedGroundMesh, buildBanksMeshes, buildGroundMesh } from './world/meshBuilders';
+import { buildAreasMesh, buildPavedGroundMesh, buildBanksMeshes, buildWaterGroup } from './world/meshBuilders';
+import { HeightNet } from './world/heightNet';
+import { LandSheet } from './world/landSheet';
+import { Waterways } from './world/waterways';
 import { toWorld, type WorldPoint } from './world/projection';
 import { Aeroplanes } from './world/aeroplanes';
 import { Birds } from './world/birds';
@@ -154,6 +157,7 @@ showTitleScreen(() => {
 const peopleAndAnimalsAreLoaded = Promise.all([loadPeople(), loadAnimals()]);
 const walkingNetworkAnswer = fetch(gameFileAddress('chunks/walking-network.json'));
 const outerFlyoversAnswer = fetch(gameFileAddress('outer/flyovers.json'));
+const landAnswer = fetch(gameFileAddress('outer/land.json'));
 const manifest = manifestSchema.parse(await (await fetch(gameFileAddress('chunks/manifest.json'))).json());
 // The nala is dug into the ground: the one place in the map that isn't at street level.
 const nalaShape = manifest.nala ? new NalaShape(manifest.nala) : null;
@@ -162,15 +166,22 @@ const detailedAreas = { areas: manifest.areas, nala: manifest.nala, waterLines: 
 
 const outerFlyovers = outerFlyoversSchema.parse(await (await outerFlyoversAnswer).json());
 const roadFlyovers = [...manifest.flyovers, ...outerFlyovers.flyovers];
-// The slope of the land, the banks a few roads stand on, and the flyovers.
-const raisedGround = new RaisedGround(manifest.terrain, manifest.raisedRoads, [...roadFlyovers, ...manifest.footbridges.flatMap((footbridge) => footbridge.decks)], {
-  onBanksMetres: streetStyles.raisedGround.longestFlatPieceMetres,
-  onTerrainMetres: streetStyles.raisedGround.longestTerrainPieceMetres,
-}, streetStyles.raisedGround.levelsOutOverMetres);
+const cityLand = outerLandSchema.parse(await (await landAnswer).json());
+const landNet = new HeightNet(cityLand.terrain);
+const waterways = new Waterways(cityLand, landNet, manifest.nala);
+// The hills and slopes of the land, the canals cut into it, the banks a few roads stand on, and the flyovers.
+const raisedGround = new RaisedGround(landNet, manifest.raisedRoads, [...roadFlyovers, ...manifest.footbridges.flatMap((footbridge) => footbridge.decks)], {
+  longestOnBanksMetres: streetStyles.raisedGround.longestFlatPieceMetres,
+  longestOnLandMetres: streetStyles.land.longestPieceMetres,
+  shortestOnLandMetres: streetStyles.land.shortestPieceMetres,
+  longestOnWaterBanksMetres: streetStyles.land.waterBankPieceMetres,
+  errorMetres: streetStyles.land.errorMetres,
+}, waterways);
 /** The simple city round the detailed map. */
-const outerCity = await OuterCity.load(scene, manifest.bounds, raisedGround);
-scene.add(buildGroundMesh(outerCity.bounds, nalaShape?.outline() ?? null, raisedGround));
-const allFlyovers = [new Flyovers(roadFlyovers, raisedGround.heightAt), new Flyovers([...manifest.viaducts, ...outerFlyovers.viaducts], raisedGround.heightAt, 'railway')];
+const outerCity = await OuterCity.load(scene, raisedGround);
+const landSheet = new LandSheet(outerCity.bounds, nalaShape?.outline() ?? null, raisedGround);
+scene.add(landSheet.group);
+const allFlyovers = [new Flyovers(roadFlyovers, raisedGround), new Flyovers([...manifest.viaducts, ...outerFlyovers.viaducts], raisedGround, 'railway')];
 scene.add(...allFlyovers.map(({ group }) => group));
 const footbridgeWalkways = new FootbridgeWalkways(manifest.footbridges, raisedGround);
 const ceilingAbove = (spot: { x: number; y: number; z: number }) => footbridgeWalkways.ceilingAbove(spot);
@@ -186,23 +197,24 @@ const ON_BRIDGE_FROM_METRES = 0.05;
 function groundAt(spot: { x: number; z: number; y?: number }): Ground {
   if (nalaShape?.isInside(spot.x, spot.z)) {
     const inNala = nalaShape.groundAt(spot.x, spot.z);
-    return { ...inNala, heightMetres: inNala.heightMetres + raisedGround.heightAt(spot.x, spot.z) };
+    return { ...inNala, heightMetres: inNala.heightMetres + nalaShape.landUnder(spot.x, spot.z, raisedGround.dryGroundAt) };
   }
   const heightMetres = raisedGround.heightAt(spot.x, spot.z, spot.y);
-  // Up on a flyover nobody is in the water below. The other bridges of the outer city lie flat on it, so its roads are needed to tell where one is.
+  const water = raisedGround.waterAt(spot.x, spot.z);
+  if (!water) return { heightMetres, waterDepthMetres: 0 };
+  // Up on a bridge nobody is in the water below.
   const isUpOnBridge = spot.y !== undefined && heightMetres > raisedGround.heightAt(spot.x, spot.z) + ON_BRIDGE_FROM_METRES;
-  const waterDepthMetres = isUpOnBridge ? 0 : outerCity.waterDepthAt(spot, () => chunkStreamer.chunksNear(spot).flatMap((chunk) => chunk.roads.filter((road) => !road.isFlyover)));
-  return { heightMetres: heightMetres - waterDepthMetres, waterDepthMetres };
+  return { heightMetres, waterDepthMetres: isUpOnBridge ? 0 : Math.max(0, water.levelMetres - heightMetres) };
 }
 // Parks and water are few, so they're always shown.
-scene.add(buildAreasMesh(manifest.areas, detailedAreas.waterLines, raisedGround));
+scene.add(buildAreasMesh(manifest.areas, raisedGround), buildWaterGroup(manifest.areas, detailedAreas.waterLines, raisedGround));
 scene.add(buildPavedGroundMesh(manifest.areas, raisedGround));
 // Parked vehicles the player has taken from the map: they're drivable vehicles now, so
 // their chunks stop drawing them (and stop treating their old spot as solid).
 const takenVehicleIds = new Set<string>();
 const walkingNetwork = walkingNetworkSchema.parse(await (await walkingNetworkAnswer).json());
 const chunkStreamer = new ChunkStreamer(renderer, scene, manifest, takenVehicleIds, raisedGround, roadSurfacesOf(walkingNetwork), outerCity);
-if (manifest.nala && nalaShape) chunkStreamer.addWholeMapThing(buildNalaGroup(nalaShape, manifest.nala, raisedGround.heightAt));
+if (manifest.nala && nalaShape) chunkStreamer.addWholeMapThing(buildNalaGroup(nalaShape, manifest.nala, raisedGround.dryGroundAt));
 // The dump yards' kachra lies on open ground, wherever that ground is.
 chunkStreamer.addWholeMapThing(buildLitterGroup(manifest.groundLitter, raisedGround.heightAt));
 
@@ -1471,6 +1483,7 @@ renderer.setAnimationLoop(() => {
     }
   }
   outerCity.update(focus, graphicsLevel().farHousesWithinMetres, chunkStreamer.builtKeys);
+  landSheet.update(focus, graphicsLevel().farHousesWithinMetres, isPlaying());
   const loadedChunks = [...chunkStreamer.loadedChunksData];
   // The colony stands still while the pause menu is up.
   if (mode !== 'paused') {

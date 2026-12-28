@@ -1,11 +1,11 @@
 // Works out how high the roads of the city round the detailed map run. OpenStreetMap says which piece is a bridge and which
 // one passes over which (its layer), but not how high. A road goes up only where it really crosses something, stays up
-// along the bridge, and comes down no steeper than a real ramp, on the road before the bridge if the bridge is too short.
+// along the bridge (over water just a little, straight from bank to bank), and comes down no steeper than a real ramp, on the road before the bridge if the bridge is too short.
 
 import { generationRules } from '../src/config/worldConfig';
 import type { WorldPoint } from '../src/world/projection';
 
-const { levelMetres, slope, steepestSlope, smoothedTimes } = generationRules.outerArea.flyovers;
+const { levelMetres, slope, steepestSlope, smoothedTimes, overWater } = generationRules.outerArea.flyovers;
 
 export interface LineWithHeights {
   id: number;
@@ -72,8 +72,8 @@ function spread(from: Place[], valueOf: (place: Place) => number, reach: (place:
   }
 }
 
-/** The height above the ground at every point of every line, in the same order. The lines should have a point every few metres. */
-export function workOutHeights(lines: LineWithHeights[]): Map<number, number[]> {
+/** The height above the dry land at every point of every line, in the same order. The lines should have a point every few metres. */
+export function workOutHeights(lines: LineWithHeights[], dryLandAt: (spot: WorldPoint) => number, isInWater: (spot: WorldPoint) => boolean): Map<number, number[]> {
   const places = new Map<string, Place>();
   const placesOf = new Map<number, Place[]>();
   for (const { id, line, level, knownHeights, isRailway } of lines) {
@@ -146,7 +146,7 @@ export function workOutHeights(lines: LineWithHeights[]): Map<number, number[]> 
   // ---- Heights ----
 
   const all = [...places.values()];
-  // Only a bridge that passes over something goes up, and with it every bridge it runs on into. One over a drain stays level.
+  // Only a bridge that passes over something goes up, and with it every bridge it runs on into.
   const highBridges = new Set<Place>(crossings.flatMap(({ upper }) => upper));
   const toVisit = [...highBridges];
   while (toVisit.length > 0) {
@@ -169,6 +169,21 @@ export function workOutHeights(lines: LineWithHeights[]): Map<number, number[]> 
     -1,
   );
   for (const [place, metres] of metresFromEnd) place.neededMetres = Math.max(place.neededMetres, Math.min(levelMetres, metres * slope));
+
+  // A bridge over water runs straight from the bank before it to the one after it, however the land dips in between.
+  for (const { id, level } of lines) {
+    if (level <= 0) continue;
+    const onLine = placesOf.get(id)!;
+    const wet = onLine.flatMap((place, index) => (isInWater(place) ? [index] : []));
+    if (wet.length === 0) continue;
+    const overIt = onLine.slice(Math.max(0, wet[0] - 1), wet.at(-1)! + 2);
+    const [oneBankMetres, otherBankMetres] = [overIt[0], overIt.at(-1)!].map(dryLandAt);
+    const lengthMetres = metresBetween(overIt[0], overIt.at(-1)!) || 1;
+    for (const place of overIt) {
+      const deckMetres = oneBankMetres + ((otherBankMetres - oneBankMetres) * Math.min(1, metresBetween(overIt[0], place) / lengthMetres)) + overWater.aboveBanksMetres;
+      if (!place.isKnown) place.neededMetres = Math.max(place.neededMetres, deckMetres - dryLandAt(place));
+    }
+  }
 
   for (const { lower } of crossings) for (const place of lower) if (!place.isOnBridge) place.mostMetres = Math.min(place.mostMetres, 0);
 

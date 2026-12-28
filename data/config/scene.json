@@ -52,8 +52,7 @@
     "note": "The simple city round the detailed map, as the game draws it (what is in it: generation-rules.json → outerArea). Far away every house is a plain box; how far that goes is up to the graphics level (farHousesWithinMetres)",
     "farRoofBrightness": 0.72,
     "farHouseSinksMetres": 1,
-    "farHousesPerFrame": 400,
-    "water": { "deepestMetres": 2.2, "deeperPerMetre": 0.4 }
+    "farHousesPerFrame": 400
   },
   "graphics": {
     "note": "The Graphics choice in Settings: each level is a bundle of the costly drawing settings, cheapest first. The player steps through them in this order; until they choose, a computer starts on startLevel.computers and a phone or tablet on startLevel.touchDevices. maxPixelRatio caps sharpness (a phone screen has 3 pixels per point; drawing all of them is 9 times the work of 1). shadows is only where the separate Shadows switch starts: shadows mean drawing everything a second time (measured: 925 drawing instructions a frame with them, 395 without). edgeSamples smooths slanted edges (0, 2 or 4 looks at every dot) and can only be set when the page loads, so it changes after a reload. shadowSharpnessShare: of sun → shadowMapSize. grownTreesAtMost: trees with real branches, the others are cards. spareChunks: how wide a ring of streets beyond those seen is made ready out of sight, so nothing pops up on the way; it takes memory. drawnAtMostPeople: only this many people, the nearest ones, are drawn and walk at a time (every person is about 8 separately drawn parts)",

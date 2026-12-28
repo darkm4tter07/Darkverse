@@ -25,6 +25,9 @@ interface PlaceInChannel {
   rightMetres: number;
 }
 
+/** Points of its centre line, at each end. Not a game decision. */
+const HOLE_SHORTER_BY_POINTS = 2;
+
 export class NalaShape {
   /** The points down the middle of the water. */
   readonly centreLine: WorldPoint[];
@@ -82,10 +85,14 @@ export class NalaShape {
     };
   }
 
-  /** The channel's outline on the ground, wall to wall: down the left wall and back up the right one. */
+  /**
+   * The hole to leave for it in the ground, wall to wall: down the left wall and back up the right one. The hole is a little
+   * shorter than the channel: at both ends the canal that carries on (waterways.ts) reaches into it, so no gap shows.
+   */
   outline(): WorldPoint[] {
-    const leftWall = this.centreLine.map((_, index) => this.pointAt(index, -this.wallOffsetMetres));
-    const rightWall = this.centreLine.map((_, index) => this.pointAt(index, this.wallOffsetMetres));
+    const inTheHole = this.centreLine.map((_, index) => index).slice(HOLE_SHORTER_BY_POINTS, -HOLE_SHORTER_BY_POINTS);
+    const leftWall = inTheHole.map((index) => this.pointAt(index, -this.wallOffsetMetres));
+    const rightWall = inTheHole.map((index) => this.pointAt(index, this.wallOffsetMetres));
     return [...leftWall, ...rightWall.reverse()];
   }
 
@@ -154,6 +161,16 @@ export class NalaShape {
       return this.waterSurfaceMetres * (1 - shareUpTheBank);
     }
     return this.waterSurfaceMetres - this.waterDepthAt(alongPoints, rightMetres);
+  }
+
+  /** The land the channel is dug into: under the water as low on one side as on the other, or the water would lie aslant. */
+  landUnder(x: number, z: number, landHeightAt: (x: number, z: number) => number): number {
+    const place = this.placeOf(x, z);
+    if (!place) return landHeightAt(x, z);
+    const walls = [-this.wallOffsetMetres, this.wallOffsetMetres].map((rightMetres) => this.pointAt(place.alongPoints, rightMetres));
+    const waterLandMetres = Math.min(...walls.map((wall) => landHeightAt(wall.x, wall.z)));
+    const shareUpTheBank = Math.max(0, (Math.abs(place.rightMetres) - this.halfWaterMetres) / this.nala.bankWidthMetres);
+    return shareUpTheBank === 0 ? waterLandMetres : waterLandMetres + (landHeightAt(x, z) - waterLandMetres) * shareUpTheBank;
   }
 
   /** The ground at a spot of the map: street level unless it is in the nala. */

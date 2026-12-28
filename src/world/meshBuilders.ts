@@ -2,11 +2,12 @@
 // How things look comes from data/config/street-styles.json and building-styles.json.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildingStyles, colourHex, streetStyles } from '../config/worldConfig';
 import type { Area, Building, RoadPiece, WaterLine } from '../schema/mapOutputSchemas';
 import { buildingBaseHeight, buildingHeight } from './buildingMeshes';
 import type { WorldPoint } from './projection';
+import type { Bounds } from './mapBounds';
 import type { GroundHeight, GroundToFollow, RaisedGround } from './raisedGround';
 import { surfacesNear, type RoadSurface } from './roadDust';
 import { createSurfaceMaterial } from './roadTextures';
@@ -226,6 +227,23 @@ class FlatSurfaceBuilder {
     }
   }
 
+  /** Hangs a strip down from every side of a triangle that lies on the edge of the piece. */
+  addSkirts(isOnEdge: (x: number, z: number) => boolean, metresDown: number): void {
+    const cornersBefore = this.cornerCount;
+    for (let corner = 0; corner < cornersBefore; corner++) {
+      const next = corner % 3 === 2 ? corner - 2 : corner + 1;
+      const [fromX, fromY, fromZ, toX, toY, toZ] = [corner, next].flatMap((number) => this.positions.slice(number * 3, number * 3 + 3));
+      if (!(fromX === toX || fromZ === toZ) || !isOnEdge(fromX, fromZ) || !isOnEdge(toX, toZ) || !isOnEdge((fromX + toX) / 2, (fromZ + toZ) / 2)) continue;
+      const strip = [[fromX, fromY, fromZ], [fromX, fromY - metresDown, fromZ], [toX, toY, toZ], [toX, toY, toZ], [fromX, fromY - metresDown, fromZ], [toX, toY - metresDown, toZ]];
+      for (const [x, y, z] of strip) {
+        this.positions.push(x, y, z);
+        this.normals.push(0, 1, 0);
+        this.uvs.push(x, z);
+        this.colours.push(1, 1, 1);
+      }
+    }
+  }
+
   /** Everything added since the last call is drawn with this material (its place in the list given to toMesh). */
   useMaterialForCornersSoFar(materialIndex: number): void {
     const lastRun = this.materialRuns[this.materialRuns.length - 1];
@@ -350,35 +368,60 @@ export function buildPavedGroundMesh(areas: Area[], raisedGround: RaisedGround):
   return paved;
 }
 
-export function buildAreasMesh(areas: Area[], waterLines: WaterLine[], raisedGround: RaisedGround): THREE.Mesh {
+/** Parks and wetland. */
+export function buildAreasMesh(areas: Area[], raisedGround: RaisedGround): THREE.Mesh {
   const builder = new FlatSurfaceBuilder(raisedGround);
   for (const area of areas) {
     // Paved ground is part of the road: buildPavedGroundMesh.
     if (area.kind === 'paved') continue;
-    const height = area.kind === 'water' || area.kind === 'wetland' ? surfaceHeightsMetres.water : surfaceHeightsMetres.park;
+    if (area.kind === 'water') continue;
+    const height = area.kind === 'wetland' ? surfaceHeightsMetres.water : surfaceHeightsMetres.park;
     builder.addPolygon(area.outline, height, colourOf(streetStyles.areaColours[area.kind]));
-  }
-  for (const waterLine of waterLines) {
-    const colourName = waterLine.isNala ? streetStyles.nala.waterColour : streetStyles.areaColours.water;
-    builder.addThickLine(waterLine.points, waterLine.widthMetres, surfaceHeightsMetres.water, colourOf(colourName));
   }
   return builder.toMesh();
 }
 
+// As dark as the nala of the detailed map, whose water one can see into a little and which therefore mirrors nothing. Out here
+// the bed is plain light ground, so nothing of it may show.
+const outerNalaMaterial = surfaceMaterial('water', { vertexColors: true, transparent: true, opacity: 1 });
+
+/** The top of the canals, rivers and ponds. It goes on level under their banks, so its edge is wherever the ground rises out of it. */
+export function buildWaterGroup(areas: Area[], waterLines: WaterLine[], raisedGround: RaisedGround): THREE.Group {
+  const water = new THREE.Group();
+  for (const isNala of [false, true]) {
+    const lines = waterLines.filter((waterLine) => Boolean(waterLine.isNala) === isNala);
+    const outlines = isNala ? [] : areas.filter(({ kind }) => kind === 'water');
+    if (lines.length + outlines.length === 0) continue;
+    const builder = new FlatSurfaceBuilder(raisedGround.waterSurface(isNala));
+    const colour = colourOf(isNala ? streetStyles.nala.waterColour : streetStyles.areaColours.water);
+    for (const { outline } of outlines) builder.addPolygon(outline, 0, colour);
+    for (const { points, widthMetres } of lines) builder.addThickLine(points, widthMetres, 0, colour);
+    const sheet = builder.toMesh(isNala ? outerNalaMaterial : undefined);
+    // Where it runs into the nala of the detailed map, that one's water is painted over it, not beside it.
+    if (isNala) sheet.renderOrder = -1;
+    water.add(sheet);
+  }
+  return water;
+}
+
 // The flat ground and the banks share it, so one runs into the other without a seam.
 const groundMaterial = createSurfaceMaterial('ground', { color: colourOf(streetStyles.groundColour) });
+export const coarseLandMaterial = groundMaterial;
 
-/** The ground under everything. `dugOut` is the outline of a channel cut into it (the nala), which gets its own ground lower down. */
-export function buildGroundMesh(bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, dugOut: WorldPoint[] | null, raisedGround: RaisedGround): THREE.Mesh {
-  // Covers the map box and well past it, so the edge of the map doesn't look like a cliff.
-  const halfSize = Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) / 2 + streetStyles.groundBeyondMapMetres;
-  const middleX = (bounds.minX + bounds.maxX) / 2;
-  const middleZ = (bounds.minZ + bounds.maxZ) / 2;
-  const [west, east, north, south] = [middleX - halfSize, middleX + halfSize, middleZ - halfSize, middleZ + halfSize];
-  // It follows the slope of the land only: the banks of the raised roads are laid on top of it.
-  const builder = new FlatSurfaceBuilder(raisedGround.land);
-  builder.addPolygon([west, north, east, north, east, south, west, south], 0, new THREE.Color(1, 1, 1), dugOut ? [dugOut] : []);
-  return builder.toMesh(groundMaterial);
+/**
+ * One rectangle of the open ground. `dugOut` is the outline of a channel in it (the nala), which gets its own ground lower down.
+ * `skirtMetres`: along its edges it hangs down this far, so that no gap shows where a coarser piece begins.
+ */
+export function buildLandMesh({ minX, maxX, minZ, maxZ }: Bounds, ground: GroundToFollow, skirtMetres: number, dugOut: WorldPoint[] | null = null): THREE.Mesh {
+  // It follows the land only: the banks of the raised roads are laid on top of it.
+  const builder = new FlatSurfaceBuilder(ground);
+  builder.addPolygon([minX, minZ, maxX, minZ, maxX, maxZ, minX, maxZ], 0, new THREE.Color(1, 1, 1), dugOut ? [dugOut] : []);
+  builder.addSkirts((x, z) => x === minX || x === maxX || z === minZ || z === maxZ, skirtMetres);
+  const land = builder.toMesh(groundMaterial);
+  // Every triangle has corners of its own so far. Its neighbours have the same ones: stored once, the ground takes a fifth of the memory.
+  land.geometry.deleteAttribute('color');
+  land.geometry = mergeVertices(land.geometry);
+  return land;
 }
 
 /** The banks of one part of the map are one mesh, so the ones behind the camera are not drawn. */

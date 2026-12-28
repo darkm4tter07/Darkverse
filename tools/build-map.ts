@@ -15,23 +15,24 @@
 
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
-import { buildingStyles, character, fillIn, generationRules, mapArea, parseDataFile, streetStyles, vehicleModelsOfKind } from '../src/config/worldConfig';
-import { terrainSourceSchema } from '../src/schema/realitySchemas';
+import { buildingStyles, fillIn, generationRules, mapArea, streetStyles, vehicleModelsOfKind } from '../src/config/worldConfig';
 import type { AreaKind, RoadKind } from '../src/schema/common';
-import type { Area, Building, ChunkData, Flyover, Footbridge, MapManifest, Nala, ParkedVehicle, RaisedRoad, Region, RoadPiece, Terrain, WalkingNetwork, WaterLine } from '../src/schema/mapOutputSchemas';
+import type { Area, Building, ChunkData, Flyover, Footbridge, MapManifest, Nala, ParkedVehicle, RaisedRoad, Region, RoadPiece, WalkingNetwork, WaterLine } from '../src/schema/mapOutputSchemas';
 import { circlesCovering } from '../src/player/collision';
 import { shopBaysOf } from '../src/world/shopBays';
+import { HeightNet } from '../src/world/heightNet';
 import { NalaShape } from '../src/world/nalaShape';
-import { easeInOut, RaisedGround } from '../src/world/raisedGround';
+import { RaisedGround } from '../src/world/raisedGround';
 import { chunkKeyAt, toLatLon, toWorld, type WorldPoint } from '../src/world/projection';
 import { directionOfHeading } from '../src/world/viewAngles';
 import { SeededRandom } from '../src/world/seededRandom';
 import { osmWayIdOfStretch, stretchWayId } from '../src/world/stretchIds';
 import { DATA_FILES, readJson, readReality, roadsSetByHand } from './dataFiles';
 import { nameGalis } from './galiNumbers';
+import { estimateLand } from './landHeights';
 import { paintAlongRoad, paintMiddleAt, PaintSheet } from './paintedRoads';
 import { acrossOf, moveThatSuitsAll, type MoveAsked } from './roadMoves';
-import { centreOf, distanceToSegment, flatten, isInsidePolygon, nearestPointOnSegment, overlapArea, pointsFromFlat, polygonArea, rectangle, roundToDecimetre, segmentsCross } from '../src/world/geometry';
+import { centreOf, distanceToSegment, easeInOut, flatten, isInsidePolygon, nearestPointOnSegment, overlapArea, pointsFromFlat, polygonArea, rectangle, roundToDecimetre, segmentsCross } from '../src/world/geometry';
 import { compassHeading, rampWallsAt } from '../src/world/flyoverShape';
 import { pickLooks, pickRooftopAndBalconies, pickWaterTank } from '../src/world/houseLooks';
 import { parkedVehicleCorners, pickParkedColour, pickParkedModel } from './parking';
@@ -41,7 +42,6 @@ import { closeGaps, isTwisted, trimOffRoads, undoOverlaps, withoutLeftoverCorner
 
 const rules = generationRules;
 const reality = await readReality();
-const terrainSource = parseDataFile(DATA_FILES.terrain, terrainSourceSchema, await readJson(DATA_FILES.terrain));
 
 // ---------------------------------------------------------------------------
 // Reading OSM
@@ -2184,42 +2184,8 @@ const raisedRoads = reality.raisedRoads.map((raised): RaisedRoad => {
 // The slope of the land, from radar heights that include the houses (data/sources/terrain/)
 // ---------------------------------------------------------------------------
 
-/** An estimate of how high the streets lie, on a net over the map, measured from street level where the player starts. */
-function estimateTerrain(): Terrain {
-  const { squareMetres, lowestShare, smoothOverMetres, netEveryMetres: stepMetres, beyondMapMetres } = rules.terrain;
-  const west = bounds.minX - beyondMapMetres;
-  const north = bounds.minZ - beyondMapMetres;
-  const columns = Math.ceil((bounds.maxX - bounds.minX + beyondMapMetres * 2) / stepMetres) + 1;
-  const rows = Math.ceil((bounds.maxZ - bounds.minZ + beyondMapMetres * 2) / stepMetres) + 1;
-  const measured = terrainSource.heightsMetres.map((heightMetres, index) => {
-    const lat = terrainSource.north - (Math.floor(index / terrainSource.columns) + 0.5) * terrainSource.degreesPerRow;
-    const lon = terrainSource.west + ((index % terrainSource.columns) + 0.5) * terrainSource.degreesPerColumn;
-    return { ...toWorld(lat, lon), heightMetres };
-  });
-  const netPoints = Array.from({ length: columns * rows }, (_, index) => ({ x: west + (index % columns) * stepMetres, z: north + Math.floor(index / columns) * stepMetres }));
-  // The low end of the heights around each point: the streets between the houses. Past the edge of the data there may be none.
-  const streetHeights = netPoints.map(({ x, z }) => {
-    const around = measured.filter((spot) => Math.abs(spot.x - x) <= squareMetres / 2 && Math.abs(spot.z - z) <= squareMetres / 2).map((spot) => spot.heightMetres);
-    return around.length > 0 ? around.sort((one, other) => one - other)[Math.floor(around.length * lowestShare)] : null;
-  });
-  const blended = netPoints.map((point) => {
-    let sum = 0;
-    let weights = 0;
-    netPoints.forEach((other, index) => {
-      const heightMetres = streetHeights[index];
-      if (heightMetres === null) return;
-      const weight = Math.exp(-((other.x - point.x) ** 2 + (other.z - point.z) ** 2) / (2 * smoothOverMetres ** 2));
-      sum += heightMetres * weight;
-      weights += weight;
-    });
-    return sum / weights;
-  });
-  const start = toWorld(character.spawn.lat, character.spawn.lon);
-  const asMeasured: Terrain = { west, north, stepMetres, columns, rows, heightsMetres: blended };
-  const startMetres = new RaisedGround(asMeasured, [], []).heightAt(start.x, start.z);
-  return { ...asMeasured, heightsMetres: blended.map((heightMetres) => roundToCentimetre(heightMetres - startMetres)) };
-}
-const terrain = estimateTerrain();
+// An estimate, for the whole city: public/outer/land.json has the same one for the game.
+const landNet = new HeightNet((await estimateLand()).terrain);
 
 // ---------------------------------------------------------------------------
 // Flyovers: roads on pillars, with ramps where they come down
@@ -2266,7 +2232,7 @@ const flyovers = reality.flyovers.map((flyover): Flyover => {
 });
 
 // The foot of a footbridge's ramp may stand on the bank of a raised road: that run then ends at the bank's height, not under it.
-const banksOnly = new RaisedGround(terrain, raisedRoads, []);
+const banksOnly = new RaisedGround(landNet, raisedRoads, []);
 for (const deck of footbridgeDecks) {
   const line = lineOfDeck(deck);
   const foot = deck.heightsMetres.indexOf(0);
@@ -2275,7 +2241,7 @@ for (const deck of footbridgeDecks) {
   const highestMetres = Math.max(...deck.heightsMetres);
   deck.heightsMetres = deck.heightsMetres.map((heightMetres) => roundToCentimetre(bankMetres + (heightMetres * (highestMetres - bankMetres)) / highestMetres));
 }
-const raisedGround = new RaisedGround(terrain, raisedRoads, [...flyovers, ...footbridgeDecks]);
+const raisedGround = new RaisedGround(landNet, raisedRoads, [...flyovers, ...footbridgeDecks]);
 
 /** Railway viaducts: where two tracks share one, it runs down the middle between them. Drawn a little past the edge of the map. */
 const viaducts = reality.viaducts.map((viaduct): Flyover => {
@@ -3009,7 +2975,6 @@ const manifest: MapManifest = {
   areas: areas.map(({ kind, name, points }): Area => ({ kind, name, outline: flatten(points) })),
   waterLines: waterLines.map(({ name, widthMetres, linePoints, isNala }): WaterLine => ({ name, widthMetres, points: flatten(linePoints), isNala })),
   nala,
-  terrain,
   raisedRoads,
   flyovers,
   viaducts,
@@ -3102,7 +3067,6 @@ console.log(`Road details: ${speedBreakers.length} speed breakers, ${manholes.le
 console.log(`Trees: ${trees.length}${landCover ? '' : ' (no land cover file, so no trees and houses generated everywhere)'}`);
 console.log(`Parks and water: ${areas.length} areas, ${waterLines.length} canal lines`);
 console.log(`Parking grounds and dump yards: ${sheds.length} sheds, ${Object.values(groundLitter).reduce((sum, spots) => sum + spots.length / 4, 0)} bits of kachra`);
-console.log(`Land: from ${Math.min(...terrain.heightsMetres)} to ${Math.max(...terrain.heightsMetres)} m against the start (estimated)`);
 console.log(`Footbridges: ${footbridges.map(({ name, columns }) => `${name}, on ${columns.length / 4} columns`).join("; ")}`);
 console.log(`Flyovers: ${flyovers.length} roads on ${flyovers.reduce((sum, flyover) => sum + flyover.pillars.length / 3, 0)} pillars`);
 console.log(`Blue boards at the mouths of galis: ${galiBoardCount}`);

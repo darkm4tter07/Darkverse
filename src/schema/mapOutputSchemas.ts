@@ -267,7 +267,6 @@ export const manifestSchema = z.strictObject({
   regions: z.array(regionSchema).meta({ description: 'Named parts of town; where two overlap the first one wins.' }),
   waterLines: z.array(waterLineSchema),
   nala: nalaSchema.nullable().meta({ description: 'null = this map has no nala.' }),
-  terrain: terrainSchema,
   raisedRoads: z.array(raisedRoadSchema),
   flyovers: z.array(flyoverSchema),
   viaducts: z.array(flyoverSchema).meta({ description: 'Railway lines on pillars, in the same shape as the flyovers. Nothing stands or drives on them.' }),

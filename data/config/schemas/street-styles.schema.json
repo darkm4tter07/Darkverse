@@ -519,27 +519,78 @@
         "sinkNote": {
           "description": "Why this value is what it is. Not used by the game.",
           "type": "string"
-        },
-        "longestTerrainPieceMetres": {
-          "type": "number",
-          "exclusiveMinimum": 0,
-          "description": "Away from banks the land only slopes gently, so roads and ground are cut into pieces no longer than this."
-        },
-        "levelsOutOverMetres": {
-          "type": "number",
-          "exclusiveMinimum": 0
-        },
-        "levelsOutNote": {
-          "description": "Why this value is what it is. Not used by the game.",
-          "type": "string"
         }
       },
       "required": [
         "squareMetres",
         "longestFlatPieceMetres",
-        "sinkMetres",
-        "longestTerrainPieceMetres",
-        "levelsOutOverMetres"
+        "sinkMetres"
+      ],
+      "additionalProperties": false
+    },
+    "land": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "cellMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "patchMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A square is built in patches this wide, one a frame. cellMetres has to be a whole number of them."
+        },
+        "fineWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "farPieceMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "cellMetres has to be a whole number of these."
+        },
+        "farSinksMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "skirtMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "errorMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How far a flat piece may lie from the true slope. Roads lie only a few centimetres above the ground, so much more would let the ground through."
+        },
+        "shortestPieceMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "longestPieceMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "waterBankPieceMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "No piece of the bank of a canal, river or pond is longer than this."
+        }
+      },
+      "required": [
+        "cellMetres",
+        "patchMetres",
+        "fineWithinMetres",
+        "farPieceMetres",
+        "farSinksMetres",
+        "skirtMetres",
+        "errorMetres",
+        "shortestPieceMetres",
+        "longestPieceMetres",
+        "waterBankPieceMetres"
       ],
       "additionalProperties": false
     },
@@ -3499,6 +3550,7 @@
     "roadsideThings",
     "sheds",
     "raisedGround",
+    "land",
     "footbridges",
     "flyovers",
     "nala",

@@ -3,10 +3,15 @@
 // every place after the first is counted from the one before it. How a house looks beyond that is worked out by the game (src/world/outerChunk.ts).
 
 import * as z from 'zod';
-import { colourName, roadKind } from './common';
-import { flyoverSchema } from './mapOutputSchemas';
+import { colourName, positiveMetres, roadKind } from './common';
+import { flyoverSchema, type Terrain } from './mapOutputSchemas';
 
 const wholeNumbers = z.array(z.number().int());
+
+function unpackNet({ heights, ...net }: { west: number; north: number; stepMetres: number; columns: number; rows: number; heights: number[] }): Terrain {
+  let decimetres = 0;
+  return { ...net, heightsMetres: heights.map((change) => (decimetres += change) / 10) };
+}
 
 export const outerChunkSchema = z.strictObject({
   key: z.string().regex(/^-?\d+_-?\d+$/),
@@ -49,6 +54,28 @@ export const outerOverviewSchema = z.strictObject({
 /** Everything of the outer city that stands on pillars. It is in one file, because one flyover crosses many tiles. */
 export const outerFlyoversSchema = z.strictObject({ flyovers: z.array(flyoverSchema), viaducts: z.array(flyoverSchema) });
 
+const packedNetSchema = z
+  .strictObject({
+    west: z.number(),
+    north: z.number(),
+    stepMetres: positiveMetres,
+    columns: z.number().int().min(2),
+    rows: z.number().int().min(2),
+    heights: wholeNumbers.meta({ description: 'Row by row in decimetres, each counted from the one before it.' }),
+  })
+  .refine((net) => net.heights.length === net.columns * net.rows, { message: 'heights needs one number for every point of the net' });
+
+/** How high the land of the whole city lies, the detailed map included, and the water cut into it (src/world/raisedGround.ts, waterways.ts). Places are decimetres from the centre of the map. */
+export const outerLandSchema = z.strictObject({
+  terrain: packedNetSchema.transform(unpackNet),
+  waterLevels: packedNetSchema.transform(unpackNet),
+  water: z.array(z.strictObject({ isNala: z.boolean().optional(), outline: wholeNumbers.min(6) })),
+  waterLines: z.array(z.strictObject({ width: z.number().int().positive(), isNala: z.boolean().optional(), line: wholeNumbers.min(4) })),
+  causeways: z.array(z.strictObject({ width: z.number().int().positive(), line: wholeNumbers.min(4) })).meta({ description: 'Where a road without a bridge crosses water: there it lies on a bank of earth.' }),
+});
+
+export type PackedNet = z.infer<typeof packedNetSchema>;
+export type OuterLand = z.infer<typeof outerLandSchema>;
 export type OuterOverview = z.infer<typeof outerOverviewSchema>;
 export type OuterChunk = z.infer<typeof outerChunkSchema>;
 export type OuterTile = z.infer<typeof outerTileSchema>;

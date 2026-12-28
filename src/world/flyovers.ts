@@ -8,7 +8,7 @@ import { colourHex, generationRules, streetStyles } from '../config/worldConfig'
 import type { Flyover } from '../schema/mapOutputSchemas';
 import { boxAround, nearestPointOnSegment, pointsFromFlat, type Box } from './geometry';
 import type { WorldPoint } from './projection';
-import type { GroundHeight } from './raisedGround';
+import type { RaisedGround } from './raisedGround';
 import { createSurfaceMaterial } from './roadTextures';
 import { unitBox } from './streetFurniture';
 import { surfaceMaterial } from './surfaces';
@@ -63,7 +63,7 @@ function standsOnAnother(spot: THREE.Vector3, others: Array<{ sections: CrossSec
 }
 
 /** `goesOn`: the points before its first and after its last, where another piece carries on: then both turn the same way at the joint and no gap opens. */
-function crossSectionsOf(flyover: Flyover, groundHeightAt: GroundHeight, goesOn: { before?: WorldPoint; after?: WorldPoint } = {}): CrossSection[] {
+function crossSectionsOf(flyover: Flyover, ground: RaisedGround, goesOn: { before?: WorldPoint; after?: WorldPoint } = {}): CrossSection[] {
   const pointCount = flyover.heightsMetres.length;
   const pointAt = (index: number): WorldPoint => ({ x: flyover.centreLine[index * 2], z: flyover.centreLine[index * 2 + 1] });
   let alongMetres = 0;
@@ -73,14 +73,15 @@ function crossSectionsOf(flyover: Flyover, groundHeightAt: GroundHeight, goesOn:
     const after = index === pointCount - 1 ? (goesOn.after ?? middle) : pointAt(index + 1);
     const length = Math.hypot(after.x - before.x, after.z - before.z) || 1;
     if (index > 0) alongMetres += Math.hypot(middle.x - before.x, middle.z - before.z);
-    const groundMetres = groundHeightAt(middle.x, middle.z);
-    const roadMetres = groundMetres + aboveGroundMetres + roadHeightMetres;
+    // The road runs straight from bank to bank over a canal; what is filled with earth goes down to the ground that is really there.
+    const groundMetres = ground.heightAt(middle.x, middle.z);
+    const roadMetres = ground.dryLandAt(middle.x, middle.z) + aboveGroundMetres + roadHeightMetres;
     return {
       middle,
       left: { x: (after.z - before.z) / length, z: -(after.x - before.x) / length },
       roadMetres,
       // A low ramp is filled with earth down to the ground; a high one has air under its deck.
-      undersideMetres: aboveGroundMetres < solidBelowMetres ? groundMetres : roadMetres - style.deckThicknessMetres,
+      undersideMetres: roadMetres - groundMetres < solidBelowMetres ? groundMetres : roadMetres - style.deckThicknessMetres,
       alongMetres,
     };
   });
@@ -132,7 +133,7 @@ export class Flyovers {
 
   constructor(
     flyovers: Flyover[],
-    private readonly groundHeightAt: GroundHeight,
+    private readonly ground: RaisedGround,
     private readonly carries: 'road' | 'railway' = 'road',
   ) {
     this.deckMaterial = carries === 'road' ? createSurfaceMaterial('main', { color: new THREE.Color(colourHex(style.deckColour)) }) : concreteMaterial;
@@ -163,7 +164,7 @@ export class Flyovers {
 
   private sectionsOf(flyover: Flyover): CrossSection[] {
     const last = flyover.heightsMetres.length - 1;
-    return crossSectionsOf(flyover, this.groundHeightAt, { before: this.nextPiecePoint(flyover, 0), after: this.nextPiecePoint(flyover, last) });
+    return crossSectionsOf(flyover, this.ground, { before: this.nextPiecePoint(flyover, 0), after: this.nextPiecePoint(flyover, last) });
   }
 
   /** The point the road goes on to past this end, if another piece carries straight on there. */
@@ -188,14 +189,14 @@ export class Flyovers {
     const others = this.planned
       .filter((other) => other.flyover !== flyover && other.box.minX - other.flyover.halfWidthMetres < box.maxX + reachMetres && other.box.maxX + other.flyover.halfWidthMetres > box.minX - reachMetres && other.box.minZ - other.flyover.halfWidthMetres < box.maxZ + reachMetres && other.box.maxZ + other.flyover.halfWidthMetres > box.minZ - reachMetres)
       .map((other): Neighbour => ({ sections: this.sectionsOf(other.flyover), halfWidthMetres: other.flyover.halfWidthMetres }));
-    return buildFlyover(flyover, this.sectionsOf(flyover), others, this.groundHeightAt, this.deckMaterial, this.carries);
+    return buildFlyover(flyover, this.sectionsOf(flyover), others, this.ground, this.deckMaterial, this.carries);
   }
 }
 
 const pointOf = (flyover: Flyover, index: number): WorldPoint => ({ x: flyover.centreLine[index * 2], z: flyover.centreLine[index * 2 + 1] });
 const endKey = (flyover: Flyover, index: number): string => `${flyover.centreLine[index * 2].toFixed(1)},${flyover.centreLine[index * 2 + 1].toFixed(1)}`;
 
-function buildFlyover(flyover: Flyover, sections: CrossSection[], others: Neighbour[], groundHeightAt: GroundHeight, deckMaterial: THREE.Material, carries: 'road' | 'railway'): THREE.Group {
+function buildFlyover(flyover: Flyover, sections: CrossSection[], others: Neighbour[], ground: RaisedGround, deckMaterial: THREE.Material, carries: 'road' | 'railway'): THREE.Group {
   const deck = new Pieces();
   const concrete = new Pieces();
   const boxes: THREE.Matrix4[] = [];
@@ -217,7 +218,7 @@ function buildFlyover(flyover: Flyover, sections: CrossSection[], others: Neighb
       // The side of the deck itself.
       concrete.add([spot(near, side, near.undersideMetres), spot(far, side, far.undersideMetres), spot(far, side, far.roadMetres), spot(near, side, near.roadMetres)]);
       // No wall where the ramp meets the ground, or nobody could turn off it.
-      const wallMetres = (section: CrossSection) => (section.roadMetres - groundHeightAt(section.middle.x, section.middle.z) > parapetMetres ? parapetMetres : 0);
+      const wallMetres = (section: CrossSection) => (section.roadMetres - ground.heightAt(section.middle.x, section.middle.z) > parapetMetres ? parapetMetres : 0);
       if (wallMetres(near) === 0 && wallMetres(far) === 0) continue;
       // In short pieces, so the wall opens just where another flyover joins and not a whole section early.
       const pieceCount = Math.max(1, Math.round((far.alongMetres - near.alongMetres) / style.parapet.pieceMetres));
@@ -238,7 +239,7 @@ function buildFlyover(flyover: Flyover, sections: CrossSection[], others: Neighb
   for (let pillar = 0; pillar < flyover.pillars.length; pillar += 3) {
     const [x, z, headingDegrees] = flyover.pillars.slice(pillar, pillar + 3);
     const nearest = sections.reduce((best, section) => (Math.hypot(section.middle.x - x, section.middle.z - z) < Math.hypot(best.middle.x - x, best.middle.z - z) ? section : best));
-    const groundMetres = groundHeightAt(x, z);
+    const groundMetres = ground.heightAt(x, z);
     const beamBottom = nearest.undersideMetres - style.crossbeam.heightMetres;
     const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -THREE.MathUtils.degToRad(headingDegrees));
     // As built the box's x runs across the road and its z along it (heading 0 = north = -z).

@@ -365,6 +365,23 @@
               "exclusiveMinimum": 0,
               "description": "A road less high than this simply lies on the ground."
             },
+            "overWater": {
+              "type": "object",
+              "properties": {
+                "note": {
+                  "description": "Why this value is what it is. Not used by the game.",
+                  "type": "string"
+                },
+                "aboveBanksMetres": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "aboveBanksMetres"
+              ],
+              "additionalProperties": false
+            },
             "metro": {
               "type": "object",
               "properties": {
@@ -403,6 +420,7 @@
             "pointEveryMetres",
             "longestPieceMetres",
             "raisedFromMetres",
+            "overWater",
             "metro"
           ],
           "additionalProperties": false
@@ -2622,16 +2640,16 @@
           "description": "Why this value is what it is. Not used by the game.",
           "type": "string"
         },
-        "squareMetres": {
+        "housesNarrowerThanMetres": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "The lowest heights are looked for in a square this big around each point."
+          "description": "What stands out of the land and is narrower than this is taken for houses or trees."
         },
         "lowestShare": {
           "type": "number",
           "minimum": 0,
           "maximum": 1,
-          "description": "The height taken is higher than only this share of the square: the streets, not the roofs."
+          "description": "The height taken is higher than only this share of the heights around: the streets, not the roofs."
         },
         "smoothOverMetres": {
           "type": "number",
@@ -2643,18 +2661,157 @@
           "exclusiveMinimum": 0,
           "description": "How far apart the points of the finished net are."
         },
-        "beyondMapMetres": {
-          "type": "number",
-          "minimum": 0,
-          "description": "The net reaches this far past the map box."
+        "waterLevel": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "lowestWithinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "smoothOverMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "netEveryMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "lowestWithinMetres",
+            "smoothOverMetres",
+            "netEveryMetres"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
-        "squareMetres",
+        "housesNarrowerThanMetres",
         "lowestShare",
         "smoothOverMetres",
         "netEveryMetres",
-        "beyondMapMetres"
+        "waterLevel"
+      ],
+      "additionalProperties": false
+    },
+    "water": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "open": {
+          "type": "object",
+          "properties": {
+            "belowLandMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "deepestMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "bankMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "belowLandMetres",
+            "deepestMetres",
+            "bankMetres"
+          ],
+          "additionalProperties": false,
+          "description": "Canals, rivers, lakes and ponds."
+        },
+        "nala": {
+          "type": "object",
+          "properties": {
+            "belowLandMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "deepestMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "bankMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "belowLandMetres",
+            "deepestMetres",
+            "bankMetres"
+          ],
+          "additionalProperties": false,
+          "description": "Drains and nalas."
+        },
+        "bankAtMostShareOfWidth": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "meetsNalaOverMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "raggedMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "raggedEveryMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "causewaySideMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pondsNote": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "pondsAtMostMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "lineLevels": {
+          "type": "object",
+          "properties": {
+            "everyMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "blendMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "everyMetres",
+            "blendMetres"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "open",
+        "nala",
+        "bankAtMostShareOfWidth",
+        "meetsNalaOverMetres",
+        "raggedMetres",
+        "raggedEveryMetres",
+        "causewaySideMetres",
+        "pondsAtMostMetres",
+        "lineLevels"
       ],
       "additionalProperties": false
     },
@@ -3838,6 +3995,7 @@
     "galiBoards",
     "dumpYards",
     "terrain",
+    "water",
     "flyovers",
     "footbridges",
     "raisedRoads",

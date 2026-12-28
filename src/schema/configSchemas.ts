@@ -53,6 +53,8 @@ export const palettesSchema = z.strictObject({
 // generation-rules.json: how the map builder turns raw data into a world
 // ---------------------------------------------------------------------------
 
+const waterDepths = z.strictObject({ belowLandMetres: positiveMetres, deepestMetres: positiveMetres, bankMetres: positiveMetres });
+
 export const generationRulesSchema = z.strictObject({
   $schema: schemaPointer,
   note,
@@ -99,6 +101,7 @@ export const generationRulesSchema = z.strictObject({
         pointEveryMetres: positiveMetres,
         longestPieceMetres: positiveMetres.meta({ description: 'A long flyover is cut into pieces of this length: the game builds only those near the player.' }),
         raisedFromMetres: positiveMetres.meta({ description: 'A road less high than this simply lies on the ground.' }),
+        overWater: z.strictObject({ note, aboveBanksMetres: metres }),
         metro: z
           .strictObject({ heightMetres: positiveMetres, widthMetres: positiveMetres, tracksApartAtMostMetres: positiveMetres, slope: z.number().positive() })
           .meta({ description: 'The metro line on its pillars: both tracks share one deck. It goes higher where it crosses a flyover.' }),
@@ -370,11 +373,24 @@ export const generationRulesSchema = z.strictObject({
   }),
   terrain: z.strictObject({
     note,
-    squareMetres: positiveMetres.meta({ description: 'The lowest heights are looked for in a square this big around each point.' }),
-    lowestShare: share.meta({ description: 'The height taken is higher than only this share of the square: the streets, not the roofs.' }),
+    housesNarrowerThanMetres: positiveMetres.meta({ description: 'What stands out of the land and is narrower than this is taken for houses or trees.' }),
+    lowestShare: share.meta({ description: 'The height taken is higher than only this share of the heights around: the streets, not the roofs.' }),
     smoothOverMetres: positiveMetres.meta({ description: 'How widely neighbouring points are blended.' }),
     netEveryMetres: positiveMetres.meta({ description: 'How far apart the points of the finished net are.' }),
-    beyondMapMetres: metres.meta({ description: 'The net reaches this far past the map box.' }),
+    waterLevel: z.strictObject({ note, lowestWithinMetres: positiveMetres, smoothOverMetres: positiveMetres, netEveryMetres: positiveMetres }),
+  }),
+  water: z.strictObject({
+    note,
+    open: waterDepths.meta({ description: 'Canals, rivers, lakes and ponds.' }),
+    nala: waterDepths.meta({ description: 'Drains and nalas.' }),
+    bankAtMostShareOfWidth: share,
+    meetsNalaOverMetres: positiveMetres,
+    raggedMetres: metres,
+    raggedEveryMetres: positiveMetres,
+    causewaySideMetres: positiveMetres,
+    pondsNote: note,
+    pondsAtMostMetres: positiveMetres,
+    lineLevels: z.strictObject({ everyMetres: positiveMetres, blendMetres: positiveMetres }),
   }),
   flyovers: z.strictObject({
     note,
@@ -1008,10 +1024,22 @@ export const streetStylesSchema = z.strictObject({
     longestFlatPieceMetres: positiveMetres.meta({ description: 'On a bank, road surfaces are cut into triangles with no side longer than this.' }),
     sinkMetres: metres.meta({ description: 'The bank is drawn this far below its true height.' }),
     sinkNote: note,
-    longestTerrainPieceMetres: positiveMetres.meta({ description: 'Away from banks the land only slopes gently, so roads and ground are cut into pieces no longer than this.' }),
-    levelsOutOverMetres: positiveMetres,
-    levelsOutNote: note,
   }),
+  land: z
+    .strictObject({
+      note,
+      cellMetres: positiveMetres,
+      patchMetres: positiveMetres.meta({ description: 'A square is built in patches this wide, one a frame. cellMetres has to be a whole number of them.' }),
+      fineWithinMetres: positiveMetres,
+      farPieceMetres: positiveMetres.meta({ description: 'cellMetres has to be a whole number of these.' }),
+      farSinksMetres: metres,
+      skirtMetres: metres,
+      errorMetres: positiveMetres.meta({ description: 'How far a flat piece may lie from the true slope. Roads lie only a few centimetres above the ground, so much more would let the ground through.' }),
+      shortestPieceMetres: positiveMetres,
+      longestPieceMetres: positiveMetres,
+      waterBankPieceMetres: positiveMetres.meta({ description: 'No piece of the bank of a canal, river or pond is longer than this.' }),
+    })
+    .refine((land) => land.cellMetres % land.patchMetres === 0 && land.cellMetres % land.farPieceMetres === 0, { message: 'cellMetres must be a whole number of patchMetres and of farPieceMetres' }),
   footbridges: z.strictObject({
     note,
     shownWithinMetres: positiveMetres.meta({ description: 'Drawn only when the player is this close to some part of it: thousands of thin bars nobody can make out from further away.' }),
@@ -1332,9 +1360,6 @@ export const sceneSchema = z.strictObject({
     farRoofBrightness: share.meta({ description: 'The top of a far house against its walls.' }),
     farHouseSinksMetres: metres.meta({ description: 'How deep a far house stands in the ground, which may slope under it.' }),
     farHousesPerFrame: z.number().int().positive().meta({ description: 'About this many are worked out in one frame.' }),
-    water: z
-      .strictObject({ deepestMetres: positiveMetres, deeperPerMetre: z.number().positive() })
-      .meta({ description: 'Rivers, canals and ponds: how deep they are, and how fast they get that deep away from the bank or from a road across them.' }),
   }),
   graphics: z
     .strictObject({

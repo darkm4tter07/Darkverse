@@ -359,32 +359,12 @@
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991,
           "description": "About this many are worked out in one frame."
-        },
-        "water": {
-          "type": "object",
-          "properties": {
-            "deepestMetres": {
-              "type": "number",
-              "exclusiveMinimum": 0
-            },
-            "deeperPerMetre": {
-              "type": "number",
-              "exclusiveMinimum": 0
-            }
-          },
-          "required": [
-            "deepestMetres",
-            "deeperPerMetre"
-          ],
-          "additionalProperties": false,
-          "description": "Rivers, canals and ponds: how deep they are, and how fast they get that deep away from the bank or from a road across them."
         }
       },
       "required": [
         "farRoofBrightness",
         "farHouseSinksMetres",
-        "farHousesPerFrame",
-        "water"
+        "farHousesPerFrame"
       ],
       "additionalProperties": false
     },

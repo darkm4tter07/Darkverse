@@ -223,3 +223,19 @@ export function metresToLine({ x, z }: WorldPoint, points: number[]): number {
   }
   return nearestMetres;
 }
+
+/** Goes from 0 to 1 as `share` does, but starts and ends gently: a bank's shoulder and foot are rounded, not creased. */
+export function easeInOut(share: number): number {
+  const clamped = Math.max(0, Math.min(1, share));
+  return clamped * clamped * (3 - 2 * clamped);
+}
+
+/** Turns a line into one with a point every few metres, where heights can change. */
+export function withPointsEvery(line: WorldPoint[], everyMetres: number): WorldPoint[] {
+  return line.flatMap((start, index) => {
+    const end = line[index + 1];
+    if (!end) return [start];
+    const pieceCount = Math.max(1, Math.ceil(Math.hypot(end.x - start.x, end.z - start.z) / everyMetres));
+    return Array.from({ length: pieceCount }, (_, piece) => ({ x: start.x + ((end.x - start.x) * piece) / pieceCount, z: start.z + ((end.z - start.z) * piece) / pieceCount }));
+  });
+}

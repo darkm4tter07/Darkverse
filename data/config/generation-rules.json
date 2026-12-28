@@ -56,7 +56,7 @@
       "whenUnknown": { "motorway": 3, "trunk": 3, "primary": 2, "secondary": 2, "tertiary": 1, "unclassified": 1, "motorway_link": 1, "trunk_link": 1, "primary_link": 1, "secondary_link": 1, "tertiary_link": 1 }
     },
     "flyovers": {
-      "note": "OpenStreetMap says which road is a bridge and which one passes over which, but not how high. levelMetres is one road over another, as on the detailed map (5.5 m of room and the deck). slope and steepestSlope are the rise per metre of a ramp: the second only where there is no room for the first. A bridge that crosses no road and no railway stays level",
+      "note": "OpenStreetMap says which road is a bridge and which one passes over which, but not how high. levelMetres is one road over another, as on the detailed map (5.5 m of room and the deck). slope and steepestSlope are the rise per metre of a ramp: the second only where there is no room for the first. A bridge that crosses no road, no railway and no water stays level",
       "levelMetres": 7,
       "slope": 0.045,
       "steepestSlope": 0.09,
@@ -64,6 +64,7 @@
       "pointEveryMetres": 10,
       "longestPieceMetres": 260,
       "raisedFromMetres": 0.12,
+      "overWater": { "note": "A bridge over a canal, a river or a drain runs straight from bank to bank, this much higher than the land at its two ends. A guess: the data does not say how high", "aboveBanksMetres": 2 },
       "metro": { "heightMetres": 11, "widthMetres": 9.6, "tracksApartAtMostMetres": 9, "slope": 0.03 }
     }
   },
@@ -110,10 +111,10 @@
   "canalBankClearanceMetres": 12,
   "waterwayWidthsMetres": { "canal": 10, "river": 10, "drain": 3 },
   "nala": {
-    "note": "The Gurgaon Canal is the neighbourhood's nala: about 1 to 1.5 m of dirty black water, a low broken wall along each bank, and garbage between the wall and the water (as Vikas described it, 22 Dec 2026). Unlike the Agra Canal, the player can climb down into it. Across the channel, from one side to the other: wall, bank (bankWidthMetres of dirt sloping down by waterSurfaceBelowGroundMetres), water (the OSM width), bank, wall",
+    "note": "The Gurgaon Canal is the neighbourhood's nala: about 1 to 1.5 m of dirty black water, a low broken wall along each bank, and garbage between the wall and the water (as Vikas described it, 22 Dec 2026). Across the channel, from one side to the other: wall, bank (bankWidthMetres of dirt sloping down by waterSurfaceBelowGroundMetres), water (the OSM width), bank, wall",
     "osmWayId": 86720994,
     "sunkenBeyondMapMetres": 300,
-    "sunkenNote": "The channel is dug into the ground only near the map; further away it is painted flat like the other canals, too far off to tell",
+    "sunkenNote": "The channel with its walls and garbage is made only near the map; further away the canal carries on as a plain cut in the land (water)",
     "sampleEveryMetres": 4,
     "bankWidthMetres": 3,
     "waterSurfaceBelowGroundMetres": 0.5,
@@ -426,12 +427,30 @@
   },
 
   "terrain": {
-    "note": "How the slope of the land is worked out from data/sources/terrain/terrain.json (Copernicus GLO-30, 30 m squares, npm run map:download-terrain). Its heights are of roofs and treetops as well as streets, so around each point of the net only the low end of the heights is taken, and neighbours are blended. The result is an estimate, good to a metre or two: it gives the long slope from the highway down to the canal, not the bumps in a gali. Street level where the player starts is 0",
-    "squareMetres": 200,
+    "note": "How the slope of the land of the whole city is worked out from data/sources/terrain/terrain.json (Copernicus GLO-30, 30 m squares, npm run map:download-terrain; tools/landHeights.ts). Its heights are of roofs and treetops as well as streets. So first everything narrower than housesNarrowerThanMetres that stands out is taken away, then neighbours are blended over smoothOverMetres. The result is an estimate, good to a metre or two: it has the hills, the slope from the highway down to the canal and the dip the canal runs in, not the bumps in a gali. Street level where the player starts is 0. (28 Dec 2026: Vikas could not feel the heights; they were blended over 160 m before)",
+    "housesNarrowerThanMetres": 180,
     "lowestShare": 0.1,
-    "smoothOverMetres": 160,
+    "smoothOverMetres": 40,
     "netEveryMetres": 50,
-    "beyondMapMetres": 100
+    "waterLevel": {
+      "note": "Canals, rivers and ponds lie level. Their level follows the lowest land within lowestWithinMetres, blended over smoothOverMetres, on a net of its own; how far below that the water stands is in water",
+      "lowestWithinMetres": 150,
+      "smoothOverMetres": 150,
+      "netEveryMetres": 100
+    }
+  },
+  "water": {
+    "note": "How canals, rivers, ponds and drains are cut into the land. belowLandMetres: how far the water stands below the land beside it; deepestMetres: how deep it is in the middle; bankMetres: how wide the slope down from the edge is, all of it inside the outline, and never more than bankAtMostShareOfWidth of a narrow one. Guesses, not measured (28 Dec 2026: Vikas says the water at the Meethapur pul lies much lower than the road). The nala of the detailed map has a shape of its own (nala); where it carries on outside, the first meetsNalaOverMetres go from its depth to this one. raggedMetres: how much the edge of the water wanders, in bends about raggedEveryMetres long. A road that crosses water without a bridge in the data lies on a bank of earth, whose sides slope over causewaySideMetres",
+    "open": { "belowLandMetres": 2.5, "deepestMetres": 2.2, "bankMetres": 8 },
+    "nala": { "belowLandMetres": 1.6, "deepestMetres": 1.2, "bankMetres": 5 },
+    "bankAtMostShareOfWidth": 0.35,
+    "meetsNalaOverMetres": 150,
+    "raggedMetres": 2.5,
+    "raggedEveryMetres": 17,
+    "causewaySideMetres": 4,
+    "pondsNote": "Water no longer than pondsAtMostMetres is a pond: level all over, as low as the lowest spot on its edge. The level of a canal or drain drawn as a line follows the land along it, looked at every everyMetres and blended over blendMetres either way",
+    "pondsAtMostMetres": 600,
+    "lineLevels": { "everyMetres": 25, "blendMetres": 125 }
   },
   "flyovers": {
     "note": "How the roads on pillars are built; which ones and how high is in data/reality/roads.json → flyovers",

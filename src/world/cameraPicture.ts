@@ -223,7 +223,8 @@ const worldShader = /* glsl */ `
         vec2 there = onScreen.xy / onScreen.w * 0.5 + 0.5;
         if (onScreen.w <= 0.0 || any(lessThan(there, vec2(0.0))) || any(greaterThan(there, vec2(1.0)))) break;
         float behind = onScreen.w - metresAt(there);
-        if (behind > 0.0 && behind < max(0.6, (at - before) * 2.2)) {
+        // The margin: seen from high up, a rounding error would make flat water find itself.
+        if (behind > 0.05 + metres * 0.002 && behind < max(0.6, (at - before) * 2.2)) {
           // Went past it: halve the last step a few times to find where.
           float low = before;
           float high = at;

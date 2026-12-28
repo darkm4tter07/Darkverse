@@ -113,26 +113,6 @@ function buildWaterMesh(shape: NalaShape): THREE.Mesh {
   return water;
 }
 
-/**
- * A wall of earth across each end of the dug-out stretch. Without it, someone looking along
- * the channel would see under the ground where the digging stops.
- */
-function buildEndWallsMesh(shape: NalaShape, nala: Nala): THREE.Mesh {
-  const deepestMetres = shape.waterSurfaceHeightMetres - Math.max(...nala.bedDepthsMetres);
-  const positions: number[] = [];
-  for (const pointIndex of [0, shape.centreLine.length - 1]) {
-    const left = shape.pointAt(pointIndex, -shape.wallOffsetMetres);
-    const right = shape.pointAt(pointIndex, shape.wallOffsetMetres);
-    positions.push(left.x, 0, left.z, right.x, 0, right.z, right.x, deepestMetres, right.z);
-    positions.push(left.x, 0, left.z, right.x, deepestMetres, right.z, left.x, deepestMetres, left.z);
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.computeVertexNormals();
-  // Seen from inside the channel only, but from either end: both faces are drawn.
-  return new THREE.Mesh(geometry, surfaceMaterial('dirt', { color: colourOf(style.bankColour), side: THREE.DoubleSide }));
-}
-
 /** Every piece of the low wall, standing or crumbled, as one instanced mesh of stretched boxes. */
 function buildWallsMesh(nala: Nala): THREE.InstancedMesh {
   const pieceCount = nala.walls.length / 6;
@@ -246,13 +226,13 @@ function layOnTheLand(group: THREE.Group, groundHeightAt: GroundHeight): void {
 /** Everything of the nala that is drawn. It is always shown, like the parks and canals: it crosses the whole map. */
 export function buildNalaGroup(shape: NalaShape, nala: Nala, groundHeightAt: GroundHeight): THREE.Group {
   const group = new THREE.Group();
-  group.add(buildBedMesh(shape), buildWaterMesh(shape), buildEndWallsMesh(shape, nala), buildWallsMesh(nala));
+  group.add(buildBedMesh(shape), buildWaterMesh(shape), buildWallsMesh(nala));
   // Each bit lies on the bank, or floats if it is over water.
   const floatsAt = (x: number, z: number) => {
     const ground = shape.groundAt(x, z);
     return ground.heightMetres + ground.waterDepthMetres;
   };
   group.add(buildLitterGroup(nala.litter, floatsAt));
-  layOnTheLand(group, groundHeightAt);
+  layOnTheLand(group, (x, z) => shape.landUnder(x, z, groundHeightAt));
   return group;
 }

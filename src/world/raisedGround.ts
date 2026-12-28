@@ -1,12 +1,15 @@
-// How high the ground stands, measured from street level where the player starts (0). The land slopes
-// gently down from the highway to the canal; on top of that stand the banks under the raised roads,
-// and over it run the flyovers. One place answers "how high is the ground here?", for the map
+// How high the ground stands, measured from street level where the player starts (0). The land has its
+// hills and slopes, the canals and rivers are cut into it, on top of it stand the banks under the raised
+// roads, and over it run the flyovers. One place answers "how high is the ground here?", for the map
 // builder, the map checker and the game alike, so that the road, the houses beside it and
 // whoever walks on it all agree.
 
-import type { Flyover, RaisedRoad, Terrain } from '../schema/mapOutputSchemas';
-import { squareAt, squaresIn } from './geometry';
+import type { Flyover, RaisedRoad } from '../schema/mapOutputSchemas';
+import { easeInOut, squareAt, squaresIn } from './geometry';
+import type { HeightNet } from './heightNet';
+import type { Bounds } from './mapBounds';
 import { directionOfHeading } from './viewAngles';
+import type { WaterAt, Waterways } from './waterways';
 
 /**
  * How high the ground is at a spot. Under a flyover there are two answers, the ground and the road above it:
@@ -41,12 +44,6 @@ interface Bank {
   maxX: number;
   minZ: number;
   maxZ: number;
-}
-
-/** Goes from 0 to 1 as `share` does, but starts and ends gently: a bank's shoulder and foot are rounded, not creased. */
-export function easeInOut(share: number): number {
-  const clamped = Math.max(0, Math.min(1, share));
-  return clamped * clamped * (3 - 2 * clamped);
 }
 
 /** How sloping ground tips something lying on it: its nose up or down, and one side higher than the other. Both 0 on flat ground. */
@@ -129,15 +126,14 @@ export class RaisedGround implements GroundToFollow {
   /** For each big square of the map the flyovers over it: the whole city has hundreds, and everybody up on one asks every frame. */
   private readonly decksBySquare = new Map<number, Deck[]>();
 
-  /** `longestPieces`: how small surfaces are cut to bend with the ground (street-styles.json → raisedGround); the map builder, which draws nothing, leaves it out. */
+  /** `drawing`: how closely surfaces follow the ground (street-styles.json → raisedGround); the map builder, which draws nothing, leaves it out. */
   constructor(
-    private readonly terrain: Terrain,
+    private readonly net: HeightNet,
     raisedRoads: RaisedRoad[],
     /** Flyovers, and the decks of footbridges. */
     flyovers: Array<Pick<Flyover, 'centreLine' | 'heightsMetres' | 'halfWidthMetres'>>,
-    private readonly longestPieces = { onBanksMetres: Infinity, onTerrainMetres: Infinity },
-    /** Past the edge of the terrain net the land runs out to street level over this distance; 0 = it goes on as high as at the edge. */
-    private readonly levelsOutOverMetres = 0,
+    private readonly drawing = { longestOnBanksMetres: Infinity, longestOnLandMetres: Infinity, shortestOnLandMetres: Infinity, longestOnWaterBanksMetres: Infinity, errorMetres: Infinity },
+    private readonly waterways: Waterways | null = null,
   ) {
     this.banks = raisedRoads.map((road) => {
       const stretches = stretchesOf(road.centreLine, road.heightsMetres);
@@ -159,7 +155,8 @@ export class RaisedGround implements GroundToFollow {
       }
     }
     for (const { centreLine, heightsMetres, halfWidthMetres } of flyovers) {
-      const stretches = stretchesOf(centreLine, heightsMetres);
+      // A deck runs straight from point to point, whatever the land and the water under it do in between.
+      const stretches = stretchesOf(centreLine, heightsMetres.map((heightMetres, point) => this.dryLandAt(centreLine[point * 2], centreLine[point * 2 + 1]) + heightMetres));
       const deck = { stretches, halfWidthMetres, ...boxAround(stretches, halfWidthMetres) };
       for (const square of squaresIn(deck.minX / DECK_SQUARE_TIMES, deck.maxX / DECK_SQUARE_TIMES, deck.minZ / DECK_SQUARE_TIMES, deck.maxZ / DECK_SQUARE_TIMES)) {
         this.decksBySquare.set(square, [...(this.decksBySquare.get(square) ?? []), deck]);
@@ -173,7 +170,7 @@ export class RaisedGround implements GroundToFollow {
   }
 
   /** Calls `visit` for every stretch of `bank` with how far the spot is from it and the road's height at the nearest point. */
-  private static forEachStretchNear(bank: { stretches: Stretch[] }, x: number, z: number, visit: (distanceMetres: number, roadHeightMetres: number, nearestX: number, nearestZ: number) => void): void {
+  private static forEachStretchNear(bank: { stretches: Stretch[] }, x: number, z: number, visit: (distanceMetres: number, roadHeightMetres: number) => void): void {
     for (const stretch of bank.stretches) {
       const alongX = stretch.endX - stretch.startX;
       const alongZ = stretch.endZ - stretch.startZ;
@@ -181,25 +178,26 @@ export class RaisedGround implements GroundToFollow {
       const share = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((x - stretch.startX) * alongX + (z - stretch.startZ) * alongZ) / lengthSquared));
       const nearestX = stretch.startX + alongX * share;
       const nearestZ = stretch.startZ + alongZ * share;
-      visit(Math.hypot(x - nearestX, z - nearestZ), stretch.startHeight + (stretch.endHeight - stretch.startHeight) * share, nearestX, nearestZ);
+      visit(Math.hypot(x - nearestX, z - nearestZ), stretch.startHeight + (stretch.endHeight - stretch.startHeight) * share);
     }
   }
 
-  /** The slope of the land alone, without banks or flyovers: read between the four nearest points of the terrain net. Past its edge the land goes on level, or runs out to street level. */
+  /** The land as if no canal were cut into it: what the heights of flyovers and bridges are measured from. */
+  dryLandAt = (x: number, z: number): number => this.net.at(x, z);
+
+  /** The ground as if no canal were cut into it: the land and the banks of the raised roads. */
+  dryGroundAt = (x: number, z: number): number => this.dryLandAt(x, z) + this.bankHeightAt(x, z);
+
+  /** The land alone, with the canals and rivers in it, but without banks or flyovers. */
   private landHeightAt = (x: number, z: number): number => {
-    const { west, north, stepMetres, columns, rows, heightsMetres } = this.terrain;
-    const column = Math.max(0, Math.min(columns - 1, (x - west) / stepMetres));
-    const row = Math.max(0, Math.min(rows - 1, (z - north) / stepMetres));
-    const firstColumn = Math.min(columns - 2, Math.floor(column));
-    const firstRow = Math.min(rows - 2, Math.floor(row));
-    const [shareEast, shareSouth] = [column - firstColumn, row - firstRow];
-    const corner = firstRow * columns + firstColumn;
-    const northSide = heightsMetres[corner] * (1 - shareEast) + heightsMetres[corner + 1] * shareEast;
-    const southSide = heightsMetres[corner + columns] * (1 - shareEast) + heightsMetres[corner + columns + 1] * shareEast;
-    const heightMetres = northSide * (1 - shareSouth) + southSide * shareSouth;
-    const beyondMetres = this.levelsOutOverMetres > 0 ? Math.hypot((x - west) / stepMetres - column, (z - north) / stepMetres - row) * stepMetres : 0;
-    return beyondMetres > 0 ? heightMetres * (1 - easeInOut(beyondMetres / this.levelsOutOverMetres)) : heightMetres;
+    const dryLandMetres = this.dryLandAt(x, z);
+    return this.waterways?.at(x, z, dryLandMetres)?.bedMetres ?? dryLandMetres;
   };
+
+  /** The water a spot is in, or null on dry land. */
+  waterAt(x: number, z: number): WaterAt | null {
+    return this.waterways?.at(x, z, this.dryLandAt(x, z)) ?? null;
+  }
 
   /** How high the ground is at a spot: the slope of the land, a bank on top of it, or the flyover the asker is standing on. */
   heightAt: GroundHeight = (x, z, standingAt) => {
@@ -210,11 +208,10 @@ export class RaisedGround implements GroundToFollow {
       if (x < deck.minX || x > deck.maxX || z < deck.minZ || z > deck.maxZ) continue;
       let nearestMetres = deck.halfWidthMetres;
       let deckMetres = Infinity;
-      RaisedGround.forEachStretchNear(deck, x, z, (distanceMetres, aboveGroundMetres, nearestX, nearestZ) => {
+      RaisedGround.forEachStretchNear(deck, x, z, (distanceMetres, roadHeightMetres) => {
         if (distanceMetres > nearestMetres) return;
         nearestMetres = distanceMetres;
-        // Measured from the ground under the middle of the road, so the deck is level from side to side.
-        deckMetres = this.landHeightAt(nearestX, nearestZ) + aboveGroundMetres;
+        deckMetres = roadHeightMetres;
       });
       if (Number.isFinite(deckMetres) && deckMetres <= standingAt + STEPS_UP_AT_MOST_METRES) decksInReach.push({ metres: deckMetres, shareOfWidth: nearestMetres / deck.halfWidthMetres });
     }
@@ -257,8 +254,14 @@ export class RaisedGround implements GroundToFollow {
   /** How long a flat piece within `radiusMetres` of a spot may be and still lie on the ground: short on a bank, longer on the gentle slope of the land. */
   longestPieceNear(x: number, z: number, radiusMetres: number): number {
     // So small a piece lies well anywhere: no need to look for banks, which every edge of every road would do.
-    if (radiusMetres * 2 <= this.longestPieces.onBanksMetres) return this.longestPieces.onBanksMetres;
-    return this.isBankNear(x, z, radiusMetres) ? this.longestPieces.onBanksMetres : this.land.longestPieceNear(x, z, radiusMetres);
+    if (radiusMetres * 2 <= this.drawing.longestOnBanksMetres) return this.drawing.longestOnBanksMetres;
+    return this.isBankNear(x, z, radiusMetres) ? this.drawing.longestOnBanksMetres : this.longestOnLandNear(x, z, radiusMetres);
+  }
+
+  private longestOnLandNear(x: number, z: number, radiusMetres: number): number {
+    const { shortestOnLandMetres, longestOnLandMetres, errorMetres } = this.drawing;
+    if (radiusMetres * 2 <= shortestOnLandMetres) return shortestOnLandMetres;
+    return Math.max(shortestOnLandMetres, Math.min(longestOnLandMetres, this.net.longestPieceNear(x, z, radiusMetres, errorMetres)));
   }
 
   /** The land without the banks: what the big sheet of open ground follows (the banks are drawn on top of it). */
@@ -266,12 +269,21 @@ export class RaisedGround implements GroundToFollow {
     heightAt: this.landHeightAt,
     slopeAt: (x, z) => slopeOf(this.landHeightAt, x, z),
     longestPieceNear: (x, z, radiusMetres) => {
-      const { west, north, stepMetres, columns, rows } = this.terrain;
-      const marginMetres = radiusMetres + this.levelsOutOverMetres;
-      const isOutside = x < west - marginMetres || z < north - marginMetres || x > west + (columns - 1) * stepMetres + marginMetres || z > north + (rows - 1) * stepMetres + marginMetres;
-      return isOutside ? Infinity : this.longestPieces.onTerrainMetres;
+      const { longestOnWaterBanksMetres } = this.drawing;
+      if (radiusMetres * 2 <= longestOnWaterBanksMetres) return longestOnWaterBanksMetres;
+      return this.waterways?.isBankNear(x, z, radiusMetres) ? longestOnWaterBanksMetres : this.longestOnLandNear(x, z, radiusMetres);
     },
   };
+
+  hasOpenWaterIn(box: Bounds): boolean {
+    return this.waterways?.hasOpenWaterIn(box) ?? false;
+  }
+
+  /** The top of the water, of a nala or of all other water, going on level under its banks. */
+  waterSurface(isNala: boolean): GroundToFollow {
+    const heightAt = (x: number, z: number) => this.waterways?.levelAt(x, z, isNala) ?? this.dryLandAt(x, z);
+    return { heightAt, slopeAt: () => ({ risePerMetreEast: 0, risePerMetreSouth: 0 }), longestPieceNear: (x, z, radiusMetres) => this.longestOnLandNear(x, z, radiusMetres) };
+  }
 
   private isBankNear(x: number, z: number, radiusMetres: number): boolean {
     for (const square of squaresIn(x - radiusMetres, x + radiusMetres, z - radiusMetres, z + radiusMetres)) {
