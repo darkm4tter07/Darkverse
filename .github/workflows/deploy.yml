@@ -27,6 +27,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # The branch big-map is online next to the live game, at /Darkverse/big-map/, to be tried out on phones.
+      # A push to big-map does not come here by itself: push main, or press "Run workflow" on the Actions page.
+      # If it cannot be built, the live game goes online all the same.
+      - name: Build the test version
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          git clone --depth 1 --branch big-map "https://github.com/${GITHUB_REPOSITORY}.git" "${RUNNER_TEMP}/big-map"
+          cd "${RUNNER_TEMP}/big-map"
+          npm ci
+          npm run build -- --base="/${GITHUB_REPOSITORY#*/}/big-map/"
+          cp -r dist "${GITHUB_WORKSPACE}/dist/big-map"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
