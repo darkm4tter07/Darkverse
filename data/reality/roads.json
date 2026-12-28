@@ -262,6 +262,14 @@
         "Vikas, 28 Dec 2026, in chat: there is no traffic light on the by-pass",
         "Street View of Apr 2026, looked at from both carriageways, 28 Dec 2026 (look-only; Vikas asked for it in chat): no signal, no zebra and no stop line, and the railing on the divider runs on without a gap. People cross by the footbridge"
       ]
+    },
+    {
+      "name": "By-pass further south in Faridabad, outside the detailed map: signals and crossings from before it was rebuilt",
+      "osmNodeIds": [8337022211, 8337296212, 8337372226, 8337411918, 8337411920, 13906270604, 9859523432, 12419300193, 13906270603],
+      "evidence": [
+        "Street View of Apr and May 2026 (28.4530 to 28.4539, 28.4387) and of Apr 2022 (28.4633), looked at from 6 spots, 28 Dec 2026 (look-only; the owner asked for it): no signal to be seen at any of them",
+        "Four other signals of the outer map were looked at the same way and are there: Sector 31, Pul Pehladpur, Mehrauli Badarpur Road and Ma Anandmayee Marg"
+      ]
     }
   ],
   "raised": [

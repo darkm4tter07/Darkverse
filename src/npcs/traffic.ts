@@ -29,7 +29,7 @@ import type { Crowd } from './crowd';
 import type { HornBlown, ShownHand, VehicleOnTheMove } from './roadCrossing';
 import type { RoadKind } from '../schema/common';
 import { placeInQueue, shareOutAt } from './dayRhythm';
-import type { RoadLink, RoadNetwork } from './roadNetwork';
+import { fitsOn, type RoadLink, type RoadNetwork } from './roadNetwork';
 import { RouteFinder } from './routes';
 import { SignalClock } from './signalClock';
 import { StartingRoads } from './startingRoads';
@@ -41,6 +41,7 @@ import { vehicleHeightMetres, vehicleTurnOnGround } from '../world/vehicleModels
 type TrafficFleetEntry = (typeof traffic.fleet)[number];
 
 const { drawing, lanes, playersHorn, signals: signalRules, oneWay, steering, speed: speedRules, noAccidents, reversing, givingWay, honking, roadsideHalts, taxi, haltPlaces, gettingOnAndOff, trips } = traffic;
+const { roundPlayer } = drawing;
 
 /** Something a vehicle must not hit. */
 interface Obstacle extends Circle {
@@ -236,8 +237,11 @@ export class Traffic {
   private readonly buildingWallsOfChunk = new WeakMap<ChunkData, BuildingWalls[]>();
   private readonly routeFinder: RouteFinder;
   readonly signalClock: SignalClock;
-  /** Where each kind of vehicle may be put down. */
-  private readonly startingRoads = new Map<TrafficVehicle['kind'], { anyRoads: StartingRoads; favouriteRoads: StartingRoads }>();
+  /** Where each kind of vehicle may be put down, and how much of the fleet these roads have room for. */
+  private readonly startingRoads = new Map<TrafficVehicle['kind'], { anyRoads: StartingRoads; favouriteRoads: StartingRoads; roomShare: number }>();
+  /** The points of the network round the player, where the whole fleet is kept: the city is far too big for it. */
+  private pointsRoundPlayer: number[] = [];
+  private gatheredRound: WorldPoint | null = null;
   private secondsOnTheClock = 0;
   private playerAtLastPick: WorldPoint | null = null;
   /** Stretches of road where something got stuck lately, as "lower point:higher point", and the clock time until which others go another way. */
@@ -259,19 +263,41 @@ export class Traffic {
     this.dumpHeaps = heapsAmong(groundLitter).filter(stopsFeet).map(asStandingThing);
     this.routeFinder = new RouteFinder(network);
     this.signalClock = new SignalClock(network.signals);
+    this.findStartingRoads();
     this.populate();
+  }
+
+  /** Finds the roads each kind of vehicle may be put down on, among those that begin at `points`. */
+  private findStartingRoads(points?: number[]): void {
+    for (const { kind, minRoadHalfWidthMetres, roadKinds, mostlyOn } of traffic.fleet) {
+      const canUse = (link: RoadLink) => fitsOn(link, minRoadHalfWidthMetres) && roadKinds.includes(link.kind);
+      const anyRoads = new StartingRoads(this.network, canUse, points);
+      const favouriteRoads = new StartingRoads(this.network, (link) => canUse(link) && (mostlyOn?.roadKinds.includes(link.kind) ?? false), points);
+      this.startingRoads.set(kind, { anyRoads, favouriteRoads, roomShare: Math.min(1, (favouriteRoads.areThere ? favouriteRoads : anyRoads).metres / roundPlayer.fleetFillsRoadMetres) });
+    }
+  }
+
+  /** Keeps the fleet round the player: looks up the roads there again when they have gone some way. `isFarAway`: all who are left behind come along at once. */
+  private gatherRound(player: WorldPoint): void {
+    if (this.gatheredRound && Math.hypot(player.x - this.gatheredRound.x, player.z - this.gatheredRound.z) < roundPlayer.lookAgainAfterMetres) return;
+    const isFarAway = !this.gatheredRound || Math.hypot(player.x - this.gatheredRound.x, player.z - this.gatheredRound.z) > roundPlayer.withinMetres / 2;
+    this.gatheredRound = { x: player.x, z: player.z };
+    this.pointsRoundPlayer = this.network.points.flatMap((point, index) => (Math.hypot(point.x - player.x, point.z - player.z) < roundPlayer.withinMetres ? [index] : []));
+    this.findStartingRoads(this.pointsRoundPlayer);
+    if (isFarAway) for (const vehicle of this.vehicles) if (!vehicle.body && this.isLeftBehind(vehicle)) this.putSomewhere(vehicle);
+  }
+
+  /** Whether it is further from the player than the fleet is kept, while there are roads for it nearer to them. */
+  private isLeftBehind({ position, kind }: TrafficVehicle): boolean {
+    return this.gatheredRound !== null && Math.hypot(position.x - this.gatheredRound.x, position.z - this.gatheredRound.z) > roundPlayer.withinMetres + roundPlayer.lookAgainAfterMetres && this.startingRoads.get(kind)!.anyRoads.areThere;
   }
 
   /** Creates every vehicle in traffic.json → fleet, each from its own seeded random numbers. */
   private populate(): void {
     for (const fleetEntry of traffic.fleet) {
       const models = vehicleModelsOfKind(fleetEntry.kind);
-      const canUse = (link: RoadLink) => link.clearHalfWidth >= fleetEntry.minRoadHalfWidthMetres && fleetEntry.roadKinds.includes(link.kind);
       const favourite = fleetEntry.mostlyOn;
-      const anyRoads = new StartingRoads(this.network, canUse);
-      const favouriteRoads = new StartingRoads(this.network, (link) => canUse(link) && (favourite?.roadKinds.includes(link.kind) ?? false));
-      if (models.length === 0 || !anyRoads.areThere) continue;
-      this.startingRoads.set(fleetEntry.kind, { anyRoads, favouriteRoads });
+      if (models.length === 0 || !this.startingRoads.get(fleetEntry.kind)!.anyRoads.areThere) continue;
 
       for (let count = 0; count < fleetEntry.count; count++) {
         const random = new SeededRandom(`${traffic.seed}:${fleetEntry.kind}:${count}`);
@@ -499,13 +525,14 @@ export class Traffic {
 
   /** Works out which vehicles are nearest, and takes the others off the road. */
   private pickNearestVehicles(player: WorldPoint, hourOfDay: number, chunks: ChunkData[]): void {
+    this.gatherRound(player);
     const distanceOf = (vehicle: TrafficVehicle) => Math.hypot(vehicle.position.x - player.x, vehicle.position.z - player.z);
     const vehiclesInRange = this.vehicles.filter((vehicle) => distanceOf(vehicle) <= drawing.activeWithinMetres);
     const shareOutNow = shareOutAt(traffic.dayRhythm.shareOutByHour, hourOfDay);
     for (const vehicle of vehiclesInRange) {
       // Leaving and joining the traffic happens away from the player, so nothing appears or vanishes in front of them.
       if (vehicle.isOut !== null && distanceOf(vehicle) < traffic.dayRhythm.changeOnlyBeyondMetres) continue;
-      vehicle.isOut = vehicle.queuePlace < shareOutNow;
+      vehicle.isOut = vehicle.queuePlace < shareOutNow * this.startingRoads.get(vehicle.kind)!.roomShare;
     }
     // Arriving somewhere all at once (a new game, a loaded save) there is no "in front of them" yet.
     const hasJumped = !this.playerAtLastPick || Math.hypot(player.x - this.playerAtLastPick.x, player.z - this.playerAtLastPick.z) > drawing.joinOnlyBeyondMetres;
@@ -578,6 +605,7 @@ export class Traffic {
       this.lastUnseenMoved = (this.lastUnseenMoved + 1) % this.vehicles.length;
       const vehicle = this.vehicles[this.lastUnseenMoved];
       if (vehicle.body) continue;
+      if (this.isLeftBehind(vehicle)) this.putSomewhere(vehicle);
       if (vehicle.roadsideRound?.state === 'waiting') {
         this.doRoadsideRound(vehicle, unseenMovesEverySeconds);
         continue;
@@ -599,7 +627,8 @@ export class Traffic {
 
   /** How high the road it is on lies: on a flyover, the deck. */
   private heightOnItsRoad(vehicle: TrafficVehicle): number {
-    return vehicle.body ? vehicle.heightMetres : this.groundHeightAt(vehicle.position.x, vehicle.position.z, this.isOnFlyover(vehicle) ? Infinity : undefined);
+    if (vehicle.body) return vehicle.heightMetres;
+    return this.groundHeightAt(vehicle.position.x, vehicle.position.z, this.isOnFlyover(vehicle) ? this.deckLevelAt(vehicle, 0.5) : undefined);
   }
 
   // -------------------------------------------------------------------------
@@ -938,6 +967,12 @@ export class Traffic {
     return this.linkBetween(vehicle.fromPoint, vehicle.toPoint)?.isFlyover ?? false;
   }
 
+  /** How high the flyover is that it drives on, this share of the way along its stretch: another one may pass over it. Infinity = the topmost one there. */
+  private deckLevelAt({ fromPoint, toPoint }: TrafficVehicle, shareAlong: number): number {
+    const [from, to] = [fromPoint, toPoint].map((point) => this.network.deckLevels?.get(point) ?? Infinity);
+    return Number.isFinite(from) && Number.isFinite(to) ? from + (to - from) * shareAlong : Infinity;
+  }
+
   private placeBody(vehicle: TrafficVehicle): void {
     const [from, to] = [this.network.points[vehicle.fromPoint], this.network.points[vehicle.toPoint]];
     // On a flyover it takes the height of the road's middle beside it: turning round, it may swing out past the edge.
@@ -948,7 +983,7 @@ export class Traffic {
           const share = ((x - from.x) * along.x + (z - from.z) * along.z) / lengthMetres ** 2;
           // A little before the start is fine: it turns onto a stretch of road just before reaching it.
           const onRoad = Math.max(-vehicle.lengthMetres / lengthMetres, Math.min(1, share));
-          return this.groundHeightAt(from.x + along.x * onRoad, from.z + along.z * onRoad, Infinity);
+          return this.groundHeightAt(from.x + along.x * onRoad, from.z + along.z * onRoad, this.deckLevelAt(vehicle, onRoad));
         }
       : (x, z) => this.groundHeightAt(x, z);
     const heightMetres = roadUnder(vehicle.position.x, vehicle.position.z);
@@ -961,7 +996,7 @@ export class Traffic {
 
   /** The roads it could take at the end of this one, other than back. */
   private roadsOnwardFor(vehicle: TrafficVehicle): RoadLink[] {
-    return this.network.neighbours[vehicle.toPoint].filter((link) => link.point !== vehicle.fromPoint && link.clearHalfWidth >= vehicle.minRoadHalfWidth && vehicle.roadKinds.includes(link.kind));
+    return this.network.neighbours[vehicle.toPoint].filter((link) => link.point !== vehicle.fromPoint && fitsOn(link, vehicle.minRoadHalfWidth) && vehicle.roadKinds.includes(link.kind));
   }
 
   /** At the end of a stretch of road: carry on down any road it fits on; at a dead end, go back. */
@@ -1018,7 +1053,7 @@ export class Traffic {
   private planTrip(vehicle: TrafficVehicle): void {
     const at = vehicle.toPoint;
     const { points, neighbours } = this.network;
-    const canUse = (link: RoadLink) => link.clearHalfWidth >= vehicle.minRoadHalfWidth && vehicle.roadKinds.includes(link.kind);
+    const canUse = (link: RoadLink) => fitsOn(link, vehicle.minRoadHalfWidth) && vehicle.roadKinds.includes(link.kind);
     const favours = (link: RoadLink) => vehicle.mostlyOn?.roadKinds.includes(link.kind) ?? true;
     const costOf = (fromPoint: number, link: RoadLink, lengthMetres: number) => {
       if (!canUse(link)) return Infinity;
@@ -1029,7 +1064,8 @@ export class Traffic {
     };
     // Most trips end on a road it favours; the others are the ones that bring it into the colony.
     const endsOnFavourite = vehicle.random.next() < (vehicle.mostlyOn?.stayShare ?? 0);
-    const goals = points.flatMap((point, index) => {
+    const goals = (this.pointsRoundPlayer.length > 0 ? this.pointsRoundPlayer : [...points.keys()]).flatMap((index) => {
+      const point = points[index];
       const metres = Math.hypot(point.x - points[at].x, point.z - points[at].z);
       return metres >= trips.metres.min && metres <= trips.metres.max && neighbours[index].some((link) => canUse(link) && (!endsOnFavourite || favours(link))) ? [index] : [];
     });

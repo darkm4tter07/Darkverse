@@ -10,11 +10,12 @@
 
 import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { generationRules, mapArea } from '../src/config/worldConfig';
-import { chunkSchema, manifestSchema, type Flyover, type RoadPiece, type Terrain } from '../src/schema/mapOutputSchemas';
-import { outerFlyoversSchema, outerIndexSchema, outerLandSchema, outerOverviewSchema, outerTileSchema, type OuterChunk, type OuterOverview, type OuterTile, type PackedNet } from '../src/schema/outerSchemas';
+import { chunkSchema, manifestSchema, walkingNetworkSchema, type Flyover, type RoadPiece, type Terrain } from '../src/schema/mapOutputSchemas';
+import { outerFlyoversSchema, outerIndexSchema, outerLandSchema, outerOverviewSchema, outerTileSchema, outerTrafficSchema, type OuterChunk, type OuterOverview, type OuterTile, type PackedNet } from '../src/schema/outerSchemas';
 import { boxAlongLongestWall } from '../src/world/houseBoxes';
 import { boxAround, centreOf, clipToConvexWindow, distanceToSegment, flatten, isConvex, isInsidePolygon, overlapArea, nearestPointOnSegment, pointsFromFlat, polygonArea, roundToDecimetre, withPointsEvery } from '../src/world/geometry';
 import { compassHeading, rampWallsAt } from '../src/world/flyoverShape';
+import { lanesFor } from '../src/world/lanes';
 import { HeightNet } from '../src/world/heightNet';
 import { mostFloorsOn } from '../src/world/houseLooks';
 import { chunkKeyAt, toWorld, type WorldPoint } from '../src/world/projection';
@@ -23,12 +24,16 @@ import { SeededRandom } from '../src/world/seededRandom';
 import { Waterways } from '../src/world/waterways';
 import type { LonLatLine, OuterAreaSource } from './download-outer-area';
 import type { OuterRoadsSource, OuterWay } from './download-outer-roads';
+import type { RoadPointsSource } from './download-road-points';
 import { DATA_FILES, readJson, readReality } from './dataFiles';
 import { isTwisted, trimOffRoads } from './houseOutlines';
 import { estimateLand } from './landHeights';
 import { parkedVehicleCorners, pickParkedColour, pickParkedModel } from './parking';
+import { OuterRoadside, type PlacedThing } from './outerRoadside';
+import { buildOuterTraffic, packTraffic, type DrivenRoad, type MarkedSpot } from './outerTraffic';
 import { workOutHeights } from './roadHeights';
 import { RoadSegments } from './roadSegments';
+import { knownLanes, speedKmhOf } from './roadTags';
 import { walkAlong } from './walkAlong';
 
 const rules = generationRules;
@@ -53,10 +58,28 @@ const bounds = {
 const isIn = (area: typeof bounds, { x, z }: WorldPoint) => x >= area.minX && x < area.maxX && z >= area.minZ && z < area.maxZ;
 const isOuter = (spot: WorldPoint) => isIn(bounds, spot) && !isIn(manifest.bounds, spot);
 
+const detailedNetwork = walkingNetworkSchema.parse(await readJson(`${DATA_FILES.mapOutputFolder}/walking-network.json`));
+/** The roads of the detailed map as drawn, and as people and traffic know them: those end at the last point the data has inside it. */
+const [drawnOnDetailedMap, linkedOnDetailedMap] = [new RoadSegments(), new RoadSegments()];
+for (const chunkKey of manifest.chunkKeys) {
+  for (const { osmWayId, points, widthMetres } of chunkSchema.parse(await readJson(`${DATA_FILES.mapOutputFolder}/${chunkKey}.json`)).roads) drawnOnDetailedMap.addRoad(osmWayId, pointsFromFlat(points), widthMetres / 2);
+}
+detailedNetwork.linkHalfWidths.forEach((halfWidth, link) => {
+  const ends = [0, 1].map((end) => detailedNetwork.links[link * 2 + end]).map((point) => ({ x: detailedNetwork.points[point * 2], z: detailedNetwork.points[point * 2 + 1] }));
+  linkedOnDetailedMap.addRoad(link, ends, halfWidth);
+});
+/** Some roads of the detailed map stop a little before its border: what is missing up to there is drawn with the outer map. */
+function isMissingAtTheBorder(spot: WorldPoint): boolean {
+  const { minX, maxX, minZ, maxZ } = manifest.bounds;
+  const toBorderMetres = Math.min(spot.x - minX, maxX - spot.x, spot.z - minZ, maxZ - spot.z);
+  return toBorderMetres >= 0 && toBorderMetres < outerRules.trafficNetwork.closesGapsWithinMetres && !drawnOnDetailedMap.near(spot).some(({ start, end, halfWidth }) => distanceToSegment(spot.x, spot.z, start, end) < halfWidth);
+}
+const isDrawnHere = (spot: WorldPoint) => isOuter(spot) || isMissingAtTheBorder(spot);
+
 const tiles = new Map<string, OuterTile>();
 function tileFor(tileKey: string): OuterTile {
   let tile = tiles.get(tileKey);
-  if (!tile) tiles.set(tileKey, (tile = { key: tileKey, roadNames: [], vehicleTypes: [], colours: [], areas: [], waterLines: [], chunks: [] }));
+  if (!tile) tiles.set(tileKey, (tile = { key: tileKey, roadNames: [], vehicleTypes: [], colours: [], thingKinds: [], areas: [], waterLines: [], chunks: [] }));
   return tile;
 }
 const chunks = new Map<string, OuterChunk>();
@@ -65,7 +88,7 @@ function chunkAt({ x, z }: WorldPoint): { chunk: OuterChunk; tile: OuterTile; co
   const tile = tileFor(tileKeyOfChunk(key));
   let chunk = chunks.get(key);
   if (!chunk) {
-    chunks.set(key, (chunk = { key, houses: [], detailedHouses: [], roads: [], rampWalls: [], poles: [], parked: [], trees: [] }));
+    chunks.set(key, (chunk = { key, houses: [], detailedHouses: [], roads: [], rampWalls: [], poles: [], parked: [], trees: [], kerbs: [], speedBreakers: [], things: [], boards: [] }));
     tile.chunks.push(chunk);
   }
   return { chunk, tile, corner: cornerOfTile(tile.key) };
@@ -176,6 +199,9 @@ interface OuterRoad {
   name: string | null;
   kind: RoadKind;
   widthMetres: number;
+  /** How many are painted on it. */
+  lanes?: number;
+  isOneWay?: boolean;
   line: WorldPoint[];
   /** How high it stands above the ground at each point; left out = on the ground all along. */
   heights?: number[];
@@ -286,7 +312,8 @@ const smallRoads = source.roads
 
 // The flyovers of the detailed map go on outside it with the heights they have there.
 const detailedFlyovers = manifest.flyovers.map((flyover) => ({ ...flyover, line: pointsFromFlat(flyover.centreLine) }));
-const detailedFlyoverIds = new Set((await readReality()).flyovers.map(({ osmWayId }) => Math.abs(osmWayId)));
+const reality = await readReality();
+const detailedFlyoverIds = new Set(reality.flyovers.map(({ osmWayId }) => Math.abs(osmWayId)));
 function heightOnDetailedFlyover(spot: WorldPoint): number | null {
   const STILL_ON_IT_METRES = 4;
   let [nearestMetres, heightMetres]: [number, number | null] = [STILL_ON_IT_METRES, null];
@@ -306,7 +333,9 @@ const levelOf = ({ tags }: OuterWay) => (isYes(tags.bridge) ? Math.max(1, Number
 const biggerRoads = osmWays.map((way) => {
   const line = withPointsEvery(wayLine(way), flyoverRules.pointEveryMetres);
   const knownHeights = detailedFlyoverIds.has(way.id) ? line.map((point) => heightOnDetailedFlyover(point) ?? 0) : undefined;
-  return { way, line, knownHeights, name: readableName(way.tags['name:en'] ?? way.tags.name ?? null), kind: typeOfRoad(way.tags.highway).kind, widthMetres: widthOfWay.get(way.id)! };
+  const { kind } = typeOfRoad(way.tags.highway);
+  const widthMetres = widthOfWay.get(way.id)!;
+  return { way, line, knownHeights, name: readableName(way.tags['name:en'] ?? way.tags.name ?? null), kind, widthMetres, lanes: lanesFor(kind, widthMetres, isOneWay(way.tags), knownLanes(way.tags)) };
 });
 const railways = osmRoads.ways.filter(({ tags }) => tags.railway === 'rail' && !isYes(tags.bridge) && !isYes(tags.tunnel));
 const RAILWAY_HALF_WIDTH_METRES = 2.5;
@@ -319,7 +348,7 @@ const heightsByLine = workOutHeights([
 
 const roads: OuterRoad[] = [
   // What the detailed map draws of its flyovers, inside it and outside, it draws itself.
-  ...biggerRoads.filter(({ way }) => !detailedFlyoverIds.has(way.id)).map(({ way, line, name, kind, widthMetres }) => ({ name, kind, widthMetres, line, heights: heightsByLine.get(-way.id)! })),
+  ...biggerRoads.filter(({ way }) => !detailedFlyoverIds.has(way.id)).map(({ way, line, name, kind, widthMetres, lanes }) => ({ name, kind, widthMetres, lanes, isOneWay: isOneWay(way.tags), line, heights: heightsByLine.get(-way.id)! })),
   ...smallRoads.map(({ line, ...road }, index) => ({ ...road, line: withPointsEvery(line, flyoverRules.pointEveryMetres), heights: heightsByLine.get(FIRST_SMALL_ROAD_ID + index)! })),
 ].map((road, number) => {
   const isRaised = road.heights.some((metres) => metres >= flyoverRules.raisedFromMetres);
@@ -361,7 +390,7 @@ const isClearForPillar = (spot: WorldPoint) =>
 const roundToCentimetre = (metres: number) => Math.round(metres * 100) / 100;
 
 /** One stretch above the ground as the game draws it, and what stands under and beside it. */
-function addFlyover(name: string, line: WorldPoint[], heights: number[], widthMetres: number): void {
+function addFlyover(name: string, line: WorldPoint[], heights: number[], widthMetres: number, lanes = 0): void {
   const heightAt = (metresAlong: number) => {
     let [metres, index] = [metresAlong, 0];
     const lengthOf = (piece: number) => Math.hypot(line[piece + 1].x - line[piece].x, line[piece + 1].z - line[piece].z);
@@ -398,6 +427,7 @@ function addFlyover(name: string, line: WorldPoint[], heights: number[], widthMe
     centreLine: flatten(kept.map((index) => line[index])).map(roundToDecimetre),
     heightsMetres: kept.map((index) => roundToCentimetre(Math.max(0, heights[index]))),
     halfWidthMetres: roundToCentimetre(widthMetres / 2),
+    ...(lanes > 0 ? { lanes } : {}),
     pillars,
   });
 }
@@ -442,7 +472,7 @@ for (const road of roads) {
   let piece: number[] = [];
   let pieceMetres = 0;
   const finishPiece = () => {
-    if (piece.length > 1) addFlyover(road.name ?? '', piece.map((index) => road.line[index]), piece.map((index) => road.heights![index]), road.widthMetres);
+    if (piece.length > 1) addFlyover(road.name ?? '', piece.map((index) => road.line[index]), piece.map((index) => road.heights![index]), road.widthMetres, road.lanes);
     [piece, pieceMetres] = [[], 0];
   };
   for (let index = 0; index + 1 < road.line.length; index++) {
@@ -461,7 +491,7 @@ for (const road of roads) {
 }
 
 for (const road of roads) {
-  const { kind, widthMetres, name } = road;
+  const { kind, widthMetres, name, lanes } = road;
   if (outerRules.overview.roadKinds.includes(kind) && road.line.some((point) => isIn(bounds, point))) {
     overview.roads.push({ kind, width: toDecimetres(widthMetres), ...(name ? { name } : {}), line: packLine(withoutSmallBends(road.line), mapCentre) });
   }
@@ -478,13 +508,13 @@ for (const road of roads) {
     const finishPiece = () => {
       if (piece.length < 2) return;
       const { chunk, tile, corner } = chunkAt(halfway(piece[0], piece[1]));
-      chunk.roads.push({ kind, width: toDecimetres(widthMetres), ...(isRaised ? { isRaised: true } : {}), ...(name ? { name: numberIn(tile.roadNames, name) } : {}), line: packLine(piece, corner) });
+      chunk.roads.push({ kind, width: toDecimetres(widthMetres), ...(isRaised ? { isRaised: true } : {}), ...(name ? { name: numberIn(tile.roadNames, name) } : {}), ...(lanes ? { lanes } : {}), line: packLine(piece, corner) });
     };
     let keyBefore = '';
     for (let index = 0; index + 1 < line.length; index++) {
       const [start, end] = [line[index], line[index + 1]];
       const middle = halfway(start, end);
-      const key = isOuter(middle) ? chunkKeyAt(middle.x, middle.z) : '';
+      const key = isDrawnHere(middle) ? chunkKeyAt(middle.x, middle.z) : '';
       if (key !== keyBefore || key === '') {
         finishPiece();
         piece = key === '' ? [] : [start];
@@ -495,6 +525,67 @@ for (const road of roads) {
     finishPiece();
   }
 }
+
+// ---- Traffic, and what stands beside the bigger roads ----
+
+const isRaisedHeight = (metres: number) => metres >= flyoverRules.raisedFromMetres;
+const SAME_LINE_METRES = 1;
+const drivenRoads = biggerRoads.map(({ way, line, name, kind, widthMetres, lanes }) => {
+  const heights = heightsByLine.get(-way.id)!;
+  const isBackwards = way.tags.oneway === '-1';
+  // The detailed map's traffic knows this road up to its last point inside; from there on it belongs to the outer map.
+  const corners = wayLine(way);
+  const acrossTheBorder = corners.slice(1).flatMap((end, index) => (isOuter(corners[index]) !== isOuter(end) ? [[corners[index], end]] : []));
+  const isOuterStretch = (spot: WorldPoint) =>
+    isOuter(spot) ||
+    (acrossTheBorder.some(([start, end]) => distanceToSegment(spot.x, spot.z, start, end) < SAME_LINE_METRES) &&
+      isIn(manifest.bounds, spot) &&
+      !linkedOnDetailedMap.near(spot).some(({ start, end }) => distanceToSegment(spot.x, spot.z, start, end) < SAME_LINE_METRES));
+  return { isOuterStretch, name, kind, widthMetres, lanes, speedKmh: speedKmhOf(way.tags), isOneWay: isOneWay(way.tags), line: isBackwards ? [...line].reverse() : line, heights: isBackwards ? [...heights].reverse() : heights };
+});
+const roadPoints = ((await readJson(DATA_FILES.roadPoints)) as RoadPointsSource).points.filter(({ id }) => !reality.pointsLeftOut.has(id)).map(({ lat, lon, tags }) => ({ ...toWorld(lat, lon), tags }));
+const pointsWith = (tag: string, ...values: string[]) => roadPoints.filter(({ tags }) => values.includes(tags[tag]));
+const marks = pointsWith('highway', 'traffic_signals', 'crossing').map(({ x, z, tags }): MarkedSpot => {
+  const onlyWay = tags['traffic_signals:direction'];
+  return { x, z, kind: tags.highway === 'crossing' ? 'crossing' : 'signal', ...(onlyWay === 'forward' || onlyWay === 'backward' ? { onlyWay } : {}) };
+});
+const { network: trafficNetwork, deckLevels, looseEnds } = buildOuterTraffic({
+  detailed: detailedNetwork,
+  roads: drivenRoads satisfies DrivenRoad[],
+  marks,
+  isRaised: isRaisedHeight,
+  heightOnDetailedFlyover: (spot) => heightOnDetailedFlyover(spot) ?? 0,
+  dryLandAt,
+  isInDetailedMap: (spot) => isIn(manifest.bounds, spot),
+});
+const roadside = new OuterRoadside(drivenRoads, roadSegments, isOuter, isRaisedHeight, isUnderOrOnFlyover);
+const placeThings = (things: PlacedThing[]) => {
+  for (const { kind, x, z, headingDegrees } of things) {
+    const { chunk, tile, corner } = chunkAt({ x, z });
+    chunk.things.push(numberIn(tile.thingKinds, kind), toDecimetres(x - corner.x), toDecimetres(z - corner.z), headingDegrees);
+  }
+};
+const dividers = roadside.dividers();
+for (const { x, z, headingDegrees, lengthMetres, widthMetres } of dividers.kerbs) {
+  const { chunk, corner } = chunkAt({ x, z });
+  chunk.kerbs.push(toDecimetres(x - corner.x), toDecimetres(z - corner.z), headingDegrees, toDecimetres(lengthMetres), toDecimetres(widthMetres));
+}
+const speedBreakers = roadside.speedBreakers(pointsWith('traffic_calming', 'bump', 'hump', 'table'));
+for (const { x, z, headingDegrees, lengthMetres } of speedBreakers) {
+  const { chunk, corner } = chunkAt({ x, z });
+  chunk.speedBreakers.push(toDecimetres(x - corner.x), toDecimetres(z - corner.z), headingDegrees, toDecimetres(lengthMetres));
+}
+const { boards, posts } = roadside.directionBoards(trafficNetwork.signals);
+for (const { x, z, headingDegrees, lines } of boards) {
+  const { chunk, corner } = chunkAt({ x, z });
+  chunk.boards.push({ lines, at: [toDecimetres(x - corner.x), toDecimetres(z - corner.z), headingDegrees] });
+}
+const petrolPumps = roadside.petrolPumps(pointsWith('amenity', 'fuel'));
+for (const { along } of petrolPumps) {
+  const { chunk, corner } = chunkAt(halfway(along[0], along[1]));
+  chunk.roads.push({ kind: 'local', width: toDecimetres(outerRules.roadside.petrolPumps.depthMetres), line: packLine(along, corner) });
+}
+placeThings([...dividers.things, ...posts, ...petrolPumps.flatMap(({ things }) => things)]);
 
 // ---- The metro line ----
 
@@ -583,9 +674,13 @@ const houses = source.buildings.flatMap(({ outline: ring, floors, heightMetres }
 const BUCKET_METRES = 40;
 const keptByBucket = new Map<string, WorldPoint[][]>();
 const bucketsOf = (outline: WorldPoint[]) => [...new Set([centreOf(outline), ...outline].map(({ x, z }) => `${Math.floor(x / BUCKET_METRES)},${Math.floor(z / BUCKET_METRES)}`))];
+// No house, no tree on the ground of a petrol pump.
+for (const { forecourt } of petrolPumps) for (const bucket of bucketsOf(forecourt)) keptByBucket.set(bucket, [...(keptByBucket.get(bucket) ?? []), forecourt]);
+const isOnForecourt = (outline: WorldPoint[]) => petrolPumps.some(({ forecourt }) => overlapArea(outline, forecourt) > 0);
 const keptHouses = houses
   .sort((one, other) => other.squareMetres - one.squareMetres)
   .filter(({ outline, squareMetres }) => {
+    if (isOnForecourt(outline)) return false;
     const buckets = bucketsOf(outline);
     const neighbours = new Set(buckets.flatMap((bucket) => keptByBucket.get(bucket) ?? []));
     for (const neighbour of neighbours) {
@@ -684,13 +779,15 @@ const isOnAnotherRoad = (spot: WorldPoint, roadNumber: number) =>
 const { poles: poleRules, parkedVehicles: parking } = rules;
 let poleCount = 0;
 let parkedCount = 0;
-for (const { number, line, kind, widthMetres } of roads) {
+for (const { number, line, kind, widthMetres, isOneWay: isOneWayRoad } of roads) {
   const random = new SeededRandom(`outer-road:${toDecimetres(line[0].x)}:${toDecimetres(line[0].z)}:${line.length}`);
   if (outerRules.poleRoadKinds.includes(kind) && widthMetres >= poleRules.minRoadWidthMetres) {
     let lastChunk: OuterChunk | null = null;
     walkAlong(line, random.between(0, poleRules.spacingMetres.min), () => random.between(poleRules.spacingMetres.min, poleRules.spacingMetres.max), (point, direction) => {
       const offset = widthMetres / 2 + poleRules.pastRoadEdgeMetres;
-      const spot = { x: point.x - direction.z * offset, z: point.z + direction.x * offset };
+      // On the right of a one-way road is its divider.
+      const side = isOneWayRoad ? -1 : 1;
+      const spot = { x: point.x - direction.z * offset * side, z: point.z + direction.x * offset * side };
       const heightMetres = random.between(poleRules.heightMetres.min, poleRules.heightMetres.max);
       if (!isOuter(spot) || isOnAnotherRoad(spot, number) || isUnderOrOnFlyover(spot)) return;
       const { chunk, corner } = chunkAt(spot);
@@ -724,6 +821,8 @@ for (const { number, line, kind, widthMetres } of roads) {
 // ---- Water, parks and their trees ----
 
 const hasHouse = ({ x, z }: WorldPoint) => (keptByBucket.get(`${Math.floor(x / BUCKET_METRES)},${Math.floor(z / BUCKET_METRES)}`) ?? []).some((outline) => isInsidePolygon(x, z, outline));
+const busStops = roadside.busStops(pointsWith('highway', 'bus_stop'), hasHouse);
+placeThings(busStops);
 let treeCount = 0;
 /** Trees on a loose net over `box`, wherever there is room and `mayStandAt` agrees. */
 function plantTrees(random: SeededRandom, box: typeof bounds, { everyMetres, share }: { everyMetres: number; share: number }, mayStandAt: (spot: WorldPoint) => boolean): void {
@@ -809,9 +908,12 @@ const tileKeys = [...tiles.keys()].sort();
 await writeFile(`${DATA_FILES.outerOutputFolder}/flyovers.json`, JSON.stringify(outerFlyoversSchema.parse({ flyovers, viaducts })));
 outerLandSchema.parse(landFile);
 await writeFile(`${DATA_FILES.outerOutputFolder}/land.json`, JSON.stringify(landFile));
+await writeFile(`${DATA_FILES.outerOutputFolder}/traffic.json`, JSON.stringify(outerTrafficSchema.parse(packTraffic(trafficNetwork, deckLevels))));
 await writeFile(`${DATA_FILES.outerOutputFolder}/overview.json`, JSON.stringify(outerOverviewSchema.parse(overview)));
 await writeFile(`${DATA_FILES.outerOutputFolder}/index.json`, JSON.stringify(outerIndexSchema.parse({ overtureRelease: source.release, osmDate: osmRoads.osmDate, bounds, tileKeys })));
 console.log(`Houses: ${keptHouses.length} (${trimmedOffRoads} cut back to the edge of a road, ${leftOutOnRoads} left out for standing on one, ${houses.length - keptHouses.length + madeUpHouses} drawn twice), ${madeUpHouses} of them made up in empty blocks`);
 console.log(`Raised: ${flyovers.length} pieces of road, ${(raisedMetres / 1000).toFixed(1)} km; metro: ${viaducts.length} pieces`);
 console.log(`Roads: ${roads.length}; poles: ${poleCount}; parked vehicles: ${parkedCount}; trees: ${treeCount}`);
+console.log(`Traffic: ${trafficNetwork.points.length / 2} points, ${trafficNetwork.linkKinds.length} stretches of road, ${trafficNetwork.signals.length} junctions with signals, ${trafficNetwork.zebras.length / 4} zebras; ${looseEnds} roads end at the detailed map without joining one`);
+console.log(`Beside the bigger roads: ${dividers.kerbs.length} pieces of kerb, ${dividers.things.length} lamps, ${busStops.length} bus stops, ${petrolPumps.length} petrol pumps, ${speedBreakers.length} speed breakers, ${boards.length} direction boards`);
 console.log(`Wrote ${tiles.size} tiles, ${(bytes / 1e6).toFixed(1)} MB, to ${DATA_FILES.outerOutputFolder}/`);

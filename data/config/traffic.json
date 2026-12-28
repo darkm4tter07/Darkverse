@@ -14,6 +14,7 @@
     "recheckEverySeconds": 0.5,
     "newVehiclesPerFrame": 2,
     "unseenMovesEverySeconds": 2,
+    "roundPlayer": { "note": "The city is far bigger than the fleet can fill, so all of it is kept within withinMetres of the player: who is left behind goes on somewhere on the roads nearer to them, out of sight. Where those are looked up again after lookAgainAfterMetres", "withinMetres": 1000, "lookAgainAfterMetres": 150, "fleetFillsRoadMetres": 14000 },
     "unseenPaceShare": 0.6,
     "joinOnlyBeyondMetres": 80,
     "staysDrawnMetres": 40,
@@ -100,6 +101,7 @@
     "note": "Which roads are one-way comes from OpenStreetMap. Where one ends at the edge of the map, traffic turns into the nearest one coming back, if that is this near and on the same level. A road that goes on narrower than wideEnoughHalfWidthMetres each side has ended as well: cars and trucks do not fit",
     "turnRoundWithinMetres": 65,
     "wideEnoughHalfWidthMetres": 3,
+    "neededWidthShare": 0.55,
     "backOffLengths": 1.5
   },
   "steering": {

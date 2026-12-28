@@ -35,7 +35,7 @@ import { paceShareOnSlope } from './player/slopePace';
 import { FollowCamera, type Head } from './player/followCamera';
 import { soundHorn, soundThud, startEngine, stopEngine, updateEngine } from './player/vehicleSounds';
 import { PlayerInput } from './player/playerInput';
-import { outerFlyoversSchema, outerLandSchema } from './schema/outerSchemas';
+import { outerFlyoversSchema, outerLandSchema, outerTrafficSchema, unpackTraffic } from './schema/outerSchemas';
 import { manifestSchema, walkingNetworkSchema, type ChunkData, type ParkedVehicle, type Region } from './schema/mapOutputSchemas';
 import type { MapViewId, MenuAction, MenuPageId, PauseTabId } from './schema/screenSchemas';
 import type { Quest } from './schema/storySchemas';
@@ -158,6 +158,7 @@ showTitleScreen(() => {
 const peopleAndAnimalsAreLoaded = Promise.all([loadPeople(), loadAnimals()]);
 const walkingNetworkAnswer = fetch(gameFileAddress('chunks/walking-network.json'));
 const outerFlyoversAnswer = fetch(gameFileAddress('outer/flyovers.json'));
+const cityTrafficAnswer = fetch(gameFileAddress('outer/traffic.json'));
 const landAnswer = fetch(gameFileAddress('outer/land.json'));
 const manifest = manifestSchema.parse(await (await fetch(gameFileAddress('chunks/manifest.json'))).json());
 // The nala is dug into the ground: the one place in the map that isn't at street level.
@@ -214,7 +215,9 @@ scene.add(buildPavedGroundMesh(manifest.areas, raisedGround));
 // their chunks stop drawing them (and stop treating their old spot as solid).
 const takenVehicleIds = new Set<string>();
 const walkingNetwork = walkingNetworkSchema.parse(await (await walkingNetworkAnswer).json());
-const chunkStreamer = new ChunkStreamer(renderer, scene, manifest, takenVehicleIds, raisedGround, roadSurfacesOf(walkingNetwork), crossPaintsOf(walkingNetwork), outerCity);
+/** The roads traffic drives on, all over the city: the detailed map's and the bigger ones outside. */
+const cityTraffic = unpackTraffic(outerTrafficSchema.parse(await (await cityTrafficAnswer).json()));
+const chunkStreamer = new ChunkStreamer(renderer, scene, manifest, takenVehicleIds, raisedGround, roadSurfacesOf(walkingNetwork), crossPaintsOf(cityTraffic), outerCity);
 if (manifest.nala && nalaShape) chunkStreamer.addWholeMapThing(buildNalaGroup(nalaShape, manifest.nala, raisedGround.dryGroundAt));
 // The dump yards' kachra lies on open ground, wherever that ground is.
 chunkStreamer.addWholeMapThing(buildLitterGroup(manifest.groundLitter, raisedGround.heightAt));
@@ -223,7 +226,7 @@ await peopleAndAnimalsAreLoaded;
 // The people: the crowd wandering the walking network, and the quest characters standing where their quest files say.
 // People keep off the main roads; traffic keeps off the footpaths (generation-rules.json).
 const crowd = new Crowd(scene, readRoadNetwork(walkingNetwork, generationRules.pedestrianRoadKinds), manifest.buildingCount, footingAt);
-const traffic = new Traffic(scene, readRoadNetwork(walkingNetwork, generationRules.drivableRoadKinds, trafficRules.oneWay), takenVehicleIds, raisedGround.heightAt, crowd, manifest.groundLitter);
+const traffic = new Traffic(scene, readRoadNetwork(cityTraffic, generationRules.drivableRoadKinds, trafficRules.oneWay), takenVehicleIds, raisedGround.heightAt, crowd, manifest.groundLitter);
 const trafficSignals = new TrafficSignals(traffic.signalClock, raisedGround.heightAt);
 scene.add(trafficSignals.group);
 const animals = new StreetAnimals(scene, readRoadNetwork(walkingNetwork, generationRules.pedestrianRoadKinds), surfaceAt, (circle) => collisionWorld.resolve(circle, circle.radius, chunkStreamer.chunksNear(circle), [], Infinity, 0, movement.stepUpMetres));

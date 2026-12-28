@@ -124,6 +124,49 @@ export const generationRulesSchema = z.strictObject({
           .strictObject({ heightMetres: positiveMetres, widthMetres: positiveMetres, tracksApartAtMostMetres: positiveMetres, slope: z.number().positive() })
           .meta({ description: 'The metro line on its pillars: both tracks share one deck. It goes higher where it crosses a flyover.' }),
       }),
+      trafficNetwork: z.strictObject({
+        note,
+        joinsRoadKinds: z.array(roadKind).meta({ description: 'The kinds of road of the detailed map a road from outside may go on as.' }),
+        joinWithinMetres: positiveMetres,
+        closesGapsWithinMetres: metres,
+        longestLinkMetres: positiveMetres.meta({ description: 'A straight road gets a point for traffic at least this often.' }),
+        bendMetres: positiveMetres.meta({ description: 'A point less than this off the straight line is left out.' }),
+      }),
+      roadside: z.strictObject({
+        note,
+        reachMetres: positiveMetres.meta({ description: 'Something marked further than this from the edge of a bigger road does not belong to one.' }),
+        onRoadWithinMetres: positiveMetres.meta({ description: 'Something marked this near the middle of a road lies on it.' }),
+        dividers: z
+          .strictObject({
+            pieceMetres: positiveMetres,
+            narrowestGapMetres: positiveMetres.meta({ description: 'Two carriageways nearer to each other than this get no kerb between them.' }),
+            plants: z.strictObject({ onKerbsFromMetres: positiveMetres, share, everyMetres: range, sizeMetres: range, kinds: z.array(z.string()).min(1) }).meta({ description: 'Bushes stand on kerbs at least this wide; share = how many of the pieces have some. kinds are from street-styles.json → nala → litter. Works at once.' }),
+            lamps: z.strictObject({ kind: z.string(), everyMetres: positiveMetres }),
+          })
+          .meta({ description: 'The kerb between two carriageways. How wide it gets is in roadDetails → dividers.' }),
+        busStops: z.strictObject({ kind: z.string(), pastRoadEdgeMetres: metres, lengthMetres: positiveMetres, depthMetres: positiveMetres }),
+        petrolPumps: z
+          .strictObject({
+            lengthMetres: positiveMetres,
+            depthMetres: positiveMetres,
+            things: z.array(z.strictObject({ kind: z.string(), aheadMetres: z.number(), leftMetres: z.number(), turnDegrees: z.number() })),
+          })
+          .meta({ description: 'The ground a petrol pump takes up beside the road, and what stands on it: how far ahead and to the left of its middle, for who drives past.' }),
+        directionBoards: z
+          .strictObject({
+            beforeSignalMetres: positiveMetres.meta({ description: 'How far before the stop line.' }),
+            fromHalfWidthMetres: positiveMetres.meta({ description: 'Only on roads at least twice this wide.' }),
+            postKind: z.string(),
+            pastRoadEdgeMetres: metres,
+            boardOverRoadMetres: metres.meta({ description: 'From the post to the middle of the board.' }),
+            boardBeforePostMetres: metres,
+            looksRoundMetres: positiveMetres.meta({ description: 'Where a road leads is read off this far from the junction.' }),
+            straightWithinDegrees: z.number().positive().max(90),
+            arrows: z.strictObject({ ahead: z.string(), left: z.string(), right: z.string() }),
+            board: z.strictObject({ bottomMetres: metres, widthMetres: positiveMetres, heightMetres: positiveMetres, boardColour: colourName, letteringColour: colourName }),
+          })
+          .meta({ description: 'Green boards over the road before a signal, with the names of the roads that lead on from there.' }),
+      }),
     })
     .meta({ description: 'The simple city round the detailed map (map-area.json → outerArea).' }),
   clearedRoads: z.strictObject({
@@ -1896,6 +1939,13 @@ export const trafficSchema = z.strictObject({
     recheckEverySeconds: z.number().positive(),
     newVehiclesPerFrame: z.number().int().positive().meta({ description: 'At most this many vehicles are built in one frame.' }),
     unseenMovesEverySeconds: z.number().positive(),
+    roundPlayer: z
+      .strictObject({
+        note,
+        withinMetres: positiveMetres,
+        lookAgainAfterMetres: positiveMetres,
+        fleetFillsRoadMetres: positiveMetres.meta({ description: 'With less road than this within reach (each way counted by itself, the kinds of road a vehicle favours), a smaller part of the fleet is out.' }),
+      }),
     unseenPaceShare: share,
     joinOnlyBeyondMetres: metres,
     staysDrawnMetres: metres,
@@ -1962,6 +2012,7 @@ export const trafficSchema = z.strictObject({
     note,
     turnRoundWithinMetres: positiveMetres,
     wideEnoughHalfWidthMetres: positiveMetres,
+    neededWidthShare: share.meta({ description: 'Nobody comes the other way there, so a vehicle needs only this share of its minRoadHalfWidthMetres: a truck fits on a ramp of one lane.' }),
     backOffLengths: z.number().positive().meta({ description: 'With a wall at its nose on a one-way road, a vehicle backs this many of its lengths and tries again, instead of reversing to the last junction.' }),
   }),
   steering: z.strictObject({

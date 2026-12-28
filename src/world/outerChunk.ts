@@ -9,7 +9,9 @@ import { centreOf, pointsFromFlat } from './geometry';
 import { pickLooks, pickRooftopAndBalconies, pickWaterTank } from './houseLooks';
 import { cornerOfTile, toMetres, unpackLine } from './outerPlaces';
 import type { WorldPoint } from './projection';
+import { groupsOf } from './roadDetails';
 import { SeededRandom } from './seededRandom';
+import { directionOfHeading } from './viewAngles';
 
 const { outerArea: rules, poles: poleRules } = generationRules;
 
@@ -73,6 +75,31 @@ function unpackHeights(packed: number[], corner: WorldPoint): number[] {
   return packed.map((decimetres, index) => toMetres(decimetres) + (index % 3 === 0 ? corner.x : index % 3 === 1 ? corner.z : 0));
 }
 
+/** Flat [x, z, heading, sizes..., ...] lists, `numbersEach` for each piece: decimetres from the tile's corner → world metres, the heading as it is. */
+function unpackPieces(packed: number[], numbersEach: number, corner: WorldPoint): number[] {
+  const HEADING = 2;
+  return packed.map((number, index) => {
+    const place = index % numbersEach;
+    return place === HEADING ? number : toMetres(number) + (place === 0 ? corner.x : place === 1 ? corner.z : 0);
+  });
+}
+
+/** Bushes on the wider kerbs, always the same on the same one. Flat [x, z, size, turn, ...] lists by kind, as the litter of the detailed map. */
+function bushesOn(kerbs: number[]): ChunkData['streetMess'] {
+  const { onKerbsFromMetres, share, everyMetres, sizeMetres, kinds } = rules.roadside.dividers.plants;
+  const bushes: ChunkData['streetMess'] = {};
+  for (const [x, z, headingDegrees, lengthMetres, widthMetres] of groupsOf(kerbs, 5)) {
+    const random = new SeededRandom(`bushes:${x.toFixed(1)}:${z.toFixed(1)}`);
+    if (widthMetres < onKerbsFromMetres || random.next() >= share) continue;
+    const along = directionOfHeading(headingDegrees);
+    for (let metres = -lengthMetres / 2 + random.between(0, everyMetres.min); metres < lengthMetres / 2; metres += random.between(everyMetres.min, everyMetres.max)) {
+      const size = Math.min(widthMetres, random.between(sizeMetres.min, sizeMetres.max));
+      (bushes[random.pick(kinds)] ??= []).push(x + along.x * metres, z + along.z * metres, size, Math.round(random.between(0, 360)));
+    }
+  }
+  return bushes;
+}
+
 /** Cables along the poles of one road, but not across a gap where a pole is missing. */
 function wiresBetween(poles: number[]): number[] {
   const wires: number[] = [];
@@ -91,14 +118,15 @@ function wiresBetween(poles: number[]): number[] {
 const numberOfRoad = (points: number[]) => Math.abs(Math.round(points[0] * 7 + points[1] * 13));
 
 export function unpackRoads(packed: OuterChunk['roads'], tile: OuterTile, corner: WorldPoint): RoadPiece[] {
-  return packed.map(({ kind, width, isRaised, name, line }) => {
+  return packed.map(({ kind, width, isRaised, name, lanes, line }) => {
     const points = unpackLine(line, corner);
-    return { osmWayId: numberOfRoad(points), kind, widthMetres: toMetres(width), widthSource: 'rule', points, ...(isRaised ? { isFlyover: true as const } : {}), ...(name === undefined ? {} : { name: tile.roadNames[name] }) };
+    return { osmWayId: numberOfRoad(points), kind, widthMetres: toMetres(width), widthSource: 'rule', points, ...(isRaised ? { isFlyover: true as const } : {}), ...(name === undefined ? {} : { name: tile.roadNames[name] }), ...(lanes ? { lanes } : {}) };
   });
 }
 
 export function unpackChunk(packed: OuterChunk, tile: OuterTile): ChunkData {
   const corner = cornerOfTile(tile.key);
+  const empty = emptyChunk(packed.key);
   const parkedVehicles: ParkedVehicle[] = [];
   for (let index = 0; index < packed.parked.length; index += 5) {
     const [x, z, headingDegrees, type, colour] = packed.parked.slice(index, index + 5);
@@ -111,16 +139,24 @@ export function unpackChunk(packed: OuterChunk, tile: OuterTile): ChunkData {
       colour: tile.colours[colour],
     });
   }
+  const kerbs = unpackPieces(packed.kerbs, 5, corner);
   const poles = packed.poles.map((alongRoad) => unpackHeights(alongRoad, corner));
   return {
-    ...emptyChunk(packed.key),
+    ...empty,
     roads: unpackRoads(packed.roads, tile, corner),
     buildings: packed.houses.map((house, index) => buildingOf(house, corner, `outer-${packed.key}-${index}`)),
     trees: unpackHeights(packed.trees, corner),
     poles: poles.flat(),
     wires: poles.flatMap(wiresBetween),
-    rampWalls: packed.rampWalls.map((number, index) => (index % 4 === 0 ? corner.x + toMetres(number) : index % 4 === 1 ? corner.z + toMetres(number) : index % 4 === 3 ? toMetres(number) : number)),
+    rampWalls: unpackPieces(packed.rampWalls, 4, corner),
     parkedVehicles,
+    roadDetails: { ...empty.roadDetails, lowKerbs: kerbs, speedBreakers: unpackPieces(packed.speedBreakers, 4, corner).flatMap((number, index) => (index % 4 === 3 ? [number, 1] : [number])) },
+    streetMess: bushesOn(kerbs),
+    roadsideThings: Array.from({ length: packed.things.length / 4 }, (_, index) => {
+      const [kind, x, z, headingDegrees] = packed.things.slice(index * 4, index * 4 + 4);
+      return { kind: tile.thingKinds[kind], x: corner.x + toMetres(x), z: corner.z + toMetres(z), headingDegrees };
+    }),
+    signs: packed.boards.map(({ lines, at: [x, z, headingDegrees] }) => ({ lines, x: corner.x + toMetres(x), z: corner.z + toMetres(z), headingDegrees, ...rules.roadside.directionBoards.board })),
   };
 }
 
@@ -135,5 +171,13 @@ export function joinChunks(detailed: ChunkData, outer: ChunkData): ChunkData {
     poles: [...detailed.poles, ...outer.poles],
     wires: [...detailed.wires, ...outer.wires],
     parkedVehicles: [...detailed.parkedVehicles, ...outer.parkedVehicles],
+    roadDetails: {
+      ...detailed.roadDetails,
+      lowKerbs: [...detailed.roadDetails.lowKerbs, ...outer.roadDetails.lowKerbs],
+      speedBreakers: [...detailed.roadDetails.speedBreakers, ...outer.roadDetails.speedBreakers],
+    },
+    streetMess: Object.fromEntries([...new Set([...Object.keys(detailed.streetMess), ...Object.keys(outer.streetMess)])].map((kind) => [kind, [...(detailed.streetMess[kind] ?? []), ...(outer.streetMess[kind] ?? [])]])),
+    roadsideThings: [...detailed.roadsideThings, ...outer.roadsideThings],
+    signs: [...detailed.signs, ...outer.signs],
   };
 }

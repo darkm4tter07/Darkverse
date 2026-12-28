@@ -42,6 +42,10 @@ export function roadSurfacesOf({ points, links, linkHalfWidths, flyoverLinks }: 
   return linkHalfWidths.flatMap((halfWidth, link) => (onFlyover.has(link) ? [] : [{ start: spots[links[link * 2]], end: spots[links[link * 2 + 1]], halfWidth }]));
 }
 
+/** The surfaces of a chunk's own roads: the network of the detailed map knows nothing of the streets outside it. */
+export const surfacesOfRoads = (roads: RoadPiece[]): RoadSurface[] =>
+  roads.filter((road) => !road.isFlyover).flatMap(({ points, widthMetres }) => pointsFromFlat(points).flatMap((start, index, line) => (line[index + 1] ? [{ start, end: line[index + 1], halfWidth: widthMetres / 2 }] : [])));
+
 /** The surfaces that come anywhere near these roads, so that every spot is only compared with a few. */
 export function surfacesNear(roads: RoadPiece[], allSurfaces: RoadSurface[]): RoadSurface[] {
   const spots = roads.flatMap((road) => pointsFromFlat(road.points));

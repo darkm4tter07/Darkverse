@@ -14,16 +14,21 @@ export class StartingRoads {
   /** How many metres of road there are up to the end of each stretch. */
   private readonly metresUpTo: number[] = [];
 
-  constructor({ points, neighbours }: RoadNetwork, isRight: (link: RoadLink) => boolean) {
+  /** `fromPoints`: only the stretches that begin at these; left out = all of them. */
+  constructor({ points, neighbours }: RoadNetwork, isRight: (link: RoadLink) => boolean, fromPoints: Iterable<number> = points.keys()) {
     let metres = 0;
-    neighbours.forEach((links, fromPoint) => {
-      for (const link of links) {
+    for (const fromPoint of fromPoints) {
+      for (const link of neighbours[fromPoint]) {
         if (!isRight(link)) continue;
         metres += Math.hypot(points[link.point].x - points[fromPoint].x, points[link.point].z - points[fromPoint].z);
         this.stretches.push({ fromPoint, toPoint: link.point });
         this.metresUpTo.push(metres);
       }
-    });
+    }
+  }
+
+  get metres(): number {
+    return this.metresUpTo.at(-1) ?? 0;
   }
 
   get areThere(): boolean {

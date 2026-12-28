@@ -14,7 +14,7 @@ import { chunkIsWholeIn, chunkReachesInto, type Bounds } from './mapBounds';
 import { emptyChunk, joinChunks } from './outerChunk';
 import type { OuterCity } from './outerCity';
 import { buildRoadDetails } from './roadDetails';
-import { buildRoadDustMesh, type RoadSurface } from './roadDust';
+import { buildRoadDustMesh, surfacesOfRoads, type RoadSurface } from './roadDust';
 import { buildFencesGroup, buildRoadsideThingsMesh } from './roadside';
 import { buildStillPeopleGroup } from '../npcs/stillPeople';
 import { buildHandmadeFronts, disposeHandmadeWall } from './handmadeFronts';
@@ -383,7 +383,7 @@ export class ChunkStreamer {
       group.name = `chunk ${key}`;
       // Everything stands on the ground, which is not level on the banks of the raised roads.
       const groundHeightAt = this.raisedGround.heightAt;
-      const roads = buildRoadsMesh(chunk.roads, this.roadSurfaces, this.crossPaints.filter(({ x, z }) => chunkKeyAt(x, z) === key), this.raisedGround);
+      const roads = buildRoadsMesh(chunk.roads, [...this.roadSurfaces, ...surfacesOfRoads(chunk.roads)], this.crossPaints.filter(({ x, z }) => chunkKeyAt(x, z) === key), this.raisedGround);
       group.add(roads);
       await this.takeABreath();
       const roadDetails = buildRoadDetails(chunk.roadDetails, groundHeightAt);

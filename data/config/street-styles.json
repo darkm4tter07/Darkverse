@@ -865,6 +865,24 @@
           { "what": "banner on the porch, nothing written", "colour": "tent-yellow", "alongMetres": 2.6, "upMetres": 0.7, "acrossMetres": 4.3, "bottomMetres": 3.55, "offsetAlongMetres": 1.5 }
         ]
       },
+      "bus-shelter": {
+        "note": "A steel bus shelter with a bench, open towards the road on its right. No name on it: the open data has none",
+        "solidAlongMetres": 6.4,
+        "solidAcrossMetres": 1.5,
+        "parts": [
+          { "what": "platform", "colour": "roof-concrete-light", "alongMetres": 7, "upMetres": 0.16, "acrossMetres": 1.8, "bottomMetres": 0 },
+          { "what": "back wall", "colour": "toll-roof", "alongMetres": 6.4, "upMetres": 1.9, "acrossMetres": 0.06, "bottomMetres": 0.45, "offsetAcrossMetres": -0.75 },
+          { "what": "post", "colour": "mast-steel", "alongMetres": 0.1, "upMetres": 2.6, "acrossMetres": 0.1, "bottomMetres": 0, "offsetAlongMetres": -3.2, "offsetAcrossMetres": -0.75 },
+          { "what": "post", "colour": "mast-steel", "alongMetres": 0.1, "upMetres": 2.6, "acrossMetres": 0.1, "bottomMetres": 0, "offsetAlongMetres": 3.2, "offsetAcrossMetres": -0.75 },
+          { "what": "post", "colour": "mast-steel", "alongMetres": 0.1, "upMetres": 2.6, "acrossMetres": 0.1, "bottomMetres": 0, "offsetAlongMetres": -3.2, "offsetAcrossMetres": 0.6 },
+          { "what": "post", "colour": "mast-steel", "alongMetres": 0.1, "upMetres": 2.6, "acrossMetres": 0.1, "bottomMetres": 0, "offsetAlongMetres": 3.2, "offsetAcrossMetres": 0.6 },
+          { "what": "roof", "colour": "mast-steel", "alongMetres": 7.2, "upMetres": 0.12, "acrossMetres": 2.2, "bottomMetres": 2.6 },
+          { "what": "band along the front of the roof", "colour": "trim-blue", "alongMetres": 7.2, "upMetres": 0.34, "acrossMetres": 0.08, "bottomMetres": 2.45, "offsetAcrossMetres": 1.08 },
+          { "what": "bench", "colour": "mast-steel", "alongMetres": 5, "upMetres": 0.07, "acrossMetres": 0.42, "bottomMetres": 0.55, "offsetAcrossMetres": -0.4 },
+          { "what": "leg of the bench", "colour": "mast-steel", "alongMetres": 0.08, "upMetres": 0.4, "acrossMetres": 0.35, "bottomMetres": 0.16, "offsetAlongMetres": -1.8, "offsetAcrossMetres": -0.4 },
+          { "what": "leg of the bench", "colour": "mast-steel", "alongMetres": 0.08, "upMetres": 0.4, "acrossMetres": 0.35, "bottomMetres": 0.16, "offsetAlongMetres": 1.8, "offsetAcrossMetres": -0.4 }
+        ]
+      },
       "highway-lamp": {
         "note": "A tall street lamp on the divider of a highway, one arm over each carriageway. It does not light up at night yet",
         "solidAlongMetres": 0.3,
@@ -1057,6 +1075,7 @@
         "garbage-heap": { "shape": "lump", "heightShareOfSize": 0.4, "colours": ["garbage-grey", "garbage-brown", "garbage-ash"] },
         "plastic": { "shape": "scrap", "heightShareOfSize": 0.07, "colours": ["plastic-white", "plastic-blue", "plastic-pink", "plastic-black", "plastic-yellow", "plastic-white"] },
         "bush": { "shape": "lump", "heightShareOfSize": 0.8, "colours": ["dusty-leaf-green", "dark-leaf-green", "neem-green"] },
+        "flower-bush": { "shape": "lump", "heightShareOfSize": 0.75, "colours": ["neem-green", "lane-bright-pink", "dusty-leaf-green", "tent-pink"] },
         "rubble-heap": { "shape": "lump", "heightShareOfSize": 0.3, "colours": ["rubble", "road-dust", "garbage-ash"] },
         "sand-heap": { "shape": "pile", "heightShareOfSize": 0.42, "colours": ["sand-grey"] },
         "gravel-heap": { "shape": "pile", "heightShareOfSize": 0.32, "colours": ["road-stones", "garbage-ash"] },

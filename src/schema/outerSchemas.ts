@@ -4,7 +4,7 @@
 
 import * as z from 'zod';
 import { colourName, positiveMetres, roadKind } from './common';
-import { flyoverSchema, type Terrain } from './mapOutputSchemas';
+import { flyoverSchema, signalJunctionSchema, zebrasSchema, type Terrain, type WalkingNetwork } from './mapOutputSchemas';
 
 const wholeNumbers = z.array(z.number().int());
 
@@ -20,11 +20,15 @@ export const outerChunkSchema = z.strictObject({
     .array(z.number())
     .refine((numbers) => numbers.length % 7 === 0, { message: 'Seven numbers for each house' })
     .meta({ description: 'The houses of the detailed map, which has files of its own: here only how they look from afar. Flat [x, z of the middle, length, width, compass heading of the length, floors, number of the wall colour, ...] list.' }),
-  roads: z.array(z.strictObject({ kind: roadKind, width: z.number().int().positive(), isRaised: z.literal(true).optional().meta({ description: 'It stands above the ground: flyovers.json has its shape, and here it is only for the maps.' }), name: z.number().int().nonnegative().optional().meta({ description: 'Its number in the tile’s roadNames.' }), line: wholeNumbers.min(4) })),
+  roads: z.array(z.strictObject({ kind: roadKind, width: z.number().int().positive(), isRaised: z.literal(true).optional().meta({ description: 'It stands above the ground: flyovers.json has its shape, and here it is only for the maps.' }), name: z.number().int().nonnegative().optional().meta({ description: 'Its number in the tile’s roadNames.' }), lanes: z.number().int().positive().optional().meta({ description: 'How many lanes are painted on it; left out = none.' }), line: wholeNumbers.min(4) })),
   rampWalls: wholeNumbers.meta({ description: 'The solid sides of low ramps: flat [x, z, compass heading, length, ...] list.' }),
   poles: z.array(wholeNumbers).meta({ description: 'One flat [x, z, height, ...] list for each road; cables run between the poles of a list.' }),
   parked: wholeNumbers.meta({ description: 'Flat [x, z, compass heading, number of the vehicle type, number of the colour, ...] list.' }),
   trees: wholeNumbers.meta({ description: 'Flat [x, z, height, ...] list.' }),
+  kerbs: wholeNumbers.meta({ description: 'The dividers between two carriageways: flat [x and z of the middle, compass heading, length, width, ...] list.' }),
+  speedBreakers: wholeNumbers.meta({ description: 'Flat [x, z, compass heading of the road, length across it, ...] list.' }),
+  things: wholeNumbers.meta({ description: 'Single things beside the roads: flat [number of the kind in the tile’s thingKinds, x, z, compass heading, ...] list.' }),
+  boards: z.array(z.strictObject({ lines: z.array(z.string()).min(1), at: wholeNumbers.length(3).meta({ description: '[x, z, the compass heading the writing faces]' }) })).meta({ description: 'Direction boards over the road (generation-rules.json → outerArea → directionBoards).' }),
 });
 
 export const outerTileSchema = z.strictObject({
@@ -32,6 +36,7 @@ export const outerTileSchema = z.strictObject({
   roadNames: z.array(z.string()),
   vehicleTypes: z.array(z.string()),
   colours: z.array(colourName),
+  thingKinds: z.array(z.string()),
   areas: z.array(z.strictObject({ kind: z.enum(['park', 'water']), outline: wholeNumbers.min(6) })),
   waterLines: z.array(z.strictObject({ width: z.number().int().positive(), isNala: z.boolean().optional(), line: wholeNumbers.min(4) })),
   chunks: z.array(outerChunkSchema),
@@ -53,6 +58,48 @@ export const outerOverviewSchema = z.strictObject({
 
 /** Everything of the outer city that stands on pillars. It is in one file, because one flyover crosses many tiles. */
 export const outerFlyoversSchema = z.strictObject({ flyovers: z.array(flyoverSchema), viaducts: z.array(flyoverSchema) });
+
+/** The roads traffic drives on in the whole city, the detailed map's among them, packed: links one after the other with the same looks are one road. */
+export const outerTrafficSchema = z.strictObject({
+  points: wholeNumbers.meta({ description: 'Flat [x, z, ...] list in decimetres from the centre of the map, each place counted from the one before it.' }),
+  roads: z.array(
+    z.strictObject({
+      kind: roadKind,
+      halfWidth: z.number().int().positive().meta({ description: 'In centimetres.' }),
+      clearHalfWidth: z.number().int().nonnegative().optional().meta({ description: 'In centimetres; left out = as wide as the road.' }),
+      speedKmh: z.number().positive(),
+      lanes: z.number().int().positive().optional(),
+      isOneWay: z.literal(true).optional(),
+      isFlyover: z.literal(true).optional(),
+      points: wholeNumbers.min(2).meta({ description: 'The numbers of its points, in the way it is driven.' }),
+    }),
+  ),
+  deckLevels: wholeNumbers.meta({ description: 'Flat [number of the point, height of the road there in decimetres above street level where the player starts, ...] list for the points on flyovers: two roads may cross up there.' }),
+  signals: z.array(signalJunctionSchema),
+  zebras: zebrasSchema,
+});
+
+export type OuterTraffic = z.infer<typeof outerTrafficSchema>;
+
+/** The same roads as everybody else reads them. */
+export function unpackTraffic({ points, roads, deckLevels, signals, zebras }: OuterTraffic): WalkingNetwork & { deckLevels: Map<number, number> } {
+  const network: WalkingNetwork = { points: [], links: [], linkHalfWidths: [], linkClearHalfWidths: [], flyoverLinks: [], linkKinds: [], oneWayLinks: [], linkSpeedsKmh: [], linkLanes: [], signals, zebras };
+  points.forEach((change, index) => network.points.push(Math.round(change + (network.points[index - 2] ?? 0) * 10) / 10));
+  for (const { kind, halfWidth, clearHalfWidth, speedKmh, lanes, isOneWay, isFlyover, points: along } of roads) {
+    along.slice(1).forEach((point, index) => {
+      const link = network.linkKinds.length;
+      network.links.push(along[index], point);
+      network.linkKinds.push(kind);
+      network.linkHalfWidths.push(halfWidth / 100);
+      network.linkClearHalfWidths.push((clearHalfWidth ?? halfWidth) / 100);
+      network.linkSpeedsKmh.push(speedKmh);
+      network.linkLanes.push(lanes ?? 0);
+      if (isOneWay) network.oneWayLinks.push(link);
+      if (isFlyover) network.flyoverLinks.push(link);
+    });
+  }
+  return { ...network, deckLevels: new Map(Array.from({ length: deckLevels.length / 2 }, (_, index) => [deckLevels[index * 2], deckLevels[index * 2 + 1] / 10])) };
+}
 
 const packedNetSchema = z
   .strictObject({

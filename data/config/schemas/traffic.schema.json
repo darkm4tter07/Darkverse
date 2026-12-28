@@ -91,6 +91,34 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "roundPlayer": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "withinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "lookAgainAfterMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "fleetFillsRoadMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "With less road than this within reach (each way counted by itself, the kinds of road a vehicle favours), a smaller part of the fleet is out."
+            }
+          },
+          "required": [
+            "withinMetres",
+            "lookAgainAfterMetres",
+            "fleetFillsRoadMetres"
+          ],
+          "additionalProperties": false
+        },
         "unseenPaceShare": {
           "type": "number",
           "minimum": 0,
@@ -116,6 +144,7 @@
         "recheckEverySeconds",
         "newVehiclesPerFrame",
         "unseenMovesEverySeconds",
+        "roundPlayer",
         "unseenPaceShare",
         "joinOnlyBeyondMetres",
         "staysDrawnMetres",
@@ -471,6 +500,12 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "neededWidthShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Nobody comes the other way there, so a vehicle needs only this share of its minRoadHalfWidthMetres: a truck fits on a ramp of one lane."
+        },
         "backOffLengths": {
           "type": "number",
           "exclusiveMinimum": 0,
@@ -480,6 +515,7 @@
       "required": [
         "turnRoundWithinMetres",
         "wideEnoughHalfWidthMetres",
+        "neededWidthShare",
         "backOffLengths"
       ],
       "additionalProperties": false

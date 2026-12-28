@@ -2,6 +2,7 @@
 // point which points it leads to and how wide the road between them is. Read from
 // public/chunks/walking-network.json, which the map builder writes.
 
+import { traffic } from '../config/worldConfig';
 import type { RoadKind } from '../schema/common';
 import type { SignalJunction, WalkingNetwork } from '../schema/mapOutputSchemas';
 import { laneMiddles } from '../world/lanes';
@@ -30,6 +31,9 @@ export interface RoadLink {
   isTurnRound?: boolean;
 }
 
+/** Whether a vehicle that needs this much room to either side can use a road. Where nobody comes the other way it needs less. */
+export const fitsOn = (link: RoadLink, neededHalfWidthMetres: number) => link.clearHalfWidth >= neededHalfWidthMetres * (link.isOneWay ? traffic.oneWay.neededWidthShare : 1);
+
 /** traffic.json → oneWay. */
 interface OneWayRules {
   turnRoundWithinMetres: number;
@@ -41,13 +45,15 @@ export interface RoadNetwork {
   /** For each point, the stretches of road leaving it. */
   neighbours: RoadLink[][];
   signals: SignalJunction[];
+  /** How high the road stands at the points on flyovers, for a network in which two of them may cross. */
+  deckLevels?: Map<number, number>;
 }
 
 /**
  * The map's road network, keeping only the stretches of the given kinds (people and traffic use different ones).
  * `keepsToOneWay`: for traffic. People walk along a one-way road whichever way they like.
  */
-export function readRoadNetwork(network: WalkingNetwork, roadKinds: readonly RoadKind[], keepsToOneWay?: OneWayRules): RoadNetwork {
+export function readRoadNetwork(network: WalkingNetwork & Pick<RoadNetwork, 'deckLevels'>, roadKinds: readonly RoadKind[], keepsToOneWay?: OneWayRules): RoadNetwork {
   const points: WorldPoint[] = [];
   for (let index = 0; index < network.points.length; index += 2) points.push({ x: network.points[index], z: network.points[index + 1] });
   const neighbours: RoadLink[][] = points.map(() => []);
@@ -67,7 +73,7 @@ export function readRoadNetwork(network: WalkingNetwork, roadKinds: readonly Roa
     if (!isOneWay) neighbours[to].push({ point: from, ...looks });
   }
   if (keepsToOneWay) joinRoadEnds({ points, neighbours }, keepsToOneWay);
-  return { points, neighbours, signals: network.signals };
+  return { points, neighbours, signals: network.signals, ...(network.deckLevels ? { deckLevels: network.deckLevels } : {}) };
 }
 
 /**

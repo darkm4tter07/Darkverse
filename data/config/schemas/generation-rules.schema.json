@@ -509,6 +509,369 @@
             "metro"
           ],
           "additionalProperties": false
+        },
+        "trafficNetwork": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "joinsRoadKinds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "main",
+                  "local",
+                  "gali",
+                  "footpath",
+                  "dirt"
+                ]
+              },
+              "description": "The kinds of road of the detailed map a road from outside may go on as."
+            },
+            "joinWithinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "closesGapsWithinMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "longestLinkMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A straight road gets a point for traffic at least this often."
+            },
+            "bendMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A point less than this off the straight line is left out."
+            }
+          },
+          "required": [
+            "joinsRoadKinds",
+            "joinWithinMetres",
+            "closesGapsWithinMetres",
+            "longestLinkMetres",
+            "bendMetres"
+          ],
+          "additionalProperties": false
+        },
+        "roadside": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "reachMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Something marked further than this from the edge of a bigger road does not belong to one."
+            },
+            "onRoadWithinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Something marked this near the middle of a road lies on it."
+            },
+            "dividers": {
+              "type": "object",
+              "properties": {
+                "pieceMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "narrowestGapMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "Two carriageways nearer to each other than this get no kerb between them."
+                },
+                "plants": {
+                  "type": "object",
+                  "properties": {
+                    "onKerbsFromMetres": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "share": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1,
+                      "description": "A share from 0 (never) to 1 (always)."
+                    },
+                    "everyMetres": {
+                      "type": "object",
+                      "properties": {
+                        "min": {
+                          "type": "number"
+                        },
+                        "max": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "min",
+                        "max"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "sizeMetres": {
+                      "type": "object",
+                      "properties": {
+                        "min": {
+                          "type": "number"
+                        },
+                        "max": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "min",
+                        "max"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "kinds": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "onKerbsFromMetres",
+                    "share",
+                    "everyMetres",
+                    "sizeMetres",
+                    "kinds"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Bushes stand on kerbs at least this wide; share = how many of the pieces have some. kinds are from street-styles.json → nala → litter. Works at once."
+                },
+                "lamps": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "everyMetres": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "everyMetres"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "pieceMetres",
+                "narrowestGapMetres",
+                "plants",
+                "lamps"
+              ],
+              "additionalProperties": false,
+              "description": "The kerb between two carriageways. How wide it gets is in roadDetails → dividers."
+            },
+            "busStops": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "pastRoadEdgeMetres": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "lengthMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "depthMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "kind",
+                "pastRoadEdgeMetres",
+                "lengthMetres",
+                "depthMetres"
+              ],
+              "additionalProperties": false
+            },
+            "petrolPumps": {
+              "type": "object",
+              "properties": {
+                "lengthMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "depthMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "things": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "aheadMetres": {
+                        "type": "number"
+                      },
+                      "leftMetres": {
+                        "type": "number"
+                      },
+                      "turnDegrees": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "aheadMetres",
+                      "leftMetres",
+                      "turnDegrees"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "lengthMetres",
+                "depthMetres",
+                "things"
+              ],
+              "additionalProperties": false,
+              "description": "The ground a petrol pump takes up beside the road, and what stands on it: how far ahead and to the left of its middle, for who drives past."
+            },
+            "directionBoards": {
+              "type": "object",
+              "properties": {
+                "beforeSignalMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "How far before the stop line."
+                },
+                "fromHalfWidthMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "Only on roads at least twice this wide."
+                },
+                "postKind": {
+                  "type": "string"
+                },
+                "pastRoadEdgeMetres": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "boardOverRoadMetres": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "From the post to the middle of the board."
+                },
+                "boardBeforePostMetres": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "looksRoundMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "Where a road leads is read off this far from the junction."
+                },
+                "straightWithinDegrees": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 90
+                },
+                "arrows": {
+                  "type": "object",
+                  "properties": {
+                    "ahead": {
+                      "type": "string"
+                    },
+                    "left": {
+                      "type": "string"
+                    },
+                    "right": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ahead",
+                    "left",
+                    "right"
+                  ],
+                  "additionalProperties": false
+                },
+                "board": {
+                  "type": "object",
+                  "properties": {
+                    "bottomMetres": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "widthMetres": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "heightMetres": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "boardColour": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    },
+                    "letteringColour": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    }
+                  },
+                  "required": [
+                    "bottomMetres",
+                    "widthMetres",
+                    "heightMetres",
+                    "boardColour",
+                    "letteringColour"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "beforeSignalMetres",
+                "fromHalfWidthMetres",
+                "postKind",
+                "pastRoadEdgeMetres",
+                "boardOverRoadMetres",
+                "boardBeforePostMetres",
+                "looksRoundMetres",
+                "straightWithinDegrees",
+                "arrows",
+                "board"
+              ],
+              "additionalProperties": false,
+              "description": "Green boards over the road before a signal, with the names of the roads that lead on from there."
+            }
+          },
+          "required": [
+            "reachMetres",
+            "onRoadWithinMetres",
+            "dividers",
+            "busStops",
+            "petrolPumps",
+            "directionBoards"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -525,7 +888,9 @@
         "overview",
         "emptyBlocks",
         "lanes",
-        "flyovers"
+        "flyovers",
+        "trafficNetwork",
+        "roadside"
       ],
       "additionalProperties": false,
       "description": "The simple city round the detailed map (map-area.json → outerArea)."

@@ -81,6 +81,48 @@
       "raisedFromMetres": 0.12,
       "overWater": { "note": "A bridge over a canal, a river or a drain runs straight from bank to bank, this much higher than the land at its two ends. A guess: the data does not say how high", "aboveBanksMetres": 2 },
       "metro": { "heightMetres": 11, "widthMetres": 9.6, "tracksApartAtMostMetres": 9, "slope": 0.03 }
+    },
+    "trafficNetwork": {
+      "note": "The roads traffic drives on out there: the bigger ones of OpenStreetMap. Where they meet the detailed map they go on from its nearest point, at most joinWithinMetres off. The detailed map's own roads stop up to closesGapsWithinMetres before its border; that last bit is taken from the outer map",
+      "joinsRoadKinds": ["main", "local"],
+      "joinWithinMetres": 18,
+      "closesGapsWithinMetres": 70,
+      "longestLinkMetres": 120,
+      "bendMetres": 0.4
+    },
+    "roadside": {
+      "note": "What stands beside the bigger roads. Bus stops, petrol pumps and speed breakers are where OpenStreetMap has them (npm run map:download-road-points); how they look, the dividers with their plants and lamps, and where a direction board stands before a signal are made up by these rules",
+      "reachMetres": 30,
+      "onRoadWithinMetres": 2,
+      "dividers": {
+        "pieceMetres": 8,
+        "narrowestGapMetres": 0.4,
+        "plants": { "onKerbsFromMetres": 0.9, "share": 0.6, "everyMetres": { "min": 0.7, "max": 1.7 }, "sizeMetres": { "min": 0.7, "max": 1.25 }, "kinds": ["bush", "bush", "flower-bush"] },
+        "lamps": { "kind": "highway-lamp", "everyMetres": 40 }
+      },
+      "busStops": { "kind": "bus-shelter", "pastRoadEdgeMetres": 1.7, "lengthMetres": 7, "depthMetres": 1.8 },
+      "petrolPumps": {
+        "lengthMetres": 34,
+        "depthMetres": 24,
+        "things": [
+          { "kind": "pump-canopy", "aheadMetres": 0, "leftMetres": -1.5, "turnDegrees": 0 },
+          { "kind": "pump-island", "aheadMetres": -7, "leftMetres": -1.5, "turnDegrees": 0 },
+          { "kind": "pump-island", "aheadMetres": 7, "leftMetres": -1.5, "turnDegrees": 0 },
+          { "kind": "pump-office", "aheadMetres": 0, "leftMetres": 8.6, "turnDegrees": 0 }
+        ]
+      },
+      "directionBoards": {
+        "beforeSignalMetres": 45,
+        "fromHalfWidthMetres": 3.4,
+        "postKind": "road-sign-post",
+        "pastRoadEdgeMetres": 0.7,
+        "boardOverRoadMetres": 4.4,
+        "boardBeforePostMetres": 0.25,
+        "looksRoundMetres": 60,
+        "straightWithinDegrees": 40,
+        "arrows": { "ahead": "↑", "left": "←", "right": "→" },
+        "board": { "bottomMetres": 5.4, "widthMetres": 6.2, "heightMetres": 2.1, "boardColour": "signboard-green", "letteringColour": "sign-lettering" }
+      }
     }
   },
   "clearedRoads": {
