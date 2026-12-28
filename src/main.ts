@@ -35,6 +35,7 @@ import { paceShareOnSlope } from './player/slopePace';
 import { FollowCamera, type Head } from './player/followCamera';
 import { soundHorn, soundThud, startEngine, stopEngine, updateEngine } from './player/vehicleSounds';
 import { PlayerInput } from './player/playerInput';
+import { outerFlyoversSchema } from './schema/outerSchemas';
 import { manifestSchema, walkingNetworkSchema, type ChunkData, type ParkedVehicle, type Region } from './schema/mapOutputSchemas';
 import type { MapViewId, MenuAction, MenuPageId, PauseTabId } from './schema/screenSchemas';
 import type { Quest } from './schema/storySchemas';
@@ -66,7 +67,7 @@ import { pavementHeightAt } from './world/pavements';
 import { stepHeightAt } from './world/steps';
 import { RaisedGround } from './world/raisedGround';
 import { roadSurfacesOf } from './world/roadDust';
-import { buildFlyoversGroup, showFlyoversNear } from './world/flyovers';
+import { Flyovers } from './world/flyovers';
 import { buildFootbridge, FootbridgeWalkways } from './world/footbridges';
 import { directionOfHeading, headingDifference, headingAndTiltBetween, offsetForHeadingAndTilt } from './world/viewAngles';
 import { CameraPicture } from './world/cameraPicture';
@@ -152,22 +153,25 @@ showTitleScreen(() => {
 // Asked for first and waited for below, so the map downloads at the same time.
 const peopleAndAnimalsAreLoaded = Promise.all([loadPeople(), loadAnimals()]);
 const walkingNetworkAnswer = fetch(gameFileAddress('chunks/walking-network.json'));
+const outerFlyoversAnswer = fetch(gameFileAddress('outer/flyovers.json'));
 const manifest = manifestSchema.parse(await (await fetch(gameFileAddress('chunks/manifest.json'))).json());
 // The nala is dug into the ground: the one place in the map that isn't at street level.
 const nalaShape = manifest.nala ? new NalaShape(manifest.nala) : null;
 // The canals run on past the edge of the detailed map; there the city round it has them.
 const detailedAreas = { areas: manifest.areas, nala: manifest.nala, waterLines: manifest.waterLines.flatMap((waterLine) => partsWithin(waterLine.points, manifest.bounds).map((points) => ({ ...waterLine, points }))) };
 
+const outerFlyovers = outerFlyoversSchema.parse(await (await outerFlyoversAnswer).json());
+const roadFlyovers = [...manifest.flyovers, ...outerFlyovers.flyovers];
 // The slope of the land, the banks a few roads stand on, and the flyovers.
-const raisedGround = new RaisedGround(manifest.terrain, manifest.raisedRoads, [...manifest.flyovers, ...manifest.footbridges.flatMap((footbridge) => footbridge.decks)], {
+const raisedGround = new RaisedGround(manifest.terrain, manifest.raisedRoads, [...roadFlyovers, ...manifest.footbridges.flatMap((footbridge) => footbridge.decks)], {
   onBanksMetres: streetStyles.raisedGround.longestFlatPieceMetres,
   onTerrainMetres: streetStyles.raisedGround.longestTerrainPieceMetres,
 }, streetStyles.raisedGround.levelsOutOverMetres);
 /** The simple city round the detailed map. */
 const outerCity = await OuterCity.load(scene, manifest.bounds, raisedGround);
 scene.add(buildGroundMesh(outerCity.bounds, nalaShape?.outline() ?? null, raisedGround));
-const flyoverGroups = [buildFlyoversGroup(manifest.flyovers, raisedGround.heightAt), buildFlyoversGroup(manifest.viaducts, raisedGround.heightAt, 'railway')];
-scene.add(...flyoverGroups);
+const allFlyovers = [new Flyovers(roadFlyovers, raisedGround.heightAt), new Flyovers([...manifest.viaducts, ...outerFlyovers.viaducts], raisedGround.heightAt, 'railway')];
+scene.add(...allFlyovers.map(({ group }) => group));
 const footbridgeWalkways = new FootbridgeWalkways(manifest.footbridges, raisedGround);
 const ceilingAbove = (spot: { x: number; y: number; z: number }) => footbridgeWalkways.ceilingAbove(spot);
 const footbridges = manifest.footbridges.map((footbridge) => buildFootbridge(footbridge, raisedGround));
@@ -176,6 +180,8 @@ for (const banks of buildBanksMeshes(raisedGround)) scene.add(banks);
 
 const birds = new Birds(scene, raisedGround.heightAt);
 
+// Any deck at all, but no unevenness of the land. Not a game decision.
+const ON_BRIDGE_FROM_METRES = 0.05;
 /** The ground under a spot: down in the nala, on the land or a raised road, or on a flyover if the spot has a height (y) up there. */
 function groundAt(spot: { x: number; z: number; y?: number }): Ground {
   if (nalaShape?.isInside(spot.x, spot.z)) {
@@ -183,8 +189,9 @@ function groundAt(spot: { x: number; z: number; y?: number }): Ground {
     return { ...inNala, heightMetres: inNala.heightMetres + raisedGround.heightAt(spot.x, spot.z) };
   }
   const heightMetres = raisedGround.heightAt(spot.x, spot.z, spot.y);
-  // The bridges of the outer city lie flat on the water, so its roads are needed to tell where one is.
-  const waterDepthMetres = outerCity.waterDepthAt(spot, () => chunkStreamer.chunksNear(spot).flatMap((chunk) => chunk.roads));
+  // Up on a flyover nobody is in the water below. The other bridges of the outer city lie flat on it, so its roads are needed to tell where one is.
+  const isUpOnBridge = spot.y !== undefined && heightMetres > raisedGround.heightAt(spot.x, spot.z) + ON_BRIDGE_FROM_METRES;
+  const waterDepthMetres = isUpOnBridge ? 0 : outerCity.waterDepthAt(spot, () => chunkStreamer.chunksNear(spot).flatMap((chunk) => chunk.roads.filter((road) => !road.isFlyover)));
   return { heightMetres: heightMetres - waterDepthMetres, waterDepthMetres };
 }
 // Parks and water are few, so they're always shown.
@@ -1532,13 +1539,15 @@ renderer.setAnimationLoop(() => {
   chunkStreamer.drawNearAndFar(focus, focus === mapControls.target);
   chunkStreamer.hideWhatIsBehindHouses(focus === mapControls.target ? null : camera.position);
 
-  showLocation(focus, chunkStreamer.loadedCount);
+  showLocation(focus, chunkStreamer.loadedShare);
   const drawStartedAt = performance.now();
   // The 2D map covers the whole screen, so the 3D world behind it isn't drawn at all.
   if (fullMap.visible) fullMap.draw(player.position, player.headingDegrees, questTarget ? [questTarget.position] : []);
   else {
     drawPeople(scene, camera);
-    for (const flyovers of flyoverGroups) showFlyoversNear(flyovers, focus, focus === mapControls.target);
+    // From high up on the map more of them are in view.
+    const flyoversWithinMetres = Math.max(streetStyles.flyovers.shownWithinMetres, focus === mapControls.target ? Math.min(viewDistance * chunkLoading.radiusPerViewDistance, graphicsLevel().farHousesWithinMetres) : 0);
+    for (const flyovers of allFlyovers) flyovers.update(focus, flyoversWithinMetres, isPlaying());
     // Straight from above nothing but tin would be seen; behind the player the camera stays under the roof (followCamera.ts).
     const isRoofInTheWay = followCamera.view === 'top' && footbridgeWalkways.hasFloorAt(player.position);
     for (const footbridge of footbridges) {

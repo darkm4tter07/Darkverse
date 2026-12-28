@@ -97,9 +97,9 @@
       "osmWayId": 170455027,
       "heightMetres": 7,
       "heightSource": "estimated",
-      "rampUpMetres": 180,
+      "rampUpMetres": 0,
       "rampDownMetres": 0,
-      "evidence": ["OSM marks it as a bridge but gives no height. 7 m leaves the 5.5 m Indian roads keep clear under a flyover, plus the thickness of the deck", "It comes from outside the map. The city round the map has its roads on the ground (28 Dec 2026), so it rises outside the map; that ramp is made up. It carries on as way 387683750"]
+      "evidence": ["OSM marks it as a bridge but gives no height. 7 m leaves the 5.5 m Indian roads keep clear under a flyover, plus the thickness of the deck", "It comes from outside the map and carries on as way 387683750"]
     },
     {
       "name": "Mathura Road flyover, southbound, south part",
@@ -107,17 +107,17 @@
       "heightMetres": 7,
       "heightSource": "estimated",
       "rampUpMetres": 0,
-      "rampDownMetres": 180,
-      "evidence": ["OSM marks it as a bridge but gives no height. 7 m leaves the 5.5 m Indian roads keep clear under a flyover, plus the thickness of the deck", "It carries on from way 170455027 and leaves the map still up on its pillars. The city round the map has its roads on the ground (28 Dec 2026), so it comes down outside the map; that ramp is made up"]
+      "rampDownMetres": 0,
+      "evidence": ["OSM marks it as a bridge but gives no height. 7 m leaves the 5.5 m Indian roads keep clear under a flyover, plus the thickness of the deck", "It carries on from way 170455027 and leaves the map still up on its pillars"]
     },
     {
       "name": "Mathura Road flyover, northbound, south part",
       "osmWayId": 843178843,
       "heightMetres": 7,
       "heightSource": "estimated",
-      "rampUpMetres": 180,
+      "rampUpMetres": 0,
       "rampDownMetres": 0,
-      "evidence": ["OSM marks it as a bridge but gives no height. 7 m leaves the 5.5 m Indian roads keep clear under a flyover, plus the thickness of the deck", "It comes from outside the map. The city round the map has its roads on the ground (28 Dec 2026), so it rises outside the map; that ramp is made up. It carries on as way 1184652573"]
+      "evidence": ["OSM marks it as a bridge but gives no height. 7 m leaves the 5.5 m Indian roads keep clear under a flyover, plus the thickness of the deck", "It comes from outside the map and carries on as way 1184652573"]
     },
     {
       "name": "Mathura Road flyover, northbound, north part",
@@ -125,8 +125,8 @@
       "heightMetres": 7,
       "heightSource": "estimated",
       "rampUpMetres": 0,
-      "rampDownMetres": 180,
-      "evidence": ["OSM marks it as a bridge but gives no height. 7 m leaves the 5.5 m Indian roads keep clear under a flyover, plus the thickness of the deck", "It carries on from way 843178843 and leaves the map still up on its pillars. The city round the map has its roads on the ground (28 Dec 2026), so it comes down outside the map; that ramp is made up"]
+      "rampDownMetres": 0,
+      "evidence": ["OSM marks it as a bridge but gives no height. 7 m leaves the 5.5 m Indian roads keep clear under a flyover, plus the thickness of the deck", "It carries on from way 843178843 and leaves the map still up on its pillars"]
     },
     {
       "name": "Mathura Road, southbound ramp down",

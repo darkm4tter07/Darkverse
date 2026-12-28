@@ -216,6 +216,196 @@
           ],
           "additionalProperties": false,
           "description": "What the 2D map shows of the whole city: roads of these kinds, without bends smaller than bendMetres, and parks and water from this size on."
+        },
+        "emptyBlocks": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "fromStreetMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "housesPerHundredStreetMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "share": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "frontageMetres": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "depthMetres": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "fromStreetMetres",
+            "housesPerHundredStreetMetres",
+            "share",
+            "frontageMetres",
+            "depthMetres"
+          ],
+          "additionalProperties": false,
+          "description": "Made-up houses where the data has streets but no houses."
+        },
+        "lanes": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "laneMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "edgesMetres": {
+              "type": "number",
+              "minimum": 0,
+              "description": "What a road is wider than its lanes, both edges together."
+            },
+            "narrowestLaneMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "medianMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "whenUnknown": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            }
+          },
+          "required": [
+            "laneMetres",
+            "edgesMetres",
+            "narrowestLaneMetres",
+            "medianMetres",
+            "whenUnknown"
+          ],
+          "additionalProperties": false
+        },
+        "flyovers": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "levelMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "slope": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "steepestSlope": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "smoothedTimes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "How often the creases at the foot and the top of a ramp are rounded off."
+            },
+            "pointEveryMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "longestPieceMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A long flyover is cut into pieces of this length: the game builds only those near the player."
+            },
+            "raisedFromMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A road less high than this simply lies on the ground."
+            },
+            "metro": {
+              "type": "object",
+              "properties": {
+                "heightMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "widthMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "tracksApartAtMostMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "slope": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "heightMetres",
+                "widthMetres",
+                "tracksApartAtMostMetres",
+                "slope"
+              ],
+              "additionalProperties": false,
+              "description": "The metro line on its pillars: both tracks share one deck. It goes higher where it crosses a flyover."
+            }
+          },
+          "required": [
+            "levelMetres",
+            "slope",
+            "steepestSlope",
+            "smoothedTimes",
+            "pointEveryMetres",
+            "longestPieceMetres",
+            "raisedFromMetres",
+            "metro"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -229,7 +419,10 @@
         "parkTrees",
         "openLandTrees",
         "balconyShare",
-        "overview"
+        "overview",
+        "emptyBlocks",
+        "lanes",
+        "flyovers"
       ],
       "additionalProperties": false,
       "description": "The simple city round the detailed map (map-area.json → outerArea)."

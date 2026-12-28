@@ -38,7 +38,34 @@
     "parkTrees": { "everyMetres": 17, "share": 0.55 },
     "openLandTrees": { "everyMetres": 40, "share": 0.4 },
     "balconyShare": 0.35,
-    "overview": { "roadKinds": ["main", "local"], "bendMetres": 4, "areasFromSquareMetres": 3000 }
+    "overview": { "roadKinds": ["main", "local"], "bendMetres": 4, "areasFromSquareMetres": 3000 },
+    "emptyBlocks": {
+      "note": "In about one in ten blocks the open data has the streets but hardly any houses. Where a square of the map has at least fromStreetMetres of streets and fewer than housesPerHundredStreetMetres, made-up houses fill the plots along them; share = how many plots are built on",
+      "fromStreetMetres": 300,
+      "housesPerHundredStreetMetres": 1.5,
+      "share": 0.85,
+      "frontageMetres": { "min": 5, "max": 9 },
+      "depthMetres": { "min": 8, "max": 13 }
+    },
+    "lanes": {
+      "note": "How wide the bigger roads are: lanes times laneMetres plus edgesMetres. OpenStreetMap says how many lanes for about a third of them; for the rest whenUnknown counts, for one direction (a road both ways has twice as many). Two roads side by side never grow into each other: they get narrower, down to narrowestLaneMetres, so that medianMetres stay free between them",
+      "laneMetres": 3.5,
+      "edgesMetres": 1,
+      "narrowestLaneMetres": 2.8,
+      "medianMetres": 1.2,
+      "whenUnknown": { "motorway": 3, "trunk": 3, "primary": 2, "secondary": 2, "tertiary": 1, "unclassified": 1, "motorway_link": 1, "trunk_link": 1, "primary_link": 1, "secondary_link": 1, "tertiary_link": 1 }
+    },
+    "flyovers": {
+      "note": "OpenStreetMap says which road is a bridge and which one passes over which, but not how high. levelMetres is one road over another, as on the detailed map (5.5 m of room and the deck). slope and steepestSlope are the rise per metre of a ramp: the second only where there is no room for the first. A bridge that crosses no road and no railway stays level",
+      "levelMetres": 7,
+      "slope": 0.045,
+      "steepestSlope": 0.09,
+      "smoothedTimes": 5,
+      "pointEveryMetres": 10,
+      "longestPieceMetres": 260,
+      "raisedFromMetres": 0.12,
+      "metro": { "heightMetres": 11, "widthMetres": 9.6, "tracksApartAtMostMetres": 9, "slope": 0.03 }
+    }
   },
   "clearedRoads": {
     "note": "For roads marked clearBuildingsStandingOnRoad in data/reality/roads.json. Was 0.1, which left 3 slivers (4-8% of a footprint) on the 3rd 60 Feet Road; Vikas asked to drop those too (20 Dec 2026), so 0.03. The same share counts for a house under or through a flyover. dropWhenCoversMiddleMetres is for every road a person painted because they could see it in the picture: an outline that covers its middle for this long is in the wrong place, and would block the road",

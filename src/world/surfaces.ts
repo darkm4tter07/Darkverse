@@ -292,6 +292,7 @@ const dotWork = /* glsl */ `
       float isLevel = smoothstep(0.985, 0.999, face.y);
       // Grass drinks its puddles, and open water has none.
       float holdsPuddles = kind == SURFACE_WATER || kind == SURFACE_GRASS ? 0.0 : isLevel;
+      holdsPuddles *= 1.0 - smoothstep(${wet.puddlesFadeMetres.min.toFixed(1)}, ${wet.puddlesFadeMetres.max.toFixed(1)}, distance(vSpot, cameraPosition));
       surfaceMirror = smoothstep(edge, edge + 0.018, hollow) * holdsPuddles;
       soaked = max(soaked, smoothstep(edge - 0.1, edge, hollow) * holdsPuddles * 0.85);
     #endif

@@ -225,6 +225,23 @@
           "maximum": 1,
           "description": "A share from 0 (never) to 1 (always)."
         },
+        "puddlesFadeMetres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "Between these distances from the camera puddles fade away: from high above they would be blue specks all over the land."
+        },
         "soakSeconds": {
           "type": "number",
           "exclusiveMinimum": 0,
@@ -262,6 +279,7 @@
       "required": [
         "dryPuddleShare",
         "rainPuddleShare",
+        "puddlesFadeMetres",
         "soakSeconds",
         "drySeconds",
         "dryWetness",

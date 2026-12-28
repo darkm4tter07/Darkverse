@@ -11,6 +11,7 @@ export const DATA_FILES = {
   osm: 'data/sources/osm/area.json',
   satelliteBuildings: 'data/sources/overture/buildings.json',
   outerArea: 'data/sources/overture/outer-area.json',
+  outerRoads: 'data/sources/osm/outer-roads.json',
   landCover: 'data/sources/landcover/worldcover.json',
   terrain: 'data/sources/terrain/terrain.json',
   realityRoads: 'data/reality/roads.json',

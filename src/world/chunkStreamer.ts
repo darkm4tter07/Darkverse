@@ -114,10 +114,6 @@ export class ChunkStreamer {
     this.paving = manifest.areas.filter((area) => area.kind === 'paved').map((area) => pointsFromFlat(area.outline));
   }
 
-  get loadedCount(): number {
-    return this.loadedChunks.size;
-  }
-
   /** The chunks whose streets are to be seen. */
   get builtKeys(): ReadonlySet<string> {
     return new Set([...this.shownKeys].filter((key) => this.loadedChunks.has(key) && !this.warmingUp.has(key)));
@@ -294,9 +290,13 @@ export class ChunkStreamer {
     this.finishWarmingUp();
     for (const [key, group] of this.loadedChunks) group.visible = shown.has(key) || this.warmingUp.has(key);
 
-    // What is seen comes before what is only made ready.
-    for (const key of [...shown, ...wanted]) {
-      if (this.loadedChunks.has(key) || this.chunksBeingFetched.has(key)) continue;
+    const chunksAway = (key: string) => {
+      const { column, row } = chunkGridPosition(key);
+      return Math.max(Math.abs(column - centreColumn), Math.abs(row - centreRow));
+    };
+    // The nearest first: they are what everybody looks at.
+    const missing = [...wanted].filter((key) => !this.loadedChunks.has(key) && !this.chunksBeingFetched.has(key)).sort((one, other) => chunksAway(one) - chunksAway(other));
+    for (const key of missing) {
       // Without this wait a chunk that cannot load (no signal, a broken file) would be asked for again every frame.
       if ((this.failedChunksRetryAt.get(key) ?? 0) > performance.now()) continue;
       void this.load(key);
@@ -304,10 +304,6 @@ export class ChunkStreamer {
     for (const key of [...this.loadedChunks.keys()]) {
       if (!wanted.has(key)) this.unload(key);
     }
-    const chunksAway = (key: string) => {
-      const { column, row } = chunkGridPosition(key);
-      return Math.max(Math.abs(column - centreColumn), Math.abs(row - centreRow));
-    };
     for (const [key, details] of this.closeUpDetails) details.visible = this.warmingUp.has(key) || chunksAway(key) <= buildingStyles.closeUpDetails.visibleWithinChunks;
     for (const [key, canopies] of this.treeCanopies) shapeCanopiesFor(canopies, chunksAway(key) > streetStyles.trees.farBeyondChunks);
     for (const [key, tanks] of this.waterTanks) shapeWaterTanksFor(tanks, chunksAway(key) > buildingStyles.waterTank.farBeyondChunks);

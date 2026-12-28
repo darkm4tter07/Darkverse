@@ -806,6 +806,11 @@
           "exclusiveMinimum": 0,
           "description": "A flyover is drawn only when the player is this close to some part of it; further off it is a hairline on the horizon."
         },
+        "keptMetresLonger": {
+          "type": "number",
+          "minimum": 0,
+          "description": "It is thrown away only this much farther off, or somebody going to and fro would have it built again and again."
+        },
         "deckColour": {
           "type": "string",
           "minLength": 1,
@@ -939,6 +944,7 @@
       },
       "required": [
         "shownWithinMetres",
+        "keptMetresLonger",
         "deckColour",
         "concreteColour",
         "deckThicknessMetres",

@@ -1021,6 +1021,7 @@
   "flyovers": {
     "note": "Roads on pillars (Mathura Road, the expressway): a concrete deck with a low wall along each side, on a row of pillars with a crossbeam on top",
     "shownWithinMetres": 900,
+    "keptMetresLonger": 150,
     "deckColour": "asphalt",
     "concreteColour": "flyover-concrete",
     "deckThicknessMetres": 1.1,

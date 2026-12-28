@@ -73,7 +73,7 @@ function unpackHeights(packed: number[], corner: WorldPoint): number[] {
   return packed.map((decimetres, index) => toMetres(decimetres) + (index % 3 === 0 ? corner.x : index % 3 === 1 ? corner.z : 0));
 }
 
-/** The poles of a road follow each other in the file: each is joined to the one before, if that is near enough to be of the same road. */
+/** Cables along the poles of one road, but not across a gap where a pole is missing. */
 function wiresBetween(poles: number[]): number[] {
   const wires: number[] = [];
   for (let pole = 3; pole < poles.length; pole += 3) {
@@ -91,9 +91,9 @@ function wiresBetween(poles: number[]): number[] {
 const numberOfRoad = (points: number[]) => Math.abs(Math.round(points[0] * 7 + points[1] * 13));
 
 export function unpackRoads(packed: OuterChunk['roads'], tile: OuterTile, corner: WorldPoint): RoadPiece[] {
-  return packed.map(({ kind, width, name, line }) => {
+  return packed.map(({ kind, width, isRaised, name, line }) => {
     const points = unpackLine(line, corner);
-    return { osmWayId: numberOfRoad(points), kind, widthMetres: toMetres(width), widthSource: 'rule', points, ...(name === undefined ? {} : { name: tile.roadNames[name] }) };
+    return { osmWayId: numberOfRoad(points), kind, widthMetres: toMetres(width), widthSource: 'rule', points, ...(isRaised ? { isFlyover: true as const } : {}), ...(name === undefined ? {} : { name: tile.roadNames[name] }) };
   });
 }
 
@@ -111,14 +111,15 @@ export function unpackChunk(packed: OuterChunk, tile: OuterTile): ChunkData {
       colour: tile.colours[colour],
     });
   }
-  const poles = unpackHeights(packed.poles, corner);
+  const poles = packed.poles.map((alongRoad) => unpackHeights(alongRoad, corner));
   return {
     ...emptyChunk(packed.key),
     roads: unpackRoads(packed.roads, tile, corner),
     buildings: packed.houses.map((house, index) => buildingOf(house, corner, `outer-${packed.key}-${index}`)),
     trees: unpackHeights(packed.trees, corner),
-    poles,
-    wires: wiresBetween(poles),
+    poles: poles.flat(),
+    wires: poles.flatMap(wiresBetween),
+    rampWalls: packed.rampWalls.map((number, index) => (index % 4 === 0 ? corner.x + toMetres(number) : index % 4 === 1 ? corner.z + toMetres(number) : index % 4 === 3 ? toMetres(number) : number)),
     parkedVehicles,
   };
 }
@@ -130,6 +131,7 @@ export function joinChunks(detailed: ChunkData, outer: ChunkData): ChunkData {
     roads: [...detailed.roads, ...outer.roads],
     buildings: [...detailed.buildings, ...outer.buildings],
     trees: [...detailed.trees, ...outer.trees],
+    rampWalls: [...detailed.rampWalls, ...outer.rampWalls],
     poles: [...detailed.poles, ...outer.poles],
     wires: [...detailed.wires, ...outer.wires],
     parkedVehicles: [...detailed.parkedVehicles, ...outer.parkedVehicles],

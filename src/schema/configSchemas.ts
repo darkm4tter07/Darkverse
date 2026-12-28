@@ -79,6 +79,30 @@ export const generationRulesSchema = z.strictObject({
       overview: z
         .strictObject({ roadKinds: z.array(roadKind), bendMetres: positiveMetres, areasFromSquareMetres: positiveMetres })
         .meta({ description: 'What the 2D map shows of the whole city: roads of these kinds, without bends smaller than bendMetres, and parks and water from this size on.' }),
+      emptyBlocks: z
+        .strictObject({ note, fromStreetMetres: positiveMetres, housesPerHundredStreetMetres: z.number().positive(), share, frontageMetres: range, depthMetres: range })
+        .meta({ description: 'Made-up houses where the data has streets but no houses.' }),
+      lanes: z.strictObject({
+        note,
+        laneMetres: positiveMetres,
+        edgesMetres: metres.meta({ description: 'What a road is wider than its lanes, both edges together.' }),
+        narrowestLaneMetres: positiveMetres,
+        medianMetres: metres,
+        whenUnknown: z.record(z.string(), z.number().int().positive()),
+      }),
+      flyovers: z.strictObject({
+        note,
+        levelMetres: positiveMetres,
+        slope: z.number().positive(),
+        steepestSlope: z.number().positive(),
+        smoothedTimes: z.number().int().nonnegative().meta({ description: 'How often the creases at the foot and the top of a ramp are rounded off.' }),
+        pointEveryMetres: positiveMetres,
+        longestPieceMetres: positiveMetres.meta({ description: 'A long flyover is cut into pieces of this length: the game builds only those near the player.' }),
+        raisedFromMetres: positiveMetres.meta({ description: 'A road less high than this simply lies on the ground.' }),
+        metro: z
+          .strictObject({ heightMetres: positiveMetres, widthMetres: positiveMetres, tracksApartAtMostMetres: positiveMetres, slope: z.number().positive() })
+          .meta({ description: 'The metro line on its pillars: both tracks share one deck. It goes higher where it crosses a flyover.' }),
+      }),
     })
     .meta({ description: 'The simple city round the detailed map (map-area.json → outerArea).' }),
   clearedRoads: z.strictObject({
@@ -1004,6 +1028,7 @@ export const streetStylesSchema = z.strictObject({
   flyovers: z.strictObject({
     note,
     shownWithinMetres: positiveMetres.meta({ description: 'A flyover is drawn only when the player is this close to some part of it; further off it is a hairline on the horizon.' }),
+    keptMetresLonger: metres.meta({ description: 'It is thrown away only this much farther off, or somebody going to and fro would have it built again and again.' }),
     deckColour: colourName,
     concreteColour: colourName,
     deckThicknessMetres: positiveMetres,

@@ -32,6 +32,7 @@ import { nameGalis } from './galiNumbers';
 import { paintAlongRoad, paintMiddleAt, PaintSheet } from './paintedRoads';
 import { acrossOf, moveThatSuitsAll, type MoveAsked } from './roadMoves';
 import { centreOf, distanceToSegment, flatten, isInsidePolygon, nearestPointOnSegment, overlapArea, pointsFromFlat, polygonArea, rectangle, roundToDecimetre, segmentsCross } from '../src/world/geometry';
+import { compassHeading, rampWallsAt } from '../src/world/flyoverShape';
 import { pickLooks, pickRooftopAndBalconies, pickWaterTank } from '../src/world/houseLooks';
 import { parkedVehicleCorners, pickParkedColour, pickParkedModel } from './parking';
 import { RoadSegments } from './roadSegments';
@@ -1607,8 +1608,6 @@ const isInWater = (point: WorldPoint) =>
   areas.some((area) => area.kind === 'water' && isInsidePolygon(point.x, point.z, area.points)) || (nalaShape?.isInside(point.x, point.z) ?? false);
 const isOnARoad = (point: WorldPoint) => roadSegmentsNear(point).some((segment) => distanceToSegment(point.x, point.z, segment.start, segment.end) <= segment.halfWidth);
 const pickInt = (random: SeededRandom, range: { min: number; max: number }) => Math.floor(random.between(range.min, range.max + 1));
-/** Compass heading of a direction: 0 = facing north (-z), 90 = east (+x). */
-const compassHeading = (direction: WorldPoint) => (Math.atan2(direction.x, -direction.z) * 180) / Math.PI;
 
 // ---- The roadside: fences, rows of trees and single things placed by hand (data/reality/roadside.json) ----
 
@@ -2227,8 +2226,8 @@ const terrain = estimateTerrain();
 // ---------------------------------------------------------------------------
 
 const flyoverRules = rules.flyovers;
-/** The low, closed-in part of a ramp is a wall to whoever is on the ground. */
-const rampWallPieces: Array<WorldPoint & { headingDegrees: number; lengthMetres: number }> = [];
+/** Flat [x, z, headingDegrees, lengthMetres, ...] list. */
+const rampWalls: number[] = [];
 
 const flyovers = reality.flyovers.map((flyover): Flyover => {
   const way = roadWayById.get(flyover.osmWayId)!;
@@ -2250,17 +2249,7 @@ const flyovers = reality.flyovers.map((flyover): Flyover => {
   };
   walkAlong(line, 0, () => flyoverRules.sampleEveryMetres, (point, direction, distanceAlong) => {
     addPoint(point, distanceAlong);
-    const aboveGround = heightAlong(distanceAlong);
-    // Lower than a kerb it is only the foot of the ramp, which anyone may cross.
-    if (aboveGround < flyoverRules.wallFromMetres || aboveGround >= flyoverRules.solidBelowMetres) return;
-    for (const side of [1, -1]) {
-      rampWallPieces.push({
-        x: roundToDecimetre(point.x - direction.z * side * halfWidthMetres),
-        z: roundToDecimetre(point.z + direction.x * side * halfWidthMetres),
-        headingDegrees: Math.round(compassHeading(direction)),
-        lengthMetres: flyoverRules.sampleEveryMetres,
-      });
-    }
+    rampWalls.push(...rampWallsAt(point, direction, heightAlong(distanceAlong), halfWidthMetres, flyoverRules.sampleEveryMetres));
   });
   addPoint(line[line.length - 1], lengthMetres);
 
@@ -2847,9 +2836,7 @@ for (const piece of fencePieces) {
   const fencesOfChunk = chunkFor(chunkKeyAt(piece.x, piece.z)).fences;
   (fencesOfChunk[piece.kind] ??= []).push(piece.x, piece.z, piece.headingDegrees, piece.lengthMetres);
 }
-for (const wall of rampWallPieces) {
-  chunkFor(chunkKeyAt(wall.x, wall.z)).rampWalls.push(wall.x, wall.z, wall.headingDegrees, wall.lengthMetres);
-}
+for (let wall = 0; wall < rampWalls.length; wall += 4) chunkFor(chunkKeyAt(rampWalls[wall], rampWalls[wall + 1])).rampWalls.push(...rampWalls.slice(wall, wall + 4));
 for (const piece of lowKerbPieces) {
   chunkFor(chunkKeyAt(piece.x, piece.z)).roadDetails.lowKerbs.push(piece.x, piece.z, piece.headingDegrees, piece.lengthMetres, piece.widthMetres);
 }

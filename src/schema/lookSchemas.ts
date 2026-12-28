@@ -44,6 +44,7 @@ export const surfacesSchema = z.strictObject({
     note,
     dryPuddleShare: share,
     rainPuddleShare: share,
+    puddlesFadeMetres: range.meta({ description: 'Between these distances from the camera puddles fade away: from high above they would be blue specks all over the land.' }),
     soakSeconds: positive.meta({ description: 'How long rain takes to wet the streets.' }),
     drySeconds: positive.meta({ description: 'How long they take to dry.' }),
     dryWetness: share,

@@ -83,6 +83,9 @@ const SLOPE_PROBE_METRES = 0.25;
 // fast vehicle climbs on a ramp in one frame, far less than the height of a flyover. Not a game decision.
 const STEPS_UP_AT_MOST_METRES = 0.8;
 
+// Flyovers are far apart, so they are looked up in squares this many times as wide as those of the banks. Not a game decision.
+const DECK_SQUARE_TIMES = 8;
+
 // More than any bank rises under half a vehicle, less than the lowest deck with an open side. Not a game decision.
 const EDGE_DROP_METRES = 1.5;
 
@@ -123,7 +126,8 @@ export class RaisedGround implements GroundToFollow {
   private readonly banks: Bank[];
   /** For each square of the map the banks that reach into it, each with only those of its stretches that do: a long gali has hundreds, and every corner of every road asks. */
   private readonly banksBySquare = new Map<number, Array<Bank & { wholeBank: Bank }>>();
-  private readonly decks: Deck[];
+  /** For each big square of the map the flyovers over it: the whole city has hundreds, and everybody up on one asks every frame. */
+  private readonly decksBySquare = new Map<number, Deck[]>();
 
   /** `longestPieces`: how small surfaces are cut to bend with the ground (street-styles.json → raisedGround); the map builder, which draws nothing, leaves it out. */
   constructor(
@@ -154,10 +158,13 @@ export class RaisedGround implements GroundToFollow {
         }
       }
     }
-    this.decks = flyovers.map((flyover) => {
-      const stretches = stretchesOf(flyover.centreLine, flyover.heightsMetres);
-      return { stretches, halfWidthMetres: flyover.halfWidthMetres, ...boxAround(stretches, flyover.halfWidthMetres) };
-    });
+    for (const { centreLine, heightsMetres, halfWidthMetres } of flyovers) {
+      const stretches = stretchesOf(centreLine, heightsMetres);
+      const deck = { stretches, halfWidthMetres, ...boxAround(stretches, halfWidthMetres) };
+      for (const square of squaresIn(deck.minX / DECK_SQUARE_TIMES, deck.maxX / DECK_SQUARE_TIMES, deck.minZ / DECK_SQUARE_TIMES, deck.maxZ / DECK_SQUARE_TIMES)) {
+        this.decksBySquare.set(square, [...(this.decksBySquare.get(square) ?? []), deck]);
+      }
+    }
   }
 
   /** The boxes that hold all the raised ground: outside them there is only the slope of the land. */
@@ -199,7 +206,7 @@ export class RaisedGround implements GroundToFollow {
     const groundMetres = this.landHeightAt(x, z) + this.bankHeightAt(x, z);
     if (standingAt === undefined) return groundMetres;
     const decksInReach: Array<{ metres: number; shareOfWidth: number }> = [];
-    for (const deck of this.decks) {
+    for (const deck of this.decksBySquare.get(squareAt(x / DECK_SQUARE_TIMES, z / DECK_SQUARE_TIMES)) ?? []) {
       if (x < deck.minX || x > deck.maxX || z < deck.minZ || z > deck.maxZ) continue;
       let nearestMetres = deck.halfWidthMetres;
       let deckMetres = Infinity;

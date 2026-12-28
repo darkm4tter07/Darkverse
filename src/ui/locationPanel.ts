@@ -18,9 +18,10 @@ const readout = document.querySelector<HTMLDivElement>('#location-readout')!;
 const goToForm = document.querySelector<HTMLFormElement>('#go-to-form')!;
 const goToInput = document.querySelector<HTMLInputElement>('#go-to-input')!;
 
-export function showLocation(target: WorldPoint, loadedChunkCount: number): void {
+/** `loadedShare`: how much of what should be seen is there, 0 to 1. */
+export function showLocation(target: WorldPoint, loadedShare: number): void {
   const { lat, lon } = toLatLon(target.x, target.z);
-  const line = `Looking at ${lat.toFixed(5)}, ${lon.toFixed(5)} · ${loadedChunkCount} chunks loaded`;
+  const line = `Looking at ${lat.toFixed(5)}, ${lon.toFixed(5)}${loadedShare < 1 ? ` · Loading streets, ${Math.floor(loadedShare * 100)}% done` : ''}`;
   // Called every frame, so only touch the page when the line changes.
   if (readout.textContent !== line) readout.textContent = line;
 }
