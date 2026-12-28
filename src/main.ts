@@ -54,6 +54,7 @@ import { toWorld, type WorldPoint } from './world/projection';
 import { Aeroplanes } from './world/aeroplanes';
 import { Birds } from './world/birds';
 import { buildSkyDome } from './world/skyPicture';
+import { keepShadowsFromBehindHouses } from './world/behindHouses';
 import { showShadowShapesOnlyInShadows } from './world/shadowShapes';
 import { Sky } from './world/sky';
 import { lightTheNight } from './world/nightLights';
@@ -94,10 +95,12 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 // Drawn anew only every so many frames on slower computers (see the frame loop).
 renderer.shadowMap.autoUpdate = false;
 showShadowShapesOnlyInShadows(renderer);
+keepShadowsFromBehindHouses(renderer);
 // After the graphics card was reset three makes a new shadow map.
 canvas.addEventListener('webglcontextrestored', () => {
   renderer.shadowMap.autoUpdate = false;
   showShadowShapesOnlyInShadows(renderer);
+  keepShadowsFromBehindHouses(renderer);
   chunkStreamer.buildAllAgain();
 });
 let framesDrawn = 0;
@@ -1509,6 +1512,7 @@ renderer.setAnimationLoop(() => {
   sun.position.copy(focus).add(skyAbove.lightOffset);
   sun.target.position.copy(focus);
   chunkStreamer.drawNearAndFar(focus, focus === mapControls.target);
+  chunkStreamer.hideWhatIsBehindHouses(focus === mapControls.target ? null : camera.position);
 
   showLocation(focus, chunkStreamer.loadedCount);
   const drawStartedAt = performance.now();

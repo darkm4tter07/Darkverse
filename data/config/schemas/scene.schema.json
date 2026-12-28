@@ -240,6 +240,55 @@
       ],
       "additionalProperties": false
     },
+    "behindHouses": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "directions": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Into how many directions the skyline round the camera is cut."
+        },
+        "ringMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The skyline is kept for this step of distance after the other."
+        },
+        "wallsWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Only houses this near hide what is behind them."
+        },
+        "shortestWallMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Shorter walls are not looked at: they hide next to nothing."
+        },
+        "marginMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Everything is taken to be this much bigger than it is, all round."
+        },
+        "lookAgainAfterMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The skyline is worked out anew when the camera has moved this far."
+        }
+      },
+      "required": [
+        "directions",
+        "ringMetres",
+        "wallsWithinMetres",
+        "shortestWallMetres",
+        "marginMetres",
+        "lookAgainAfterMetres"
+      ],
+      "additionalProperties": false
+    },
     "chunkLoading": {
       "type": "object",
       "properties": {
@@ -666,6 +715,7 @@
     "ambientLight",
     "sun",
     "smallThings",
+    "behindHouses",
     "chunkLoading",
     "graphics"
   ],

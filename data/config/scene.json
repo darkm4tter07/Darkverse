@@ -32,6 +32,15 @@
     "houseDetailsWithinMetres": 85,
     "dustWithinMetres": 110
   },
+  "behindHouses": {
+    "note": "Streets that stand wholly behind houses are left out of the picture: nobody can see them, but the graphics card would work through them all the same. Worked out from a skyline round the camera (src/world/behindHouses.ts)",
+    "directions": 512,
+    "ringMetres": 8,
+    "wallsWithinMetres": 160,
+    "shortestWallMetres": 1.5,
+    "marginMetres": 1,
+    "lookAgainAfterMetres": 0.4
+  },
   "chunkLoading": {
     "note": "Further away means more of the map is on screen, so a wider ring of chunks loads. A chunk that fails to load (no signal, a broken file) is asked for again only after retryFailedAfterSeconds, and does not hold up the loading screen",
     "radiusPerViewDistance": 1.3,

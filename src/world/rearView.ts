@@ -3,11 +3,13 @@
 
 import * as THREE from 'three';
 import { cockpits, colourHex } from '../config/worldConfig';
+import { seesBehindHouses } from './behindHouses';
 
 const { mirrors } = cockpits;
 const [pixelsWide, pixelsHigh] = mirrors.pixels;
 const seen = new THREE.WebGLRenderTarget(pixelsWide, pixelsHigh, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
 const camera = new THREE.PerspectiveCamera(mirrors.fieldOfViewDegrees, pixelsWide / pixelsHigh, 0.1, mirrors.seesMetres);
+seesBehindHouses(camera);
 
 /** A mirror that shows the street behind. */
 export const reflectingMaterial = new THREE.MeshBasicMaterial({ map: seen.texture, color: new THREE.Color().setScalar(mirrors.tintShare), fog: false });

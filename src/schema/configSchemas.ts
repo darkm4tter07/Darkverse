@@ -1258,6 +1258,15 @@ export const sceneSchema = z.strictObject({
     note,
   }),
   smallThings: z.strictObject({ note, litterWithinMetres: positiveMetres, heapsWithinMetres: positiveMetres, houseDetailsWithinMetres: positiveMetres, dustWithinMetres: positiveMetres }),
+  behindHouses: z.strictObject({
+    note,
+    directions: z.number().int().positive().meta({ description: 'Into how many directions the skyline round the camera is cut.' }),
+    ringMetres: positiveMetres.meta({ description: 'The skyline is kept for this step of distance after the other.' }),
+    wallsWithinMetres: positiveMetres.meta({ description: 'Only houses this near hide what is behind them.' }),
+    shortestWallMetres: positiveMetres.meta({ description: 'Shorter walls are not looked at: they hide next to nothing.' }),
+    marginMetres: positiveMetres.meta({ description: 'Everything is taken to be this much bigger than it is, all round.' }),
+    lookAgainAfterMetres: positiveMetres.meta({ description: 'The skyline is worked out anew when the camera has moved this far.' }),
+  }),
   chunkLoading: z.strictObject({
     radiusPerViewDistance: z.number().positive(),
     radiusChunks: range,

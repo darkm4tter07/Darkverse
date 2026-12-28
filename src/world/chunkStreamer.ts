@@ -4,6 +4,7 @@
 import { gameFileAddress } from '../config/gameFiles';
 import * as THREE from 'three';
 import { chunkSchema, type Building, type ChunkData, type MapManifest } from '../schema/mapOutputSchemas';
+import { boxedPartsOf, hideBehindHouses, hidingWallsOf, Skyline, type BoxedPart, type HidingWalls } from './behindHouses';
 import { buildBuildingsGroup, doorBulbSpots } from './buildingMeshes';
 import { buildCloseUpDetailsMesh } from './closeUpDetails';
 import { buildRoadsMesh, buildTreesGroup, buildWaterTanksMesh, shapeCanopiesFor, shapeWaterTanksFor } from './meshBuilders';
@@ -69,6 +70,12 @@ export class ChunkStreamer {
   private readonly waterTanks = new Map<string, THREE.InstancedMesh>();
   private readonly signs = new Map<string, THREE.Mesh>();
   private readonly handmadeWalls = new Map<string, THREE.Mesh[]>();
+  private readonly hidingWalls = new Map<string, HidingWalls>();
+  private readonly boxedParts = new Map<string, BoxedPart[]>();
+  private readonly skyline = new Skyline();
+  /** Goes up whenever other streets are shown than before: then what is behind houses is worked out anew. */
+  private streetsVersion = 0;
+  private isHidingBehindHouses = false;
   private readonly chunksBeingFetched = new Set<string>();
   // Chunks that failed to load, with the clock time (ms) before which they are not asked for again.
   private readonly failedChunksRetryAt = new Map<string, number>();
@@ -173,6 +180,21 @@ export class ChunkStreamer {
     for (const trees of this.simpleTrees.values()) trees.visible = !isDrawingAll;
   }
 
+  /** Leaves out what stands behind houses, seen from the camera. null = nothing is left out (the map, seen from above). */
+  hideWhatIsBehindHouses(eyes: THREE.Vector3 | null): void {
+    if (!eyes) {
+      if (this.isHidingBehindHouses) for (const parts of this.boxedParts.values()) for (const { part } of parts) hideBehindHouses(part, false);
+      this.isHidingBehindHouses = false;
+      this.streetsVersion += 1;
+      return;
+    }
+    const isInPlace = ([key]: [string, unknown]) => this.shownKeys.has(key) && !this.warmingUp.has(key);
+    const walls = [...this.hidingWalls].filter(isInPlace).map(([, hidingWalls]) => hidingWalls);
+    if (!this.skyline.lookFrom(eyes, walls, this.streetsVersion)) return;
+    this.isHidingBehindHouses = true;
+    for (const [, parts] of [...this.boxedParts].filter(isInPlace)) for (const { part, box } of parts) hideBehindHouses(part, this.skyline.hides(box));
+  }
+
   /** The buildings near `point`, chunk by chunk: what can block a camera near there. */
   buildingsNear(point: WorldPoint): Building[][] {
     return this.chunksNear(point).map((chunk) => chunk.buildings);
@@ -214,6 +236,12 @@ export class ChunkStreamer {
     }
     this.addParkedVehicles(chunk.key, chunkGroup, chunk);
     placeOnce(chunkGroup);
+    // Only the new ones are measured: the page no longer has the shapes of the rest.
+    const vehicles = this.parkedVehicles.get(chunk.key)?.group;
+    const goneParts = new Set<THREE.Object3D>();
+    old?.traverse((part) => goneParts.add(part));
+    this.boxedParts.set(chunk.key, [...(this.boxedParts.get(chunk.key) ?? []).filter(({ part }) => !goneParts.has(part)), ...(vehicles ? boxedPartsOf(vehicles) : [])]);
+    this.streetsVersion += 1;
     this.lookAgain();
   }
 
@@ -246,7 +274,10 @@ export class ChunkStreamer {
       }
     }
     this.wantedKeys = wanted;
-    if (shown.size !== this.shownKeys.size || [...shown].some((key) => !this.shownKeys.has(key))) this.lookAgain();
+    if (shown.size !== this.shownKeys.size || [...shown].some((key) => !this.shownKeys.has(key))) {
+      this.lookAgain();
+      this.streetsVersion += 1;
+    }
     this.shownKeys = shown;
     this.finishWarmingUp();
     for (const [key, group] of this.loadedChunks) group.visible = shown.has(key) || this.warmingUp.has(key);
@@ -313,6 +344,7 @@ export class ChunkStreamer {
         placeOnce(group);
       }
       this.warmingUp.delete(key);
+      this.streetsVersion += 1;
     }
   }
 
@@ -393,6 +425,9 @@ export class ChunkStreamer {
 
       const shadows = joinShadowsOf([buildings, poles, streetLamps, sheds, waterTanks, roadsideThings].filter((part) => part !== null));
       if (shadows) group.add(shadows);
+      group.updateMatrixWorld(true);
+      this.boxedParts.set(key, boxedPartsOf(group));
+      this.hidingWalls.set(key, hidingWallsOf(chunk.buildings, groundHeightAt));
       keepOnlyOnTheCard([roads, pavements, buildings, houseDetails, roadDust, shadows, ...handmade.walls, ...handmade.rooms, ...handmade.things]);
 
       this.scene.add(group);
@@ -432,6 +467,9 @@ export class ChunkStreamer {
     this.parkedVehicles.delete(key);
     this.lookAgain();
     this.closeUpDetails.delete(key);
+    this.boxedParts.delete(key);
+    this.hidingWalls.delete(key);
+    this.streetsVersion += 1;
     this.treeCanopies.delete(key);
     this.treeSpots.delete(key);
     this.simpleTrees.delete(key);
