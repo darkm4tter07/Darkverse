@@ -21,9 +21,9 @@
     "joinGapMetres": 2
   },
   "fleet": [
-    { "kind": "scooter", "count": 260, "ownLaneShare": { "min": 0.2, "max": 0.95 }, "filtersPastSlowerTraffic": true, "minRoadHalfWidthMetres": 1.2, "roadKinds": ["main", "local", "gali", "dirt"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.6, "stayShare": 0.7 }, "fastestMetresPerSecond": { "min": 11, "max": 15 }, "driverTypes": ["uncle", "aunty", "college-student", "delivery-rider"], "note": "Scooters can go everywhere, galis included, but most of them keep to the main roads; the rest are spread over every road they fit on, so only a few are found inside the colony (the owner, 22 Dec 2026: fewer vehicles on the inner roads)" },
-    { "kind": "motorbike", "count": 280, "ownLaneShare": { "min": 0.15, "max": 0.95 }, "filtersPastSlowerTraffic": true, "minRoadHalfWidthMetres": 1.2, "roadKinds": ["main", "local", "gali", "dirt"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.65, "stayShare": 0.75 }, "fastestMetresPerSecond": { "min": 12, "max": 20 }, "driverTypes": ["uncle", "college-student", "delivery-rider"], "note": "As the scooters: mostly on the main roads, some inside" },
-    { "kind": "car", "count": 150, "ownLaneShare": { "min": 0.35, "max": 0.75 }, "filtersPastSlowerTraffic": false, "minRoadHalfWidthMetres": 3, "roadKinds": ["main", "local"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.85, "stayShare": 0.9 }, "fastestMetresPerSecond": { "min": 14, "max": 24 }, "driverTypes": ["uncle", "aunty", "college-student"], "note": "Cars keep to the main roads and the wider colony roads (local) and never turn into a gali, however wide" },
+    { "kind": "scooter", "count": 260, "ownLaneShare": { "min": 0.2, "max": 0.95 }, "filtersPastSlowerTraffic": true, "minRoadHalfWidthMetres": 1.2, "roadKinds": ["main", "local", "gali", "dirt"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.6, "stayShare": 0.7 }, "fastestMetresPerSecond": { "min": 11, "max": 16.6 }, "driverTypes": ["uncle", "aunty", "college-student", "delivery-rider"], "note": "Scooters can go everywhere, galis included, but most of them keep to the main roads; the rest are spread over every road they fit on, so only a few are found inside the colony (the owner, 22 Dec 2026: fewer vehicles on the inner roads)" },
+    { "kind": "motorbike", "count": 280, "ownLaneShare": { "min": 0.15, "max": 0.95 }, "filtersPastSlowerTraffic": true, "minRoadHalfWidthMetres": 1.2, "roadKinds": ["main", "local", "gali", "dirt"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.65, "stayShare": 0.75 }, "fastestMetresPerSecond": { "min": 12, "max": 16.6 }, "driverTypes": ["uncle", "college-student", "delivery-rider"], "note": "As the scooters: mostly on the main roads, some inside" },
+    { "kind": "car", "count": 150, "ownLaneShare": { "min": 0.35, "max": 0.75 }, "filtersPastSlowerTraffic": false, "minRoadHalfWidthMetres": 3, "roadKinds": ["main", "local"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.85, "stayShare": 0.9 }, "fastestMetresPerSecond": { "min": 14, "max": 19.4 }, "driverTypes": ["uncle", "aunty", "college-student"], "note": "Cars keep to the main roads and the wider colony roads (local) and never turn into a gali, however wide" },
     {
       "kind": "tempo",
       "count": 60,
@@ -32,7 +32,7 @@
       "minRoadHalfWidthMetres": 3,
       "roadKinds": ["main", "local"],
       "mostlyOn": { "roadKinds": ["main"], "startShare": 0.95, "stayShare": 0.97 },
-      "fastestMetresPerSecond": { "min": 12, "max": 17 },
+      "fastestMetresPerSecond": { "min": 9, "max": 11.1 },
       "driverTypes": ["uncle"],
       "note": "Goods tempos: on the by-pass all day, and now and then into the wider colony roads"
     },
@@ -44,7 +44,7 @@
       "minRoadHalfWidthMetres": 4,
       "roadKinds": ["main"],
       "mostlyOn": { "roadKinds": ["main"], "startShare": 0.95, "stayShare": 0.97 },
-      "fastestMetresPerSecond": { "min": 12, "max": 17 },
+      "fastestMetresPerSecond": { "min": 8.5, "max": 11.1 },
       "driverTypes": ["uncle"],
       "note": "Trucks never leave the main roads. How many is a guess from Street View of Apr 2026 (look-only): one or two in every picture of the by-pass"
     },
@@ -56,11 +56,11 @@
       "minRoadHalfWidthMetres": 4,
       "roadKinds": ["main"],
       "mostlyOn": { "roadKinds": ["main"], "startShare": 0.95, "stayShare": 0.97 },
-      "fastestMetresPerSecond": { "min": 12, "max": 17 },
+      "fastestMetresPerSecond": { "min": 9, "max": 11.1 },
       "driverTypes": ["uncle"],
       "note": "Coaches of the travel agents by the by-pass; main roads only"
     },
-    { "kind": "auto-rickshaw", "count": 110, "ownLaneShare": { "min": 0.45, "max": 0.9 }, "filtersPastSlowerTraffic": true, "minRoadHalfWidthMetres": 2, "roadKinds": ["main", "local", "gali", "dirt"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.75, "stayShare": 0.8 }, "fastestMetresPerSecond": { "min": 9, "max": 12.5 }, "driverTypes": ["uncle"], "note": "Autos run on the main roads and only now and then take a fare inside" },
+    { "kind": "auto-rickshaw", "count": 110, "ownLaneShare": { "min": 0.45, "max": 0.9 }, "filtersPastSlowerTraffic": true, "minRoadHalfWidthMetres": 2, "roadKinds": ["main", "local", "gali", "dirt"], "mostlyOn": { "roadKinds": ["main"], "startShare": 0.75, "stayShare": 0.8 }, "fastestMetresPerSecond": { "min": 8, "max": 11.1 }, "driverTypes": ["uncle"], "note": "Autos run on the main roads and only now and then take a fare inside" },
     { "kind": "e-rickshaw", "count": 80, "ownLaneShare": { "min": 0.6, "max": 0.95 }, "filtersPastSlowerTraffic": false, "minRoadHalfWidthMetres": 2, "roadKinds": ["local", "gali", "dirt"], "mostlyOn": { "roadKinds": ["local"], "startShare": 0.6, "stayShare": 0.6 }, "fastestMetresPerSecond": { "min": 4, "max": 6.5 }, "driverTypes": ["uncle"], "note": "The taxis: see taxi below. Too slow for the main road; they ply the colony roads and go into the wider galis more often than anything else does. Counts of all kinds were raised on 22 Dec 2026: the map grew to about three times its area, and a main road with a vehicle every 250 m looked empty. About 550 of the 880 are on the 13 km of main road at rush hour, one every 25 m" }
   ],
   "lanes": {
@@ -125,8 +125,8 @@
     "crawlAtMostMetresPerSecond": 3.2
   },
   "speed": {
-    "roadNote": "Everybody drives at the speed of the road (the limit OpenStreetMap has, or generation-rules.json → roadTypes → speedKmh) times their own temper, never faster than their vehicle likes (fleet → fastestMetresPerSecond). Where there is no divider a road is shared with people and parked vehicles: there they do at most forEachMetreOfWidth for every metre between the walls",
-    "temper": { "min": 0.75, "max": 1.15 },
+    "roadNote": "Everybody drives at the speed of the road (the limit OpenStreetMap has, or generation-rules.json → roadTypes → speedKmh) times their own temper, which is never more than 1: nobody but the player breaks the limit. Nor do they go faster than fleet → fastestMetresPerSecond, whose highest value is Delhi's limit for that kind (notified June 2021): cars 70 km/h, two-wheelers 60, autos, goods vehicles and buses 40; e-rickshaws 25 by their own law. Where there is no divider a road is shared with people and parked vehicles: there they do at most forEachMetreOfWidth for every metre between the walls",
+    "temper": { "min": 0.75, "max": 1 },
     "forEachMetreOfWidth": 1.15,
     "note": "How briskly traffic speeds up and brakes (gently for what it sees coming, hard for what steps out in front), and how slowly it takes breakers and potholes (it starts slowing slowForBumpWithinMetres before one)",
     "accelerationMetresPerSecondSquared": 2,

@@ -57,7 +57,8 @@ function standsOnAnother(spot: THREE.Vector3, others: Array<{ sections: CrossSec
     sections.slice(0, -1).some((near, index) => {
       const far = sections[index + 1];
       const onLine = nearestPointOnSegment(spot.x, spot.z, near.middle, far.middle);
-      const isLevelWithIt = Math.abs(spot.y - (near.roadMetres + far.roadMetres) / 2) < style.deckThicknessMetres;
+      const share = Math.hypot(onLine.x - near.middle.x, onLine.z - near.middle.z) / (far.alongMetres - near.alongMetres || 1);
+      const isLevelWithIt = Math.abs(spot.y - (near.roadMetres + (far.roadMetres - near.roadMetres) * share)) < style.deckThicknessMetres;
       return isLevelWithIt && Math.hypot(onLine.x - spot.x, onLine.z - spot.z) < halfWidthMetres - style.parapet.thicknessMetres;
     }),
   );
@@ -119,7 +120,19 @@ interface Planned {
   flyover: Flyover;
   box: Box;
   built: THREE.Group | null;
+  /** The low walls along it, once it is built. */
+  walls: SolidWall[];
 }
+
+/** A piece of the low wall along a deck, seen from above. */
+interface SolidWall extends Box {
+  outline: WorldPoint[];
+  /** How high the road beside it is. */
+  roadMetres: number;
+}
+
+// A ramp climbs this much at most along one piece of wall. Not a game decision.
+const SAME_DECK_METRES = 0.8;
 
 /**
  * All the flyovers, or all the railway viaducts. They are not in the chunks, since one crosses many of them; each is built
@@ -144,7 +157,7 @@ export class Flyovers {
       // The paint lies so close on the tar that from afar the two would flicker through each other.
       Object.assign(this.deckMaterial, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
     }
-    this.planned = flyovers.map((flyover) => ({ flyover, box: boxAround(pointsFromFlat(flyover.centreLine)), built: null }));
+    this.planned = flyovers.map((flyover) => ({ flyover, box: boxAround(pointsFromFlat(flyover.centreLine)), built: null, walls: [] }));
     for (const flyover of flyovers) for (const end of [0, flyover.heightsMetres.length - 1]) this.byEnd.set(endKey(flyover, end), [...(this.byEnd.get(endKey(flyover, end)) ?? []), flyover]);
   }
 
@@ -161,12 +174,21 @@ export class Flyovers {
           else if (part instanceof THREE.Mesh) part.geometry.dispose();
         });
         planned.built = null;
+        planned.walls = [];
       }
       if (planned.built || metresAway > withinMetres || (hasBuilt && buildsOneAtATime)) continue;
       planned.built = this.build(planned);
       this.group.add(planned.built);
       hasBuilt = true;
     }
+  }
+
+  /** The walls that whoever stands at a spot, at this height, could run into. */
+  wallsNear({ x, y, z }: { x: number; y: number; z: number }, reachMetres: number): WorldPoint[][] {
+    const isNear = (box: Box, metres: number) => x > box.minX - metres && x < box.maxX + metres && z > box.minZ - metres && z < box.maxZ + metres;
+    return this.planned
+      .filter((planned) => planned.walls.length > 0 && isNear(planned.box, reachMetres + planned.flyover.halfWidthMetres))
+      .flatMap((planned) => planned.walls.filter((wall) => isNear(wall, reachMetres) && y > wall.roadMetres - SAME_DECK_METRES && y < wall.roadMetres + style.parapet.heightMetres).map(({ outline }) => outline));
   }
 
   private sectionsOf(flyover: Flyover): CrossSection[] {
@@ -191,12 +213,12 @@ export class Flyovers {
     return best;
   }
 
-  private build({ flyover, box }: Planned): THREE.Group {
+  private build({ flyover, box, walls }: Planned): THREE.Group {
     const reachMetres = flyover.halfWidthMetres;
     const others = this.planned
       .filter((other) => other.flyover !== flyover && other.box.minX - other.flyover.halfWidthMetres < box.maxX + reachMetres && other.box.maxX + other.flyover.halfWidthMetres > box.minX - reachMetres && other.box.minZ - other.flyover.halfWidthMetres < box.maxZ + reachMetres && other.box.maxZ + other.flyover.halfWidthMetres > box.minZ - reachMetres)
       .map((other): Neighbour => ({ sections: this.sectionsOf(other.flyover), halfWidthMetres: other.flyover.halfWidthMetres }));
-    return buildFlyover(flyover, this.sectionsOf(flyover), others, this.ground, this.deckMaterial, this.carries);
+    return buildFlyover(flyover, this.sectionsOf(flyover), others, this.ground, this.deckMaterial, this.carries, walls);
   }
 }
 
@@ -231,7 +253,8 @@ function addDeckLines(pieces: Pieces, lanes: number, sections: CrossSection[], h
   }
 }
 
-function buildFlyover(flyover: Flyover, sections: CrossSection[], others: Neighbour[], ground: RaisedGround, deckMaterial: THREE.Material, carries: 'road' | 'railway'): THREE.Group {
+/** Also adds the walls it builds to `walls`. */
+function buildFlyover(flyover: Flyover, sections: CrossSection[], others: Neighbour[], ground: RaisedGround, deckMaterial: THREE.Material, carries: 'road' | 'railway', walls: SolidWall[]): THREE.Group {
   const deck = new Pieces();
   const concrete = new Pieces();
   const boxes: THREE.Matrix4[] = [];
@@ -255,15 +278,26 @@ function buildFlyover(flyover: Flyover, sections: CrossSection[], others: Neighb
       const wallMetres = (section: CrossSection) => (section.roadMetres - ground.heightAt(section.middle.x, section.middle.z) > parapetMetres ? parapetMetres : 0);
       if (wallMetres(near) === 0 && wallMetres(far) === 0) continue;
       // In short pieces, so the wall opens just where another flyover joins and not a whole section early.
-      const pieceCount = Math.max(1, Math.round((far.alongMetres - near.alongMetres) / style.parapet.pieceMetres));
+      const lengthMetres = far.alongMetres - near.alongMetres;
       const wallSpot = (share: number, leftMetres: number, isTop: boolean) =>
         spot(near, leftMetres, near.roadMetres + (isTop ? wallMetres(near) : 0)).lerp(spot(far, leftMetres, far.roadMetres + (isTop ? wallMetres(far) : 0)), share);
-      for (let piece = 0; piece < pieceCount; piece++) {
-        const [from, to] = [piece / pieceCount, (piece + 1) / pieceCount];
-        if (standsOnAnother(wallSpot((from + to) / 2, side, false), others)) continue;
+      const isOpenAt = (share: number) => standsOnAnother(wallSpot(share, side, false), others);
+      const shares = (pieceMetres: number, from = 0, to = 1) => {
+        const count = Math.max(1, Math.round((lengthMetres * (to - from)) / pieceMetres));
+        return Array.from({ length: count }, (_, piece) => [from + ((to - from) * piece) / count, from + ((to - from) * (piece + 1)) / count]);
+      };
+      // Where a piece reaches into an opening it is cut finer, or its end would stand across the other road.
+      const pieces = shares(style.parapet.pieceMetres).flatMap(([from, to]) => {
+        const looks = shares(style.parapet.atOpeningsPieceMetres, from, to);
+        const areOpen = looks.map((look) => look.some(isOpenAt));
+        return areOpen.includes(true) ? looks.filter((_, index) => !areOpen[index]) : [[from, to]];
+      });
+      for (const [from, to] of pieces) {
         concrete.add([wallSpot(from, side, false), wallSpot(to, side, false), wallSpot(to, side, true), wallSpot(from, side, true)]);
         concrete.add([wallSpot(from, inner, false), wallSpot(to, inner, false), wallSpot(to, inner, true), wallSpot(from, inner, true)]);
         concrete.add([wallSpot(from, side, true), wallSpot(to, side, true), wallSpot(to, inner, true), wallSpot(from, inner, true)]);
+        const outline = [wallSpot(from, side, false), wallSpot(to, side, false), wallSpot(to, inner, false), wallSpot(from, inner, false)];
+        walls.push({ outline: outline.map((corner) => ({ x: corner.x, z: corner.z })), roadMetres: wallSpot((from + to) / 2, side, false).y, ...boxAround(outline) });
       }
     }
   }

@@ -41,7 +41,7 @@ import { RoadSegments } from './roadSegments';
 import { findRoadControls, type MarkedPoints } from './roadControls';
 import { knownLanes, speedKmhOf } from './roadTags';
 import { walkAlong } from './walkAlong';
-import { closeGaps, isTwisted, trimOffRoads, undoOverlaps, withoutLeftoverCorners, type Plot } from './houseOutlines';
+import { closeGaps, isTwisted, roadRectangle, trimOffRoads, undoOverlaps, withoutLeftoverCorners, type Plot } from './houseOutlines';
 
 const rules = generationRules;
 const reality = await readReality();
@@ -274,6 +274,13 @@ if (paintSheet.hasPaint) {
     });
     way.nodes = nodesWithAdded;
   }
+}
+
+for (const bend of reality.roadBends) {
+  const way = ways.find((candidate) => candidate.id === bend.osmWayId);
+  const afterIndex = way?.nodes.indexOf(bend.afterOsmNodeId) ?? -1;
+  if (!way || afterIndex < 0) throw new Error(`roads.json → bends "${bend.name}": OSM way ${bend.osmWayId} with the point ${bend.afterOsmNodeId} is not in the OSM download`);
+  way.nodes = [...way.nodes.slice(0, afterIndex + 1), ...bend.points.map(({ lat, lon }) => addOwnNode(toWorld(lat, lon))), ...way.nodes.slice(afterIndex + 1)];
 }
 
 // Cuts from data/reality/roads.json → splits: an OSM way that is really two different roads becomes two ways here.
@@ -1262,16 +1269,6 @@ const isOpenForBuilding = (spot: WorldPoint) =>
 const narrowLanesNear = (spot: WorldPoint) =>
   roadSegmentsNear(spot).filter((segment) => segment.halfWidth * 2 < rules.houseWalls.vergeFromRoadWidthMetres && !flyoverByWayId.has(segment.wayId)).map(({ start, end, halfWidth }) => ({ start, end, halfWidth: halfWidth + rules.gapBetweenRoadAndHouseMetres }));
 let wallsMovedOut = 0;
-function roadRectangle(start: WorldPoint, end: WorldPoint, halfWidth: number): WorldPoint[] {
-  const length = Math.hypot(end.x - start.x, end.z - start.z) || 1;
-  const side = { x: (-(end.z - start.z) / length) * halfWidth, z: ((end.x - start.x) / length) * halfWidth };
-  return [
-    { x: start.x + side.x, z: start.z + side.z },
-    { x: end.x + side.x, z: end.z + side.z },
-    { x: end.x - side.x, z: end.z - side.z },
-    { x: start.x - side.x, z: start.z - side.z },
-  ];
-}
 function moveWallsOut(upToMetres: number): void {
   const builtPlots: Plot[] = buildings.map((building) => ({ outline: pointsFromFlat(building.footprint), mayGrow: !buildingIdsCorrectedByHand.has(building.id), frontEdge: building.frontEdge }));
   const allPlots = [...builtPlots, ...emptyPlots.map(({ corners }): Plot => ({ outline: corners, mayGrow: false, frontEdge: null }))];

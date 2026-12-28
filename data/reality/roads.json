@@ -85,6 +85,15 @@
       ]
     }
   ],
+  "bends": [
+    {
+      "name": "Mathura Road, northbound ramp up: beside the flyover until it is level with it",
+      "osmWayId": 678109791,
+      "afterOsmNodeId": 1832892692,
+      "points": [{ "lat": 28.495491, "lon": 77.3026327 }, { "lat": 28.4956542, "lon": 77.3025934 }, { "lat": 28.4957183, "lon": 77.3025825 }, { "lat": 28.4957846, "lon": 77.3025835 }, { "lat": 28.4958525, "lon": 77.3025935 }, { "lat": 28.4959212, "lon": 77.3026076 }],
+      "evidence": ["A guess at the exact line. OSM draws the ramp slanting into the middle of the flyover, which took it under the deck while it was still 1 to 4 m lower. A ramp has to run beside the deck until it is as high"]
+    }
+  ],
   "dividers": [
     { "name": "By-pass, colony side: kerb between the main road and the side road", "betweenOsmWayIds": [106, 1306306858], "withRailing": false, "evidence": ["Vikas, 26 Dec 2026, in chat, with his own look at Street View pictures of Apr and May 2026 (look-only): five lanes on each side, three on the main road, a divider, then two; the side road is the same tar as the main road", "Satellite picture (Esri World Imagery), measured 26 Dec 2026 across the road at six places: median about 3 m, each main road 10 to 10.8 m, a kerb strip of 1 to 2 m, then the side road"] },
     { "name": "By-pass, colony side past the footbridge: kerb between the main road and the side road", "betweenOsmWayIds": [103, 1306306858], "withRailing": false, "evidence": ["Vikas, 26 Dec 2026, in chat, with his own look at Street View pictures of Apr and May 2026 (look-only): five lanes on each side, three on the main road, a divider, then two; the side road is the same tar as the main road", "Satellite picture (Esri World Imagery), measured 26 Dec 2026 across the road at six places: median about 3 m, each main road 10 to 10.8 m, a kerb strip of 1 to 2 m, then the side road"] },
@@ -142,7 +151,7 @@
       "osmWayId": -678109791,
       "heightMetres": 7,
       "heightSource": "estimated",
-      "rampUpMetres": 110,
+      "rampUpMetres": 100,
       "rampDownMetres": 0,
       "evidence": ["OSM marks it as a bridge but gives no height. 7 m leaves the 5.5 m Indian roads keep clear under a flyover, plus the thickness of the deck", "It leaves the road on the ground (way 749961530) and joins the northbound flyover. The length of the ramp is a guess"]
     },

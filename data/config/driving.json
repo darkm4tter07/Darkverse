@@ -31,11 +31,53 @@
     "straightensTimesFaster": 2
   },
   "grip": {
-    "note": "What tyres can hold. A turn pulls a vehicle sideways by speed × how fast it turns; beyond sidewaysMetresPerSecondSquared the tyres would let go, so the faster it goes the wider it must turn (a car on dry road manages about 7, 9.81 = 1 g). pullAtTopSpeedShare: an engine pulls hardest from standing and has only this share of its acceleration left near top speed",
-    "sidewaysMetresPerSecondSquared": 7,
-    "pullAtTopSpeedShare": 0.15
+    "note": "What tyres can hold. A turn pulls a vehicle sideways by speed × how fast it turns; beyond sidewaysMetresPerSecondSquared the tyres would let go, so the faster it goes the wider it must turn (a car on dry road manages about 7, 9.81 = 1 g)",
+    "sidewaysMetresPerSecondSquared": 7
   },
 
+  "enginePull": {
+    "note": "How an engine's pull fades with speed, for every vehicle the player drives. Up to fullPullUpToShare of its top speed it pulls evenly; from there on ever less, as with any real engine (its power stays the same while the drag of the air grows), and 80% of top speed is reached in well under half the time the whole takes. leastPullShare is what is left near the top, or it would never quite get there",
+    "fullPullUpToShare": 0.4,
+    "leastPullShare": 0.05
+  },
+  "realPace": {
+    "note": "What each model really does, looked up 28 Dec 2026: the road tests of Autocar India, ZigWheels and CarDekho and the makers' figures; source says which are tested, listed or only estimated from its engine and its rivals. The pull of the engine is worked out from the time. A model not named here has the figures of its kind (vehicles → handling), as the auto has: its top speed is the owner's own choice",
+    "models": {
+      "honda-activa": { "topSpeedKmh": 85, "reachesKmh": 60, "inSeconds": 8.13, "source": "tested" },
+      "tvs-jupiter": { "topSpeedKmh": 85, "reachesKmh": 60, "inSeconds": 8.73, "source": "time tested, top speed estimated" },
+      "suzuki-access": { "topSpeedKmh": 90, "reachesKmh": 60, "inSeconds": 8.08, "source": "listed" },
+      "hero-pleasure": { "topSpeedKmh": 75, "reachesKmh": 60, "inSeconds": 7.72, "source": "listed" },
+      "tvs-scooty-pep": { "topSpeedKmh": 70, "reachesKmh": 60, "inSeconds": 13, "source": "estimated" },
+      "hero-splendor": { "topSpeedKmh": 87, "reachesKmh": 60, "inSeconds": 9.5, "source": "top speed listed, time estimated" },
+      "hero-hf-deluxe": { "topSpeedKmh": 85, "reachesKmh": 60, "inSeconds": 9.8, "source": "estimated" },
+      "honda-shine": { "topSpeedKmh": 100, "reachesKmh": 60, "inSeconds": 7, "source": "estimated" },
+      "bajaj-platina": { "topSpeedKmh": 90, "reachesKmh": 60, "inSeconds": 9.5, "source": "top speed listed, time estimated" },
+      "bajaj-pulsar": { "topSpeedKmh": 110, "reachesKmh": 60, "inSeconds": 6.33, "source": "time tested (P150), top speed estimated" },
+      "tvs-apache": { "topSpeedKmh": 107, "reachesKmh": 60, "inSeconds": 4.8, "source": "time tested, top speed listed" },
+      "yamaha-fz": { "topSpeedKmh": 115, "reachesKmh": 60, "inSeconds": 5.6, "source": "time tested, top speed listed" },
+      "royal-enfield-bullet": { "topSpeedKmh": 110, "reachesKmh": 60, "inSeconds": 5, "source": "top speed listed; time from its sister bikes: 4.73 and 5.24" },
+      "maruti-alto": { "topSpeedKmh": 145, "reachesKmh": 100, "inSeconds": 12.77, "source": "time tested (K10), top speed estimated" },
+      "maruti-swift": { "topSpeedKmh": 165, "reachesKmh": 100, "inSeconds": 14.05, "source": "time tested, top speed estimated" },
+      "maruti-baleno": { "topSpeedKmh": 170, "reachesKmh": 100, "inSeconds": 13, "source": "estimated" },
+      "hyundai-grand-i10": { "topSpeedKmh": 160, "reachesKmh": 100, "inSeconds": 14.5, "source": "estimated" },
+      "hyundai-i20": { "topSpeedKmh": 170, "reachesKmh": 100, "inSeconds": 13.5, "source": "estimated" },
+      "tata-tiago": { "topSpeedKmh": 150, "reachesKmh": 100, "inSeconds": 15.29, "source": "time tested, top speed estimated" },
+      "maruti-wagon-r": { "topSpeedKmh": 150, "reachesKmh": 100, "inSeconds": 14.5, "source": "estimated" },
+      "hyundai-santro": { "topSpeedKmh": 150, "reachesKmh": 100, "inSeconds": 15, "source": "estimated" },
+      "maruti-dzire": { "topSpeedKmh": 165, "reachesKmh": 100, "inSeconds": 13.5, "source": "estimated" },
+      "honda-amaze": { "topSpeedKmh": 160, "reachesKmh": 100, "inSeconds": 13.5, "source": "estimated" },
+      "hyundai-aura": { "topSpeedKmh": 160, "reachesKmh": 100, "inSeconds": 14.5, "source": "estimated" },
+      "hyundai-creta": { "topSpeedKmh": 170, "reachesKmh": 100, "inSeconds": 13.73, "source": "time tested, top speed estimated" },
+      "tata-nexon": { "topSpeedKmh": 170, "reachesKmh": 100, "inSeconds": 12.71, "source": "time tested, top speed estimated" },
+      "maruti-brezza": { "topSpeedKmh": 159, "reachesKmh": 100, "inSeconds": 12.68, "source": "tested" },
+      "mahindra-bolero": { "topSpeedKmh": 125, "reachesKmh": 100, "inSeconds": 26.1, "source": "listed" },
+      "maruti-eeco": { "topSpeedKmh": 140, "reachesKmh": 100, "inSeconds": 16, "source": "top speed listed, time estimated" },
+      "e-rickshaw": { "topSpeedKmh": 25, "reachesKmh": 20, "inSeconds": 6, "source": "top speed is the most the law allows, time estimated" },
+      "tata-ace": { "topSpeedKmh": 75, "reachesKmh": 60, "inSeconds": 20, "source": "estimated" },
+      "eicher-truck": { "topSpeedKmh": 80, "reachesKmh": 60, "inSeconds": 25, "source": "top speed is the limiter the law asks for, time estimated" },
+      "tourist-bus": { "topSpeedKmh": 80, "reachesKmh": 60, "inSeconds": 22, "source": "top speed is the limiter the law asks for, time estimated" }
+    }
+  },
   "crash": {
     "note": "Hitting something solid, the same at any frame rate. How squarely it hits is a share: 1 = straight into it, 0 = along it. From headOnFromShare up it is a crash: the vehicle stops and bounces back (each vehicle's bounceOnCrash). Less than that is a glancing hit: it loses that share of its speed once, is turned along the wall by up to deflectDegreesPerSecond, and while it scrapes on loses scrapeSlowdownShare of its speed every second, more the harder it presses",
     "headOnFromShare": 0.6,

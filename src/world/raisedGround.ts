@@ -4,6 +4,7 @@
 // builder, the map checker and the game alike, so that the road, the houses beside it and
 // whoever walks on it all agree.
 
+import { streetStyles } from '../config/worldConfig';
 import type { Flyover, RaisedRoad } from '../schema/mapOutputSchemas';
 import { easeInOut, squareAt, squaresIn } from './geometry';
 import type { HeightNet } from './heightNet';
@@ -222,6 +223,11 @@ export class RaisedGround implements GroundToFollow {
     const underfoot = joinedThere.reduce((nearest, deck) => (deck.shareOfWidth < nearest.shareOfWidth ? deck : nearest));
     return Math.max(groundMetres, underfoot.metres);
   };
+
+  /** Whether what carries somebody standing at a height is a deck, and one so high that walls run along it: then nothing on the ground is in their way. */
+  isUpOnDeck({ x, y, z }: { x: number; y: number; z: number }): boolean {
+    return this.heightAt(x, z, y) - this.heightAt(x, z) > streetStyles.flyovers.parapet.heightMetres;
+  }
 
   /** How high a bank lifts the ground at a spot: the road's own height on its flat top, less down its slope, 0 everywhere else. */
   bankHeightAt = (x: number, z: number): number => {

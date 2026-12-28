@@ -1054,7 +1054,7 @@
     "deckColour": "asphalt",
     "concreteColour": "flyover-concrete",
     "deckThicknessMetres": 1.1,
-    "parapet": { "heightMetres": 0.9, "thicknessMetres": 0.25, "pieceMetres": 5 },
+    "parapet": { "heightMetres": 0.9, "thicknessMetres": 0.25, "pieceMetres": 5, "atOpeningsPieceMetres": 0.5 },
     "pillar": { "widthMetres": 2.2, "depthMetres": 1.4 },
     "crossbeam": { "heightMetres": 1, "shareOfRoadWidth": 0.8 },
     "tracks": { "note": "On the metro viaduct only", "fromMiddleMetres": 2.1, "bedWidthMetres": 2.4, "bedHeightMetres": 0.2, "bedColour": "track-bed", "railGaugeMetres": 1.435, "railWidthMetres": 0.12, "railHeightMetres": 0.16, "railColour": "rail-steel" }

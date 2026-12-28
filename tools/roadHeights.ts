@@ -215,6 +215,34 @@ export function workOutHeights(lines: LineWithHeights[], dryLandAt: (spot: World
     if (isSettled) break;
   }
 
+  // ---- Where roads part ----
+
+  // Two roads that part or join lie half over each other for a while. Until they are clear of each other they have to be
+  // as high as each other, or one runs under the deck of the other.
+  const besideEachOther: Array<[Place, Place]> = [];
+  const branchesAt = new Map<Place, Array<{ away: Place[]; halfWidth: number }>>();
+  for (const { id, halfWidth, isRailway } of lines) {
+    if (isRailway) continue;
+    const onLine = placesOf.get(id)!;
+    onLine.forEach((place, index) => {
+      for (const away of [onLine.slice(index + 1), onLine.slice(0, index).reverse()]) {
+        if (away.length > 0) branchesAt.set(place, [...(branchesAt.get(place) ?? []), { away, halfWidth }]);
+      }
+    });
+  }
+  for (const branches of branchesAt.values()) {
+    if (branches.length < 3) continue;
+    branches.forEach((one, index) => {
+      for (const other of branches.slice(index + 1)) {
+        for (const place of one.away) {
+          const nearest = other.away.reduce((best, candidate) => (metresBetween(place, candidate) < metresBetween(place, best) ? candidate : best));
+          if (nearest === place || metresBetween(place, nearest) > one.halfWidth + other.halfWidth) break;
+          besideEachOther.push([place, nearest]);
+        }
+      }
+    });
+  }
+
   // Rounds off the creases at the foot and the top of every ramp.
   for (let time = 0; time < smoothedTimes; time++) {
     const smoothed = all.map((place) => {
@@ -223,6 +251,11 @@ export function workOutHeights(lines: LineWithHeights[], dryLandAt: (spot: World
       return Math.min((place.heightMetres + mean) / 2, place.mostMetres);
     });
     all.forEach((place, index) => (place.heightMetres = smoothed[index]));
+    for (const [one, other] of besideEachOther) {
+      if (one.heightMetres === 0 && other.heightMetres === 0) continue;
+      const sameMetres = one.isKnown ? one.heightMetres : other.isKnown ? other.heightMetres : (one.heightMetres + other.heightMetres) / 2;
+      for (const place of [one, other]) if (!place.isKnown) place.heightMetres = Math.min(sameMetres, place.mostMetres);
+    }
   }
 
   const LOW_BY_METRES = 1.5;

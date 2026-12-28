@@ -3,7 +3,8 @@
 // data/config/driving.json → vehicles; how it looks from street-styles.json.
 
 import * as THREE from 'three';
-import { driving, streetStyles, drivingProfileOf } from '../config/worldConfig';
+import { driving, streetStyles, type drivingProfileOf } from '../config/worldConfig';
+import { profileOfModel, pullShareAt } from './enginePower';
 import type { ChunkData } from '../schema/mapOutputSchemas';
 import type { FootbridgeWalkways } from '../world/footbridges';
 import type { WorldPoint } from '../world/projection';
@@ -75,7 +76,7 @@ export class DrivableVehicle {
     private readonly groundHeightAt: GroundHeight,
   ) {
     const model = streetStyles.vehicles[type];
-    this.profile = drivingProfileOf(type);
+    this.profile = profileOfModel(type);
     this.eyes = cockpitStyleOf(type).eyes;
     this.model = model;
     // The model faces east (its front is +x); it's moved and turned each frame.
@@ -194,6 +195,12 @@ export class DrivableVehicle {
     return this.pointOnVehicle(driverSeatOf(this.type, this.profile.seat));
   }
 
+  /** Whether it stands so high on a flyover or a bridge that walls run along the road, and nothing on the ground is in its way. */
+  private get isUpOnDeck(): boolean {
+    const { x, y, z } = this.position;
+    return this.groundHeightAt(x, z, y) - this.groundHeightAt(x, z) > streetStyles.flyovers.parapet.heightMetres;
+  }
+
   /** Where to step out: beside the driver's seat on either side, else behind; the first that's clear. */
   findExitSpot(collisionWorld: CollisionWorld, playerRadius: number, chunks: ChunkData[], otherVehicles: WorldPoint[][], footbridges: FootbridgeWalkways): WorldPoint & { y?: number } {
     const sideways = this.model.widthMetres / 2 + driving.exitGapMetres;
@@ -206,9 +213,12 @@ export class DrivableVehicle {
     // On a footbridge there may be a railing right beside the seat; then they get off where the vehicle stands.
     if (footbridges.isOn(this.position)) return candidates.map((offset) => this.pointOnVehicle(offset)).find((spot) => footbridges.hasFloorAt(spot, playerRadius)) ?? this.position;
     let lastTried: WorldPoint = this.position;
+    const isUpOnDeck = this.isUpOnDeck;
     for (const offset of candidates) {
       const spot = this.pointOnVehicle(offset);
-      const settled = collisionWorld.resolve(spot, playerRadius, chunks, [this.outline, ...otherVehicles]);
+      const settled = collisionWorld.resolve(spot, playerRadius, isUpOnDeck ? null : chunks, [this.outline, ...otherVehicles]);
+      // Never over the wall of a flyover and down.
+      if (isUpOnDeck && this.position.y - this.groundHeightAt(settled.x, settled.z, this.position.y) > ON_A_DECK_ABOVE_METRES) continue;
       lastTried = settled;
       // Clear means the collision moved the player less than their own radius: a spot really in the way pushes them further.
       if (Math.hypot(settled.x - spot.x, settled.z - spot.z) < playerRadius) return settled;
@@ -228,10 +238,8 @@ export class DrivableVehicle {
     this.speed -= driving.slopes.pullMetresPerSecondSquared * Math.sin(this.tilt.noseUpRadians) * secondsPassed;
     if (throttle > 0.05) {
       // Pressing forward while rolling backwards brakes first.
-      // The nearer to top speed, the less the engine has left to give.
-      const shareOfTopSpeed = Math.min(1, Math.max(0, this.speed) / handling.topSpeedMetresPerSecond);
-      const pullShare = 1 - (1 - driving.grip.pullAtTopSpeedShare) * shareOfTopSpeed ** 2;
-      this.speed += (this.speed < 0 ? handling.brakingMetresPerSecondSquared : handling.accelerationMetresPerSecondSquared * throttle * pullShare) * secondsPassed;
+      const pull = handling.accelerationMetresPerSecondSquared * pullShareAt(this.speed / handling.topSpeedMetresPerSecond);
+      this.speed += (this.speed < 0 ? handling.brakingMetresPerSecondSquared : pull * throttle) * secondsPassed;
     } else if (throttle < -0.05) {
       this.speed -= (this.speed > 0 ? handling.brakingMetresPerSecondSquared : handling.accelerationMetresPerSecondSquared * -throttle) * secondsPassed;
     } else {
@@ -375,13 +383,14 @@ export class DrivableVehicle {
     const isOnADeck = this.position.y - this.groundHeightAt(this.position.x, this.position.z) > ON_A_DECK_ABOVE_METRES;
     const standsAtMetres = isOnADeck ? 0 : stepHeightAt(this.position, collisionWorld.stepsNear(this.position, 0, chunks));
     const climbsMetres = isOnADeck ? Infinity : Math.max(this.climbsMetres + standsAtMetres, ...(this.stepUnderAxles ?? []).map((heightMetres) => heightMetres + 0.001));
-    // On a footbridge only the bridge itself is in the way, not the cars and railings of the road under it.
+    // On a footbridge or a flyover only the bridge itself is in the way, not the cars, poles and railings under it.
     const isOnFootbridge = footbridges.isOn(this.position);
+    const isUpOnDeck = this.isUpOnDeck;
     const inTheWay = [...otherVehicles, ...footbridges.inTheWayOfWheels(this.position)];
     for (const circle of this.collisionCircles) {
       const { x, z } = this.pointOnVehicle([circle.alongMetres, 0, circle.acrossMetres]);
       const centre = { x, z };
-      const settled = collisionWorld.resolve(centre, circle.radiusMetres, isOnFootbridge ? [] : chunks, inTheWay, climbsMetres);
+      const settled = collisionWorld.resolve(centre, circle.radiusMetres, isOnFootbridge || isUpOnDeck ? null : chunks, inTheWay, climbsMetres);
       const pushX = settled.x - centre.x;
       const pushZ = settled.z - centre.z;
       this.position.x += pushX;

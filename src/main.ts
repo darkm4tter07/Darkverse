@@ -72,6 +72,7 @@ import { stepHeightAt } from './world/steps';
 import { RaisedGround } from './world/raisedGround';
 import { roadSurfacesOf } from './world/roadDust';
 import { Flyovers } from './world/flyovers';
+import { withoutWhatIsUnderBridges } from './world/underBridges';
 import { buildFootbridge, FootbridgeWalkways } from './world/footbridges';
 import { directionOfHeading, headingDifference, headingAndTiltBetween, offsetForHeadingAndTilt } from './world/viewAngles';
 import { CameraPicture } from './world/cameraPicture';
@@ -179,6 +180,7 @@ const raisedGround = new RaisedGround(landNet, manifest.raisedRoads, [...roadFly
   longestOnWaterBanksMetres: streetStyles.land.waterBankPieceMetres,
   errorMetres: streetStyles.land.errorMetres,
 }, waterways);
+if (manifest.nala) manifest.nala = withoutWhatIsUnderBridges(manifest.nala, raisedGround);
 /** The simple city round the detailed map. */
 const outerCity = await OuterCity.load(scene, raisedGround);
 const landSheet = new LandSheet(outerCity.bounds, nalaShape?.outline() ?? null, raisedGround);
@@ -197,16 +199,16 @@ const birds = new Birds(scene, raisedGround.heightAt);
 const ON_BRIDGE_FROM_METRES = 0.05;
 /** The ground under a spot: down in the nala, on the land or a raised road, or on a flyover if the spot has a height (y) up there. */
 function groundAt(spot: { x: number; z: number; y?: number }): Ground {
+  const heightMetres = raisedGround.heightAt(spot.x, spot.z, spot.y);
+  // Up on a bridge nobody is in the water below.
+  const isUpOnBridge = spot.y !== undefined && heightMetres > raisedGround.heightAt(spot.x, spot.z) + ON_BRIDGE_FROM_METRES;
+  if (isUpOnBridge) return { heightMetres, waterDepthMetres: 0 };
   if (nalaShape?.isInside(spot.x, spot.z)) {
     const inNala = nalaShape.groundAt(spot.x, spot.z);
     return { ...inNala, heightMetres: inNala.heightMetres + nalaShape.landUnder(spot.x, spot.z, raisedGround.dryGroundAt) };
   }
-  const heightMetres = raisedGround.heightAt(spot.x, spot.z, spot.y);
   const water = raisedGround.waterAt(spot.x, spot.z);
-  if (!water) return { heightMetres, waterDepthMetres: 0 };
-  // Up on a bridge nobody is in the water below.
-  const isUpOnBridge = spot.y !== undefined && heightMetres > raisedGround.heightAt(spot.x, spot.z) + ON_BRIDGE_FROM_METRES;
-  return { heightMetres, waterDepthMetres: isUpOnBridge ? 0 : Math.max(0, water.levelMetres - heightMetres) };
+  return { heightMetres, waterDepthMetres: water ? Math.max(0, water.levelMetres - heightMetres) : 0 };
 }
 // Parks and water are few, so they're always shown.
 scene.add(buildAreasMesh(manifest.areas, raisedGround), buildWaterGroup(manifest.areas, detailedAreas.waterLines, raisedGround));
@@ -347,7 +349,7 @@ function putPlayerAt(spot: { x: number; z: number; y?: number }): void {
 /** How high somebody on foot stands: on the ground, up on a pavement, a slab or a low heap, or on a flyover if they are up there. */
 function footingAt(x: number, z: number, standingAt?: number): number {
   const heightMetres = raisedGround.heightAt(x, z, standingAt);
-  if (isOverhead(heightMetres, raisedGround.heightAt(x, z))) return heightMetres;
+  if (standingAt !== undefined && raisedGround.isUpOnDeck({ x, y: standingAt, z })) return heightMetres;
   const stepMetres = stepHeightAt({ x, z }, collisionWorld.stepsNear({ x, z }, 0, chunkStreamer.loadedChunksData).filter((step) => step.jumpedOverAtMetres === null));
   return heightMetres + (stepMetres > 0 ? stepMetres + streetStyles.surfaceHeightsMetres.road : 0);
 }
@@ -364,6 +366,9 @@ const isUpOnFlyover = ({ x, y, z }: { x: number; y: number; z: number }) => isOv
 /** The columns, stairs and low ramps of a footbridge, for whoever is on the ground beside them. */
 const footbridgeSolidsBeside = (position: { x: number; y: number; z: number }) => (isUpOnFlyover(position) ? [] : footbridgeWalkways.outlinesNear(position));
 
+/** The low walls along the road of a flyover or a bridge, for whoever is up there. */
+const flyoverWallsBeside = (position: { x: number; y: number; z: number }) => allFlyovers.flatMap((flyovers) => flyovers.wallsNear(position, FLYOVER_WALLS_WITHIN_METRES));
+
 /** Where the player gets to on foot when they want to stand at a spot: between the railings of a footbridge, or around whatever is solid on the ground. */
 function whereOnFoot(wanted: { x: number; z: number }): { x: number; z: number } {
   // In steps no longer than the player is wide: at a low frame rate one long sprinting step would land past a railing.
@@ -375,14 +380,21 @@ function whereOnFoot(wanted: { x: number; z: number }): { x: number; z: number }
     onFootbridge = footbridgeWalkways.walk({ ...onFootbridge, y }, nextStep, movement.collisionRadiusMetres);
   }
   if (onFootbridge) return onFootbridge;
-  const inTheWay = [...freeVehicleOutlines(y), ...peopleOutlines(), ...footbridgeSolidsBeside(player.position)];
   const clearsMetres = player.airMetres > 0 ? player.airMetres + movement.jump.legsUpMetres : 0;
+  // Whoever jumps high enough gets over the low wall of a flyover, as over a fence.
+  const walls = clearsMetres > streetStyles.flyovers.parapet.heightMetres ? [] : flyoverWallsBeside(player.position);
+  const inTheWay = [...freeVehicleOutlines(y), ...peopleOutlines(), ...footbridgeSolidsBeside(player.position), ...walls];
   const stepsUpMetres = pavementHeightAt(player.position, chunkStreamer.loadedChunksData) + Math.max(movement.stepUpMetres, clearsMetres);
-  return collisionWorld.resolve(wanted, movement.collisionRadiusMetres, chunkStreamer.loadedChunksData, inTheWay, Infinity, clearsMetres, stepsUpMetres);
+  if (!raisedGround.isUpOnDeck(player.position)) return collisionWorld.resolve(wanted, movement.collisionRadiusMetres, chunkStreamer.loadedChunksData, inTheWay, Infinity, clearsMetres, stepsUpMetres);
+  // The walls are thin, so again in small steps.
+  let onDeck = { x, z };
+  for (let step = 0; step < stepCount; step++) onDeck = collisionWorld.resolve({ x: onDeck.x + (wanted.x - x) / stepCount, z: onDeck.z + (wanted.z - z) / stepCount }, movement.collisionRadiusMetres, null, inTheWay);
+  return onDeck;
 }
 
-// Further than any vehicle is long. Not a game decision.
+// Further than any vehicle is long. Not game decisions.
 const SIGNAL_POLES_WITHIN_METRES = 15;
+const FLYOVER_WALLS_WITHIN_METRES = 15;
 /** Outlines of everyone standing or walking nearby, the quest props and the traffic, for bumping into. */
 function peopleOutlines() {
   // People, animals and quest characters keep to the ground: up on a flyover the player passes over them.
@@ -630,7 +642,7 @@ function driveVehicle(vehicle: DrivableVehicle, secondsPassed: number): number |
   if (wish.forward <= 0.05) hasLetGoOfThrottle = true;
   else if (hasLetGoOfThrottle) isStoppingToGetOut = false;
   if (isStoppingToGetOut) wish.forward = -Math.sign(vehicle.speed);
-  const movedMetres = vehicle.drive(secondsPassed, wish, collisionWorld, [...chunkStreamer.loadedChunksData], [...freeVehicleOutlines(vehicle.position.y, vehicle), ...peopleOutlines()], groundAt(vehicle.position), footbridgeWalkways);
+  const movedMetres = vehicle.drive(secondsPassed, wish, collisionWorld, [...chunkStreamer.loadedChunksData], [...freeVehicleOutlines(vehicle.position.y, vehicle), ...peopleOutlines(), ...flyoverWallsBeside(vehicle.position)], groundAt(vehicle.position), footbridgeWalkways);
   // The engine note follows speed (either direction) and revs while the throttle is pressed.
   // Climbing with the throttle down, the engine labours: its note rises as if the throttle were pressed harder.
   const climbingStrain = 1 + Math.max(0, vehicle.slopeAhead) * driving.slopes.engineStrainPerSlope;
@@ -806,7 +818,7 @@ function getInto(vehicle: DrivableVehicle): void {
 }
 
 function getOut(vehicle: DrivableVehicle): void {
-  const spot = vehicle.findExitSpot(collisionWorld, movement.collisionRadiusMetres, [...chunkStreamer.loadedChunksData], [...freeVehicleOutlines(vehicle.position.y, vehicle), ...peopleOutlines(), ...footbridgeSolidsBeside(vehicle.position)], footbridgeWalkways);
+  const spot = vehicle.findExitSpot(collisionWorld, movement.collisionRadiusMetres, [...chunkStreamer.loadedChunksData], [...freeVehicleOutlines(vehicle.position.y, vehicle), ...peopleOutlines(), ...footbridgeSolidsBeside(vehicle.position), ...flyoverWallsBeside(vehicle.position)], footbridgeWalkways);
   currentVehicle = null;
   isStoppingToGetOut = false;
   stopEngine();
@@ -1342,7 +1354,7 @@ resizeToWindow();
 
 const clock = new THREE.Clock();
 // Only while developing: lets the browser console read how much is being drawn (renderer.info), and what the people and the traffic are up to.
-if (import.meta.env.DEV) Object.assign(window, { darkverseRenderer: renderer, darkverseCrowd: crowd, darkverseTraffic: traffic, darkverseAnimals: animals, darkverseCamera: camera, darkverseFollowCamera: followCamera, darkversePlayer: player, darkverseSky: skyAbove, darkverseBirds: birds, darkverseChunks: chunkStreamer, darkverseVehicles: freeVehicles });
+if (import.meta.env.DEV) Object.assign(window, { darkverseRenderer: renderer, darkverseCrowd: crowd, darkverseTraffic: traffic, darkverseAnimals: animals, darkverseCamera: camera, darkverseFollowCamera: followCamera, darkversePlayer: player, darkverseSky: skyAbove, darkverseBirds: birds, darkverseChunks: chunkStreamer, darkverseVehicles: freeVehicles, darkverseFlyovers: allFlyovers });
 // Only while developing: every few seconds the device tells the dev server how it is doing (see vite.config.ts).
 if (import.meta.env.DEV) {
   // How long a fixed amount of plain arithmetic takes: compares this device's raw speed with another's.
@@ -1531,7 +1543,7 @@ renderer.setAnimationLoop(() => {
   for (const vehicle of freeVehicles) {
     if (vehicle === currentVehicle) continue;
     // No chunk reaches up onto a footbridge; there the push would only make a vehicle left askew creep along the railing.
-    if (!footbridgeWalkways.isOn(vehicle.position)) vehicle.pushOutOfObstacles(collisionWorld, loadedChunks, freeVehicleOutlines(vehicle.position.y, vehicle), footbridgeWalkways);
+    if (!footbridgeWalkways.isOn(vehicle.position)) vehicle.pushOutOfObstacles(collisionWorld, loadedChunks, [...freeVehicleOutlines(vehicle.position.y, vehicle), ...flyoverWallsBeside(vehicle.position)], footbridgeWalkways);
     // One left in the nala goes on sinking after its driver has swum away.
     vehicle.settleOnGround(secondsPassed, groundAt(vehicle.position));
     vehicle.straightenUp(secondsPassed, collisionWorld, loadedChunks);

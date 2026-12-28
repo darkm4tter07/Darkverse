@@ -1121,7 +1121,7 @@ export const streetStylesSchema = z.strictObject({
     deckColour: colourName,
     concreteColour: colourName,
     deckThicknessMetres: positiveMetres,
-    parapet: z.strictObject({ heightMetres: positiveMetres, thicknessMetres: positiveMetres, pieceMetres: positiveMetres.meta({ description: 'The wall is built in pieces about this long; one that would stand on another flyover’s road is left out.' }) }),
+    parapet: z.strictObject({ heightMetres: positiveMetres, thicknessMetres: positiveMetres, pieceMetres: positiveMetres.meta({ description: 'The wall is built in pieces about this long; one that would stand on another flyover’s road is left out.' }), atOpeningsPieceMetres: positiveMetres.meta({ description: 'Where another road joins, the wall is cut in pieces this short, so that it ends right at the opening.' }) }),
     pillar: z.strictObject({ widthMetres: positiveMetres, depthMetres: positiveMetres }),
     crossbeam: z.strictObject({ heightMetres: positiveMetres, shareOfRoadWidth: share }),
       tracks: z.strictObject({ note, fromMiddleMetres: positiveMetres, bedWidthMetres: positiveMetres, bedHeightMetres: positiveMetres, bedColour: colourName, railGaugeMetres: positiveMetres, railWidthMetres: positiveMetres, railHeightMetres: positiveMetres, railColour: colourName }),
@@ -1836,7 +1836,21 @@ export const drivingSchema = z.strictObject({
   grip: z.strictObject({
     note,
     sidewaysMetresPerSecondSquared: z.number().positive(),
-    pullAtTopSpeedShare: share,
+  }),
+  enginePull: z.strictObject({
+    note,
+    fullPullUpToShare: z.number().positive().max(0.95).meta({ description: 'Up to this share of its top speed an engine pulls evenly; faster than that it pulls less and less.' }),
+    leastPullShare: z.number().positive().max(1).meta({ description: 'The share of its pull that is left close to top speed.' }),
+  }),
+  realPace: z.strictObject({
+    note,
+    models: z.record(
+      z.string(),
+      z
+        .strictObject({ topSpeedKmh: z.number().positive(), reachesKmh: z.number().positive(), inSeconds: z.number().positive(), source: z.string().meta({ description: 'Tested, listed by the maker or a magazine, or estimated.' }) })
+        .refine(({ topSpeedKmh, reachesKmh }) => reachesKmh < topSpeedKmh, { message: 'reachesKmh must be lower than topSpeedKmh' })
+        .meta({ description: 'From standing it gets to reachesKmh in this many seconds.' }),
+    ),
   }),
   crash: z.strictObject({ note, headOnFromShare: share, scrapeSlowdownShare: z.number().nonnegative(), deflectDegreesPerSecond: z.number().nonnegative(), thudFromMetresPerSecond: metres.meta({ description: 'A crash slower than this makes no sound.' }), cornerRadiusShareOfWidth: z.number().positive().max(0.5).meta({ description: 'How round the corners of a car are where they bump into things, as a share of its width. 0.5 is a half circle at either end.' }) }),
   gettingOut: z.strictObject({ note, belowMetresPerSecond: z.number().positive() }),

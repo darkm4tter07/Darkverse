@@ -68,6 +68,18 @@ export function trimOffRoads(outline: WorldPoint[], roads: RoadStretch[], clearM
   return trimmed === outline ? outline : withoutNeedlessCorners(trimmed.map(({ x, z }) => ({ x: roundToCentimetre(x), z: roundToCentimetre(z) })));
 }
 
+/** The ground a straight piece of road covers. */
+export function roadRectangle(start: WorldPoint, end: WorldPoint, halfWidth: number): WorldPoint[] {
+  const length = Math.hypot(end.x - start.x, end.z - start.z) || 1;
+  const side = { x: (-(end.z - start.z) / length) * halfWidth, z: ((end.x - start.x) / length) * halfWidth };
+  return [
+    { x: start.x + side.x, z: start.z + side.z },
+    { x: end.x + side.x, z: end.z + side.z },
+    { x: end.x - side.x, z: end.z - side.z },
+    { x: start.x - side.x, z: start.z - side.z },
+  ];
+}
+
 /** A piece of ground with an outline: a house whose walls may move, or an empty plot, which stays as it is. */
 export interface Plot {
   outline: WorldPoint[];

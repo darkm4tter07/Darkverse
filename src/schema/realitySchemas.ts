@@ -46,6 +46,18 @@ export const realityRoadsSchema = z.strictObject({
     )
     .optional()
     .meta({ description: 'OSM ways to cut in two, for when one way is really two different roads.' }),
+  bends: z
+    .array(
+      z.strictObject({
+        name: z.string(),
+        osmWayId: z.number().int(),
+        afterOsmNodeId: z.number().int().meta({ description: 'The point of the OSM way after which the new points come. The one that follows it stays where it is.' }),
+        points: z.array(latLon).min(1),
+        evidence,
+      }),
+    )
+    .optional()
+    .meta({ description: 'Points added to an OSM way, where the road does not run straight from one of its points to the next. Both maps follow them.' }),
   dividers: z
     .array(
       z.strictObject({

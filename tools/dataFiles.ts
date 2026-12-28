@@ -47,6 +47,7 @@ export async function readReality() {
     roads: roadsFile.roads,
     addedRoads: roadsFile.added ?? [],
     roadSplits: roadsFile.splits ?? [],
+    roadBends: roadsFile.bends ?? [],
     roadDividers: roadsFile.dividers ?? [],
     raisedRoads: roadsFile.raised ?? [],
     flyovers: roadsFile.flyovers ?? [],

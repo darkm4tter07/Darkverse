@@ -26,7 +26,7 @@ import type { LonLatLine, OuterAreaSource } from './download-outer-area';
 import type { OuterRoadsSource, OuterWay } from './download-outer-roads';
 import type { RoadPointsSource } from './download-road-points';
 import { DATA_FILES, readJson, readReality } from './dataFiles';
-import { isTwisted, trimOffRoads } from './houseOutlines';
+import { isTwisted, roadRectangle, trimOffRoads } from './houseOutlines';
 import { estimateLand } from './landHeights';
 import { parkedVehicleCorners, pickParkedColour, pickParkedModel } from './parking';
 import { OuterRoadside, type PlacedThing } from './outerRoadside';
@@ -61,8 +61,11 @@ const isOuter = (spot: WorldPoint) => isIn(bounds, spot) && !isIn(manifest.bound
 const detailedNetwork = walkingNetworkSchema.parse(await readJson(`${DATA_FILES.mapOutputFolder}/walking-network.json`));
 /** The roads of the detailed map as drawn, and as people and traffic know them: those end at the last point the data has inside it. */
 const [drawnOnDetailedMap, linkedOnDetailedMap] = [new RoadSegments(), new RoadSegments()];
+const detailedHouses: Array<ReturnType<typeof boxAround> & { outline: WorldPoint[] }> = [];
 for (const chunkKey of manifest.chunkKeys) {
-  for (const { osmWayId, points, widthMetres } of chunkSchema.parse(await readJson(`${DATA_FILES.mapOutputFolder}/${chunkKey}.json`)).roads) drawnOnDetailedMap.addRoad(osmWayId, pointsFromFlat(points), widthMetres / 2);
+  const { roads: roadsOfChunk, buildings } = chunkSchema.parse(await readJson(`${DATA_FILES.mapOutputFolder}/${chunkKey}.json`));
+  for (const { osmWayId, points, widthMetres } of roadsOfChunk) drawnOnDetailedMap.addRoad(osmWayId, pointsFromFlat(points), widthMetres / 2);
+  for (const { footprint } of buildings) detailedHouses.push({ outline: pointsFromFlat(footprint), ...boxAround(pointsFromFlat(footprint)) });
 }
 detailedNetwork.linkHalfWidths.forEach((halfWidth, link) => {
   const ends = [0, 1].map((end) => detailedNetwork.links[link * 2 + end]).map((point) => ({ x: detailedNetwork.points[point * 2], z: detailedNetwork.points[point * 2 + 1] }));
@@ -75,6 +78,10 @@ function isMissingAtTheBorder(spot: WorldPoint): boolean {
   return toBorderMetres >= 0 && toBorderMetres < outerRules.trafficNetwork.closesGapsWithinMetres && !drawnOnDetailedMap.near(spot).some(({ start, end, halfWidth }) => distanceToSegment(spot.x, spot.z, start, end) < halfWidth);
 }
 const isDrawnHere = (spot: WorldPoint) => isOuter(spot) || isMissingAtTheBorder(spot);
+/** Where the detailed map has put a house in the gap, the road ends at the border: drawn, it would lead into a wall. */
+const LOOK_FOR_HOUSES_EVERY_METRES = 1;
+const runsIntoDetailedHouse = (start: WorldPoint, end: WorldPoint) =>
+  !isOuter(halfway(start, end)) && withPointsEvery([start, end], LOOK_FOR_HOUSES_EVERY_METRES).some((spot) => detailedHouses.some((house) => isIn(house, spot) && isInsidePolygon(spot.x, spot.z, house.outline)));
 
 const tiles = new Map<string, OuterTile>();
 function tileFor(tileKey: string): OuterTile {
@@ -210,6 +217,13 @@ interface OuterRoad {
 }
 
 const osmRoads = (await readJson(DATA_FILES.outerRoads)) as OuterRoadsSource;
+const reality = await readReality();
+for (const { name, osmWayId, afterOsmNodeId, points } of reality.roadBends) {
+  const way = osmRoads.ways.find(({ id }) => id === osmWayId);
+  const afterIndex = way?.nodes.indexOf(afterOsmNodeId) ?? -1;
+  if (!way || afterIndex < 0) throw new Error(`roads.json → bends "${name}": OSM way ${osmWayId} with the point ${afterOsmNodeId} is not among the roads of the city`);
+  way.geometry.splice(afterIndex + 1, 0, ...points);
+}
 const wayLine = ({ geometry }: OuterWay): WorldPoint[] => geometry.map(({ lat, lon }) => toWorld(lat, lon));
 const typeOfRoad = (roadClass: string) => {
   const type = rules.roadTypes[roadClass] ?? rules.roadTypes[outerRules.otherRoadTypes[roadClass]];
@@ -312,7 +326,6 @@ const smallRoads = source.roads
 
 // The flyovers of the detailed map go on outside it with the heights they have there.
 const detailedFlyovers = manifest.flyovers.map((flyover) => ({ ...flyover, line: pointsFromFlat(flyover.centreLine) }));
-const reality = await readReality();
 const detailedFlyoverIds = new Set(reality.flyovers.map(({ osmWayId }) => Math.abs(osmWayId)));
 function heightOnDetailedFlyover(spot: WorldPoint): number | null {
   const STILL_ON_IT_METRES = 4;
@@ -389,8 +402,9 @@ const isClearForPillar = (spot: WorldPoint) =>
   });
 const roundToCentimetre = (metres: number) => Math.round(metres * 100) / 100;
 
+const SAME_EDGE_METRES = 0.3;
 /** One stretch above the ground as the game draws it, and what stands under and beside it. */
-function addFlyover(name: string, line: WorldPoint[], heights: number[], widthMetres: number, lanes = 0): void {
+function addFlyover(roadNumber: number, name: string, line: WorldPoint[], heights: number[], widthMetres: number, lanes = 0): void {
   const heightAt = (metresAlong: number) => {
     let [metres, index] = [metresAlong, 0];
     const lengthOf = (piece: number) => Math.hypot(line[piece + 1].x - line[piece].x, line[piece + 1].z - line[piece].z);
@@ -406,8 +420,11 @@ function addFlyover(name: string, line: WorldPoint[], heights: number[], widthMe
     const walls = rampWallsAt(point, direction, heightAt(metresAlong) + cutMetresAt(point), widthMetres / 2, flyoverRules.pointEveryMetres);
     for (let wall = 0; wall < walls.length; wall += 4) {
       const [x, z, headingDegrees, lengthMetres] = walls.slice(wall, wall + 4);
-      // Where another road joins the ramp its side is open.
-      const isOpen = roadSegments.near({ x, z }).some(({ start, end, halfWidth, wayId }) => distanceToSegment(x, z, start, end) < halfWidth && (roadByNumber.get(wayId)!.heights?.some((metres) => metres > 0) ?? false) && distanceToSegment(point.x, point.z, start, end) > 0.5);
+      // Where another road joins the ramp its side is open. The one it goes on as has its own edge along the same line: that stays shut.
+      const isOpen = [-1 / 2, 0, 1 / 2].some((share) => {
+        const spot = { x: x + direction.x * lengthMetres * share, z: z + direction.z * lengthMetres * share };
+        return roadSegments.near(spot).some(({ start, end, halfWidth, wayId }) => wayId !== roadNumber && (roadByNumber.get(wayId)!.heights?.some((metres) => metres > 0) ?? false) && distanceToSegment(spot.x, spot.z, start, end) < halfWidth - SAME_EDGE_METRES);
+      });
       if (!isOuter({ x, z }) || isOpen) continue;
       const { chunk, corner } = chunkAt({ x, z });
       chunk.rampWalls.push(toDecimetres(x - corner.x), toDecimetres(z - corner.z), headingDegrees, toDecimetres(lengthMetres));
@@ -472,7 +489,7 @@ for (const road of roads) {
   let piece: number[] = [];
   let pieceMetres = 0;
   const finishPiece = () => {
-    if (piece.length > 1) addFlyover(road.name ?? '', piece.map((index) => road.line[index]), piece.map((index) => road.heights![index]), road.widthMetres, road.lanes);
+    if (piece.length > 1) addFlyover(road.number, road.name ?? '', piece.map((index) => road.line[index]), piece.map((index) => road.heights![index]), road.widthMetres, road.lanes);
     [piece, pieceMetres] = [[], 0];
   };
   for (let index = 0; index + 1 < road.line.length; index++) {
@@ -490,7 +507,9 @@ for (const road of roads) {
   finishPiece();
 }
 
-for (const road of roads) {
+/** The game draws the flyovers of the detailed map from its own files, but the part outside that map has to be on the flat maps too. */
+const goingOnOutside: OuterRoad[] = biggerRoads.filter(({ way }) => detailedFlyoverIds.has(way.id)).map(({ line, name, kind, widthMetres, lanes }) => ({ number: DETAILED_FLYOVER, name, kind, widthMetres, lanes, line, heights: line.map(() => flyoverRules.raisedFromMetres) }));
+for (const road of [...roads, ...goingOnOutside]) {
   const { kind, widthMetres, name, lanes } = road;
   if (outerRules.overview.roadKinds.includes(kind) && road.line.some((point) => isIn(bounds, point))) {
     overview.roads.push({ kind, width: toDecimetres(widthMetres), ...(name ? { name } : {}), line: packLine(withoutSmallBends(road.line), mapCentre) });
@@ -514,7 +533,7 @@ for (const road of roads) {
     for (let index = 0; index + 1 < line.length; index++) {
       const [start, end] = [line[index], line[index + 1]];
       const middle = halfway(start, end);
-      const key = isDrawnHere(middle) ? chunkKeyAt(middle.x, middle.z) : '';
+      const key = isDrawnHere(middle) && !runsIntoDetailedHouse(start, end) ? chunkKeyAt(middle.x, middle.z) : '';
       if (key !== keyBefore || key === '') {
         finishPiece();
         piece = key === '' ? [] : [start];
@@ -724,7 +743,10 @@ for (const { line, widthMetres } of streets) {
       const [half, front] = [frontageMetres / 2, widthMetres / 2 + rules.gapBetweenRoadAndHouseMetres];
       const plot = [corner(-half, front), corner(half, front), corner(half, front + depthMetres), corner(-half, front + depthMetres)];
       const lookAt = [...plot, corner(0, front + depthMetres / 2), corner(0, front + depthMetres), corner(-half, front + depthMetres / 2), corner(half, front + depthMetres / 2)];
-      const isTaken = lookAt.some((spot) => !isOuter(spot) || roadSegments.near(spot).some((segment) => distanceToSegment(spot.x, spot.z, segment.start, segment.end) < segment.halfWidth + rules.gapBetweenRoadAndHouseMetres / 2) || isUnderOrOnFlyover(spot) || isOnOpenGround(spot));
+      // The spots alone are not enough: a narrow gali fits between two of them, and the house would stand right across it.
+      const clearMetres = rules.gapBetweenRoadAndHouseMetres / 2;
+      const isAcrossRoad = [...new Set(lookAt.flatMap((spot) => [...roadSegments.near(spot), ...raisedSegments.near(spot)]))].some(({ start, end, halfWidth }) => overlapArea(plot, roadRectangle(start, end, halfWidth + clearMetres)) > 0);
+      const isTaken = isAcrossRoad || lookAt.some((spot) => !isOuter(spot) || roadSegments.near(spot).some((segment) => distanceToSegment(spot.x, spot.z, segment.start, segment.end) < segment.halfWidth + clearMetres) || isUnderOrOnFlyover(spot) || isOnOpenGround(spot));
       if (isTaken || bucketsOf(plot).flatMap((bucket) => keptByBucket.get(bucket) ?? []).some((neighbour) => overlapArea(neighbour, plot) > rules.houseWalls.mostOverlapSquareMetres)) return;
       keptHouses.push({ outline: plot, squareMetres: polygonArea(plot), floors: null });
       for (const bucket of bucketsOf(plot)) keptByBucket.set(bucket, [...(keptByBucket.get(bucket) ?? []), plot]);

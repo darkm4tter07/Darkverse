@@ -210,8 +210,9 @@ export class CollisionWorld {
    * `climbsMetres`: for vehicles. Steps higher than this are walls to their wheels, lower ones are not in the way.
    * `stepsUpMetres`: for feet. A pavement or the steps of a house higher than this are a wall; heaps they always walk around.
    * `clearsMetres`: for someone in the air, who passes over fences and dividers no higher than this.
+   * `loadedChunks` null: for whoever is up on a flyover or a bridge, where nothing that stands on the ground is in the way.
    */
-  resolve(wanted: WorldPoint, radius: number, loadedChunks: Iterable<ChunkData>, extraOutlines: WorldPoint[][] = [], climbsMetres = Infinity, clearsMetres = 0, stepsUpMetres = Infinity): WorldPoint {
+  resolve(wanted: WorldPoint, radius: number, loadedChunks: Iterable<ChunkData> | null, extraOutlines: WorldPoint[][] = [], climbsMetres = Infinity, clearsMetres = 0, stepsUpMetres = Infinity): WorldPoint {
     const position = { ...wanted };
     // Half a metre of slack: the passes below can push the circle a little past where it started, towards things just out of reach.
     const reach = radius + 0.5;
@@ -220,16 +221,17 @@ export class CollisionWorld {
       position.x > obstacle.minX - reach && position.x < obstacle.maxX + reach && position.z > obstacle.minZ - reach && position.z < obstacle.maxZ + reach;
     // Picked out chunk by chunk: one list of every loaded chunk's obstacles, made anew on each call, was slow on a phone.
     const nearby: Array<{ outline: WorldPoint[] }> = [];
-    for (const chunk of loadedChunks) {
+    for (const chunk of loadedChunks ?? []) {
       const { obstacles, box } = this.chunkObstacles(chunk);
       if (isNearby(box)) for (const obstacle of obstacles) if (obstacle.heightMetres > clearsMetres && isNearby(obstacle)) nearby.push(obstacle);
     }
-    nearby.push(...this.nalaWallObstacles.filter(isNearby), ...extras.filter(isNearby));
+    if (loadedChunks) nearby.push(...this.nalaWallObstacles.filter(isNearby));
+    nearby.push(...extras.filter(isNearby));
     const isInTheWay = (step: Step) => {
       if (climbsMetres < Infinity) return step.riseMetres > climbsMetres;
       return step.jumpedOverAtMetres === null ? step.riseMetres > stepsUpMetres : step.jumpedOverAtMetres > clearsMetres;
     };
-    nearby.push(...this.stepsNear(position, reach, loadedChunks).filter(isInTheWay));
+    if (loadedChunks) nearby.push(...this.stepsNear(position, reach, loadedChunks).filter(isInTheWay));
 
     for (let pass = 0; pass < 3; pass++) {
       for (const { outline } of nearby) {

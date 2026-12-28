@@ -13,7 +13,8 @@
 // along their way unseen, without looking out for each other, so traffic keeps flowing in and out.
 
 import * as THREE from 'three';
-import { drivingProfileOf, generationRules, streetStyles, traffic, vehicleModelsOfKind } from '../config/worldConfig';
+import { generationRules, streetStyles, traffic, vehicleModelsOfKind, type drivingProfileOf } from '../config/worldConfig';
+import { profileOfModel, pullShareAt } from '../player/enginePower';
 import type { ChunkData } from '../schema/mapOutputSchemas';
 import { circleAround, circlesCovering, type Circle } from '../player/collision';
 import { isInsidePolygon, pointsFromFlat, overlapArea, rectangle } from '../world/geometry';
@@ -322,7 +323,7 @@ export class Traffic {
           ),
           lengthMetres: model.lengthMetres,
           widthMetres: model.widthMetres,
-          profile: drivingProfileOf(type),
+          profile: profileOfModel(type),
           driverTypeId: pick(fleetEntry.driverTypes),
           position: { x: 0, z: 0 },
           headingDegrees: 0,
@@ -412,6 +413,11 @@ export class Traffic {
     vehicle.cruiseSpeed = this.speedLikedOn(vehicle, vehicle.fromPoint, vehicle.toPoint);
   }
 
+  /** Nobody floors it in traffic, and a truck or an e-rickshaw could not even if it wanted to. */
+  private pullOf({ speed, profile: { handling } }: TrafficVehicle): number {
+    return Math.min(speedRules.accelerationMetresPerSecondSquared, handling.accelerationMetresPerSecondSquared * pullShareAt(speed / handling.topSpeedMetresPerSecond));
+  }
+
   /** How fast it likes to go on a stretch of road that is clear. */
   private speedLikedOn(vehicle: TrafficVehicle, fromPoint: number, toPoint: number): number {
     const link = this.linkBetween(fromPoint, toPoint);
@@ -444,7 +450,9 @@ export class Traffic {
     const lengthMetres = Math.max(0.01, Math.hypot(end.x - start.x, end.z - start.z));
     const direction = { x: (end.x - start.x) / lengthMetres, z: (end.z - start.z) / lengthMetres };
     const link = this.linkBetween(fromPoint, toPoint);
-    return { start, direction, left: { x: direction.z, z: -direction.x }, lengthMetres, halfWidth: link?.clearHalfWidth ?? vehicle.minRoadHalfWidth, isOneWay: link?.isOneWay ?? false, laneMiddles: link?.laneMiddles ?? [], isAgainstTheWay: !this.network.neighbours[fromPoint].some((each) => each.point === toPoint) };
+    // The low walls of a flyover stand on its road.
+    const wallMetres = link?.isFlyover ? streetStyles.flyovers.parapet.thicknessMetres : 0;
+    return { start, direction, left: { x: direction.z, z: -direction.x }, lengthMetres, halfWidth: (link?.clearHalfWidth ?? vehicle.minRoadHalfWidth) - wallMetres, isOneWay: link?.isOneWay ?? false, laneMiddles: link?.laneMiddles ?? [], isAgainstTheWay: !this.network.neighbours[fromPoint].some((each) => each.point === toPoint) };
   }
 
   /** How far left of the middle of the road a lane is, for this vehicle on this road. */
@@ -840,7 +848,7 @@ export class Traffic {
     wantedSpeed = Math.min(wantedSpeed, safeSpeed, this.speedForCrossingTraffic(vehicle, travel));
     vehicle.speed =
       wantedSpeed > vehicle.speed
-        ? Math.min(wantedSpeed, vehicle.speed + speedRules.accelerationMetresPerSecondSquared * secondsPassed)
+        ? Math.min(wantedSpeed, vehicle.speed + this.pullOf(vehicle) * secondsPassed)
         : Math.max(wantedSpeed, vehicle.speed - speedRules.brakingMetresPerSecondSquared * secondsPassed);
     // Brakes or no brakes: something that stepped out right in front must not be hit.
     vehicle.speed = Math.min(vehicle.speed, safeSpeed);

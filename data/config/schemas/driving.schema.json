@@ -173,17 +173,84 @@
         "sidewaysMetresPerSecondSquared": {
           "type": "number",
           "exclusiveMinimum": 0
-        },
-        "pullAtTopSpeedShare": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1,
-          "description": "A share from 0 (never) to 1 (always)."
         }
       },
       "required": [
-        "sidewaysMetresPerSecondSquared",
-        "pullAtTopSpeedShare"
+        "sidewaysMetresPerSecondSquared"
+      ],
+      "additionalProperties": false
+    },
+    "enginePull": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "fullPullUpToShare": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 0.95,
+          "description": "Up to this share of its top speed an engine pulls evenly; faster than that it pulls less and less."
+        },
+        "leastPullShare": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "The share of its pull that is left close to top speed."
+        }
+      },
+      "required": [
+        "fullPullUpToShare",
+        "leastPullShare"
+      ],
+      "additionalProperties": false
+    },
+    "realPace": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "models": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "topSpeedKmh": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "reachesKmh": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "inSeconds": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "source": {
+                "type": "string",
+                "description": "Tested, listed by the maker or a magazine, or estimated."
+              }
+            },
+            "required": [
+              "topSpeedKmh",
+              "reachesKmh",
+              "inSeconds",
+              "source"
+            ],
+            "additionalProperties": false,
+            "description": "From standing it gets to reachesKmh in this many seconds."
+          }
+        }
+      },
+      "required": [
+        "models"
       ],
       "additionalProperties": false
     },
@@ -987,6 +1054,8 @@
     "water",
     "steering",
     "grip",
+    "enginePull",
+    "realPace",
     "crash",
     "gettingOut",
     "bodyLean",

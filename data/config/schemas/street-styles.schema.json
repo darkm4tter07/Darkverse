@@ -891,12 +891,18 @@
               "type": "number",
               "exclusiveMinimum": 0,
               "description": "The wall is built in pieces about this long; one that would stand on another flyover’s road is left out."
+            },
+            "atOpeningsPieceMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Where another road joins, the wall is cut in pieces this short, so that it ends right at the opening."
             }
           },
           "required": [
             "heightMetres",
             "thicknessMetres",
-            "pieceMetres"
+            "pieceMetres",
+            "atOpeningsPieceMetres"
           ],
           "additionalProperties": false
         },
