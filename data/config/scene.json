@@ -76,11 +76,10 @@
     "touchDeviceLimits": {
       "note": "Phones and tablets close a page that takes too much memory (iPhones say 'A problem repeatedly occurred'). Whatever the level says, they get no more than this. Measured on High at iPhone size: 960 MB before this and other savings, 398 MB after",
       "spareChunks": 0,
-      "edgeSamples": 2,
-      "handmadeWallDotsPerMetre": 48
+      "edgeSamples": 2
     },
     "handmadeWallDotsPerMetre": 96,
-    "handmadeLetterDots": 12,
+    "handmadeSheetWidthDots": 2048,
     "trialSeconds": 30,
     "startLevel": {
       "note": "Until the player picks a level. weakGraphicsChips: words in the name of the graphics chip that mark one built into the processor; those computers start on Low",

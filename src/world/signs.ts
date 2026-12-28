@@ -7,40 +7,26 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { colourHex, streetStyles } from '../config/worldConfig';
 import type { ChunkData } from '../schema/mapOutputSchemas';
 import { keepPictureOnlyOnTheCard } from './cardMemory';
+import { layOutSheet, type SheetPlace } from './pictureSheet';
 import type { GroundHeight } from './raisedGround';
 import { surfaceMaterial, type SurfaceMaterial } from './surfaces';
 
 type Sign = ChunkData['signs'][number];
 const style = streetStyles.signs;
 
-/** Where one sign is on the picture, in dots from its top left corner. */
-interface Place {
-  sign: Sign;
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
+const GAP_DOTS = 2;
 
-/** Puts the signs on the picture row by row, the tallest first. */
-function layOutPicture(signs: Sign[]): { places: Place[]; heightDots: number } {
-  const GAP_DOTS = 2;
-  const places: Place[] = [];
-  let [left, top, rowHeight] = [0, 0, 0];
-  for (const sign of [...signs].sort((one, other) => other.heightMetres - one.heightMetres)) {
+function layOutPicture(signs: Sign[]): { places: Array<SheetPlace<Sign>>; heightDots: number } {
+  const sizes = [...signs].sort((one, other) => other.heightMetres - one.heightMetres).map((sign) => {
     // A very long board gets fewer dots a metre, or it would not fit on the picture.
     // The small ones with a border are read from close by.
     const dotsPerMetre = Math.min(style.dotsPerMetre * (sign.hasBorder ? 2 : 1), style.pictureWidthDots / sign.widthMetres);
-    const [width, height] = [Math.round(sign.widthMetres * dotsPerMetre), Math.round(sign.heightMetres * dotsPerMetre)];
-    if (left + width > style.pictureWidthDots) [left, top, rowHeight] = [0, top + rowHeight + GAP_DOTS, 0];
-    places.push({ sign, left, top, width, height });
-    left += width + GAP_DOTS;
-    rowHeight = Math.max(rowHeight, height);
-  }
-  return { places, heightDots: top + rowHeight };
+    return { thing: sign, width: Math.round(sign.widthMetres * dotsPerMetre), height: Math.round(sign.heightMetres * dotsPerMetre) };
+  });
+  return layOutSheet(sizes, style.pictureWidthDots, GAP_DOTS);
 }
 
-function paintSign(context: CanvasRenderingContext2D, { sign, left, top, width, height }: Place): void {
+function paintSign(context: CanvasRenderingContext2D, { thing: sign, left, top, width, height }: SheetPlace<Sign>): void {
   context.fillStyle = colourHex(sign.boardColour);
   context.fillRect(left, top, width, height);
   if (sign.hasBorder) {
@@ -87,7 +73,7 @@ export function buildSignsMesh(signs: Sign[], groundHeightAt: GroundHeight): THR
   // The words go along, because the Hindi letters are only fetched when some are asked for.
   const isFinished = document.fonts.load(`600 40px ${style.font}`, signs.flatMap((sign) => sign.lines).join('')).then(paint, () => undefined);
 
-  const boards = places.map(({ sign, left, top, width, height }) => {
+  const boards = places.map(({ thing: sign, left, top, width, height }) => {
     const board = new THREE.BoxGeometry(sign.widthMetres, sign.heightMetres, style.thicknessMetres);
     const picturePlaces = board.getAttribute('uv');
     const facings = board.getAttribute('normal');

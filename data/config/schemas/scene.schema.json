@@ -514,17 +514,11 @@
                   "const": 4
                 }
               ]
-            },
-            "handmadeWallDotsPerMetre": {
-              "type": "integer",
-              "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
             }
           },
           "required": [
             "spareChunks",
-            "edgeSamples",
-            "handmadeWallDotsPerMetre"
+            "edgeSamples"
           ],
           "additionalProperties": false,
           "description": "The most of what costs memory that a phone or tablet gets on any level."
@@ -533,12 +527,13 @@
           "type": "integer",
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991,
-          "description": "How sharp the pictures of the ground floors put in by hand are (data/reality/buildings.json → handmadeFronts). Every wall has a picture of its own: at 96 the 126 walls around the 3rd 60 Feet Road take 150 MB, at half of that a quarter."
+          "description": "How sharp words, bricks and shutters on the ground floors put in by hand are (data/reality/buildings.json → handmadeFronts). Only these need a picture, one for all the walls of a chunk; plain paint takes none."
         },
-        "handmadeLetterDots": {
-          "type": "number",
+        "handmadeSheetWidthDots": {
+          "type": "integer",
           "exclusiveMinimum": 0,
-          "description": "On a phone or tablet such a wall gets only touchDeviceLimits.handmadeWallDotsPerMetre, but as many more (up to handmadeWallDotsPerMetre) as its smallest letters need to be this many dots high: under about 10 they cannot be read."
+          "maximum": 9007199254740991,
+          "description": "How wide that picture may be; it gets as high as it needs."
         },
         "trialSeconds": {
           "type": "number",
@@ -700,7 +695,7 @@
         "keepSmooth",
         "touchDeviceLimits",
         "handmadeWallDotsPerMetre",
-        "handmadeLetterDots",
+        "handmadeSheetWidthDots",
         "trialSeconds",
         "startLevel",
         "levels"

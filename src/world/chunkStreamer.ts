@@ -14,7 +14,7 @@ import { buildRoadDetails } from './roadDetails';
 import { buildRoadDustMesh, type RoadSurface } from './roadDust';
 import { buildFencesGroup, buildRoadsideThingsMesh } from './roadside';
 import { buildStillPeopleGroup } from '../npcs/stillPeople';
-import { buildHandmadeFronts, disposeHandmadeWalls } from './handmadeFronts';
+import { buildHandmadeFronts, disposeHandmadeWall } from './handmadeFronts';
 import { buildSignsMesh, disposeSigns } from './signs';
 import { buildDoorBulbLightMesh, buildParkedVehicles, buildPolesMesh, buildShedsMesh, buildStreetLampsGroup, buildWiresLines, type ParkedSpot, type ParkedVehicles } from './streetFurniture';
 import type { RaisedGround } from './raisedGround';
@@ -69,7 +69,7 @@ export class ChunkStreamer {
   private wasSeenFromAbove = false;
   private readonly waterTanks = new Map<string, THREE.InstancedMesh>();
   private readonly signs = new Map<string, THREE.Mesh>();
-  private readonly handmadeWalls = new Map<string, THREE.Mesh[]>();
+  private readonly handmadeWalls = new Map<string, THREE.Mesh>();
   private readonly hidingWalls = new Map<string, HidingWalls>();
   private readonly boxedParts = new Map<string, BoxedPart[]>();
   private readonly skyline = new Skyline();
@@ -417,8 +417,11 @@ export class ChunkStreamer {
         this.signs.set(key, signs);
       }
       const handmade = buildHandmadeFronts(chunk.buildings, groundHeightAt);
-      for (const mesh of [...handmade.walls, ...handmade.rooms, ...handmade.things]) group.add(mesh);
-      if (handmade.walls.length > 0) this.handmadeWalls.set(key, handmade.walls);
+      for (const mesh of [...handmade.rooms, ...handmade.things]) group.add(mesh);
+      if (handmade.wall) {
+        group.add(handmade.wall);
+        this.handmadeWalls.set(key, handmade.wall);
+      }
       const stillPeople = buildStillPeopleGroup(chunk.stillPeople, groundHeightAt);
       if (stillPeople) closeUpDetails.add(stillPeople);
       this.addParkedVehicles(key, group, chunk);
@@ -428,7 +431,7 @@ export class ChunkStreamer {
       group.updateMatrixWorld(true);
       this.boxedParts.set(key, boxedPartsOf(group));
       this.hidingWalls.set(key, hidingWallsOf(chunk.buildings, groundHeightAt));
-      keepOnlyOnTheCard([roads, pavements, buildings, houseDetails, roadDust, shadows, ...handmade.walls, ...handmade.rooms, ...handmade.things]);
+      keepOnlyOnTheCard([roads, pavements, buildings, houseDetails, roadDust, shadows, handmade.wall, ...handmade.rooms, ...handmade.things]);
 
       this.scene.add(group);
       this.loadedChunks.set(key, group);
@@ -476,11 +479,12 @@ export class ChunkStreamer {
     this.nearOnly.delete(key);
     this.warmingUp.delete(key);
     this.waterTanks.delete(key);
-    // The things with a material of their own: the picture with this chunk's writing, and those of its handmade walls.
+    // The things with a material of their own: the picture with this chunk's writing, and that of its handmade walls.
     const signs = this.signs.get(key);
     if (signs) disposeSigns(signs);
     this.signs.delete(key);
-    disposeHandmadeWalls(this.handmadeWalls.get(key) ?? []);
+    const handmadeWall = this.handmadeWalls.get(key);
+    if (handmadeWall) disposeHandmadeWall(handmadeWall);
     this.handmadeWalls.delete(key);
   }
 }
