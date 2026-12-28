@@ -17,7 +17,7 @@ import { rememberThisBuild, whenNewerBuildIsOut } from './game/gameUpdates';
 import { startupShare } from './game/startupWork';
 import { isTouchScreen, pickNextControl } from './game/controlPreferences';
 import { pickNextTheme, showTheme } from './game/themePreference';
-import { regionFrom } from './world/placeNames';
+import { regionFrom, roadNameNear } from './world/placeNames';
 import { graphicsLevel, pickNextGraphicsLevel, shadowsAreOn, edgeSamplesAtPageLoad, toggleShadows, loweredGraphics } from './game/graphicsPreferences';
 import { continueGraphicsTrial } from './game/graphicsTrial';
 import { Crowd, type Person } from './npcs/crowd';
@@ -49,6 +49,8 @@ import { exportSaveFile, pickSaveFile } from './ui/saveFiles';
 import { handleMenuKey, hideLoadingScreen, hideMenu, hideTitleScreen, hideTitleUpdate, showLoadingProgress, showLoadingScreen, showMenu, showTitleScreen, type LastSave } from './ui/startScreens';
 import { announce, hideDialogue, hideQuestComplete, notify, offerUpdate, showDialogue, showObjective, showObjectiveDistance, showQuestComplete, showPlace, showSpeed, showStats } from './ui/storyScreens';
 import { ChunkStreamer } from './world/chunkStreamer';
+import { isWithin, partsWithin } from './world/mapBounds';
+import { OuterCity } from './world/outerCity';
 import { buildAreasMesh, buildPavedGroundMesh, buildBanksMeshes, buildGroundMesh } from './world/meshBuilders';
 import { toWorld, type WorldPoint } from './world/projection';
 import { Aeroplanes } from './world/aeroplanes';
@@ -153,13 +155,17 @@ const walkingNetworkAnswer = fetch(gameFileAddress('chunks/walking-network.json'
 const manifest = manifestSchema.parse(await (await fetch(gameFileAddress('chunks/manifest.json'))).json());
 // The nala is dug into the ground: the one place in the map that isn't at street level.
 const nalaShape = manifest.nala ? new NalaShape(manifest.nala) : null;
+// The canals run on past the edge of the detailed map; there the city round it has them.
+const detailedAreas = { areas: manifest.areas, nala: manifest.nala, waterLines: manifest.waterLines.flatMap((waterLine) => partsWithin(waterLine.points, manifest.bounds).map((points) => ({ ...waterLine, points }))) };
 
 // The slope of the land, the banks a few roads stand on, and the flyovers.
 const raisedGround = new RaisedGround(manifest.terrain, manifest.raisedRoads, [...manifest.flyovers, ...manifest.footbridges.flatMap((footbridge) => footbridge.decks)], {
   onBanksMetres: streetStyles.raisedGround.longestFlatPieceMetres,
   onTerrainMetres: streetStyles.raisedGround.longestTerrainPieceMetres,
-});
-scene.add(buildGroundMesh(manifest.bounds, nalaShape?.outline() ?? null, raisedGround));
+}, streetStyles.raisedGround.levelsOutOverMetres);
+/** The simple city round the detailed map. */
+const outerCity = await OuterCity.load(scene, manifest.bounds, raisedGround);
+scene.add(buildGroundMesh(outerCity.bounds, nalaShape?.outline() ?? null, raisedGround));
 const flyoverGroups = [buildFlyoversGroup(manifest.flyovers, raisedGround.heightAt), buildFlyoversGroup(manifest.viaducts, raisedGround.heightAt, 'railway')];
 scene.add(...flyoverGroups);
 const footbridgeWalkways = new FootbridgeWalkways(manifest.footbridges, raisedGround);
@@ -176,16 +182,19 @@ function groundAt(spot: { x: number; z: number; y?: number }): Ground {
     const inNala = nalaShape.groundAt(spot.x, spot.z);
     return { ...inNala, heightMetres: inNala.heightMetres + raisedGround.heightAt(spot.x, spot.z) };
   }
-  return { heightMetres: raisedGround.heightAt(spot.x, spot.z, spot.y), waterDepthMetres: 0 };
+  const heightMetres = raisedGround.heightAt(spot.x, spot.z, spot.y);
+  // The bridges of the outer city lie flat on the water, so its roads are needed to tell where one is.
+  const waterDepthMetres = outerCity.waterDepthAt(spot, () => chunkStreamer.chunksNear(spot).flatMap((chunk) => chunk.roads));
+  return { heightMetres: heightMetres - waterDepthMetres, waterDepthMetres };
 }
 // Parks and water are few, so they're always shown.
-scene.add(buildAreasMesh(manifest.areas, manifest.waterLines, raisedGround));
+scene.add(buildAreasMesh(manifest.areas, detailedAreas.waterLines, raisedGround));
 scene.add(buildPavedGroundMesh(manifest.areas, raisedGround));
 // Parked vehicles the player has taken from the map: they're drivable vehicles now, so
 // their chunks stop drawing them (and stop treating their old spot as solid).
 const takenVehicleIds = new Set<string>();
 const walkingNetwork = walkingNetworkSchema.parse(await (await walkingNetworkAnswer).json());
-const chunkStreamer = new ChunkStreamer(renderer, scene, manifest, takenVehicleIds, raisedGround, roadSurfacesOf(walkingNetwork));
+const chunkStreamer = new ChunkStreamer(renderer, scene, manifest, takenVehicleIds, raisedGround, roadSurfacesOf(walkingNetwork), outerCity);
 if (manifest.nala && nalaShape) chunkStreamer.addWholeMapThing(buildNalaGroup(nalaShape, manifest.nala, raisedGround.heightAt));
 // The dump yards' kachra lies on open ground, wherever that ground is.
 chunkStreamer.addWholeMapThing(buildLitterGroup(manifest.groundLitter, raisedGround.heightAt));
@@ -221,8 +230,11 @@ if (window.matchMedia('(pointer: coarse)').matches) {
 }
 const miniMapCanvas = document.querySelector<HTMLCanvasElement>('#mini-map')!;
 miniMapCanvas.title = screens.hud.miniMapButton;
-const miniMap = new MiniMap(miniMapCanvas, manifest);
-const fullMap = new FullMap(document.querySelector<HTMLCanvasElement>('#full-map')!, manifest);
+const miniMap = new MiniMap(miniMapCanvas, (spot, reachMetres) => {
+  const outer = outerCity.areasNear(spot, reachMetres);
+  return { nala: detailedAreas.nala, areas: [...detailedAreas.areas, ...outer.areas], waterLines: [...detailedAreas.waterLines, ...outer.waterLines] };
+});
+const fullMap = new FullMap(document.querySelector<HTMLCanvasElement>('#full-map')!, manifest, detailedAreas, outerCity);
 const input = new PlayerInput(canvas, document.querySelector<HTMLDivElement>('#touch-controls')!);
 
 // ---------------------------------------------------------------------------
@@ -279,7 +291,7 @@ function seatOrStandFigure(): void {
   }
 }
 
-const collisionWorld = new CollisionWorld(manifest, takenVehicleIds, nalaShape);
+const collisionWorld = new CollisionWorld(manifest, takenVehicleIds, nalaShape, outerCity.bounds);
 
 /** Water this deep is swum in; anything shallower is waded through on the bed. */
 function isDeepEnoughToSwim(ground: Ground): boolean {
@@ -609,13 +621,18 @@ function driveVehicle(vehicle: DrivableVehicle, secondsPassed: number): number |
 
 let secondsUntilPlaceIsLookedUp = 0;
 let regionNow: Region | null = null;
+/** The road the place is called after, beyond the detailed map. */
+let outsideRoadNow: string | null = null;
 /** Names the part of town when it changes, and a vehicle just got into, in the corner of the screen. */
 function lookUpPlace(secondsPassed: number): void {
   secondsUntilPlaceIsLookedUp -= secondsPassed;
   if (secondsUntilPlaceIsLookedUp > 0) return;
   secondsUntilPlaceIsLookedUp = placeNames.lookAgainSeconds;
   regionNow = regionFrom(regionNow, player.position, manifest.regions);
-  showPlace({ name: regionNow?.name ?? placeNames.neighbourhood, area: regionNow?.town ?? null }, currentVehicle ? vehicleNameOf(currentVehicle.type) : null);
+  const isOutside = !regionNow && !isWithin(manifest.bounds, player.position);
+  outsideRoadNow = isOutside ? roadNameNear(outsideRoadNow, player.position, chunkStreamer.chunksNear(player.position).flatMap((chunk) => chunk.roads)) : null;
+  const place = isOutside ? { name: outsideRoadNow ?? placeNames.outside.name, area: placeNames.outside.area } : { name: regionNow?.name ?? placeNames.neighbourhood, area: regionNow?.town ?? null };
+  showPlace(place, currentVehicle ? vehicleNameOf(currentVehicle.type) : null);
 }
 
 /** Whether the picture is what the player's own eyes see; on the pause menu's map it is the map's. */
@@ -1446,6 +1463,7 @@ renderer.setAnimationLoop(() => {
       showObjectiveDistance(questTarget ? metresFromPlayer(questTarget.position) : null);
     }
   }
+  outerCity.update(focus, graphicsLevel().farHousesWithinMetres, chunkStreamer.builtKeys);
   const loadedChunks = [...chunkStreamer.loadedChunksData];
   // The colony stands still while the pause menu is up.
   if (mode !== 'paused') {

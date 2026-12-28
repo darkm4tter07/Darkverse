@@ -1696,6 +1696,41 @@
           "type": "number",
           "minimum": 0
         },
+        "outerCity": {
+          "type": "object",
+          "properties": {
+            "streetsFromPixelsPerMetre": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "detailedMapFromPixelsPerMetre": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "thinnestRoadPixels": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "tilesKept": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "namesApartPixels": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "streetsFromPixelsPerMetre",
+            "detailedMapFromPixelsPerMetre",
+            "thinnestRoadPixels",
+            "tilesKept",
+            "namesApartPixels"
+          ],
+          "additionalProperties": false,
+          "description": "Zoomed out, the city round the detailed map is only its bigger roads, parks and water. From streetsFromPixelsPerMetre on, its galis and houses are read as well (tilesKept squares of 1 km at most). The detailed map’s own galis and houses show from detailedMapFromPixelsPerMetre on."
+        },
         "names": {
           "type": "object",
           "properties": {
@@ -1739,6 +1774,7 @@
         "closestRangeMetres",
         "zoomPerScrollNotch",
         "questDotEdgeMarginPixels",
+        "outerCity",
         "names"
       ],
       "additionalProperties": false

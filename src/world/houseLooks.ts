@@ -25,11 +25,11 @@ export function pickLooks(random: SeededRandom, outline: WorldPoint[]) {
   return { floors: Math.min(pick(floors), mostFloorsOn(polygonArea(outline))), wallColour: wall.value, wallFinish: wall.finish, roofColour: pick(roofColours) };
 }
 
-export function pickRooftopAndBalconies(random: SeededRandom, outline: WorldPoint[], frontEdge: number | null, floors: number) {
+export function pickRooftopAndBalconies(random: SeededRandom, outline: WorldPoint[], frontEdge: number | null, floors: number, balconyShare = generationRules.buildings.balconies.share) {
   const { stairRoom, balconies } = generationRules.buildings;
   const frontLength = frontEdge === null ? 0 : Math.hypot(outline[(frontEdge + 1) % outline.length].x - outline[frontEdge].x, outline[(frontEdge + 1) % outline.length].z - outline[frontEdge].z);
   const hasStairRoom = random.next() < stairRoom.share && polygonArea(outline) >= stairRoom.minRoofAreaSquareMetres;
-  const hasBalconies = random.next() < balconies.share && floors >= 2 && frontLength >= balconies.minFrontageMetres;
+  const hasBalconies = random.next() < balconyShare && floors >= 2 && frontLength >= balconies.minFrontageMetres;
   const hasLaundry = hasBalconies && random.next() < balconies.laundryShare;
   return { frontEdge, stairRoom: hasStairRoom, balconies: hasBalconies, laundry: hasLaundry };
 }

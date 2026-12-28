@@ -15,6 +15,30 @@
       "minLength": 1,
       "description": "Shown where no region of data/reality/places.json reaches."
     },
+    "outside": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "area": {
+          "type": "string",
+          "minLength": 1
+        },
+        "roadWithinMetres": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "name",
+        "area",
+        "roadWithinMetres"
+      ],
+      "additionalProperties": false,
+      "description": "Beyond the detailed map: the name of the nearest road within roadWithinMetres, or `name` where there is none, over `area`."
+    },
     "pastBorderMetres": {
       "type": "number",
       "minimum": 0,
@@ -33,6 +57,7 @@
   },
   "required": [
     "neighbourhood",
+    "outside",
     "pastBorderMetres",
     "lookAgainSeconds",
     "showSeconds"

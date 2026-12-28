@@ -10,6 +10,9 @@ import { buildCloseUpDetailsMesh } from './closeUpDetails';
 import { buildRoadsMesh, buildTreesGroup, buildWaterTanksMesh, shapeCanopiesFor, shapeWaterTanksFor } from './meshBuilders';
 import { buildLitterGroup, heapModel } from './nalaMeshes';
 import { nearOnlyIn, type NearOnly } from './nearOnly';
+import { chunkIsWholeIn, chunkReachesInto, type Bounds } from './mapBounds';
+import { emptyChunk, joinChunks } from './outerChunk';
+import type { OuterCity } from './outerCity';
 import { buildRoadDetails } from './roadDetails';
 import { buildRoadDustMesh, type RoadSurface } from './roadDust';
 import { buildFencesGroup, buildRoadsideThingsMesh } from './roadside';
@@ -22,7 +25,7 @@ import { keepOnlyOnTheCard } from './cardMemory';
 import { distanceToSegment, pointsFromFlat } from './geometry';
 import { buildPavementsMesh } from './pavements';
 import { chunkGridPosition, chunkKeyAt, type WorldPoint } from './projection';
-import { buildingStyles, scene as sceneSettings, streetStyles } from '../config/worldConfig';
+import { buildingStyles, mapArea, scene as sceneSettings, streetStyles } from '../config/worldConfig';
 import { joinShadowsOf } from './shadowShapes';
 import { freeInstanceSurfaces } from './surfaces';
 import { GrownTrees, type TreeSpot } from './grownTrees';
@@ -48,7 +51,8 @@ function partsToPhotograph(type: string): ModelPart[] {
 }
 
 export class ChunkStreamer {
-  private readonly existingKeys: Set<string>;
+  private readonly detailedKeys: Set<string>;
+  private readonly detailedBounds: Bounds;
   private readonly paving: WorldPoint[][];
   private readonly loadedChunks = new Map<string, THREE.Group>();
   // The map data of each loaded chunk, e.g. for the player to bump into buildings.
@@ -99,8 +103,10 @@ export class ChunkStreamer {
     private readonly takenVehicleIds: ReadonlySet<string>,
     private readonly raisedGround: RaisedGround,
     private readonly roadSurfaces: RoadSurface[],
+    private readonly outerCity: OuterCity,
   ) {
-    this.existingKeys = new Set(manifest.chunkKeys);
+    this.detailedKeys = new Set(manifest.chunkKeys);
+    this.detailedBounds = manifest.bounds;
     this.farVehicles = new StandIns(renderer, vehicleTypes.map(partsToPhotograph), standInRules.vehicles.picturePixels, 'car-paint');
     this.farHeaps = new StandIns(renderer, [heapModel], standInRules.heaps.picturePixels, 'rubbish');
     this.grownTrees = new GrownTrees(renderer, () => this.lookAgain());
@@ -110,6 +116,11 @@ export class ChunkStreamer {
 
   get loadedCount(): number {
     return this.loadedChunks.size;
+  }
+
+  /** The chunks whose streets are to be seen. */
+  get builtKeys(): ReadonlySet<string> {
+    return new Set([...this.shownKeys].filter((key) => this.loadedChunks.has(key) && !this.warmingUp.has(key)));
   }
 
   /** How much of what the camera needs is on screen, 0 to 1. For the loading screen. */
@@ -269,7 +280,7 @@ export class ChunkStreamer {
     for (let column = centreColumn - reach; column <= centreColumn + reach; column++) {
       for (let row = centreRow - reach; row <= centreRow + reach; row++) {
         const key = `${column}_${row}`;
-        if (!this.existingKeys.has(key)) continue;
+        if (!this.detailedKeys.has(key) && !this.outerCity.hasChunk(key)) continue;
         wanted.add(key);
         if (Math.max(Math.abs(column - centreColumn), Math.abs(row - centreRow)) <= radiusInChunks) shown.add(key);
       }
@@ -349,14 +360,24 @@ export class ChunkStreamer {
     }
   }
 
+  /** What is on a chunk: of the detailed map, of the simple city round it, or, on the border, of both. */
+  private async readChunk(key: string): Promise<ChunkData> {
+    const outer = chunkIsWholeIn(key, mapArea.chunkSizeMetres, this.detailedBounds) || !this.outerCity.hasChunk(key) ? null : this.outerCity.chunk(key);
+    if (!this.detailedKeys.has(key)) return (await outer) ?? emptyChunk(key);
+    const [response, outerChunk] = await Promise.all([fetch(gameFileAddress(`chunks/${key}.json`)), outer]);
+    if (!response.ok) throw new Error(`The server answered ${response.status}`);
+    // Checked against the schema so a broken map file fails loudly here, not as odd drawing later.
+    const detailed = chunkSchema.parse(await response.json());
+    return outerChunk ? joinChunks(detailed, outerChunk) : detailed;
+  }
+
   private async load(key: string): Promise<void> {
     this.chunksBeingFetched.add(key);
     let doneBuilding = () => {};
     try {
-      const response = await fetch(gameFileAddress(`chunks/${key}.json`));
-      if (!response.ok) throw new Error(`The server answered ${response.status}`);
-      // Checked against the schema so a broken map file fails loudly here, not as odd drawing later.
-      const chunk = chunkSchema.parse(await response.json());
+      const chunk = await this.readChunk(key);
+      // Streets of the outer city go without the small things on the walls and the dust on the road: there are too many of them to be worth it.
+      const isDetailed = chunkReachesInto(key, mapArea.chunkSizeMetres, this.detailedBounds);
       if (this.buildsOneAtATime) doneBuilding = await this.waitForTurnToBuild();
       // The camera may have moved on while this was downloading.
       if (!this.wantedKeys.has(key)) return;
@@ -379,10 +400,10 @@ export class ChunkStreamer {
       // Shown only near the player: what sticks out of the walls, dust, rubble, bumps and holes on the roads, and people in their shops.
       const closeUpDetails = buildLitterGroup(chunk.streetMess, (x, z) => groundHeightAt(x, z) + (isOnARoad(chunk, x, z) ? streetStyles.surfaceHeightsMetres.road : 0));
       await this.takeABreath();
-      const houseDetails = buildCloseUpDetailsMesh(chunk.buildings, groundHeightAt);
+      const houseDetails = isDetailed ? buildCloseUpDetailsMesh(chunk.buildings, groundHeightAt) : null;
       if (houseDetails) closeUpDetails.add(houseDetails);
       await this.takeABreath();
-      const roadDust = buildRoadDustMesh(chunk.roads, this.roadSurfaces, this.paving, this.raisedGround);
+      const roadDust = isDetailed ? buildRoadDustMesh(chunk.roads, this.roadSurfaces, this.paving, this.raisedGround) : null;
       if (roadDust) closeUpDetails.add(roadDust);
       for (const mesh of roadDetails.flat) closeUpDetails.add(mesh);
       group.add(closeUpDetails);

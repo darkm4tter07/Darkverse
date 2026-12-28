@@ -4,8 +4,9 @@
 // The drawing itself is shared with the full 2D map (mapDrawing.ts).
 
 import { character } from '../config/worldConfig';
-import type { ChunkData, MapManifest } from '../schema/mapOutputSchemas';
+import type { ChunkData } from '../schema/mapOutputSchemas';
 import type { WorldPoint } from '../world/projection';
+import type { FlatMapAreas } from './mapDrawing';
 import { drawPlayerArrow, drawQuestDot, drawStreetsAndBuildings, readMapColours, type MapColours } from './mapDrawing';
 
 export class MiniMap {
@@ -15,7 +16,8 @@ export class MiniMap {
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    private readonly manifest: MapManifest,
+    /** Parks and water this near to a spot. */
+    private readonly areasNear: (spot: WorldPoint, reachMetres: number) => FlatMapAreas,
   ) {
     this.context = canvas.getContext('2d')!;
     this.colours = readMapColours(canvas);
@@ -58,7 +60,7 @@ export class MiniMap {
     context.translate(-player.x, -player.z);
 
     const isNear = (x: number, z: number) => Math.abs(x - player.x) < range * 1.5 && Math.abs(z - player.z) < range * 1.5;
-    drawStreetsAndBuildings(context, this.manifest, chunks, colours, isNear);
+    drawStreetsAndBuildings(context, this.areasNear(player, range * 1.5), chunks, colours, isNear);
     context.restore();
 
     // Quest targets: turned like the map, and pulled in to the rim when further than the map shows.

@@ -208,6 +208,7 @@
     "closestRangeMetres": 40,
     "zoomPerScrollNotch": 1.15,
     "questDotEdgeMarginPixels": 28,
+    "outerCity": { "streetsFromPixelsPerMetre": 0.6, "detailedMapFromPixelsPerMetre": 0.2, "thinnestRoadPixels": 0.9, "tilesKept": 30, "namesApartPixels": 90 },
     "names": { "regionPixels": 17, "roadPixels": 12, "regionsUntilPixelsPerMetre": 2.2, "galisFromPixelsPerMetre": 1.2, "sameNameApartPixels": 260 },
     "note": "The full-screen 2D map (pause menu → Map → 2D), north up. A range is how many metres show from the middle of the screen to its nearer edge: startRange when the map opens, closestRange when zoomed all the way in. Zoomed all the way out, the whole colony fits. names: the size of the letters; the names of regions show while zoomed out (up to so many pixels for a metre) and the galis’ once zoomed in, wherever a name fits along its road and the same name is not already nearby (sameNameApartPixels). A quest that is off the screen keeps its dot this many pixels inside the edge"
   },

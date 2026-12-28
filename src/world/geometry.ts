@@ -214,3 +214,12 @@ export function* squaresIn(minX: number, maxX: number, minZ: number, maxZ: numbe
     for (let row = Math.floor(minZ / SQUARE_METRES); row <= Math.floor(maxZ / SQUARE_METRES); row++) yield squareNumber(column, row);
   }
 }
+
+/** How far a spot is from a line given as flat [x, z, ...]. */
+export function metresToLine({ x, z }: WorldPoint, points: number[]): number {
+  let nearestMetres = Infinity;
+  for (let index = 0; index + 3 < points.length; index += 2) {
+    nearestMetres = Math.min(nearestMetres, distanceToSegment(x, z, { x: points[index], z: points[index + 1] }, { x: points[index + 2], z: points[index + 3] }));
+  }
+  return nearestMetres;
+}

@@ -371,7 +371,7 @@ const groundMaterial = createSurfaceMaterial('ground', { color: colourOf(streetS
 /** The ground under everything. `dugOut` is the outline of a channel cut into it (the nala), which gets its own ground lower down. */
 export function buildGroundMesh(bounds: { minX: number; maxX: number; minZ: number; maxZ: number }, dugOut: WorldPoint[] | null, raisedGround: RaisedGround): THREE.Mesh {
   // Covers the map box and well past it, so the edge of the map doesn't look like a cliff.
-  const halfSize = (Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) * streetStyles.groundSizeTimesMap) / 2;
+  const halfSize = Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) / 2 + streetStyles.groundBeyondMapMetres;
   const middleX = (bounds.minX + bounds.maxX) / 2;
   const middleZ = (bounds.minZ + bounds.maxZ) / 2;
   const [west, east, north, south] = [middleX - halfSize, middleX + halfSize, middleZ - halfSize, middleZ + halfSize];

@@ -26,6 +26,20 @@
 
   "shopChanceByRoadKind": { "main": 0.4, "local": 0.4, "gali": 0.08, "footpath": 0.4, "dirt": 0.08 },
 
+  "outerArea": {
+    "note": "The simple city round the detailed map (map-area.json → outerArea). Its houses follow the same rules for floors and colours as the detailed map's. After a change run npm run map:build-outer; balconyShare works at once",
+    "otherRoadTypes": { "unknown": "residential", "cycleway": "path" },
+    "smallestHouseSquareMetres": 12,
+    "waterWidthsMetres": { "canal": 12, "drain": 6, "stream": 5 },
+    "nalaKinds": ["drain", "stream"],
+    "poleRoadKinds": ["main", "local", "gali"],
+    "cablesBelowPoleTopMetres": 0.3,
+    "parkedGapTimes": 3,
+    "parkTrees": { "everyMetres": 17, "share": 0.55 },
+    "openLandTrees": { "everyMetres": 40, "share": 0.4 },
+    "balconyShare": 0.35,
+    "overview": { "roadKinds": ["main", "local"], "bendMetres": 4, "areasFromSquareMetres": 3000 }
+  },
   "clearedRoads": {
     "note": "For roads marked clearBuildingsStandingOnRoad in data/reality/roads.json. Was 0.1, which left 3 slivers (4-8% of a footprint) on the 3rd 60 Feet Road; Vikas asked to drop those too (20 Dec 2026), so 0.03. The same share counts for a house under or through a flyover. dropWhenCoversMiddleMetres is for every road a person painted because they could see it in the picture: an outline that covers its middle for this long is in the wrong place, and would block the road",
     "dropWhenShareOnRoadAtLeast": 0.03,

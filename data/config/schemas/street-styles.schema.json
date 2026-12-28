@@ -65,9 +65,10 @@
       "minLength": 1,
       "description": "A colour name from data/config/palettes.json."
     },
-    "groundSizeTimesMap": {
+    "groundBeyondMapMetres": {
       "type": "number",
-      "exclusiveMinimum": 0
+      "exclusiveMinimum": 0,
+      "description": "The bare ground goes on this far past the edge of the map, so that the edge does not look like a cliff."
     },
     "surfaceHeightsMetres": {
       "type": "object",
@@ -523,13 +524,22 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "description": "Away from banks the land only slopes gently, so roads and ground are cut into pieces no longer than this."
+        },
+        "levelsOutOverMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "levelsOutNote": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
         }
       },
       "required": [
         "squareMetres",
         "longestFlatPieceMetres",
         "sinkMetres",
-        "longestTerrainPieceMetres"
+        "longestTerrainPieceMetres",
+        "levelsOutOverMetres"
       ],
       "additionalProperties": false
     },
@@ -3474,7 +3484,7 @@
     "roadColours",
     "areaColours",
     "groundColour",
-    "groundSizeTimesMap",
+    "groundBeyondMapMetres",
     "surfaceHeightsMetres",
     "roundJointSides",
     "fences",

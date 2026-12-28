@@ -4,7 +4,7 @@
   "roadColours": { "main": "asphalt", "local": "worn-road", "gali": "dusty-concrete", "footpath": "footpath-paving", "dirt": "dirt-lane" },
   "areaColours": { "park": "park-grass", "water": "canal-water", "wetland": "marsh", "paved": "worn-road", "cement": "cement-floor" },
   "groundColour": "dusty-ground",
-  "groundSizeTimesMap": 4,
+  "groundBeyondMapMetres": 4000,
   "surfaceHeightsMetres": {
     "note": "Flat things sit a few centimetres apart so roads always draw over parks, and parks over the ground",
     "park": 0.03,
@@ -990,7 +990,9 @@
     "longestFlatPieceMetres": 1.5,
     "sinkMetres": 0.03,
     "sinkNote": "The bank is drawn this much lower than it really is, so its edge slips under the flat ground instead of flickering against it, and roads always stay above it",
-    "longestTerrainPieceMetres": 60
+    "longestTerrainPieceMetres": 60,
+    "levelsOutOverMetres": 1500,
+    "levelsOutNote": "Only the detailed map has heights. From its edge the land runs out to street level (0) over this distance"
   },
   "footbridges": {
     "note": "Foot-over-bridges for people: a painted steel deck with railings and diagonal braces under a tin roof, ramps, stairs, and round steel columns. Where one stands is in data/reality/roads.json → footbridges. The camera stays under the roofs with the player (character.json → camera → belowRoofMetres); they are left out only of the view from above",

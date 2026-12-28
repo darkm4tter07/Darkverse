@@ -1,0 +1,137 @@
+// Turns the small files of the city round the detailed map (public/outer/) into the same map data the detailed map has,
+// so that the rest of the game need not know which of the two it draws. What the files leave out about a house is picked
+// by the rules the map builder uses, always the same for the same house.
+
+import { generationRules, streetStyles } from '../config/worldConfig';
+import type { Building, ChunkData, ParkedVehicle, RoadPiece } from '../schema/mapOutputSchemas';
+import type { OuterChunk, OuterTile } from '../schema/outerSchemas';
+import { centreOf, pointsFromFlat } from './geometry';
+import { pickLooks, pickRooftopAndBalconies, pickWaterTank } from './houseLooks';
+import { cornerOfTile, toMetres, unpackLine } from './outerPlaces';
+import type { WorldPoint } from './projection';
+import { SeededRandom } from './seededRandom';
+
+const { outerArea: rules, poles: poleRules } = generationRules;
+
+/** A house as the file has it: the colours come from here for the near and the far picture of it, or it would change colour as one gets closer. */
+export function unpackHouse(house: number[], corner: WorldPoint) {
+  const [floors, frontEdge, hasShop] = house;
+  const footprint = unpackLine(house, corner, 3);
+  const outline = pointsFromFlat(footprint);
+  const random = new SeededRandom(`house:${footprint[0].toFixed(1)}:${footprint[1].toFixed(1)}`);
+  const { wallColour, wallFinish, roofColour } = pickLooks(random, outline);
+  return { floors, frontEdge: frontEdge < 0 ? null : frontEdge, hasShop: hasShop === 1, footprint, outline, random, wallColour, wallFinish, roofColour };
+}
+
+function buildingOf(packed: number[], corner: WorldPoint, id: string): Building {
+  const { floors, frontEdge, hasShop, footprint, outline, random, wallColour, wallFinish, roofColour } = unpackHouse(packed, corner);
+  return {
+    id,
+    source: 'satellite',
+    footprint,
+    floors,
+    wallColour,
+    wallFinish,
+    roofColour,
+    shopFront: hasShop,
+    waterTank: pickWaterTank(random, centreOf(outline)),
+    ...pickRooftopAndBalconies(random, outline, frontEdge, floors, rules.balconyShare),
+    sideFrontEdge: null,
+    balconyRailing: 'bars',
+    builtOutFromFloor: null,
+    corridorWalls: [],
+    hiddenWalls: [],
+    bareBrickSides: false,
+    floorsSource: 'guessed',
+    looksSource: 'guessed',
+    useSource: 'guessed',
+  };
+}
+
+export function emptyChunk(key: string): ChunkData {
+  return {
+    key,
+    roads: [],
+    buildings: [],
+    trees: [],
+    poles: [],
+    wires: [],
+    parkedVehicles: [],
+    sheds: [],
+    roadDetails: { speedBreakers: [], manholes: [], potholes: [], patches: {}, dividers: [], drains: [], lowKerbs: [], pavements: [] },
+    rampWalls: [],
+    fences: {},
+    streetMess: {},
+    roadsideThings: [],
+    signs: [],
+    stillPeople: [],
+  };
+}
+
+/** Flat [x, z, height, ...] in decimetres from the tile's corner → world metres. */
+function unpackHeights(packed: number[], corner: WorldPoint): number[] {
+  return packed.map((decimetres, index) => toMetres(decimetres) + (index % 3 === 0 ? corner.x : index % 3 === 1 ? corner.z : 0));
+}
+
+/** The poles of a road follow each other in the file: each is joined to the one before, if that is near enough to be of the same road. */
+function wiresBetween(poles: number[]): number[] {
+  const wires: number[] = [];
+  for (let pole = 3; pole < poles.length; pole += 3) {
+    const [fromX, fromZ, fromHeight, toX, toZ, toHeight] = poles.slice(pole - 3, pole + 3);
+    if (Math.hypot(toX - fromX, toZ - fromZ) > poleRules.spacingMetres.max) continue;
+    for (let cable = 0; cable < poleRules.cablesBetweenPoles.min; cable++) {
+      const height = Math.min(fromHeight, toHeight) - rules.cablesBelowPoleTopMetres - cable * streetStyles.wires.cableSpacingMetres;
+      wires.push(fromX, height, fromZ, toX, height, toZ);
+    }
+  }
+  return wires;
+}
+
+/** A number of its own for every road, only used to slide the picture of wear along it. */
+const numberOfRoad = (points: number[]) => Math.abs(Math.round(points[0] * 7 + points[1] * 13));
+
+export function unpackRoads(packed: OuterChunk['roads'], tile: OuterTile, corner: WorldPoint): RoadPiece[] {
+  return packed.map(({ kind, width, name, line }) => {
+    const points = unpackLine(line, corner);
+    return { osmWayId: numberOfRoad(points), kind, widthMetres: toMetres(width), widthSource: 'rule', points, ...(name === undefined ? {} : { name: tile.roadNames[name] }) };
+  });
+}
+
+export function unpackChunk(packed: OuterChunk, tile: OuterTile): ChunkData {
+  const corner = cornerOfTile(tile.key);
+  const parkedVehicles: ParkedVehicle[] = [];
+  for (let index = 0; index < packed.parked.length; index += 5) {
+    const [x, z, headingDegrees, type, colour] = packed.parked.slice(index, index + 5);
+    parkedVehicles.push({
+      id: `outer-parked-${packed.key}-${index / 5}`,
+      type: tile.vehicleTypes[type],
+      x: corner.x + toMetres(x),
+      z: corner.z + toMetres(z),
+      headingDegrees,
+      colour: tile.colours[colour],
+    });
+  }
+  const poles = unpackHeights(packed.poles, corner);
+  return {
+    ...emptyChunk(packed.key),
+    roads: unpackRoads(packed.roads, tile, corner),
+    buildings: packed.houses.map((house, index) => buildingOf(house, corner, `outer-${packed.key}-${index}`)),
+    trees: unpackHeights(packed.trees, corner),
+    poles,
+    wires: wiresBetween(poles),
+    parkedVehicles,
+  };
+}
+
+/** Where the border of the detailed map runs through a square, both maps have a part of it. */
+export function joinChunks(detailed: ChunkData, outer: ChunkData): ChunkData {
+  return {
+    ...detailed,
+    roads: [...detailed.roads, ...outer.roads],
+    buildings: [...detailed.buildings, ...outer.buildings],
+    trees: [...detailed.trees, ...outer.trees],
+    poles: [...detailed.poles, ...outer.poles],
+    wires: [...detailed.wires, ...outer.wires],
+    parkedVehicles: [...detailed.parkedVehicles, ...outer.parkedVehicles],
+  };
+}

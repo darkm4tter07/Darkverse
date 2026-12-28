@@ -75,6 +75,165 @@
         "dirt"
       ]
     },
+    "outerArea": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "otherRoadTypes": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Kinds of road the data has that roadTypes does not list, and the entry there that stands in for each."
+        },
+        "smallestHouseSquareMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "waterWidthsMetres": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "description": "How wide water drawn as a line is, by its kind. A kind that is not here is left out: rivers have an outline of their own."
+        },
+        "nalaKinds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The kinds of water that are dirty and dark."
+        },
+        "poleRoadKinds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "main",
+              "local",
+              "gali",
+              "footpath",
+              "dirt"
+            ]
+          }
+        },
+        "cablesBelowPoleTopMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "parkedGapTimes": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Vehicles are parked this many times farther apart than on the detailed map."
+        },
+        "parkTrees": {
+          "type": "object",
+          "properties": {
+            "everyMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "share": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            }
+          },
+          "required": [
+            "everyMetres",
+            "share"
+          ],
+          "additionalProperties": false,
+          "description": "Trees in parks stand on a loose net this wide; share = how many of its places have one."
+        },
+        "openLandTrees": {
+          "type": "object",
+          "properties": {
+            "everyMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "share": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            }
+          },
+          "required": [
+            "everyMetres",
+            "share"
+          ],
+          "additionalProperties": false,
+          "description": "The same for all other open ground. Made up: the data does not say what grows there."
+        },
+        "balconyShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Houses with a road in front that have balconies."
+        },
+        "overview": {
+          "type": "object",
+          "properties": {
+            "roadKinds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "main",
+                  "local",
+                  "gali",
+                  "footpath",
+                  "dirt"
+                ]
+              }
+            },
+            "bendMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "areasFromSquareMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "roadKinds",
+            "bendMetres",
+            "areasFromSquareMetres"
+          ],
+          "additionalProperties": false,
+          "description": "What the 2D map shows of the whole city: roads of these kinds, without bends smaller than bendMetres, and parks and water from this size on."
+        }
+      },
+      "required": [
+        "otherRoadTypes",
+        "smallestHouseSquareMetres",
+        "waterWidthsMetres",
+        "nalaKinds",
+        "poleRoadKinds",
+        "cablesBelowPoleTopMetres",
+        "parkedGapTimes",
+        "parkTrees",
+        "openLandTrees",
+        "balconyShare",
+        "overview"
+      ],
+      "additionalProperties": false,
+      "description": "The simple city round the detailed map (map-area.json → outerArea)."
+    },
     "clearedRoads": {
       "type": "object",
       "properties": {
@@ -3460,6 +3619,7 @@
   "required": [
     "roadTypes",
     "shopChanceByRoadKind",
+    "outerArea",
     "clearedRoads",
     "gapBetweenRoadAndHouseMetres",
     "trimOffRoads",

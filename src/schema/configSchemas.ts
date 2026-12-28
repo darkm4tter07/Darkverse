@@ -63,6 +63,24 @@ export const generationRulesSchema = z.strictObject({
     )
     .meta({ description: 'Keyed by the OSM "highway" tag. Roads with other tags are left out.' }),
   shopChanceByRoadKind: z.record(roadKind, share),
+  outerArea: z
+    .strictObject({
+      note,
+      otherRoadTypes: z.record(z.string(), z.string()).meta({ description: 'Kinds of road the data has that roadTypes does not list, and the entry there that stands in for each.' }),
+      smallestHouseSquareMetres: positiveMetres,
+      waterWidthsMetres: z.record(z.string(), positiveMetres).meta({ description: 'How wide water drawn as a line is, by its kind. A kind that is not here is left out: rivers have an outline of their own.' }),
+      nalaKinds: z.array(z.string()).meta({ description: 'The kinds of water that are dirty and dark.' }),
+      poleRoadKinds: z.array(roadKind),
+      cablesBelowPoleTopMetres: metres,
+      parkedGapTimes: z.number().positive().meta({ description: 'Vehicles are parked this many times farther apart than on the detailed map.' }),
+      parkTrees: z.strictObject({ everyMetres: positiveMetres, share: share }).meta({ description: 'Trees in parks stand on a loose net this wide; share = how many of its places have one.' }),
+      openLandTrees: z.strictObject({ everyMetres: positiveMetres, share: share }).meta({ description: 'The same for all other open ground. Made up: the data does not say what grows there.' }),
+      balconyShare: share.meta({ description: 'Houses with a road in front that have balconies.' }),
+      overview: z
+        .strictObject({ roadKinds: z.array(roadKind), bendMetres: positiveMetres, areasFromSquareMetres: positiveMetres })
+        .meta({ description: 'What the 2D map shows of the whole city: roads of these kinds, without bends smaller than bendMetres, and parks and water from this size on.' }),
+    })
+    .meta({ description: 'The simple city round the detailed map (map-area.json → outerArea).' }),
   clearedRoads: z.strictObject({
     dropWhenShareOnRoadAtLeast: share.meta({ description: 'A real building is dropped from a cleared road when at least this share of its footprint stands on the road.' }),
     dropWhenCoversMiddleMetres: positiveMetres.meta({ description: 'A real building is dropped when at least this many metres of the middle of a painted road run through it.' }),
@@ -893,7 +911,7 @@ export const streetStylesSchema = z.strictObject({
   roadColours: z.record(roadKind, colourName),
   areaColours: z.record(areaKind, colourName),
   groundColour: colourName,
-  groundSizeTimesMap: z.number().positive(),
+  groundBeyondMapMetres: positiveMetres.meta({ description: 'The bare ground goes on this far past the edge of the map, so that the edge does not look like a cliff.' }),
   surfaceHeightsMetres: z.strictObject({ park: metres, water: metres, road: metres, note }),
   roundJointSides: z.number().int().min(3),
   fences: z.strictObject({
@@ -967,6 +985,8 @@ export const streetStylesSchema = z.strictObject({
     sinkMetres: metres.meta({ description: 'The bank is drawn this far below its true height.' }),
     sinkNote: note,
     longestTerrainPieceMetres: positiveMetres.meta({ description: 'Away from banks the land only slopes gently, so roads and ground are cut into pieces no longer than this.' }),
+    levelsOutOverMetres: positiveMetres,
+    levelsOutNote: note,
   }),
   footbridges: z.strictObject({
     note,
@@ -1282,6 +1302,15 @@ export const sceneSchema = z.strictObject({
     framesBetweenParts: z.number().int().positive().meta({ description: 'While playing, a new piece of the map is built in parts, with this many frames drawn between one part and the next.' }),
     note,
   }),
+  outerCity: z.strictObject({
+    note,
+    farRoofBrightness: share.meta({ description: 'The top of a far house against its walls.' }),
+    farHouseSinksMetres: metres.meta({ description: 'How deep a far house stands in the ground, which may slope under it.' }),
+    farHousesPerFrame: z.number().int().positive().meta({ description: 'About this many are worked out in one frame.' }),
+    water: z
+      .strictObject({ deepestMetres: positiveMetres, deeperPerMetre: z.number().positive() })
+      .meta({ description: 'Rivers, canals and ponds: how deep they are, and how fast they get that deep away from the bank or from a road across them.' }),
+  }),
   graphics: z
     .strictObject({
       note,
@@ -1331,6 +1360,7 @@ export const sceneSchema = z.strictObject({
             grownTreesAtMost: z.number().int().nonnegative(),
             richSurfaces: z.boolean().meta({ description: 'Bumps, shine, stains, rust and wet streets (surfaces.json). Off = flat colours, for phones. Starts after a reload.' }),
             spareChunks: z.number().int().nonnegative(),
+            farHousesWithinMetres: positiveMetres.meta({ description: 'Beyond the streets, every house this near is drawn as a plain box.' }),
             camera: z
               .strictObject({
                 cornerShade: z.boolean(),
@@ -1579,6 +1609,9 @@ export const characterSchema = z.strictObject({
     closestRangeMetres: positiveMetres,
     zoomPerScrollNotch: z.number().gt(1).meta({ description: 'How many times bigger the map gets for one notch of the mouse wheel.' }),
     questDotEdgeMarginPixels: z.number().nonnegative(),
+    outerCity: z
+      .strictObject({ streetsFromPixelsPerMetre: z.number().positive(), detailedMapFromPixelsPerMetre: z.number().positive(), thinnestRoadPixels: z.number().positive(), tilesKept: z.number().int().positive(), namesApartPixels: z.number().positive() })
+      .meta({ description: 'Zoomed out, the city round the detailed map is only its bigger roads, parks and water. From streetsFromPixelsPerMetre on, its galis and houses are read as well (tilesKept squares of 1 km at most). The detailed map’s own galis and houses show from detailedMapFromPixelsPerMetre on.' }),
     names: z.strictObject({ regionPixels: z.number().positive(), roadPixels: z.number().positive(), regionsUntilPixelsPerMetre: z.number().positive(), galisFromPixelsPerMetre: z.number().positive(), sameNameApartPixels: z.number().nonnegative() }),
     note,
   }),

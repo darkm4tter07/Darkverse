@@ -12,6 +12,9 @@ export interface FlatMapChunk {
   buildings: Array<Pick<Building, 'footprint'>>;
 }
 
+/** Parks, water and paved ground, from the detailed map and the city round it. */
+export type FlatMapAreas = Pick<MapManifest, 'areas' | 'waterLines' | 'nala'>;
+
 /** Reads the --mini-map-… colours that style.css gives a map's canvas. */
 export function readMapColours(canvas: HTMLCanvasElement): MapColours {
   const styles = getComputedStyle(canvas);
@@ -23,7 +26,7 @@ export function readMapColours(canvas: HTMLCanvasElement): MapColours {
  * Parks, water, roads and buildings. The context must already be set up to draw in world metres.
  * `isNear` says whether something starting at that point is worth drawing at all.
  */
-export function drawStreetsAndBuildings(context: CanvasRenderingContext2D, manifest: MapManifest, chunks: Iterable<FlatMapChunk>, colours: MapColours, isNear: (x: number, z: number) => boolean): void {
+export function drawStreetsAndBuildings(context: CanvasRenderingContext2D, flatAreas: FlatMapAreas, chunks: Iterable<FlatMapChunk>, colours: MapColours, isNear: (x: number, z: number) => boolean): void {
   const tracePolygon = (flat: number[]) => {
     context.beginPath();
     for (let index = 0; index < flat.length; index += 2) {
@@ -33,7 +36,7 @@ export function drawStreetsAndBuildings(context: CanvasRenderingContext2D, manif
     context.closePath();
   };
 
-  for (const area of manifest.areas) {
+  for (const area of flatAreas.areas) {
     tracePolygon(area.outline);
     context.fillStyle = area.kind === 'park' ? colours.park : area.kind === 'paved' || area.kind === 'cement' ? colours.road : colours.water;
     context.fill();
@@ -41,8 +44,8 @@ export function drawStreetsAndBuildings(context: CanvasRenderingContext2D, manif
   context.lineCap = 'round';
   context.lineJoin = 'round';
   // The nala's dug-out stretch is kept apart from the water lines in the map files; on a flat map it is one more line, in its own colour.
-  const nalaLine = manifest.nala ? [{ points: manifest.nala.centreLine, widthMetres: manifest.nala.waterWidthMetres, isNala: true }] : [];
-  for (const waterLine of [...manifest.waterLines, ...nalaLine]) {
+  const nalaLine = flatAreas.nala ? [{ points: flatAreas.nala.centreLine, widthMetres: flatAreas.nala.waterWidthMetres, isNala: true }] : [];
+  for (const waterLine of [...flatAreas.waterLines, ...nalaLine]) {
     context.beginPath();
     for (let index = 0; index < waterLine.points.length; index += 2) context.lineTo(waterLine.points[index], waterLine.points[index + 1]);
     context.strokeStyle = waterLine.isNala ? colours.nala : colours.water;

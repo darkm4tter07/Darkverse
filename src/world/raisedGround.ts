@@ -132,6 +132,8 @@ export class RaisedGround implements GroundToFollow {
     /** Flyovers, and the decks of footbridges. */
     flyovers: Array<Pick<Flyover, 'centreLine' | 'heightsMetres' | 'halfWidthMetres'>>,
     private readonly longestPieces = { onBanksMetres: Infinity, onTerrainMetres: Infinity },
+    /** Past the edge of the terrain net the land runs out to street level over this distance; 0 = it goes on as high as at the edge. */
+    private readonly levelsOutOverMetres = 0,
   ) {
     this.banks = raisedRoads.map((road) => {
       const stretches = stretchesOf(road.centreLine, road.heightsMetres);
@@ -176,7 +178,7 @@ export class RaisedGround implements GroundToFollow {
     }
   }
 
-  /** The slope of the land alone, without banks or flyovers: read between the four nearest points of the terrain net. Past its edge the land goes on level. */
+  /** The slope of the land alone, without banks or flyovers: read between the four nearest points of the terrain net. Past its edge the land goes on level, or runs out to street level. */
   private landHeightAt = (x: number, z: number): number => {
     const { west, north, stepMetres, columns, rows, heightsMetres } = this.terrain;
     const column = Math.max(0, Math.min(columns - 1, (x - west) / stepMetres));
@@ -187,7 +189,9 @@ export class RaisedGround implements GroundToFollow {
     const corner = firstRow * columns + firstColumn;
     const northSide = heightsMetres[corner] * (1 - shareEast) + heightsMetres[corner + 1] * shareEast;
     const southSide = heightsMetres[corner + columns] * (1 - shareEast) + heightsMetres[corner + columns + 1] * shareEast;
-    return northSide * (1 - shareSouth) + southSide * shareSouth;
+    const heightMetres = northSide * (1 - shareSouth) + southSide * shareSouth;
+    const beyondMetres = this.levelsOutOverMetres > 0 ? Math.hypot((x - west) / stepMetres - column, (z - north) / stepMetres - row) * stepMetres : 0;
+    return beyondMetres > 0 ? heightMetres * (1 - easeInOut(beyondMetres / this.levelsOutOverMetres)) : heightMetres;
   };
 
   /** How high the ground is at a spot: the slope of the land, a bank on top of it, or the flyover the asker is standing on. */
@@ -256,7 +260,8 @@ export class RaisedGround implements GroundToFollow {
     slopeAt: (x, z) => slopeOf(this.landHeightAt, x, z),
     longestPieceNear: (x, z, radiusMetres) => {
       const { west, north, stepMetres, columns, rows } = this.terrain;
-      const isOutside = x < west - radiusMetres || z < north - radiusMetres || x > west + (columns - 1) * stepMetres + radiusMetres || z > north + (rows - 1) * stepMetres + radiusMetres;
+      const marginMetres = radiusMetres + this.levelsOutOverMetres;
+      const isOutside = x < west - marginMetres || z < north - marginMetres || x > west + (columns - 1) * stepMetres + marginMetres || z > north + (rows - 1) * stepMetres + marginMetres;
       return isOutside ? Infinity : this.longestPieces.onTerrainMetres;
     },
   };
