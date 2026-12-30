@@ -354,17 +354,149 @@
           "minimum": 0,
           "description": "How deep a far house stands in the ground, which may slope under it."
         },
+        "farRoofEdgeMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The walls go up this much past the roof."
+        },
         "farHousesPerFrame": {
           "type": "integer",
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991,
           "description": "About this many are worked out in one frame."
+        },
+        "windows": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "everyMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "share": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "widthShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "heightShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "floorEdgeColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "sillColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "glassColours": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              }
+            },
+            "litShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "litColours": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              }
+            },
+            "brightness": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "everyMetres",
+            "share",
+            "widthShare",
+            "heightShare",
+            "floorEdgeColour",
+            "sillColour",
+            "glassColours",
+            "litShare",
+            "litColours",
+            "brightness"
+          ],
+          "additionalProperties": false
+        },
+        "farRoads": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "fromWidthMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "liftMetres": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "main",
+                  "local",
+                  "gali",
+                  "footpath",
+                  "dirt"
+                ]
+              },
+              "additionalProperties": {
+                "type": "number",
+                "minimum": 0
+              },
+              "required": [
+                "main",
+                "local",
+                "gali",
+                "footpath",
+                "dirt"
+              ]
+            }
+          },
+          "required": [
+            "fromWidthMetres",
+            "liftMetres"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
         "farRoofBrightness",
         "farHouseSinksMetres",
-        "farHousesPerFrame"
+        "farRoofEdgeMetres",
+        "farHousesPerFrame",
+        "windows",
+        "farRoads"
       ],
       "additionalProperties": false
     },

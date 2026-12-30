@@ -221,14 +221,27 @@
           "exclusiveMinimum": 0,
           "description": "Vehicles are parked this many times farther apart than on the detailed map."
         },
-        "parkTrees": {
+        "heightsFromRadar": {
           "type": "object",
           "properties": {
-            "everyMetres": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "fromSquareMetres": {
               "type": "number",
               "exclusiveMinimum": 0
             },
-            "share": {
+            "metresPerFloor": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "mostFloors": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "lookShareToCorners": {
               "type": "number",
               "minimum": 0,
               "maximum": 1,
@@ -236,32 +249,172 @@
             }
           },
           "required": [
-            "everyMetres",
-            "share"
+            "fromSquareMetres",
+            "metresPerFloor",
+            "mostFloors",
+            "lookShareToCorners"
           ],
           "additionalProperties": false,
-          "description": "Trees in parks stand on a loose net this wide; share = how many of its places have one."
+          "description": "How tall big houses are whose floors the data does not know: from the radar heights of data/sources/terrain, which include roofs."
         },
-        "openLandTrees": {
+        "wallColours": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "note": {
+                "description": "Why this value is what it is. Not used by the game.",
+                "type": "string"
+              },
+              "finish": {
+                "type": "string",
+                "enum": [
+                  "plaster",
+                  "brick",
+                  "tiles",
+                  "pattern-tiles",
+                  "cladding"
+                ],
+                "description": "tiles = square tiles of one colour, pattern-tiles = light and dark ones by turns, cladding = long thin tiles laid like bricks."
+              }
+            },
+            "required": [
+              "value",
+              "weight",
+              "finish"
+            ],
+            "additionalProperties": false
+          },
+          "description": "As in buildings → wallColours, for the houses outside the detailed map: the calmer colours of a whole city."
+        },
+        "groundCover": {
           "type": "object",
           "properties": {
-            "everyMetres": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "cellMetres": {
               "type": "number",
               "exclusiveMinimum": 0
             },
-            "share": {
-              "type": "number",
-              "minimum": 0,
-              "maximum": 1,
-              "description": "A share from 0 (never) to 1 (always)."
+            "parcelMetres": {
+              "type": "object",
+              "properties": {
+                "east": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "south": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "east",
+                "south"
+              ],
+              "additionalProperties": false
+            },
+            "inParks": {
+              "type": "string",
+              "description": "The kind (id) that open ground inside a park is, whatever the satellite saw there."
+            },
+            "kinds": {
+              "minItems": 1,
+              "maxItems": 26,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "landCover": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "description": "Class numbers of ESA WorldCover."
+                  },
+                  "colours": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    }
+                  },
+                  "farColour": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A colour name from data/config/palettes.json."
+                  },
+                  "trees": {
+                    "type": "object",
+                    "properties": {
+                      "share": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "A share from 0 (never) to 1 (always)."
+                      },
+                      "heightMetres": {
+                        "type": "object",
+                        "properties": {
+                          "min": {
+                            "type": "number"
+                          },
+                          "max": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "min",
+                          "max"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "share",
+                      "heightMetres"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "id",
+                  "landCover",
+                  "colours",
+                  "farColour",
+                  "trees"
+                ],
+                "additionalProperties": false
+              }
             }
           },
           "required": [
-            "everyMetres",
-            "share"
+            "cellMetres",
+            "parcelMetres",
+            "inParks",
+            "kinds"
           ],
           "additionalProperties": false,
-          "description": "The same for all other open ground. Made up: the data does not say what grows there."
+          "description": "The open ground of the whole city: its colour and its trees. The first kind is what is there when the data says nothing."
         },
         "balconyShare": {
           "type": "number",
@@ -681,6 +834,10 @@
             "busStops": {
               "type": "object",
               "properties": {
+                "note": {
+                  "description": "Why this value is what it is. Not used by the game.",
+                  "type": "string"
+                },
                 "kind": {
                   "type": "string"
                 },
@@ -695,13 +852,97 @@
                 "depthMetres": {
                   "type": "number",
                   "exclusiveMinimum": 0
+                },
+                "slidesAtMostMetres": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "slideStepMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "madeUpOnKinds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "main",
+                      "local",
+                      "gali",
+                      "footpath",
+                      "dirt"
+                    ]
+                  }
+                },
+                "madeUpEveryMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "A place for one is looked for this often along the road."
+                },
+                "madeUpApartMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "boardOutMetres": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "board": {
+                  "type": "object",
+                  "properties": {
+                    "lines": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "bottomMetres": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "widthMetres": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "heightMetres": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "boardColour": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    },
+                    "letteringColour": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A colour name from data/config/palettes.json."
+                    }
+                  },
+                  "required": [
+                    "lines",
+                    "bottomMetres",
+                    "widthMetres",
+                    "heightMetres",
+                    "boardColour",
+                    "letteringColour"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
                 "kind",
                 "pastRoadEdgeMetres",
                 "lengthMetres",
-                "depthMetres"
+                "depthMetres",
+                "slidesAtMostMetres",
+                "slideStepMetres",
+                "madeUpOnKinds",
+                "madeUpEveryMetres",
+                "madeUpApartMetres",
+                "boardOutMetres",
+                "board"
               ],
               "additionalProperties": false
             },
@@ -882,8 +1123,9 @@
         "poleRoadKinds",
         "cablesBelowPoleTopMetres",
         "parkedGapTimes",
-        "parkTrees",
-        "openLandTrees",
+        "heightsFromRadar",
+        "wallColours",
+        "groundCover",
         "balconyShare",
         "overview",
         "emptyBlocks",

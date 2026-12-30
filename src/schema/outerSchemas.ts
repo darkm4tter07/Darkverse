@@ -24,7 +24,6 @@ export const outerChunkSchema = z.strictObject({
   rampWalls: wholeNumbers.meta({ description: 'The solid sides of low ramps: flat [x, z, compass heading, length, ...] list.' }),
   poles: z.array(wholeNumbers).meta({ description: 'One flat [x, z, height, ...] list for each road; cables run between the poles of a list.' }),
   parked: wholeNumbers.meta({ description: 'Flat [x, z, compass heading, number of the vehicle type, number of the colour, ...] list.' }),
-  trees: wholeNumbers.meta({ description: 'Flat [x, z, height, ...] list.' }),
   kerbs: wholeNumbers.meta({ description: 'The dividers between two carriageways: flat [x and z of the middle, compass heading, length, width, ...] list.' }),
   speedBreakers: wholeNumbers.meta({ description: 'Flat [x, z, compass heading of the road, length across it, ...] list.' }),
   things: wholeNumbers.meta({ description: 'Single things beside the roads: flat [number of the kind in the tile’s thingKinds, x, z, compass heading, ...] list.' }),
@@ -37,9 +36,17 @@ export const outerTileSchema = z.strictObject({
   vehicleTypes: z.array(z.string()),
   colours: z.array(colourName),
   thingKinds: z.array(z.string()),
+  cover: z.string().meta({ description: 'What grows on each square of the tile, row by row, packed by packCover (src/world/groundCover.ts).' }),
   areas: z.array(z.strictObject({ kind: z.enum(['park', 'water']), outline: wholeNumbers.min(6) })),
   waterLines: z.array(z.strictObject({ width: z.number().int().positive(), isNala: z.boolean().optional(), line: wholeNumbers.min(4) })),
   chunks: z.array(outerChunkSchema),
+  tracks: z.array(wholeNumbers.min(4)).meta({ description: 'The railway tracks on the ground, one line each.' }),
+  platforms: z.array(wholeNumbers.min(6)).meta({ description: 'Outlines of the railway’s platforms.' }),
+  landmarkKinds: z.array(z.string()),
+  landmarks: wholeNumbers.meta({ description: 'Things seen from afar (data/config/landmarks.json): flat [number of the kind in landmarkKinds, x, z, compass heading, height above the ground, size in hundredths of the one described, ...] list.' }),
+  cables: wholeNumbers.meta({ description: 'Between the towers of the big power lines: flat [x, z of one tower, x, z of the next, ...] list.' }),
+  waysAcross: wholeNumbers.meta({ description: 'The covered ways into metro stations: flat [x, z of the entrance, x, z in the station, height of the station’s deck above the ground, ...] list.' }),
+  names: z.array(z.strictObject({ text: z.string(), at: wholeNumbers.length(4).meta({ description: '[x, z, compass heading of the line, height of the deck above the ground]' }) })).meta({ description: 'What stands on the boards of the metro stations.' }),
 });
 
 export const outerIndexSchema = z.strictObject({
@@ -47,6 +54,9 @@ export const outerIndexSchema = z.strictObject({
   osmDate: z.string().meta({ description: 'How new the bigger roads and the bridges are.' }),
   bounds: z.strictObject({ minX: z.number(), maxX: z.number(), minZ: z.number(), maxZ: z.number() }).meta({ description: 'How far the player can go.' }),
   tileKeys: z.array(z.string()),
+  farCover: z
+    .strictObject({ firstColumn: z.number().int(), firstRow: z.number().int(), columns: z.number().int().positive(), rows: z.number().int().positive(), cover: z.string() })
+    .meta({ description: 'The same for the whole city with one square per chunk, for the ground at the horizon. Counted in chunks from the centre of the map.' }),
 });
 
 /** The bigger roads, parks and water of the whole city, for the 2D map: the tiles would be far too much to read for that. Places are decimetres from the centre of the map. */
@@ -58,6 +68,19 @@ export const outerOverviewSchema = z.strictObject({
 
 /** Everything of the outer city that stands on pillars. It is in one file, because one flyover crosses many tiles. */
 export const outerFlyoversSchema = z.strictObject({ flyovers: z.array(flyoverSchema), viaducts: z.array(flyoverSchema) });
+
+/** The ways trains go. Places are decimetres from the centre of the map. */
+export const outerTrainsSchema = z.strictObject({
+  paths: z.array(
+    z.strictObject({
+      kind: z.string().meta({ description: 'Of landmarks.json → trains → kinds; after a colon the colour of the line.' }),
+      line: wholeNumbers.min(4).meta({ description: 'In the way it is driven.' }),
+      heights: wholeNumbers.meta({ description: 'Top of the rails above the ground at each point, in decimetres.' }),
+      stops: wholeNumbers.meta({ description: 'How many metres along it the middle of a train stands in a station.' }),
+    }),
+  ),
+});
+export type TrainPathPacked = z.infer<typeof outerTrainsSchema>['paths'][number];
 
 /** The roads traffic drives on in the whole city, the detailed map's among them, packed: links one after the other with the same looks are one road. */
 export const outerTrafficSchema = z.strictObject({

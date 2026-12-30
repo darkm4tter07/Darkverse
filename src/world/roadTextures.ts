@@ -166,16 +166,16 @@ const kindOfSurface = (surface: SurfaceKind): string => palettes.colours[surface
 
 /**
  * The material for one kind of surface. Roads pass `vertexColors` (each road piece carries
- * its own colour); the ground passes a plain `color`.
+ * its own colour); the ground passes a plain `color`. `isLand`: that is laid over the colour of what grows there.
  */
-export function createSurfaceMaterial(surface: SurfaceKind, colouring: { vertexColors: true } | { color: THREE.Color }): SurfaceMaterial {
+export function createSurfaceMaterial(surface: SurfaceKind, colouring: { vertexColors: true } | { color: THREE.Color }, isLand = false): SurfaceMaterial {
   const wear = wearBySurface[surface];
   const canvas = document.createElement('canvas');
   canvas.width = texturePixels;
   canvas.height = texturePixels;
   drawWear(canvas.getContext('2d')!, surface, wear);
 
-  const material = surfaceMaterial(kindOfSurface(surface), { ...colouring, map: repeatingTexture(canvas, THREE.SRGBColorSpace) }, { isGround: true });
+  const material = surfaceMaterial(kindOfSurface(surface), { ...colouring, map: repeatingTexture(canvas, THREE.SRGBColorSpace) }, { isGround: true, isLand });
   if (wear.bumpScale > 0) {
     // The same picture read as heights (dark = lower), so cracks and joints catch the sun.
     // Height data must not be colour-corrected, hence its own texture with no colour space.

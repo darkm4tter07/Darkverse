@@ -9,7 +9,7 @@ import { colourHex, streetStyles } from '../config/worldConfig';
 import { SeededRandom } from './seededRandom';
 import { graphicsLevel } from '../game/graphicsPreferences';
 import { waitForAtStartup } from '../game/startupWork';
-import { StandIns, type ModelPart } from './standIns';
+import { StandIns, type ModelPart, type StandIn } from './standIns';
 import { surfaceMaterial } from './surfaces';
 import { loadModelFile } from './modelFiles';
 
@@ -88,6 +88,10 @@ export const foliagePicture = drawLeaves((context, pixels) => {
 
 const woodMaterial = surfaceMaterial('bark', { color: new THREE.Color(colourHex(treeStyle.trunkColour)) });
 const leafMaterial = surfaceMaterial('leaf', { map: twigPicture, alphaTest: rules.maskBelow, side: THREE.DoubleSide, vertexColors: true });
+/** The green of a tree this tall. */
+export const canopyColour = (heightMetres: number): THREE.Color => canopyColours[Math.floor(heightMetres * 10) % canopyColours.length];
+const canopyColours = treeStyle.canopyColours.map((name) => new THREE.Color(colourHex(name)));
+
 /** Where a tree stands decides which of the grown ones it is and how it is turned, so it is the same one on every visit. */
 const luckOf = (tree: TreeSpot) => Math.abs(Math.round(tree.x * 13 + tree.z * 7));
 
@@ -97,10 +101,12 @@ export class GrownTrees {
   /** Wood and leaves of each different tree; empty until the file has arrived. */
   private meshes: THREE.InstancedMesh[][] = [];
   private farTrees: StandIns | null = null;
+  private readonly areGrown: Promise<void>;
 
   constructor(renderer: THREE.WebGLRenderer, whenGrown: () => void) {
     // Nobody waits for it, and without it every tree just keeps its simple shape.
     const grown = this.load(renderer);
+    this.areGrown = grown;
     waitForAtStartup(grown);
     grown.then(whenGrown, (error: unknown) => console.error(`${TREES_FILE} failed to load; trees stay simple`, error));
   }
@@ -128,6 +134,16 @@ export class GrownTrees {
     ]);
     this.farTrees = new StandIns(renderer, models, streetStyles.standIns.trees.picturePixels, 'leaf');
     this.group.add(this.farTrees.mesh);
+  }
+
+  private cardOf(tree: TreeSpot): StandIn {
+    return { model: luckOf(tree) % this.meshes.length, x: tree.x, y: tree.y - rules.sinkMetres, z: tree.z, turnRadians: luckOf(tree), scale: tree.heightMetres, tint: tree.colour };
+  }
+
+  /** Trees too far off to ever be more than cards, as one mesh; null without the file. */
+  async farCards(trees: TreeSpot[]): Promise<ReturnType<StandIns['fixed']> | null> {
+    await this.areGrown.catch(() => undefined);
+    return this.farTrees && trees.length > 0 ? this.farTrees.fixed(trees.map((tree) => this.cardOf(tree))) : null;
   }
 
   /** Draws all these trees, and says so; false means they need their simple shapes: not grown yet, or seen from above. */
@@ -165,7 +181,7 @@ export class GrownTrees {
     this.farTrees.show(
       trees
         .filter((tree) => !isReal.has(tree))
-        .map((tree) => ({ model: luckOf(tree) % this.meshes.length, x: tree.x, y: tree.y - rules.sinkMetres, z: tree.z, turnRadians: luckOf(tree), scale: tree.heightMetres, tint: tree.colour })),
+        .map((tree) => this.cardOf(tree)),
     );
     return true;
   }

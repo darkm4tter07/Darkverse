@@ -1,0 +1,755 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Path to this file’s JSON Schema, for editor help.",
+      "type": "string"
+    },
+    "note": {
+      "description": "Why this value is what it is. Not used by the game.",
+      "type": "string"
+    },
+    "tracks": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "pointEveryMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "A track is laid on the ground from point to point, this far apart."
+        },
+        "clearOfTreesMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "bed": {
+          "type": "object",
+          "properties": {
+            "topWidthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "footWidthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "colour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            }
+          },
+          "required": [
+            "topWidthMetres",
+            "footWidthMetres",
+            "heightMetres",
+            "colour"
+          ],
+          "additionalProperties": false
+        },
+        "sleepers": {
+          "type": "object",
+          "properties": {
+            "shownWithinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "everyMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "lengthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "widthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "colour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            }
+          },
+          "required": [
+            "shownWithinMetres",
+            "everyMetres",
+            "lengthMetres",
+            "widthMetres",
+            "colour"
+          ],
+          "additionalProperties": false
+        },
+        "rails": {
+          "type": "object",
+          "properties": {
+            "gaugeMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "widthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "colour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            }
+          },
+          "required": [
+            "gaugeMetres",
+            "widthMetres",
+            "heightMetres",
+            "colour"
+          ],
+          "additionalProperties": false
+        },
+        "masts": {
+          "type": "object",
+          "properties": {
+            "everyMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "besideTrackMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "clearOfTracksMetres": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "everyMetres",
+            "besideTrackMetres",
+            "clearOfTracksMetres"
+          ],
+          "additionalProperties": false
+        },
+        "wireAboveRailsMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "platforms": {
+          "type": "object",
+          "properties": {
+            "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "topColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "sideColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            }
+          },
+          "required": [
+            "heightMetres",
+            "topColour",
+            "sideColour"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "pointEveryMetres",
+        "clearOfTreesMetres",
+        "bed",
+        "sleepers",
+        "rails",
+        "masts",
+        "wireAboveRailsMetres",
+        "platforms"
+      ],
+      "additionalProperties": false
+    },
+    "metroStations": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "onViaductWithinMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "apartMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The data has some stations twice; closer than this is the same one."
+        },
+        "wordsLeftOut": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Taken out of a name before it goes on the board."
+        },
+        "lineColours": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A colour name from data/config/palettes.json."
+          },
+          "description": "By a word in the name of a line: what stands for metro-violet on its stations and trains. The first is for a line without a name."
+        },
+        "entrances": {
+          "type": "object",
+          "properties": {
+            "lengthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "depthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "fromMiddleMetres": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "stepMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "alongMetres": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "lengthMetres",
+            "depthMetres",
+            "fromMiddleMetres",
+            "stepMetres",
+            "alongMetres"
+          ],
+          "additionalProperties": false
+        },
+        "wayAcross": {
+          "type": "object",
+          "properties": {
+            "widthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "belowDeckMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "colour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "roofColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            }
+          },
+          "required": [
+            "widthMetres",
+            "heightMetres",
+            "belowDeckMetres",
+            "colour",
+            "roofColour"
+          ],
+          "additionalProperties": false
+        },
+        "nameBoard": {
+          "type": "object",
+          "properties": {
+            "belowDeckMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "fromMiddleMetres": {
+              "type": "number",
+              "minimum": 0
+            },
+            "widthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "boardColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            },
+            "letteringColour": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A colour name from data/config/palettes.json."
+            }
+          },
+          "required": [
+            "belowDeckMetres",
+            "fromMiddleMetres",
+            "widthMetres",
+            "heightMetres",
+            "boardColour",
+            "letteringColour"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "onViaductWithinMetres",
+        "apartMetres",
+        "wordsLeftOut",
+        "lineColours",
+        "entrances",
+        "wayAcross",
+        "nameBoard"
+      ],
+      "additionalProperties": false
+    },
+    "powerLines": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "tower": {
+          "type": "string",
+          "description": "A kind of street-styles.json → roadsideThings."
+        },
+        "cables": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sideMetres": {
+                "type": "number",
+                "minimum": 0
+              },
+              "upMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "sideMetres",
+              "upMetres"
+            ],
+            "additionalProperties": false
+          },
+          "description": "One on each side of the tower for every entry."
+        },
+        "sagShareOfLength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "piecesPerSpan": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "colour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "brightnessAtNight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Lines take no light from the sun, so they are turned down to this at night."
+        }
+      },
+      "required": [
+        "tower",
+        "cables",
+        "sagShareOfLength",
+        "piecesPerSpan",
+        "colour",
+        "brightnessAtNight"
+      ],
+      "additionalProperties": false
+    },
+    "landmarks": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "onHouseWithinMetres": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shareOfRoof": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A share from 0 (never) to 1 (always)."
+        },
+        "sizeMetres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "alone": {
+          "type": "object",
+          "properties": {
+            "sizeMetres": {
+              "type": "object",
+              "properties": {
+                "temple": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "mosque": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "gurudwara": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "church": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "water-tower": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "chimney": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "temple",
+                "mosque",
+                "gurudwara",
+                "church",
+                "water-tower",
+                "chimney"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "sizeMetres"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "onHouseWithinMetres",
+        "shareOfRoof",
+        "sizeMetres",
+        "alone"
+      ],
+      "additionalProperties": false
+    },
+    "trains": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "joinWithinDegrees": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "shortestPathMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pointEveryMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "stopWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "shownWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "windowGlassColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A colour name from data/config/palettes.json."
+        },
+        "windowLightColour": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the windows of trains shine in after dark."
+        },
+        "windowBrightness": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "kinds": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "topSpeedKmh": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "speedsUpMetresPerSecondSquared": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "stopsForSeconds": {
+                "type": "number",
+                "minimum": 0
+              },
+              "everySeconds": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "After this long the next train follows."
+              },
+              "carEveryMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "trains": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "first": {
+                      "type": "string"
+                    },
+                    "middle": {
+                      "type": "string"
+                    },
+                    "last": {
+                      "type": "string"
+                    },
+                    "cars": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "first",
+                    "middle",
+                    "last",
+                    "cars"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "What follows what, kinds from below: one after the other, and round again."
+              }
+            },
+            "required": [
+              "topSpeedKmh",
+              "speedsUpMetresPerSecondSquared",
+              "stopsForSeconds",
+              "everySeconds",
+              "carEveryMetres",
+              "trains"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "joinWithinDegrees",
+        "shortestPathMetres",
+        "pointEveryMetres",
+        "stopWithinMetres",
+        "shownWithinMetres",
+        "windowGlassColour",
+        "windowLightColour",
+        "windowBrightness",
+        "kinds"
+      ],
+      "additionalProperties": false
+    },
+    "modelledAtMetres": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "The kinds that come in different sizes are described here this wide."
+    },
+    "kinds": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "description": "Why this value is what it is. Not used by the game.",
+            "type": "string"
+          },
+          "solidAlongMetres": {
+            "type": "number",
+            "minimum": 0,
+            "description": "The part of it nobody can walk or drive through. 0 = nothing of it is within reach."
+          },
+          "solidAcrossMetres": {
+            "type": "number",
+            "minimum": 0
+          },
+          "parts": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "what": {
+                  "type": "string",
+                  "description": "Which part this is, for whoever reads the file. Not used by the game."
+                },
+                "shape": {
+                  "description": "Left out = a box. spire = the curved tower of a temple, funnel = narrow below and wide on top, gable = a pitched roof, chimney = slightly narrower on top.",
+                  "type": "string",
+                  "enum": [
+                    "box",
+                    "cylinder",
+                    "cone",
+                    "dome",
+                    "spire",
+                    "funnel",
+                    "gable",
+                    "chimney"
+                  ]
+                },
+                "isLitAtNight": {
+                  "description": "Only for trains: this part shines after dark.",
+                  "type": "boolean"
+                },
+                "colour": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A colour name from data/config/palettes.json."
+                },
+                "alongMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "upMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "acrossMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "bottomMetres": {
+                  "type": "number"
+                },
+                "offsetAlongMetres": {
+                  "type": "number"
+                },
+                "offsetAcrossMetres": {
+                  "type": "number"
+                },
+                "turnDegrees": {
+                  "description": "Swung round the middle of the whole thing, offset and all, seen from above.",
+                  "type": "number"
+                },
+                "tiltDegrees": {
+                  "description": "Turned round its own middle, one end of its long side up.",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "what",
+                "colour",
+                "alongMetres",
+                "upMetres",
+                "acrossMetres",
+                "bottomMetres"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "solidAlongMetres",
+          "solidAcrossMetres",
+          "parts"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "tracks",
+    "metroStations",
+    "powerLines",
+    "landmarks",
+    "trains",
+    "modelledAtMetres",
+    "kinds"
+  ],
+  "additionalProperties": false
+}

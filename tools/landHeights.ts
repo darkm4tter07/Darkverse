@@ -1,11 +1,12 @@
 // Works out how high the streets of the whole city lie, from radar heights that include the houses (data/sources/terrain/).
 // The detailed map and the city round it both use it, so the land runs on across the border between them.
 
+import type * as z from 'zod';
 import { character, generationRules, parseDataFile } from '../src/config/worldConfig';
 import { terrainSourceSchema } from '../src/schema/realitySchemas';
 import type { Terrain } from '../src/schema/mapOutputSchemas';
 import { HeightNet } from '../src/world/heightNet';
-import { toWorld } from '../src/world/projection';
+import { toLatLon, toWorld, type WorldPoint } from '../src/world/projection';
 import { DATA_FILES, readJson } from './dataFiles';
 
 const rules = generationRules.terrain;
@@ -14,6 +15,7 @@ export interface Land {
   terrain: Terrain;
   /** How high the water of canals, rivers and ponds stands, on a wider net: level from bank to bank, and everywhere below the land beside it. */
   waterLevels: Terrain;
+  radarHeightAt: (spot: WorldPoint) => number | null;
 }
 
 /** For every square of a picture of heights the one that is higher than `share` of all those within `reach` squares. */
@@ -76,5 +78,14 @@ export async function estimateLand(): Promise<Land> {
   const start = toWorld(character.spawn.lat, character.spawn.lon);
   const startMetres = new HeightNet(land).at(start.x, start.z);
   const fromStart = (net: Terrain): Terrain => ({ ...net, heightsMetres: net.heightsMetres.map((heightMetres) => Math.round((heightMetres - startMetres) * 10) / 10) });
-  return { terrain: fromStart(land), waterLevels: fromStart(waterLevels) };
+  return { terrain: fromStart(land), waterLevels: fromStart(waterLevels), radarHeightAt: radarHeights(source, startMetres) };
+}
+
+/** What the radar saw at a spot, roofs and trees included, counted from the street where the player starts; null outside its picture. */
+function radarHeights({ west, north, degreesPerColumn, degreesPerRow, columns, rows, heightsMetres }: z.infer<typeof terrainSourceSchema>, startMetres: number): Land['radarHeightAt'] {
+  return ({ x, z: south }) => {
+    const { lat, lon } = toLatLon(x, south);
+    const [column, row] = [Math.floor((lon - west) / degreesPerColumn), Math.floor((north - lat) / degreesPerRow)];
+    return column < 0 || row < 0 || column >= columns || row >= rows ? null : heightsMetres[row * columns + column] - startMetres;
+  };
 }

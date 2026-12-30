@@ -50,8 +50,40 @@
     "poleRoadKinds": ["main", "local", "gali"],
     "cablesBelowPoleTopMetres": 0.3,
     "parkedGapTimes": 3,
-    "parkTrees": { "everyMetres": 17, "share": 0.55 },
-    "openLandTrees": { "everyMetres": 40, "share": 0.4 },
+    "heightsFromRadar": {
+      "note": "One radar height is the mix of 30 metres each way, so only houses bigger than that can be read from it at all. The middle one of the heights at its centre and lookShareToCorners of the way to every corner counts",
+      "fromSquareMetres": 350,
+      "metresPerFloor": 3.2,
+      "mostFloors": 28,
+      "lookShareToCorners": 0.6
+    },
+    "wallColours": [
+      { "value": "off-white-plaster", "weight": 3, "finish": "plaster" },
+      { "value": "cream-plaster", "weight": 3, "finish": "plaster" },
+      { "value": "house-whitewash", "weight": 2.4, "finish": "plaster" },
+      { "value": "bare-concrete", "weight": 2.6, "finish": "plaster" },
+      { "value": "exposed-brick", "weight": 2, "finish": "brick" },
+      { "value": "brick-dark-red", "weight": 0.5, "finish": "brick" },
+      { "value": "yellow-plaster", "weight": 0.7, "finish": "plaster" },
+      { "value": "house-peach", "weight": 0.7, "finish": "plaster" },
+      { "value": "pink-plaster", "weight": 0.4, "finish": "plaster" },
+      { "value": "light-blue-plaster", "weight": 0.25, "finish": "plaster" }
+    ],
+    "groundCover": {
+      "note": "What grows where, from the ESA WorldCover satellite map (npm run map:download-outer-landcover): one square of cellMetres is one kind. landCover = the numbers WorldCover uses. A square has at most one tree, on trees.share of the squares of its kind, never on a road, a track, a house or water; which squares and how tall is made up, always the same. Fields are cut into parcels, each with one of the colours; the crops themselves are made up (what grows here in December). farColour = seen from so far away that no trees are drawn",
+      "cellMetres": 8,
+      "parcelMetres": { "east": 72, "south": 48 },
+      "inParks": "grass",
+      "kinds": [
+        { "id": "built", "landCover": [50], "colours": ["city-ground"], "farColour": "city-ground", "trees": { "share": 0.1, "heightMetres": { "min": 5, "max": 10 } } },
+        { "id": "trees", "landCover": [10, 95], "colours": ["under-trees"], "farColour": "far-trees", "trees": { "share": 0.62, "heightMetres": { "min": 6, "max": 13 } } },
+        { "id": "grass", "landCover": [30], "colours": ["open-grass", "park-grass"], "farColour": "open-grass", "trees": { "share": 0.08, "heightMetres": { "min": 4, "max": 10 } } },
+        { "id": "scrub", "landCover": [20, 100], "colours": ["scrub-grass", "open-grass"], "farColour": "scrub-grass", "trees": { "share": 0.16, "heightMetres": { "min": 3, "max": 7 } } },
+        { "id": "crops", "landCover": [40], "colours": ["wheat-green", "wheat-green", "wheat-green", "mustard-yellow", "ploughed-soil", "open-grass"], "farColour": "wheat-green", "trees": { "share": 0.012, "heightMetres": { "min": 5, "max": 11 } } },
+        { "id": "bare", "landCover": [60, 70], "colours": ["dry-earth", "dusty-ground"], "farColour": "dry-earth", "trees": { "share": 0.012, "heightMetres": { "min": 4, "max": 8 } } },
+        { "id": "bank", "landCover": [80, 90], "colours": ["bank-green"], "farColour": "bank-green", "trees": { "share": 0.02, "heightMetres": { "min": 4, "max": 8 } } }
+      ]
+    },
     "balconyShare": 0.35,
     "overview": { "roadKinds": ["main", "local"], "bendMetres": 4, "areasFromSquareMetres": 3000 },
     "emptyBlocks": {
@@ -100,7 +132,13 @@
         "plants": { "onKerbsFromMetres": 0.9, "share": 0.6, "everyMetres": { "min": 0.7, "max": 1.7 }, "sizeMetres": { "min": 0.7, "max": 1.25 }, "kinds": ["bush", "bush", "flower-bush"] },
         "lamps": { "kind": "highway-lamp", "everyMetres": 40 }
       },
-      "busStops": { "kind": "bus-shelter", "pastRoadEdgeMetres": 1.7, "lengthMetres": 7, "depthMetres": 1.8 },
+      "busStops": {
+        "note": "Where OpenStreetMap marks one, moved along the road by at most slidesAtMostMetres if something stands there. It misses many: on big roads one more is made up every madeUpEveryMetres where none is closer than madeUpApartMetres. boardOutMetres: from the middle of the shelter to its board, towards the road",
+        "kind": "bus-shelter", "pastRoadEdgeMetres": 1.7, "lengthMetres": 7, "depthMetres": 1.8,
+        "slidesAtMostMetres": 45, "slideStepMetres": 5, "madeUpOnKinds": ["main"], "madeUpEveryMetres": 120, "madeUpApartMetres": 520,
+        "boardOutMetres": 1.16,
+        "board": { "lines": ["BUS STOP"], "bottomMetres": 2.46, "widthMetres": 3.4, "heightMetres": 0.44, "boardColour": "trim-blue", "letteringColour": "sign-lettering" }
+      },
       "petrolPumps": {
         "lengthMetres": 34,
         "depthMetres": 24,

@@ -1,56 +1,62 @@
 // The simple city round the detailed map, read tile by tile (public/outer/) as the player gets near: the houses
-// and roads of the streets round them (for the ChunkStreamer to build), water and parks, and far away a plain box for
-// every house, so that the city does not end where the streets do.
+// and roads of the streets round them (for the ChunkStreamer to build), water and parks, and far away simple houses,
+// roads and trees, so that the city does not end where the streets do.
 
 import * as THREE from 'three';
 import { gameFileAddress } from '../config/gameFiles';
-import { buildingStyles, colourHex, scene as sceneSettings } from '../config/worldConfig';
+import { landmarks, mapArea, scene as sceneSettings } from '../config/worldConfig';
 import type { Area, ChunkData, RoadPiece, WaterLine } from '../schema/mapOutputSchemas';
 import { outerIndexSchema, outerOverviewSchema, outerTileSchema, type OuterChunk, type OuterIndex, type OuterOverview, type OuterTile } from '../schema/outerSchemas';
-import { boxAlongLongestWall } from './houseBoxes';
+import { keepOnlyOnTheCard } from './cardMemory';
+import { FarHouses } from './farHouses';
+import { buildFarRoads } from './farRoads';
+import { boxAround, rectangle, type Box } from './geometry';
+import { canopyColour, type GrownTrees, type TreeSpot } from './grownTrees';
+import { cellsPerTileSide, coverPictures, GroundCoverPicture, treesOfChunk, unpackCover } from './groundCover';
+import { buildLandmarks, SLEEPERS, solidsOfLandmarks } from './landmarkMeshes';
 import type { Bounds } from './mapBounds';
 import { buildAreasMesh, buildWaterGroup } from './meshBuilders';
-import { unpackChunk, unpackHouse, unpackRoads } from './outerChunk';
-import { cornerOfTile, tileKeyAt, tileKeyOfChunk, tileSizeMetres, toMetres, unpackLine } from './outerPlaces';
+import { emptyOuterChunk, unpackChunk, unpackHouse, unpackRoads } from './outerChunk';
+import { chunksPerTileSide, cornerOfTile, tileKeyAt, tileKeyOfChunk, tileSizeMetres, toMetres, unpackLine } from './outerPlaces';
+import { PartsByChunk } from './partsByChunk';
 import type { WorldPoint } from './projection';
 import type { RaisedGround } from './raisedGround';
+import { groupsOf } from './roadDetails';
+import { NUMBERS_PER_CARD } from './standIns';
 
 const settings = sceneSettings.outerCity;
-
-/** The far houses of one chunk among those of its tile. `kept`: where they belong, while they are out of sight. */
-interface HousesOfChunk {
-  first: number;
-  count: number;
-  kept: Float32Array | null;
-}
 
 interface LoadedTile {
   tile: OuterTile;
   corner: WorldPoint;
   chunks: Map<string, OuterChunk>;
+  /** What grows on each square (groundCover.ts). */
+  cover: Uint8Array;
+  /** What stands there that nobody gets through, beside the houses. */
+  solids: Array<{ outline: WorldPoint[] } & Box>;
   areas: Area[];
   waterLines: WaterLine[];
 }
 
 interface ShownTile {
   group: THREE.Group;
-  farHouses: THREE.InstancedMesh | null;
-  housesByChunk: Map<string, HousesOfChunk>;
+  /** What stands in for the streets of single chunks. */
+  standIns: PartsByChunk[];
 }
 
-/** One metre each way and standing on the ground, without the bottom nobody sees. The roof is darker than the walls, or a row of boxes would be one flat patch. */
-function farHouseShape(): THREE.BufferGeometry {
-  const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-  const facing = box.getAttribute('normal');
-  const shades = Array.from({ length: facing.count }, (_, corner) => (facing.getY(corner) > 0 ? settings.farRoofBrightness : 1)).flatMap((shade) => [shade, shade, shade]);
-  box.setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
-  const withoutBottom = [...box.getIndex()!.array].filter((corner) => facing.getY(corner) >= 0);
-  box.setIndex(withoutBottom);
-  box.clearGroups();
-  return box;
+function disposeOf(group: THREE.Group): void {
+  group.traverse((part) => {
+    // Its shape is shared by every tile, only its places are its own.
+    if (part instanceof THREE.InstancedMesh) part.dispose();
+    else if (part instanceof THREE.Mesh || part instanceof THREE.LineSegments) part.geometry.dispose();
+  });
 }
-const farHouseGeometry = farHouseShape();
-const farHouseMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+
+function isWithin(mesh: THREE.InstancedMesh, spot: WorldPoint, metres: number): boolean {
+  if (!mesh.boundingSphere) mesh.computeBoundingSphere();
+  const { center, radius } = mesh.boundingSphere!;
+  return Math.hypot(center.x - spot.x, center.z - spot.z) < radius + metres;
+}
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
@@ -66,17 +72,23 @@ export class OuterCity {
   private builtChunks: ReadonlySet<string> = new Set();
   private overviewAnswer: Promise<OuterOverview> | null = null;
 
-  static async load(scene: THREE.Scene, raisedGround: RaisedGround): Promise<OuterCity> {
+  static async load(renderer: THREE.WebGLRenderer, scene: THREE.Scene, raisedGround: RaisedGround): Promise<OuterCity> {
     const index = outerIndexSchema.parse(await (await fetch(gameFileAddress('outer/index.json'))).json());
-    return new OuterCity(index, scene, raisedGround);
+    return new OuterCity(renderer, index, scene, raisedGround);
   }
 
+  private readonly coverPicture: GroundCoverPicture;
+  /** The far trees are cards with pictures of the grown ones, which the streets have (chunkStreamer.ts). */
+  trees: GrownTrees | null = null;
+
   private constructor(
+    renderer: THREE.WebGLRenderer,
     private readonly index: OuterIndex,
     private readonly scene: THREE.Scene,
     private readonly raisedGround: RaisedGround,
   ) {
     this.tileKeys = new Set(index.tileKeys);
+    this.coverPicture = new GroundCoverPicture(renderer, index.farCover, mapArea.chunkSizeMetres);
   }
 
   /** How far the player can go. */
@@ -101,6 +113,8 @@ export class OuterCity {
       tile,
       corner,
       chunks: new Map(tile.chunks.map((chunk) => [chunk.key, chunk])),
+      cover: unpackCover(tile.cover, cellsPerTileSide ** 2),
+      solids: solidsOfLandmarks(tile, corner).map((outline) => ({ outline, ...boxAround(outline) })),
       areas: tile.areas.map(({ kind, outline }) => ({ kind, outline: unpackLine(outline, corner) })),
       waterLines: tile.waterLines.map(({ width, isNala, line }) => ({ widthMetres: toMetres(width), points: unpackLine(line, corner), ...(isNala ? { isNala } : {}) })),
     };
@@ -122,11 +136,10 @@ export class OuterCity {
     return answer;
   }
 
-  /** The map data of a chunk, or null where the outer city has nothing in it. */
-  async chunk(chunkKey: string): Promise<ChunkData | null> {
-    const { tile, chunks } = await this.tileFor(tileKeyOfChunk(chunkKey));
-    const packed = chunks.get(chunkKey);
-    return packed ? unpackChunk(packed, tile) : null;
+  /** The map data of a chunk. */
+  async chunk(chunkKey: string): Promise<ChunkData> {
+    const { tile, chunks, cover } = await this.tileFor(tileKeyOfChunk(chunkKey));
+    return unpackChunk(chunks.get(chunkKey) ?? emptyOuterChunk(chunkKey), tile, cover);
   }
 
   /** Only what a flat map shows of a tile. */
@@ -161,6 +174,8 @@ export class OuterCity {
       }
     }
     this.wantedTiles = wanted;
+    coverPictures.coverCentre.value.set(spot.x, spot.z);
+    for (const { group } of this.standing()) for (const part of group.children) if (part.name === SLEEPERS) part.visible = isWithin(part as THREE.InstancedMesh, spot, landmarks.tracks.sleepers.shownWithinMetres);
     for (const key of wanted) {
       if (this.shown.has(key) || (this.retryAt.get(key) ?? 0) > performance.now()) continue;
       this.shown.set(key, 'under way');
@@ -169,10 +184,8 @@ export class OuterCity {
     for (const [key, shown] of this.shown) {
       if (wanted.has(key) || shown === 'under way') continue;
       this.scene.remove(shown.group);
-      shown.group.traverse((part) => {
-        if (part instanceof THREE.InstancedMesh) part.dispose();
-        else if (part instanceof THREE.Mesh) part.geometry.dispose();
-      });
+      disposeOf(shown.group);
+      this.coverPicture.forget(cornerOfTile(key));
       this.shown.delete(key);
       this.tiles.delete(key);
       this.arrived.delete(key);
@@ -183,7 +196,7 @@ export class OuterCity {
     this.builtChunks = new Set(builtChunks);
     for (const chunkKey of changed) {
       const shown = this.shown.get(tileKeyOfChunk(chunkKey));
-      if (shown && shown !== 'under way') this.showOrHideHouses(shown, chunkKey);
+      if (shown && shown !== 'under way') for (const standIns of shown.standIns) standIns.hide(chunkKey, this.builtChunks.has(chunkKey));
     }
   }
 
@@ -194,17 +207,22 @@ export class OuterCity {
       group.name = `outer tile ${tileKey}`;
       if (loaded.areas.length > 0) group.add(buildAreasMesh(loaded.areas, this.raisedGround));
       if (loaded.areas.length + loaded.waterLines.length > 0) group.add(buildWaterGroup(loaded.areas, loaded.waterLines, this.raisedGround));
-      const { farHouses, housesByChunk } = await this.buildFarHouses(loaded);
-      if (farHouses) group.add(farHouses);
+      const heightAt = (x: number, z: number) => this.raisedGround.heightAt(x, z);
+      group.add(...buildLandmarks(loaded.tile, loaded.corner, heightAt).children);
+      const farRoads = buildFarRoads(loaded.tile.chunks.map(({ key, roads }) => ({ key, roads: unpackRoads(roads, loaded.tile, loaded.corner) })), loaded.corner, heightAt);
+      await nextFrame();
+      const parts = [farRoads, await this.buildFarHouses(loaded), await this.buildFarTrees(loaded, tileKey)].filter((part) => part !== null);
+      if (parts.length > 0) group.add(...parts.map(({ mesh }) => mesh));
       if (!this.wantedTiles.has(tileKey)) {
-        farHouses?.dispose();
+        disposeOf(group);
         this.shown.delete(tileKey);
         this.tiles.delete(tileKey);
         this.arrived.delete(tileKey);
         return;
       }
-      const shown = { group, farHouses, housesByChunk };
-      for (const chunkKey of housesByChunk.keys()) this.showOrHideHouses(shown, chunkKey);
+      const shown = { group, standIns: parts.map(({ parts: standIns }) => standIns) };
+      for (const standIns of shown.standIns) for (const chunkKey of standIns.chunkKeys) standIns.hide(chunkKey, this.builtChunks.has(chunkKey));
+      this.coverPicture.show(loaded.cover, loaded.corner);
       this.scene.add(group);
       this.shown.set(tileKey, shown);
     } catch (error) {
@@ -214,66 +232,53 @@ export class OuterCity {
     }
   }
 
-  private async buildFarHouses({ tile, corner }: LoadedTile): Promise<Pick<ShownTile, 'farHouses' | 'housesByChunk'>> {
-    const housesByChunk = new Map<string, HousesOfChunk>();
-    const houseCount = tile.chunks.reduce((sum, chunk) => sum + chunk.houses.length + chunk.detailedHouses.length / 7, 0);
-    if (houseCount === 0) return { farHouses: null, housesByChunk };
-    const farHouses = new THREE.InstancedMesh(farHouseGeometry, farHouseMaterial, houseCount);
-    farHouses.receiveShadow = false;
-    const placement = new THREE.Matrix4();
-    const size = new THREE.Vector3();
-    const colour = new THREE.Color();
-    const { floorHeightMetres } = buildingStyles;
-    let house = 0;
-    const addHouse = ({ x, z }: WorldPoint, lengthMetres: number, widthMetres: number, headingDegrees: number, floors: number, wallColour: string) => {
-      // Its foot is a little in the ground, which may slope under it.
-      const footMetres = this.raisedGround.heightAt(x, z) - settings.farHouseSinksMetres;
-      size.set(lengthMetres, floors * floorHeightMetres + settings.farHouseSinksMetres, widthMetres);
-      placement.makeRotationY(THREE.MathUtils.degToRad(90 - headingDegrees)).scale(size).setPosition(x, footMetres, z);
-      farHouses.setMatrixAt(house, placement);
-      farHouses.setColorAt(house, colour.set(colourHex(wallColour)));
-      house += 1;
-    };
+  private async buildFarHouses({ tile, corner }: LoadedTile) {
+    const houses = new FarHouses(corner, (x, z) => this.raisedGround.heightAt(x, z));
     let housesSinceBreath = 0;
     for (const chunk of tile.chunks) {
-      const first = house;
       for (const packed of chunk.houses) {
-        const { floors, footprint, wallColour } = unpackHouse(packed, corner);
-        const { middle, lengthMetres, widthMetres, headingDegrees } = boxAlongLongestWall(footprint);
-        addHouse(middle, lengthMetres, widthMetres, headingDegrees, floors, wallColour);
+        const { floors, outline, wallColour, roofColour } = unpackHouse(packed, corner);
+        houses.add({ chunkKey: chunk.key, outline, floors, wallColour, roofColour });
       }
-      for (let index = 0; index < chunk.detailedHouses.length; index += 7) {
-        const [x, z, length, width, headingDegrees, floors, wallColour] = chunk.detailedHouses.slice(index, index + 7);
-        addHouse({ x: corner.x + toMetres(x), z: corner.z + toMetres(z) }, toMetres(length), toMetres(width), headingDegrees, floors, tile.colours[wallColour]);
+      for (const [x, z, length, width, headingDegrees, floors, wallColour] of groupsOf(chunk.detailedHouses, 7)) {
+        houses.add({ chunkKey: chunk.key, outline: rectangle({ x: corner.x + toMetres(x), z: corner.z + toMetres(z) }, headingDegrees, toMetres(length), toMetres(width)), floors, wallColour: tile.colours[wallColour] });
       }
-      if (house > first) housesByChunk.set(chunk.key, { first, count: house - first, kept: null });
-      housesSinceBreath += house - first;
+      housesSinceBreath += chunk.houses.length + chunk.detailedHouses.length / 7;
       // Thousands of houses in one frame would be a jerk.
       if (housesSinceBreath < settings.farHousesPerFrame) continue;
       housesSinceBreath = 0;
       await nextFrame();
     }
-    farHouses.computeBoundingSphere();
-    return { farHouses, housesByChunk };
+    const built = houses.finish();
+    if (built) keepOnlyOnTheCard([built.mesh]);
+    return built;
   }
 
-  /** Makes the boxes of a chunk as small as nothing while its streets stand, and puts them back after. */
-  private showOrHideHouses({ farHouses, housesByChunk }: ShownTile, chunkKey: string): void {
-    const houses = housesByChunk.get(chunkKey);
-    if (!farHouses || !houses) return;
-    const isHidden = this.builtChunks.has(chunkKey);
-    if (isHidden === (houses.kept !== null)) return;
-    const { array } = farHouses.instanceMatrix;
-    const [from, to] = [houses.first * 16, (houses.first + houses.count) * 16];
-    if (isHidden) {
-      houses.kept = (array as Float32Array).slice(from, to);
-      array.fill(0, from, to);
-    } else {
-      array.set(houses.kept!, from);
-      houses.kept = null;
+  private async buildFarTrees({ tile, cover }: LoadedTile, tileKey: string) {
+    const spots: TreeSpot[] = [];
+    const chunks: Array<{ key: string; from: number }> = [];
+    const [firstColumn, firstRow] = tile.key.split('_').map((place) => Number(place) * chunksPerTileSide);
+    for (let index = 0; index < chunksPerTileSide ** 2; index++) {
+      const key = `${firstColumn + (index % chunksPerTileSide)}_${firstRow + Math.floor(index / chunksPerTileSide)}`;
+      chunks.push({ key, from: spots.length });
+      for (const [x, z, heightMetres] of groupsOf(treesOfChunk(cover, key), 3)) spots.push({ x, y: this.raisedGround.heightAt(x, z), z, heightMetres, colour: canopyColour(heightMetres) });
     }
-    farHouses.instanceMatrix.addUpdateRange(from, to - from);
-    farHouses.instanceMatrix.needsUpdate = true;
+    const cards = await this.trees?.farCards(spots);
+    if (!cards) return null;
+    cards.mesh.name = `far trees ${tileKey}`;
+    const parts = new PartsByChunk(cards.numbers);
+    chunks.forEach(({ key, from }, index) => parts.add(key, from * NUMBERS_PER_CARD, (chunks[index + 1]?.from ?? spots.length) * NUMBERS_PER_CARD));
+    return { mesh: cards.mesh, parts };
+  }
+
+  private standing(): ShownTile[] {
+    return [...this.shown.values()].filter((shown) => shown !== 'under way');
+  }
+
+  /** The outlines of what stands in the way near a spot, apart from the houses: masts, towers, platforms. */
+  solidsNear({ x, z }: WorldPoint, reachMetres: number): WorldPoint[][] {
+    const solids = this.arrived.get(tileKeyAt(x, z))?.solids ?? [];
+    return solids.filter((solid) => x > solid.minX - reachMetres && x < solid.maxX + reachMetres && z > solid.minZ - reachMetres && z < solid.maxZ + reachMetres).map(({ outline }) => outline);
   }
 
   /** Parks and water of the tiles within reach of a spot. */

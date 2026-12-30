@@ -7,9 +7,10 @@
 // world (or on the model, for things that move). On the Low graphics level only stains, grain and rust run (plainDotWork).
 
 import * as THREE from 'three';
-import { colourHex, palettes, surfaces } from '../config/worldConfig';
+import { colourHex, palettes, streetStyles, surfaces } from '../config/worldConfig';
 import { richSurfacesAtPageLoad } from '../game/graphicsPreferences';
 import { waitForAtStartup } from '../game/startupWork';
+import { coverNearMetres, coverPictures } from './groundCover';
 import type { DrawnSurfaces, PictureOrder } from './surfacePictures';
 
 export const surfacesAreRich = richSurfacesAtPageLoad;
@@ -129,6 +130,29 @@ export function setShadowDepth(shadowCameraDepthMetres: number, isReversed: bool
 
 // ---- What is added to three's own shader ----
 
+// The open ground has the colour of what grows there (groundCover.ts).
+const coverNumbers = /* glsl */ `
+  #ifdef SURFACE_LAND
+    uniform sampler2D coverNear;
+    uniform sampler2D coverFar;
+    uniform vec4 coverFarBox;
+    uniform vec2 coverCentre;
+    vec3 coverAt(vec2 spot) {
+      vec4 near = texture(coverNear, spot / ${coverNearMetres.toFixed(1)});
+      vec2 off = abs(spot - coverCentre);
+      near *= step(max(off.x, off.y), ${(coverNearMetres / 2).toFixed(1)} - ${(coverNearMetres / 32).toFixed(1)});
+      return near.rgb + texture(coverFar, (spot - coverFarBox.xy) / coverFarBox.zw).rgb * (1.0 - near.a);
+    }
+  #endif
+`;
+const coverWork = /* glsl */ `
+    #ifdef SURFACE_LAND
+      // The squares' edges wander, or a wood would end in a straight line.
+      vec3 cover = coverAt(vSpot.xz + (texture(surfacePictures, vec3(vSpot.xz * ${(1 / 47).toFixed(4)}, ${CLOUD_LAYER.toFixed(1)})).ba - 0.5) * ${streetStyles.land.coverEdgeWandersMetres.toFixed(1)});
+      diffuseColor.rgb *= cover;
+      if (cover.g > cover.r) kind = SURFACE_GRASS;
+    #endif
+`;
 const cornerNumbers = /* glsl */ `
   attribute float surfaceKind;
   flat varying float vSurfaceKind;
@@ -190,6 +214,7 @@ const dotNumbers = /* glsl */ `
     varying vec3 vTurnY;
     varying vec3 vTurnZ;
   #endif
+  ${coverNumbers}
   // Filled in below, used further down in three's own code.
   vec4 surfaceLook = vec4(0.0);
   vec3 surfaceLean = vec3(0.0);
@@ -201,6 +226,7 @@ const dotWork = /* glsl */ `
   {
     int kind = int(vSurfaceKind + 0.5);
     if (kind == 0) kind = SURFACE_KIND;
+    ${coverWork}
     vec4 shape = kindShape[kind];
     vec4 shine = kindShine[kind];
     surfaceLook = kindLook[kind];
@@ -368,11 +394,13 @@ const plainDotNumbers = /* glsl */ `
   flat varying float vSurfaceKind;
   varying vec3 vSpot;
   varying vec3 vFace;
+  ${coverNumbers}
 `;
 const plainDotWork = /* glsl */ `
   {
     int kind = int(vSurfaceKind + 0.5);
     if (kind == 0) kind = SURFACE_KIND;
+    ${coverWork}
     vec4 shape = kindShape[kind];
     // From the one side it faces most; the higher levels blend three.
     vec3 face = abs(vFace);
@@ -403,6 +431,8 @@ interface SurfaceOptions {
   moves?: boolean;
   /** Streets and open earth: they get depth close by, and puddles. */
   isGround?: boolean;
+  /** The open ground of the whole city: its colour comes from what grows there. */
+  isLand?: boolean;
   /** Its own light (emissive) has the colour of each corner: a lit room, not a white lamp. */
   shinesInItsColour?: boolean;
   /** A change of its own to three's shader, made before this one (peopleDrawing.ts); it has to set `mat3 surfaceBend`. */
@@ -411,16 +441,16 @@ interface SurfaceOptions {
 
 /** A material for things made of `kindName`, except where their corners say another kind (surfaceKind). */
 export function surfaceMaterial(kindName: string, parameters: THREE.MeshLambertMaterialParameters & { roughnessMap?: THREE.Texture }, options: SurfaceOptions = {}): SurfaceMaterial {
-  const { moves = false, isGround = false, shinesInItsColour = false, bends } = options;
+  const { moves = false, isGround = false, isLand = false, shinesInItsColour = false, bends } = options;
   if (!surfacesAreRich) {
     const { roughnessMap: _notOnLow, ...plainParameters } = parameters;
     // Pictures of how far things stand out come with the shine picture; plain colours do without both.
     if (parameters.roughnessMap) delete plainParameters.bumpMap;
     const plain = new THREE.MeshLambertMaterial(plainParameters);
-    plain.defines = { SURFACE_KIND: surfaceNumber(kindName), ...(moves && { SURFACE_MOVES: '' }), ...(shinesInItsColour && { SURFACE_SHINES: '' }) };
+    plain.defines = { SURFACE_KIND: surfaceNumber(kindName), SURFACE_GRASS: surfaceNumber('grass'), ...(isLand && { SURFACE_LAND: '' }), ...(moves && { SURFACE_MOVES: '' }), ...(shinesInItsColour && { SURFACE_SHINES: '' }) };
     plain.onBeforeCompile = (shader) => {
       bends?.(shader);
-      Object.assign(shader.uniforms, sharedNumbers);
+      Object.assign(shader.uniforms, sharedNumbers, isLand ? coverPictures : {});
       shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${plainCornerNumbers}`).replace('#include <project_vertex>', `#include <project_vertex>\n${plainCornerWork}`);
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${plainDotNumbers}`).replace('#include <color_fragment>', `#include <color_fragment>\n${plainDotWork}`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${ownLightWork}`);
     };
@@ -436,12 +466,13 @@ export function surfaceMaterial(kindName: string, parameters: THREE.MeshLambertM
     SURFACE_GRASS: surfaceNumber('grass'),
     ...(moves && { SURFACE_MOVES: '' }),
     ...(isGround && { SURFACE_GROUND: '' }),
+    ...(isLand && { SURFACE_LAND: '' }),
     ...(shinesInItsColour && { SURFACE_SHINES: '' }),
     ...(bends && { SURFACE_BENDS: '' }),
   };
   material.onBeforeCompile = (shader) => {
     bends?.(shader);
-    Object.assign(shader.uniforms, sharedNumbers);
+    Object.assign(shader.uniforms, sharedNumbers, isLand ? coverPictures : {});
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${cornerNumbers}`).replace('#include <project_vertex>', `#include <project_vertex>\n${cornerWork}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${dotNumbers}`)

@@ -111,6 +111,7 @@ export class ChunkStreamer {
     this.farVehicles = new StandIns(renderer, vehicleTypes.map(partsToPhotograph), standInRules.vehicles.picturePixels, 'car-paint');
     this.farHeaps = new StandIns(renderer, [heapModel], standInRules.heaps.picturePixels, 'rubbish');
     this.grownTrees = new GrownTrees(renderer, () => this.lookAgain());
+    outerCity.trees = this.grownTrees;
     scene.add(this.farVehicles.mesh, this.farHeaps.mesh, this.grownTrees.group);
     this.paving = manifest.areas.filter((area) => area.kind === 'paved').map((area) => pointsFromFlat(area.outline));
   }

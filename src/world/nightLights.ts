@@ -6,9 +6,12 @@ import * as THREE from 'three';
 import { streetStyles } from '../config/worldConfig';
 import { lightWindows } from './buildingMeshes';
 import { lightDials } from './dials';
+import { lightFarWindows } from './farHouses';
 import { lightHeadlights } from './movingVehicle';
+import { dimCables } from './landmarkMeshes';
 import { openShops } from './shopfronts';
 import { lightStreetLamps } from './streetFurniture';
+import { lightTrainWindows } from './trains';
 
 const { comeOnBelowSunDegrees, fullyOnBelowSunDegrees } = streetStyles.streetLamps;
 
@@ -17,7 +20,10 @@ export function lightTheNight(sunDegreesUp: number, hourOfDay: number): void {
   const litShare = THREE.MathUtils.smoothstep(comeOnBelowSunDegrees - sunDegreesUp, 0, comeOnBelowSunDegrees - fullyOnBelowSunDegrees);
   lightStreetLamps(litShare);
   lightWindows(litShare);
+  lightFarWindows(litShare);
   lightHeadlights(litShare);
+  lightTrainWindows(litShare);
+  dimCables(litShare);
   lightDials(litShare);
   openShops(hourOfDay, litShare);
 }

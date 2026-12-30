@@ -459,7 +459,7 @@ export function buildWaterGroup(areas: Area[], waterLines: WaterLine[], raisedGr
 }
 
 // The flat ground and the banks share it, so one runs into the other without a seam.
-const groundMaterial = createSurfaceMaterial('ground', { color: colourOf(streetStyles.groundColour) });
+const groundMaterial = createSurfaceMaterial('ground', { color: new THREE.Color(1, 1, 1) }, true);
 export const coarseLandMaterial = groundMaterial;
 
 /**

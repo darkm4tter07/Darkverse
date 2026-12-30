@@ -140,14 +140,38 @@ export class OuterRoadside {
     return outline.every((spot) => this.isOuter(spot) && !this.isUnderOrOnFlyover(spot) && !this.allRoads.near(spot).some(({ start, end, halfWidth }) => distanceToSegment(spot.x, spot.z, start, end) < halfWidth));
   }
 
-  busStops(marked: WorldPoint[], isBuiltOn: (spot: WorldPoint) => boolean): PlacedThing[] {
-    const { kind, pastRoadEdgeMetres, lengthMetres, depthMetres } = rules.busStops;
-    return marked.flatMap((mark) => {
-      const place = this.spotBesideRoad(mark, pastRoadEdgeMetres);
-      if (!place) return [];
-      const outline = rectangle(place.spot, place.headingDegrees, lengthMetres, depthMetres);
-      return this.isFree(outline) && ![place.spot, ...outline].some(isBuiltOn) ? [{ kind, ...place.spot, headingDegrees: place.headingDegrees }] : [];
-    });
+  busStops(marked: WorldPoint[], isBuiltOn: (spot: WorldPoint) => boolean): { stops: PlacedThing[]; madeUp: number } {
+    const { kind, pastRoadEdgeMetres, lengthMetres, depthMetres, slidesAtMostMetres, slideStepMetres, madeUpOnKinds, madeUpEveryMetres, madeUpApartMetres } = rules.busStops;
+    const stops: PlacedThing[] = [];
+    const isNearStop = (spot: WorldPoint, metres: number) => stops.some((stop) => Math.hypot(stop.x - spot.x, stop.z - spot.z) < metres);
+    const addAt = (mark: WorldPoint) => {
+      const wanted = this.spotBesideRoad(mark, pastRoadEdgeMetres);
+      if (!wanted) return;
+      for (let slide = 0; slide <= slidesAtMostMetres; slide += slideStepMetres) {
+        for (const metres of slide === 0 ? [0] : [slide, -slide]) {
+          // Looked up again there: the road may bend.
+          const place = metres === 0 ? wanted : this.spotBesideRoad(further(wanted.spot, wanted.direction, metres), pastRoadEdgeMetres);
+          if (!place || place.direction.x * wanted.direction.x + place.direction.z * wanted.direction.z < 0) continue;
+          const outline = rectangle(place.spot, place.headingDegrees, lengthMetres, depthMetres);
+          if (isNearStop(place.spot, lengthMetres * 2) || !this.isFree(outline) || [place.spot, ...outline].some(isBuiltOn)) continue;
+          stops.push({ kind, ...place.spot, headingDegrees: place.headingDegrees });
+          return;
+        }
+      }
+    };
+    marked.forEach(addAt);
+    const markedCount = stops.length;
+    for (const { line, kind: roadKind, widthMetres, isOneWay } of this.roads) {
+      if (!madeUpOnKinds.includes(roadKind)) continue;
+      walkAlong(line, madeUpEveryMetres / 2, () => madeUpEveryMetres, (point, direction) => {
+        // On both sides of a road that is driven both ways, but not at the same spot: nobody builds two shelters face to face.
+        for (const side of isOneWay ? [1] : [1, -1]) {
+          const mark = beside(point, direction, side * (widthMetres / 2 + pastRoadEdgeMetres));
+          if (!isNearStop(mark, madeUpApartMetres)) addAt(mark);
+        }
+      });
+    }
+    return { stops, madeUp: stops.length - markedCount };
   }
 
   /** `forecourt`: the ground a petrol pump takes up, which no house may stand on. */

@@ -1021,7 +1021,8 @@
     "errorMetres": 0.02,
     "shortestPieceMetres": 8,
     "longestPieceMetres": 60,
-    "waterBankPieceMetres": 3
+    "waterBankPieceMetres": 3,
+    "coverEdgeWandersMetres": 14
   },
   "footbridges": {
     "note": "Foot-over-bridges for people: a painted steel deck with railings and diagonal braces under a tin roof, ramps, stairs, and round steel columns. Where one stands is in data/reality/roads.json → footbridges. The camera stays under the roofs with the player (character.json → camera → belowRoofMetres); they are left out only of the view from above",
@@ -1049,13 +1050,18 @@
   },
   "flyovers": {
     "note": "Roads on pillars (Mathura Road, the expressway): a concrete deck with a low wall along each side, on a row of pillars with a crossbeam on top",
-    "shownWithinMetres": 900,
-    "keptMetresLonger": 150,
+    "shownWithinMetres": 500,
+    "keptMetresLonger": 100,
     "deckColour": "asphalt",
     "concreteColour": "flyover-concrete",
     "deckThicknessMetres": 1.1,
     "parapet": { "heightMetres": 0.9, "thicknessMetres": 0.25, "pieceMetres": 5, "atOpeningsPieceMetres": 0.5 },
-    "pillar": { "widthMetres": 2.2, "depthMetres": 1.4 },
+    "slabThicknessMetres": 0.4,
+    "girders": { "note": "The beams under the deck that carry it from pillar to pillar, as deep as deckThicknessMetres leaves room for; under the metro there is a single wide one", "apartMetres": 2.6, "widthMetres": 0.55, "fromEdgeMetres": 0.7, "railwayWidthMetres": 5.2 },
+    "joints": { "note": "The dark gap across the deck over every pillar, where two pieces of it meet", "widthMetres": 0.16, "colour": "tar-fresh" },
+    "pillar": { "widthMetres": 2.2, "depthMetres": 1.4, "twoFromRoadWidthMetres": 11, "twoApartShareOfRoadWidth": 0.5, "railwayDiameterMetres": 1.9 },
+    "stripes": { "note": "Yellow and black round the foot of a pillar, so that drivers see it", "fromMetres": 0.25, "bandMetres": 0.32, "bands": 4, "colours": ["railing-yellow", "tyre-black"] },
+    "lamps": { "note": "On the low wall of flyovers at least this wide, in turn on the left and on the right", "fromRoadWidthMetres": 7, "everyMetres": 32, "heightMetres": 7.5, "armMetres": 1.9, "poleMetres": 0.14, "colour": "mast-steel" },
     "crossbeam": { "heightMetres": 1, "shareOfRoadWidth": 0.8 },
     "tracks": { "note": "On the metro viaduct only", "fromMiddleMetres": 2.1, "bedWidthMetres": 2.4, "bedHeightMetres": 0.2, "bedColour": "track-bed", "railGaugeMetres": 1.435, "railWidthMetres": 0.12, "railHeightMetres": 0.16, "railColour": "rail-steel" }
   },
@@ -1090,7 +1096,7 @@
   },
   "trees": {
     "trunkColour": "tree-trunk",
-    "canopyColours": ["neem-green", "peepal-green", "dark-leaf-green", "dusty-leaf-green"],
+    "canopyColours": ["tree-neem", "tree-peepal", "tree-mango", "tree-dusty"],
     "trunkShareOfHeight": 0.45,
     "trunkRadiusMetres": { "top": 0.15, "bottom": 0.25 },
     "canopyRadiusShareOfHeight": 0.35,

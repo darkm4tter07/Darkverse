@@ -35,7 +35,7 @@ import { paceShareOnSlope } from './player/slopePace';
 import { FollowCamera, type Head } from './player/followCamera';
 import { soundHorn, soundThud, startEngine, stopEngine, updateEngine } from './player/vehicleSounds';
 import { PlayerInput } from './player/playerInput';
-import { outerFlyoversSchema, outerLandSchema, outerTrafficSchema, unpackTraffic } from './schema/outerSchemas';
+import { outerFlyoversSchema, outerLandSchema, outerTrafficSchema, outerTrainsSchema, unpackTraffic } from './schema/outerSchemas';
 import { manifestSchema, walkingNetworkSchema, type ChunkData, type ParkedVehicle, type Region } from './schema/mapOutputSchemas';
 import type { MapViewId, MenuAction, MenuPageId, PauseTabId } from './schema/screenSchemas';
 import type { Quest } from './schema/storySchemas';
@@ -72,6 +72,7 @@ import { stepHeightAt } from './world/steps';
 import { RaisedGround } from './world/raisedGround';
 import { roadSurfacesOf } from './world/roadDust';
 import { Flyovers } from './world/flyovers';
+import { Trains } from './world/trains';
 import { withoutWhatIsUnderBridges } from './world/underBridges';
 import { buildFootbridge, FootbridgeWalkways } from './world/footbridges';
 import { directionOfHeading, headingDifference, headingAndTiltBetween, offsetForHeadingAndTilt } from './world/viewAngles';
@@ -159,6 +160,7 @@ showTitleScreen(() => {
 const peopleAndAnimalsAreLoaded = Promise.all([loadPeople(), loadAnimals()]);
 const walkingNetworkAnswer = fetch(gameFileAddress('chunks/walking-network.json'));
 const outerFlyoversAnswer = fetch(gameFileAddress('outer/flyovers.json'));
+const trainsAnswer = fetch(gameFileAddress('outer/trains.json'));
 const cityTrafficAnswer = fetch(gameFileAddress('outer/traffic.json'));
 const landAnswer = fetch(gameFileAddress('outer/land.json'));
 const manifest = manifestSchema.parse(await (await fetch(gameFileAddress('chunks/manifest.json'))).json());
@@ -182,11 +184,13 @@ const raisedGround = new RaisedGround(landNet, manifest.raisedRoads, [...roadFly
 }, waterways);
 if (manifest.nala) manifest.nala = withoutWhatIsUnderBridges(manifest.nala, raisedGround);
 /** The simple city round the detailed map. */
-const outerCity = await OuterCity.load(scene, raisedGround);
+const outerCity = await OuterCity.load(renderer, scene, raisedGround);
 const landSheet = new LandSheet(outerCity.bounds, nalaShape?.outline() ?? null, raisedGround);
 scene.add(landSheet.group);
 const allFlyovers = [new Flyovers(roadFlyovers, raisedGround), new Flyovers([...manifest.viaducts, ...outerFlyovers.viaducts], raisedGround, 'railway')];
 scene.add(...allFlyovers.map(({ group }) => group));
+const trains = new Trains(outerTrainsSchema.parse(await (await trainsAnswer).json()).paths, raisedGround.dryGroundAt);
+scene.add(trains.group);
 const footbridgeWalkways = new FootbridgeWalkways(manifest.footbridges, raisedGround);
 const ceilingAbove = (spot: { x: number; y: number; z: number }) => footbridgeWalkways.ceilingAbove(spot);
 const footbridges = manifest.footbridges.map((footbridge) => buildFootbridge(footbridge, raisedGround));
@@ -368,6 +372,8 @@ const footbridgeSolidsBeside = (position: { x: number; y: number; z: number }) =
 
 /** The low walls along the road of a flyover or a bridge, for whoever is up there. */
 const flyoverWallsBeside = (position: { x: number; y: number; z: number }) => allFlyovers.flatMap((flyovers) => flyovers.wallsNear(position, FLYOVER_WALLS_WITHIN_METRES));
+/** What stands beside the railway and under the power lines. */
+const landmarksBeside = (position: { x: number; y: number; z: number }) => (isUpOnFlyover(position) ? [] : outerCity.solidsNear(position, FLYOVER_WALLS_WITHIN_METRES));
 
 /** Where the player gets to on foot when they want to stand at a spot: between the railings of a footbridge, or around whatever is solid on the ground. */
 function whereOnFoot(wanted: { x: number; z: number }): { x: number; z: number } {
@@ -383,7 +389,7 @@ function whereOnFoot(wanted: { x: number; z: number }): { x: number; z: number }
   const clearsMetres = player.airMetres > 0 ? player.airMetres + movement.jump.legsUpMetres : 0;
   // Whoever jumps high enough gets over the low wall of a flyover, as over a fence.
   const walls = clearsMetres > streetStyles.flyovers.parapet.heightMetres ? [] : flyoverWallsBeside(player.position);
-  const inTheWay = [...freeVehicleOutlines(y), ...peopleOutlines(), ...footbridgeSolidsBeside(player.position), ...walls];
+  const inTheWay = [...freeVehicleOutlines(y), ...peopleOutlines(), ...footbridgeSolidsBeside(player.position), ...landmarksBeside(player.position), ...walls];
   const stepsUpMetres = pavementHeightAt(player.position, chunkStreamer.loadedChunksData) + Math.max(movement.stepUpMetres, clearsMetres);
   if (!raisedGround.isUpOnDeck(player.position)) return collisionWorld.resolve(wanted, movement.collisionRadiusMetres, chunkStreamer.loadedChunksData, inTheWay, Infinity, clearsMetres, stepsUpMetres);
   // The walls are thin, so again in small steps.
@@ -642,7 +648,7 @@ function driveVehicle(vehicle: DrivableVehicle, secondsPassed: number): number |
   if (wish.forward <= 0.05) hasLetGoOfThrottle = true;
   else if (hasLetGoOfThrottle) isStoppingToGetOut = false;
   if (isStoppingToGetOut) wish.forward = -Math.sign(vehicle.speed);
-  const movedMetres = vehicle.drive(secondsPassed, wish, collisionWorld, [...chunkStreamer.loadedChunksData], [...freeVehicleOutlines(vehicle.position.y, vehicle), ...peopleOutlines(), ...flyoverWallsBeside(vehicle.position)], groundAt(vehicle.position), footbridgeWalkways);
+  const movedMetres = vehicle.drive(secondsPassed, wish, collisionWorld, [...chunkStreamer.loadedChunksData], [...freeVehicleOutlines(vehicle.position.y, vehicle), ...peopleOutlines(), ...flyoverWallsBeside(vehicle.position), ...landmarksBeside(vehicle.position)], groundAt(vehicle.position), footbridgeWalkways);
   // The engine note follows speed (either direction) and revs while the throttle is pressed.
   // Climbing with the throttle down, the engine labours: its note rises as if the throttle were pressed harder.
   const climbingStrain = 1 + Math.max(0, vehicle.slopeAhead) * driving.slopes.engineStrainPerSlope;
@@ -818,7 +824,7 @@ function getInto(vehicle: DrivableVehicle): void {
 }
 
 function getOut(vehicle: DrivableVehicle): void {
-  const spot = vehicle.findExitSpot(collisionWorld, movement.collisionRadiusMetres, [...chunkStreamer.loadedChunksData], [...freeVehicleOutlines(vehicle.position.y, vehicle), ...peopleOutlines(), ...footbridgeSolidsBeside(vehicle.position), ...flyoverWallsBeside(vehicle.position)], footbridgeWalkways);
+  const spot = vehicle.findExitSpot(collisionWorld, movement.collisionRadiusMetres, [...chunkStreamer.loadedChunksData], [...freeVehicleOutlines(vehicle.position.y, vehicle), ...peopleOutlines(), ...footbridgeSolidsBeside(vehicle.position), ...flyoverWallsBeside(vehicle.position), ...landmarksBeside(vehicle.position)], footbridgeWalkways);
   currentVehicle = null;
   isStoppingToGetOut = false;
   stopEngine();
@@ -1354,7 +1360,7 @@ resizeToWindow();
 
 const clock = new THREE.Clock();
 // Only while developing: lets the browser console read how much is being drawn (renderer.info), and what the people and the traffic are up to.
-if (import.meta.env.DEV) Object.assign(window, { darkverseRenderer: renderer, darkverseCrowd: crowd, darkverseTraffic: traffic, darkverseAnimals: animals, darkverseCamera: camera, darkverseFollowCamera: followCamera, darkversePlayer: player, darkverseSky: skyAbove, darkverseBirds: birds, darkverseChunks: chunkStreamer, darkverseVehicles: freeVehicles, darkverseFlyovers: allFlyovers });
+if (import.meta.env.DEV) Object.assign(window, { darkverseTrains: trains, darkverseRenderer: renderer, darkverseCrowd: crowd, darkverseTraffic: traffic, darkverseAnimals: animals, darkverseCamera: camera, darkverseFollowCamera: followCamera, darkversePlayer: player, darkverseSky: skyAbove, darkverseBirds: birds, darkverseChunks: chunkStreamer, darkverseVehicles: freeVehicles, darkverseFlyovers: allFlyovers });
 // Only while developing: every few seconds the device tells the dev server how it is doing (see vite.config.ts).
 if (import.meta.env.DEV) {
   // How long a fixed amount of plain arithmetic takes: compares this device's raw speed with another's.
@@ -1506,6 +1512,7 @@ renderer.setAnimationLoop(() => {
   outerCity.update(focus, graphicsLevel().farHousesWithinMetres, chunkStreamer.builtKeys);
   landSheet.update(focus, graphicsLevel().farHousesWithinMetres, isPlaying());
   trafficSignals.update(focus);
+  trains.update(focus, mode === 'paused' ? 0 : secondsPassed);
   const loadedChunks = [...chunkStreamer.loadedChunksData];
   // The colony stands still while the pause menu is up.
   if (mode !== 'paused') {
@@ -1543,7 +1550,7 @@ renderer.setAnimationLoop(() => {
   for (const vehicle of freeVehicles) {
     if (vehicle === currentVehicle) continue;
     // No chunk reaches up onto a footbridge; there the push would only make a vehicle left askew creep along the railing.
-    if (!footbridgeWalkways.isOn(vehicle.position)) vehicle.pushOutOfObstacles(collisionWorld, loadedChunks, [...freeVehicleOutlines(vehicle.position.y, vehicle), ...flyoverWallsBeside(vehicle.position)], footbridgeWalkways);
+    if (!footbridgeWalkways.isOn(vehicle.position)) vehicle.pushOutOfObstacles(collisionWorld, loadedChunks, [...freeVehicleOutlines(vehicle.position.y, vehicle), ...flyoverWallsBeside(vehicle.position), ...landmarksBeside(vehicle.position)], footbridgeWalkways);
     // One left in the nala goes on sinking after its driver has swum away.
     vehicle.settleOnGround(secondsPassed, groundAt(vehicle.position));
     vehicle.straightenUp(secondsPassed, collisionWorld, loadedChunks);

@@ -6,6 +6,7 @@ import { generationRules, streetStyles } from '../config/worldConfig';
 import type { Building, ChunkData, ParkedVehicle, RoadPiece } from '../schema/mapOutputSchemas';
 import type { OuterChunk, OuterTile } from '../schema/outerSchemas';
 import { centreOf, pointsFromFlat } from './geometry';
+import { treesOfChunk } from './groundCover';
 import { pickLooks, pickRooftopAndBalconies, pickWaterTank } from './houseLooks';
 import { cornerOfTile, toMetres, unpackLine } from './outerPlaces';
 import type { WorldPoint } from './projection';
@@ -14,6 +15,7 @@ import { SeededRandom } from './seededRandom';
 import { directionOfHeading } from './viewAngles';
 
 const { outerArea: rules, poles: poleRules } = generationRules;
+const { busStops } = rules.roadside;
 
 /** A house as the file has it: the colours come from here for the near and the far picture of it, or it would change colour as one gets closer. */
 export function unpackHouse(house: number[], corner: WorldPoint) {
@@ -21,7 +23,7 @@ export function unpackHouse(house: number[], corner: WorldPoint) {
   const footprint = unpackLine(house, corner, 3);
   const outline = pointsFromFlat(footprint);
   const random = new SeededRandom(`house:${footprint[0].toFixed(1)}:${footprint[1].toFixed(1)}`);
-  const { wallColour, wallFinish, roofColour } = pickLooks(random, outline);
+  const { wallColour, wallFinish, roofColour } = pickLooks(random, outline, rules.wallColours);
   return { floors, frontEdge: frontEdge < 0 ? null : frontEdge, hasShop: hasShop === 1, footprint, outline, random, wallColour, wallFinish, roofColour };
 }
 
@@ -114,6 +116,12 @@ function wiresBetween(poles: number[]): number[] {
   return wires;
 }
 
+/** Over the front edge of the shelter's roof, facing the road on its right. */
+function boardOfBusStop({ x, z, headingDegrees }: ChunkData['roadsideThings'][number]): ChunkData['signs'][number] {
+  const towardsRoad = directionOfHeading(headingDegrees + 90);
+  return { ...busStops.board, x: x + towardsRoad.x * busStops.boardOutMetres, z: z + towardsRoad.z * busStops.boardOutMetres, headingDegrees: (headingDegrees + 90) % 360 };
+}
+
 /** A number of its own for every road, only used to slide the picture of wear along it. */
 const numberOfRoad = (points: number[]) => Math.abs(Math.round(points[0] * 7 + points[1] * 13));
 
@@ -124,7 +132,8 @@ export function unpackRoads(packed: OuterChunk['roads'], tile: OuterTile, corner
   });
 }
 
-export function unpackChunk(packed: OuterChunk, tile: OuterTile): ChunkData {
+/** `cover`: what grows on the squares of the whole tile (groundCover.ts). */
+export function unpackChunk(packed: OuterChunk, tile: OuterTile, cover: Uint8Array): ChunkData {
   const corner = cornerOfTile(tile.key);
   const empty = emptyChunk(packed.key);
   const parkedVehicles: ParkedVehicle[] = [];
@@ -140,25 +149,29 @@ export function unpackChunk(packed: OuterChunk, tile: OuterTile): ChunkData {
     });
   }
   const kerbs = unpackPieces(packed.kerbs, 5, corner);
+  const roadsideThings = Array.from({ length: packed.things.length / 4 }, (_, index) => {
+    const [kind, x, z, headingDegrees] = packed.things.slice(index * 4, index * 4 + 4);
+    return { kind: tile.thingKinds[kind], x: corner.x + toMetres(x), z: corner.z + toMetres(z), headingDegrees };
+  });
   const poles = packed.poles.map((alongRoad) => unpackHeights(alongRoad, corner));
   return {
     ...empty,
     roads: unpackRoads(packed.roads, tile, corner),
     buildings: packed.houses.map((house, index) => buildingOf(house, corner, `outer-${packed.key}-${index}`)),
-    trees: unpackHeights(packed.trees, corner),
+    trees: treesOfChunk(cover, packed.key),
     poles: poles.flat(),
     wires: poles.flatMap(wiresBetween),
     rampWalls: unpackPieces(packed.rampWalls, 4, corner),
     parkedVehicles,
     roadDetails: { ...empty.roadDetails, lowKerbs: kerbs, speedBreakers: unpackPieces(packed.speedBreakers, 4, corner).flatMap((number, index) => (index % 4 === 3 ? [number, 1] : [number])) },
     streetMess: bushesOn(kerbs),
-    roadsideThings: Array.from({ length: packed.things.length / 4 }, (_, index) => {
-      const [kind, x, z, headingDegrees] = packed.things.slice(index * 4, index * 4 + 4);
-      return { kind: tile.thingKinds[kind], x: corner.x + toMetres(x), z: corner.z + toMetres(z), headingDegrees };
-    }),
-    signs: packed.boards.map(({ lines, at: [x, z, headingDegrees] }) => ({ lines, x: corner.x + toMetres(x), z: corner.z + toMetres(z), headingDegrees, ...rules.roadside.directionBoards.board })),
+    roadsideThings,
+    signs: packed.boards.map(({ lines, at: [x, z, headingDegrees] }) => ({ lines, x: corner.x + toMetres(x), z: corner.z + toMetres(z), headingDegrees, ...rules.roadside.directionBoards.board })).concat(roadsideThings.filter(({ kind }) => kind === busStops.kind).map(boardOfBusStop)),
   };
 }
+
+/** A square with nothing on it but what grows there. */
+export const emptyOuterChunk = (key: string): OuterChunk => ({ key, houses: [], detailedHouses: [], roads: [], rampWalls: [], poles: [], parked: [], kerbs: [], speedBreakers: [], things: [], boards: [] });
 
 /** Where the border of the detailed map runs through a square, both maps have a part of it. */
 export function joinChunks(detailed: ChunkData, outer: ChunkData): ChunkData {

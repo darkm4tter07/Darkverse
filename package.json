@@ -13,6 +13,8 @@
     "map:download-outer-roads": "NODE_OPTIONS=--use-system-ca tsx tools/download-outer-roads.ts",
     "map:download-road-points": "NODE_OPTIONS=--use-system-ca tsx tools/download-road-points.ts",
     "map:download-landcover": "NODE_OPTIONS=--use-system-ca tsx tools/download-landcover.ts",
+    "map:download-outer-landcover": "NODE_OPTIONS=--use-system-ca tsx tools/download-landcover.ts outer",
+    "map:download-outer-places": "NODE_OPTIONS=--use-system-ca tsx tools/download-outer-places.ts",
     "map:download-terrain": "NODE_OPTIONS=--use-system-ca tsx tools/download-terrain.ts",
     "map:survey": "tsx tools/survey-area.ts",
     "map:build": "tsx tools/build-map.ts && tsx tools/validate-map.ts",

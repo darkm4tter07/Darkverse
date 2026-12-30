@@ -93,8 +93,31 @@ export const generationRulesSchema = z.strictObject({
       poleRoadKinds: z.array(roadKind),
       cablesBelowPoleTopMetres: metres,
       parkedGapTimes: z.number().positive().meta({ description: 'Vehicles are parked this many times farther apart than on the detailed map.' }),
-      parkTrees: z.strictObject({ everyMetres: positiveMetres, share: share }).meta({ description: 'Trees in parks stand on a loose net this wide; share = how many of its places have one.' }),
-      openLandTrees: z.strictObject({ everyMetres: positiveMetres, share: share }).meta({ description: 'The same for all other open ground. Made up: the data does not say what grows there.' }),
+      heightsFromRadar: z
+        .strictObject({ note, fromSquareMetres: positiveMetres, metresPerFloor: positiveMetres, mostFloors: z.number().int().positive(), lookShareToCorners: share })
+        .meta({ description: 'How tall big houses are whose floors the data does not know: from the radar heights of data/sources/terrain, which include roofs.' }),
+      wallColours: z.array(weighted(colourName).extend({ finish: wallFinish })).min(1).meta({ description: 'As in buildings → wallColours, for the houses outside the detailed map: the calmer colours of a whole city.' }),
+      groundCover: z
+        .strictObject({
+          note,
+          cellMetres: positiveMetres,
+          parcelMetres: z.strictObject({ east: positiveMetres, south: positiveMetres }),
+          inParks: z.string().meta({ description: 'The kind (id) that open ground inside a park is, whatever the satellite saw there.' }),
+          kinds: z
+            .array(
+              z.strictObject({
+                id: z.string(),
+                landCover: z.array(z.number().int()).meta({ description: 'Class numbers of ESA WorldCover.' }),
+                colours: z.array(colourName).min(1),
+                farColour: colourName,
+                trees: z.strictObject({ share, heightMetres: range }),
+              }),
+            )
+            .min(1)
+            .max(26),
+        })
+        .refine(({ inParks, kinds }) => kinds.some(({ id }) => id === inParks), { message: 'inParks must be the id of one of the kinds' })
+        .meta({ description: 'The open ground of the whole city: its colour and its trees. The first kind is what is there when the data says nothing.' }),
       balconyShare: share.meta({ description: 'Houses with a road in front that have balconies.' }),
       overview: z
         .strictObject({ roadKinds: z.array(roadKind), bendMetres: positiveMetres, areasFromSquareMetres: positiveMetres })
@@ -144,7 +167,20 @@ export const generationRulesSchema = z.strictObject({
             lamps: z.strictObject({ kind: z.string(), everyMetres: positiveMetres }),
           })
           .meta({ description: 'The kerb between two carriageways. How wide it gets is in roadDetails → dividers.' }),
-        busStops: z.strictObject({ kind: z.string(), pastRoadEdgeMetres: metres, lengthMetres: positiveMetres, depthMetres: positiveMetres }),
+        busStops: z.strictObject({
+          note,
+          kind: z.string(),
+          pastRoadEdgeMetres: metres,
+          lengthMetres: positiveMetres,
+          depthMetres: positiveMetres,
+          slidesAtMostMetres: metres,
+          slideStepMetres: positiveMetres,
+          madeUpOnKinds: z.array(roadKind),
+          madeUpEveryMetres: positiveMetres.meta({ description: 'A place for one is looked for this often along the road.' }),
+          madeUpApartMetres: positiveMetres,
+          boardOutMetres: metres,
+          board: z.strictObject({ lines: z.array(z.string()).min(1), bottomMetres: metres, widthMetres: positiveMetres, heightMetres: positiveMetres, boardColour: colourName, letteringColour: colourName }),
+        }),
         petrolPumps: z
           .strictObject({
             lengthMetres: positiveMetres,
@@ -1099,6 +1135,7 @@ export const streetStylesSchema = z.strictObject({
       shortestPieceMetres: positiveMetres,
       longestPieceMetres: positiveMetres,
       waterBankPieceMetres: positiveMetres.meta({ description: 'No piece of the bank of a canal, river or pond is longer than this.' }),
+      coverEdgeWandersMetres: metres.meta({ description: 'The colour of the ground comes in squares (generation-rules.json → outerArea → groundCover); their edges wander about by this much.' }),
     })
     .refine((land) => land.cellMetres % land.patchMetres === 0 && land.cellMetres % land.farPieceMetres === 0, { message: 'cellMetres must be a whole number of patchMetres and of farPieceMetres' }),
   footbridges: z.strictObject({
@@ -1116,13 +1153,18 @@ export const streetStylesSchema = z.strictObject({
   }),
   flyovers: z.strictObject({
     note,
-    shownWithinMetres: positiveMetres.meta({ description: 'A flyover is drawn only when the player is this close to some part of it; further off it is a hairline on the horizon.' }),
+    shownWithinMetres: positiveMetres.meta({ description: 'A flyover is drawn only when the player is this close to some part of it; further off only its simple shape is.' }),
     keptMetresLonger: metres.meta({ description: 'It is thrown away only this much farther off, or somebody going to and fro would have it built again and again.' }),
     deckColour: colourName,
     concreteColour: colourName,
     deckThicknessMetres: positiveMetres,
     parapet: z.strictObject({ heightMetres: positiveMetres, thicknessMetres: positiveMetres, pieceMetres: positiveMetres.meta({ description: 'The wall is built in pieces about this long; one that would stand on another flyover’s road is left out.' }), atOpeningsPieceMetres: positiveMetres.meta({ description: 'Where another road joins, the wall is cut in pieces this short, so that it ends right at the opening.' }) }),
-    pillar: z.strictObject({ widthMetres: positiveMetres, depthMetres: positiveMetres }),
+    slabThicknessMetres: positiveMetres.meta({ description: 'The part of the deck people drive on; the rest of deckThicknessMetres is girders.' }),
+    girders: z.strictObject({ note, apartMetres: positiveMetres, widthMetres: positiveMetres, fromEdgeMetres: metres, railwayWidthMetres: positiveMetres }),
+    joints: z.strictObject({ note, widthMetres: positiveMetres, colour: colourName }),
+    pillar: z.strictObject({ widthMetres: positiveMetres, depthMetres: positiveMetres, twoFromRoadWidthMetres: positiveMetres.meta({ description: 'A road at least this wide stands on two pillars side by side.' }), twoApartShareOfRoadWidth: share, railwayDiameterMetres: positiveMetres.meta({ description: 'The round pillars of the metro.' }) }),
+    stripes: z.strictObject({ note, fromMetres: metres, bandMetres: positiveMetres, bands: z.number().int().nonnegative(), colours: z.array(colourName).min(1) }),
+    lamps: z.strictObject({ note, fromRoadWidthMetres: positiveMetres, everyMetres: positiveMetres, heightMetres: positiveMetres, armMetres: positiveMetres, poleMetres: positiveMetres, colour: colourName }),
     crossbeam: z.strictObject({ heightMetres: positiveMetres, shareOfRoadWidth: share }),
       tracks: z.strictObject({ note, fromMiddleMetres: positiveMetres, bedWidthMetres: positiveMetres, bedHeightMetres: positiveMetres, bedColour: colourName, railGaugeMetres: positiveMetres, railWidthMetres: positiveMetres, railHeightMetres: positiveMetres, railColour: colourName }),
   }),
@@ -1434,7 +1476,22 @@ export const sceneSchema = z.strictObject({
     note,
     farRoofBrightness: share.meta({ description: 'The top of a far house against its walls.' }),
     farHouseSinksMetres: metres.meta({ description: 'How deep a far house stands in the ground, which may slope under it.' }),
+    farRoofEdgeMetres: metres.meta({ description: 'The walls go up this much past the roof.' }),
     farHousesPerFrame: z.number().int().positive().meta({ description: 'About this many are worked out in one frame.' }),
+    windows: z.strictObject({
+      note,
+      everyMetres: positiveMetres,
+      share,
+      widthShare: share,
+      heightShare: share,
+      floorEdgeColour: colourName,
+      sillColour: colourName,
+      glassColours: z.array(colourName).min(1),
+      litShare: share,
+      litColours: z.array(colourName).min(1),
+      brightness: z.number().nonnegative(),
+    }),
+    farRoads: z.strictObject({ note, fromWidthMetres: metres, liftMetres: z.record(roadKind, metres) }),
   }),
   graphics: z
     .strictObject({

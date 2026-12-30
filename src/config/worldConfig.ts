@@ -9,6 +9,7 @@ import characterFile from '../../data/config/character.json';
 import cockpitsFile from '../../data/config/cockpits.json';
 import drivingFile from '../../data/config/driving.json';
 import generationRulesFile from '../../data/config/generation-rules.json';
+import landmarksFile from '../../data/config/landmarks.json';
 import itemsFile from '../../data/config/items.json';
 import mapAreaFile from '../../data/config/map-area.json';
 import npcSpawnsFile from '../../data/config/npc-spawns.json';
@@ -39,6 +40,7 @@ import {
 } from '../schema/configSchemas';
 import { cockpitsSchema } from '../schema/cockpitSchema';
 import { cameraLookSchema, surfacesSchema } from '../schema/lookSchemas';
+import { landmarksSchema } from '../schema/landmarksSchema';
 import { placeNamesSchema } from '../schema/placeNamesSchema';
 import { screensSchema } from '../schema/screenSchemas';
 import { skySchema } from '../schema/skySchemas';
@@ -73,6 +75,7 @@ export const progression = parseDataFile('data/config/progression.json', progres
 export const traffic = parseDataFile('data/config/traffic.json', trafficSchema, trafficFile);
 export const touchControls = parseDataFile('data/config/touch-controls.json', touchControlsSchema, touchControlsFile);
 export const placeNames = parseDataFile('data/config/place-names.json', placeNamesSchema, placeNamesFile);
+export const landmarks = parseDataFile('data/config/landmarks.json', landmarksSchema, landmarksFile);
 export const screens = parseDataFile('data/config/screens.json', screensSchema, screensFile);
 
 /** How a vehicle drives: the driving.json profile of the kind its model belongs to. */

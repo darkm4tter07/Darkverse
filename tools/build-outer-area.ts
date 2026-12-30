@@ -9,19 +9,23 @@
 // Map data © OpenStreetMap contributors (ODbL), © Overture Maps Foundation (ODbL).
 
 import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
-import { generationRules, mapArea } from '../src/config/worldConfig';
+import { gunzipSync } from 'node:zlib';
+import { buildingStyles, generationRules, landmarks as landmarkRules, mapArea } from '../src/config/worldConfig';
 import { chunkSchema, manifestSchema, walkingNetworkSchema, type Flyover, type RoadPiece, type Terrain } from '../src/schema/mapOutputSchemas';
-import { outerFlyoversSchema, outerIndexSchema, outerLandSchema, outerOverviewSchema, outerTileSchema, outerTrafficSchema, type OuterChunk, type OuterOverview, type OuterTile, type PackedNet } from '../src/schema/outerSchemas';
+import { outerFlyoversSchema, outerIndexSchema, outerLandSchema, outerOverviewSchema, outerTileSchema, outerTrafficSchema, outerTrainsSchema, type OuterChunk, type OuterOverview, type OuterTile, type PackedNet } from '../src/schema/outerSchemas';
 import { boxAlongLongestWall } from '../src/world/houseBoxes';
-import { boxAround, centreOf, clipToConvexWindow, distanceToSegment, flatten, isConvex, isInsidePolygon, overlapArea, nearestPointOnSegment, pointsFromFlat, polygonArea, roundToDecimetre, withPointsEvery } from '../src/world/geometry';
+import { boxAround, centreOf, clipToConvexWindow, distanceToSegment, flatten, isConvex, isInsidePolygon, overlapArea, nearestPointOnSegment, pointsFromFlat, polygonArea, rectangle, roundToDecimetre, withPointsEvery } from '../src/world/geometry';
 import { compassHeading, rampWallsAt } from '../src/world/flyoverShape';
 import { lanesFor } from '../src/world/lanes';
+import { cellsPerTileSide, coverKindNumber, NO_TREE, packCover, treeOfCell } from '../src/world/groundCover';
 import { HeightNet } from '../src/world/heightNet';
 import { mostFloorsOn } from '../src/world/houseLooks';
-import { chunkKeyAt, toWorld, type WorldPoint } from '../src/world/projection';
+import { chunkKeyAt, toLatLon, toWorld, type WorldPoint } from '../src/world/projection';
 import { cornerOfTile, packLine, tileKeyAt, tileKeyOfChunk, tileSizeMetres, toDecimetres } from '../src/world/outerPlaces';
 import { SeededRandom } from '../src/world/seededRandom';
+import { directionOfHeading } from '../src/world/viewAngles';
 import { Waterways } from '../src/world/waterways';
+import type { PackedLandCover } from './download-landcover';
 import type { LonLatLine, OuterAreaSource } from './download-outer-area';
 import type { OuterRoadsSource, OuterWay } from './download-outer-roads';
 import type { RoadPointsSource } from './download-road-points';
@@ -32,6 +36,9 @@ import { parkedVehicleCorners, pickParkedColour, pickParkedModel } from './parki
 import { OuterRoadside, type PlacedThing } from './outerRoadside';
 import { buildOuterTraffic, packTraffic, type DrivenRoad, type MarkedSpot } from './outerTraffic';
 import { workOutHeights } from './roadHeights';
+import type { OuterPlacesSource } from './download-outer-places';
+import { landmarksOf, mastsBeside, metroStationsOn, entrancesOf, powerLines, railwayPlatforms, tracksOnGround, type Placed } from './outerLandmarks';
+import { colourOfLine, metroPaths, railPaths } from './trainPaths';
 import { RoadSegments } from './roadSegments';
 import { knownLanes, speedKmhOf } from './roadTags';
 import { walkAlong } from './walkAlong';
@@ -86,7 +93,7 @@ const runsIntoDetailedHouse = (start: WorldPoint, end: WorldPoint) =>
 const tiles = new Map<string, OuterTile>();
 function tileFor(tileKey: string): OuterTile {
   let tile = tiles.get(tileKey);
-  if (!tile) tiles.set(tileKey, (tile = { key: tileKey, roadNames: [], vehicleTypes: [], colours: [], thingKinds: [], areas: [], waterLines: [], chunks: [] }));
+  if (!tile) tiles.set(tileKey, (tile = { key: tileKey, roadNames: [], vehicleTypes: [], colours: [], thingKinds: [], cover: '', tracks: [], platforms: [], landmarkKinds: [], landmarks: [], cables: [], waysAcross: [], names: [], areas: [], waterLines: [], chunks: [] }));
   return tile;
 }
 const chunks = new Map<string, OuterChunk>();
@@ -95,7 +102,7 @@ function chunkAt({ x, z }: WorldPoint): { chunk: OuterChunk; tile: OuterTile; co
   const tile = tileFor(tileKeyOfChunk(key));
   let chunk = chunks.get(key);
   if (!chunk) {
-    chunks.set(key, (chunk = { key, houses: [], detailedHouses: [], roads: [], rampWalls: [], poles: [], parked: [], trees: [], kerbs: [], speedBreakers: [], things: [], boards: [] }));
+    chunks.set(key, (chunk = { key, houses: [], detailedHouses: [], roads: [], rampWalls: [], poles: [], parked: [], kerbs: [], speedBreakers: [], things: [], boards: [] }));
     tile.chunks.push(chunk);
   }
   return { chunk, tile, corner: cornerOfTile(tile.key) };
@@ -146,7 +153,7 @@ const mapCentre = { x: 0, z: 0 };
 
 // ---- The land and the water in it ----
 
-const { terrain, waterLevels } = await estimateLand();
+const { terrain, waterLevels, radarHeightAt } = await estimateLand();
 const packNet = ({ heightsMetres, ...net }: Terrain): PackedNet => ({ ...net, heights: heightsMetres.map((heightMetres, index) => Math.round(heightMetres * 10) - Math.round((heightsMetres[index - 1] ?? 0) * 10)) });
 const waterOutlines = source.areas.filter(({ kind }) => kind === 'water').map(({ outline }) => worldOutline(outline));
 
@@ -652,14 +659,34 @@ for (const track of metroTracks) {
     }
   }
 }
+/** How high the deck of the metro lies above the ground. */
+const metroDeckMetresAt = (point: WorldPoint) => Math.max(flyoverRules.metro.heightMetres, ...metroPeaks.map((peak) => peak.metres - Math.hypot(peak.x - point.x, peak.z - point.z) * flyoverRules.metro.slope));
 const viaducts = viaductLines.map((line): Flyover => {
   const pillars: number[] = [];
   walkAlong(line, rules.flyovers.pillarsEveryMetres / 2, () => rules.flyovers.pillarsEveryMetres, (point, direction) => {
     if (isClearForPillar(point) && !isUnderOrOnFlyover(point)) pillars.push(roundToDecimetre(point.x), roundToDecimetre(point.z), Math.round(compassHeading(direction)));
   });
-  const heightAt = (point: WorldPoint) => Math.max(flyoverRules.metro.heightMetres, ...metroPeaks.map((peak) => peak.metres - Math.hypot(peak.x - point.x, peak.z - point.z) * flyoverRules.metro.slope));
-  return { name: 'Delhi Metro', centreLine: flatten(line).map(roundToDecimetre), heightsMetres: line.map((point) => roundToCentimetre(heightAt(point))), halfWidthMetres: flyoverRules.metro.widthMetres / 2, pillars };
+  return { name: 'Delhi Metro', centreLine: flatten(line).map(roundToDecimetre), heightsMetres: line.map((point) => roundToCentimetre(metroDeckMetresAt(point))), halfWidthMetres: flyoverRules.metro.widthMetres / 2, pillars };
 });
+
+// ---- Railway tracks and metro stations ----
+
+const osmPlaces = ((await readJson(DATA_FILES.outerPlaces)) as OuterPlacesSource).places;
+const railTracks = tracksOnGround(osmRoads.ways);
+const trackSegmentsOnGround = new RoadSegments();
+for (const { id, line } of railTracks) trackSegmentsOnGround.addRoad(id, line, landmarkRules.tracks.bed.footWidthMetres / 2);
+const isOnTrack = (spot: WorldPoint, clearMetres = 0) => trackSegmentsOnGround.near(spot).some(({ start, end, halfWidth }) => distanceToSegment(spot.x, spot.z, start, end) < halfWidth + clearMetres);
+const isOnRoadOrTrack = (spot: WorldPoint, clearMetres: number) =>
+  roadSegments.near(spot).some((segment) => distanceToSegment(spot.x, spot.z, segment.start, segment.end) < segment.halfWidth + clearMetres) || isOnTrack(spot, clearMetres);
+const allViaductLines = [...manifest.viaducts.map(({ centreLine }) => pointsFromFlat(centreLine)), ...viaductLines];
+const metroNames = metroTracks.filter(({ tags }) => tags.name).map((track) => ({ name: track.tags.name, line: wayLine(track) }));
+const lineColourAt = (spot: WorldPoint) => {
+  const metresTo = (line: WorldPoint[]) => Math.min(...line.slice(1).map((end, index) => distanceToSegment(spot.x, spot.z, line[index], end)));
+  return colourOfLine(metroNames.map(({ name, line }) => ({ name, metres: metresTo(line) })).sort((one, other) => one.metres - other.metres)[0]?.name);
+};
+const allMetroStations = metroStationsOn(osmPlaces, allViaductLines, lineColourAt, () => true);
+const metroStations = allMetroStations.filter(isOuter);
+const trainPaths = [...railPaths(osmRoads.ways, (spot) => isIn(bounds, spot)), ...metroPaths(osmRoads.ways, allViaductLines, metroDeckMetresAt, allMetroStations)];
 
 // ---- Houses ----
 
@@ -772,6 +799,18 @@ function frontOf(outline: WorldPoint[]): { edge: number; roadNumber: number } | 
   return front;
 }
 
+/** Null for a house too small to stand out. */
+function floorsFromRadar(outline: WorldPoint[], squareMetres: number): number | null {
+  const { fromSquareMetres, metresPerFloor, mostFloors, lookShareToCorners } = outerRules.heightsFromRadar;
+  if (squareMetres < fromSquareMetres) return null;
+  const centre = centreOf(outline);
+  const looks = [centre, ...outline.map(({ x, z }) => ({ x: centre.x + (x - centre.x) * lookShareToCorners, z: centre.z + (z - centre.z) * lookShareToCorners }))];
+  const heights = looks.flatMap((spot) => radarHeightAt(spot) ?? []).sort((one, other) => one - other);
+  if (heights.length === 0) return null;
+  return Math.max(1, Math.min(mostFloors, Math.round((heights[Math.floor(heights.length / 2)] - dryLandAt(centre)) / metresPerFloor)));
+}
+/** How tall each house became. */
+const floorsOfHouses: Array<[WorldPoint[], number]> = [];
 for (const { outline, squareMetres, floors } of keptHouses) {
   const centre = centreOf(outline);
   const { chunk, corner } = chunkAt(centre);
@@ -780,7 +819,9 @@ for (const { outline, squareMetres, floors } of keptHouses) {
   const guessedFloors = Math.min(random.pickWeighted(floorChances.map(({ value }) => value), floorChances.map(({ weight }) => weight)), mostFloorsOn(squareMetres));
   const front = frontOf(outline);
   const hasShop = front !== null && random.next() < rules.shopChanceByRoadKind[roadByNumber.get(front.roadNumber)!.kind];
-  chunk.houses.push([floors ?? guessedFloors, front?.edge ?? -1, Number(hasShop), ...packLine(outline, corner)]);
+  const floorsHere = floors ?? floorsFromRadar(outline, squareMetres) ?? guessedFloors;
+  floorsOfHouses.push([outline, floorsHere]);
+  chunk.houses.push([floorsHere, front?.edge ?? -1, Number(hasShop), ...packLine(outline, corner)]);
 }
 
 // The detailed map from afar: its houses as plain boxes.
@@ -843,23 +884,82 @@ for (const { number, line, kind, widthMetres, isOneWay: isOneWayRoad } of roads)
 // ---- Water, parks and their trees ----
 
 const hasHouse = ({ x, z }: WorldPoint) => (keptByBucket.get(`${Math.floor(x / BUCKET_METRES)},${Math.floor(z / BUCKET_METRES)}`) ?? []).some((outline) => isInsidePolygon(x, z, outline));
-const busStops = roadside.busStops(pointsWith('highway', 'bus_stop'), hasHouse);
+const { stops: busStops, madeUp: madeUpBusStops } = roadside.busStops(pointsWith('highway', 'bus_stop'), hasHouse);
 placeThings(busStops);
-let treeCount = 0;
-/** Trees on a loose net over `box`, wherever there is room and `mayStandAt` agrees. */
-function plantTrees(random: SeededRandom, box: typeof bounds, { everyMetres, share }: { everyMetres: number; share: number }, mayStandAt: (spot: WorldPoint) => boolean): void {
-  for (let x = box.minX; x < box.maxX; x += everyMetres) {
-    for (let z = box.minZ; z < box.maxZ; z += everyMetres) {
-      const spot = { x: x + random.between(0, everyMetres), z: z + random.between(0, everyMetres) };
-      const heightMetres = random.between(rules.trees.heightMetres.min, rules.trees.heightMetres.max);
-      const isOnRoad = () => roadSegments.near(spot).some((segment) => distanceToSegment(spot.x, spot.z, segment.start, segment.end) < segment.halfWidth + rules.trees.clearanceMetres / 2);
-      if (random.next() >= share || !isOuter(spot) || !mayStandAt(spot) || isOnRoad() || isUnderOrOnFlyover(spot, rules.trees.clearanceMetres) || hasHouse(spot)) continue;
-      const { chunk, corner } = chunkAt(spot);
-      chunk.trees.push(...[spot.x - corner.x, spot.z - corner.z, heightMetres].map(toDecimetres));
-      treeCount++;
-    }
+
+// ---- Landmarks ----
+
+const houseNear = (spot: WorldPoint) => keptByBucket.get(`${Math.floor(spot.x / BUCKET_METRES)},${Math.floor(spot.z / BUCKET_METRES)}`) ?? [];
+/** Whether nothing else stands or runs there; a big outline is looked at all over. */
+const isFreeGround = (outline: WorldPoint[]) => {
+  const looks = [...withPointsEvery([...outline, outline[0]], 2), centreOf(outline)];
+  return looks.every((spot) => isOuter(spot) && !isOnRoadOrTrack(spot, 0.3) && !isUnderOrOnFlyover(spot) && !isInWater(spot) && !hasHouse(spot)) && !houseNear(centreOf(outline)).some((house) => overlapArea(outline, house) > 0);
+};
+const placeLandmark = (kind: string, spot: Placed, liftMetres = 0, size = 1) => {
+  const { tile, corner } = chunkAt(spot);
+  tile.landmarks.push(numberIn(tile.landmarkKinds, kind), toDecimetres(spot.x - corner.x), toDecimetres(spot.z - corner.z), spot.headingDegrees, toDecimetres(liftMetres), Math.round(size * 100));
+};
+/** The pieces of a line by the tile they lie in. */
+function byTile(line: WorldPoint[], keep: (middle: WorldPoint) => boolean): Array<{ tileKey: string; points: WorldPoint[] }> {
+  const pieces: Array<{ tileKey: string; points: WorldPoint[] }> = [];
+  let isGoingOn = false;
+  line.slice(0, -1).forEach((start, index) => {
+    const end = line[index + 1];
+    const middle = halfway(start, end);
+    if (!keep(middle)) return void (isGoingOn = false);
+    const tileKey = tileKeyAt(middle.x, middle.z);
+    if (!isGoingOn || pieces.at(-1)!.tileKey !== tileKey) pieces.push({ tileKey, points: [start] });
+    pieces.at(-1)!.points.push(end);
+    isGoingOn = true;
+  });
+  return pieces;
+}
+for (const { line } of railTracks) for (const { tileKey, points } of byTile(line, isOuter)) tileFor(tileKey).tracks.push(packLine(points, cornerOfTile(tileKey)));
+const masts = mastsBeside(railTracks, (spot) => isOuter(spot) && !roadSegments.near(spot).some(({ start, end, halfWidth }) => distanceToSegment(spot.x, spot.z, start, end) < halfWidth) && !isUnderOrOnFlyover(spot) && !hasHouse(spot));
+for (const mast of masts) placeLandmark('rail-mast', mast);
+for (const outline of railwayPlatforms(osmPlaces)) {
+  const middle = centreOf(outline);
+  if (!outline.every(isOuter)) continue;
+  const tileKey = tileKeyAt(middle.x, middle.z);
+  tileFor(tileKey).platforms.push(packLine(outline, cornerOfTile(tileKey)));
+}
+let entranceCount = 0;
+for (const station of metroStations) {
+  const { tile, corner } = chunkAt(station);
+  const deckMetres = metroDeckMetresAt(station);
+  placeLandmark(`metro-station:${station.lineColour}`, station, deckMetres);
+  tile.names.push({ text: station.name, at: [toDecimetres(station.x - corner.x), toDecimetres(station.z - corner.z), station.headingDegrees, toDecimetres(deckMetres)] });
+  for (const entrance of entrancesOf(station, isFreeGround)) {
+    placeLandmark(`metro-entrance:${station.lineColour}`, entrance);
+    keptByBucket.set(bucketsOf([entrance])[0], [...houseNear(entrance), rectangle(entrance, entrance.headingDegrees, landmarkRules.metroStations.entrances.lengthMetres, landmarkRules.metroStations.entrances.depthMetres)]);
+    const along = directionOfHeading(station.headingDegrees);
+    const alongMetres = (entrance.x - station.x) * along.x + (entrance.z - station.z) * along.z;
+    const inside = { x: station.x + along.x * alongMetres, z: station.z + along.z * alongMetres };
+    tile.waysAcross.push(...[entrance.x - corner.x, entrance.z - corner.z, inside.x - corner.x, inside.z - corner.z, deckMetres].map(toDecimetres));
+    entranceCount++;
   }
 }
+const { pylons, spans } = powerLines(osmPlaces);
+// Its arms, along which the tower is described, stand across the line.
+const standingPylons = pylons.filter((pylon) => isOuter(pylon) && !isUnderOrOnFlyover(pylon) && !isOnRoadOrTrack(pylon, 0));
+for (const pylon of standingPylons) placeLandmark(landmarkRules.powerLines.tower, { ...pylon, headingDegrees: (pylon.headingDegrees + 90) % 360 });
+for (const [start, end] of spans) {
+  if (![start, end].every((spot) => standingPylons.some(({ x, z }) => x === spot.x && z === spot.z))) continue;
+  const { tile, corner } = chunkAt(start);
+  tile.cables.push(...[start.x - corner.x, start.z - corner.z, end.x - corner.x, end.z - corner.z].map(toDecimetres));
+}
+const floorsByOutline = new Map(floorsOfHouses);
+const placesOfWorship = landmarksOf(
+  osmPlaces,
+  (spot, withinMetres) => {
+    if (!isOuter(spot)) return null;
+    const near = houseNear(spot).filter((outline) => floorsByOutline.has(outline));
+    const outline = near.find((candidate) => isInsidePolygon(spot.x, spot.z, candidate)) ?? near.find((candidate) => withinMetres > 0 && candidate.some((corner, index) => distanceToSegment(spot.x, spot.z, corner, candidate[(index + 1) % candidate.length]) < withinMetres));
+    return outline ? { outline, floors: floorsByOutline.get(outline)! } : null;
+  },
+  isFreeGround,
+);
+for (const { kind, roofFloors, sizeMetres, ...spot } of placesOfWorship) placeLandmark(kind, spot, roofFloors * buildingStyles.floorHeightMetres, sizeMetres / landmarkRules.modelledAtMetres);
 /** What is left of a tile where the detailed map lies on it, as upright boxes. */
 function boxesOfTile(corner: WorldPoint): WorldPoint[][] {
   const hole = manifest.bounds;
@@ -892,10 +992,6 @@ for (const { kind, outline: ring } of source.areas) {
       }
     }
   }
-  if (kind !== 'park') continue;
-  const [xs, zs] = [outline.map(({ x }) => x), outline.map(({ z }) => z)];
-  const random = new SeededRandom(`outer-park:${toDecimetres(outline[0].x)}:${toDecimetres(outline[0].z)}`);
-  plantTrees(random, { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) }, outerRules.parkTrees, ({ x, z }) => isInsidePolygon(x, z, outline));
 }
 for (const { widthMetres, isNala, line } of waterLines) overview.waterLines.push({ width: toDecimetres(widthMetres), ...(isNala ? { isNala: true } : {}), line: packLine(withoutSmallBends(line), mapCentre) });
 for (const { cutMetres, isNala, line: wholeLine } of waterLinesToCut) {
@@ -913,8 +1009,49 @@ for (const { cutMetres, isNala, line: wholeLine } of waterLinesToCut) {
   });
 }
 
-// The data says nothing about open land; without a few trees it would be bare to the horizon. They are made up.
-plantTrees(new SeededRandom('outer-land'), bounds, outerRules.openLandTrees, (spot) => !isInWater(spot));
+// ---- What grows where ----
+
+const { cellMetres, kinds: coverKinds, inParks } = outerRules.groundCover;
+const kindByLandCover = new Map(coverKinds.flatMap(({ landCover: numbers }, kind) => numbers.map((number) => [number, kind] as const)));
+const landCover = (await readJson(DATA_FILES.outerLandCover)) as PackedLandCover;
+const landCoverClasses = gunzipSync(Buffer.from(landCover.packedClasses, 'base64'));
+function coverKindAt(spot: WorldPoint): number {
+  const { lat, lon } = toLatLon(spot.x, spot.z);
+  const [column, row] = [Math.floor((lon - landCover.west) / landCover.degreesPerColumn), Math.floor((landCover.north - lat) / landCover.degreesPerRow)];
+  if (column < 0 || row < 0 || column >= landCover.columns || row >= landCover.rows) return 0;
+  return kindByLandCover.get(landCoverClasses[row * landCover.columns + column]) ?? 0;
+}
+const parks = source.areas.filter(({ kind }) => kind === 'park').map(({ outline }) => worldOutline(outline)).map((outline) => ({ outline, ...boxAround(outline) }));
+const bareKinds = ['built', 'bare'].map(coverKindNumber);
+let treeCount = 0;
+const chunksAcross = { firstColumn: bounds.minX / mapArea.chunkSizeMetres, firstRow: bounds.minZ / mapArea.chunkSizeMetres, columns: (bounds.maxX - bounds.minX) / mapArea.chunkSizeMetres, rows: (bounds.maxZ - bounds.minZ) / mapArea.chunkSizeMetres };
+const farCover = new Uint8Array(chunksAcross.columns * chunksAcross.rows);
+const cellsPerChunkSide = mapArea.chunkSizeMetres / cellMetres;
+for (let west = bounds.minX; west < bounds.maxX; west += tileSizeMetres) {
+  for (let north = bounds.minZ; north < bounds.maxZ; north += tileSizeMetres) {
+    const parksHere = parks.filter((park) => park.maxX > west && park.minX < west + tileSizeMetres && park.maxZ > north && park.minZ < north + tileSizeMetres);
+    const cells = new Uint8Array(cellsPerTileSide ** 2);
+    const countsByChunk = new Map<number, number[]>();
+    cells.forEach((_, index) => {
+      const [column, row] = [west / cellMetres + (index % cellsPerTileSide), north / cellMetres + Math.floor(index / cellsPerTileSide)];
+      const middle = { x: (column + 0.5) * cellMetres, z: (row + 0.5) * cellMetres };
+      let kind = coverKindAt(middle);
+      if (bareKinds.includes(kind) && parksHere.some((park) => isIn(park, middle) && isInsidePolygon(middle.x, middle.z, park.outline))) kind = coverKindNumber(inParks);
+      const farIndex = (Math.floor(row / cellsPerChunkSide) - chunksAcross.firstRow) * chunksAcross.columns + Math.floor(column / cellsPerChunkSide) - chunksAcross.firstColumn;
+      if (!countsByChunk.has(farIndex)) countsByChunk.set(farIndex, coverKinds.map(() => 0));
+      countsByChunk.get(farIndex)![kind] += 1;
+      const tree = treeOfCell(kind, column, row);
+      // A square without a tree goes on as the one before it: that packs smaller.
+      const isBarred = tree
+        ? !isOuter(tree) || isInWater(tree) || isOnRoadOrTrack(tree, rules.trees.clearanceMetres / 2) || isUnderOrOnFlyover(tree, rules.trees.clearanceMetres) || hasHouse(tree)
+        : index % cellsPerTileSide > 0 && (cells[index - 1] & NO_TREE) > 0;
+      if (tree && !isBarred) treeCount++;
+      cells[index] = kind | (isBarred ? NO_TREE : 0);
+    });
+    for (const [farIndex, counts] of countsByChunk) farCover[farIndex] = counts.indexOf(Math.max(...counts));
+    tileFor(tileKeyAt(west, north)).cover = packCover(cells);
+  }
+}
 
 // ---- Writing ----
 
@@ -928,14 +1065,18 @@ for (const tile of tiles.values()) {
 }
 const tileKeys = [...tiles.keys()].sort();
 await writeFile(`${DATA_FILES.outerOutputFolder}/flyovers.json`, JSON.stringify(outerFlyoversSchema.parse({ flyovers, viaducts })));
+const packedTrainPaths = trainPaths.map(({ kind, line, heightsMetres, stopsMetres }) => ({ kind, line: packLine(line, { x: 0, z: 0 }), heights: heightsMetres.map(toDecimetres), stops: stopsMetres.map(Math.round) }));
+await writeFile(`${DATA_FILES.outerOutputFolder}/trains.json`, JSON.stringify(outerTrainsSchema.parse({ paths: packedTrainPaths })));
 outerLandSchema.parse(landFile);
 await writeFile(`${DATA_FILES.outerOutputFolder}/land.json`, JSON.stringify(landFile));
 await writeFile(`${DATA_FILES.outerOutputFolder}/traffic.json`, JSON.stringify(outerTrafficSchema.parse(packTraffic(trafficNetwork, deckLevels))));
 await writeFile(`${DATA_FILES.outerOutputFolder}/overview.json`, JSON.stringify(outerOverviewSchema.parse(overview)));
-await writeFile(`${DATA_FILES.outerOutputFolder}/index.json`, JSON.stringify(outerIndexSchema.parse({ overtureRelease: source.release, osmDate: osmRoads.osmDate, bounds, tileKeys })));
+await writeFile(`${DATA_FILES.outerOutputFolder}/index.json`, JSON.stringify(outerIndexSchema.parse({ overtureRelease: source.release, osmDate: osmRoads.osmDate, bounds, tileKeys, farCover: { ...chunksAcross, cover: packCover(farCover) } })));
 console.log(`Houses: ${keptHouses.length} (${trimmedOffRoads} cut back to the edge of a road, ${leftOutOnRoads} left out for standing on one, ${houses.length - keptHouses.length + madeUpHouses} drawn twice), ${madeUpHouses} of them made up in empty blocks`);
 console.log(`Raised: ${flyovers.length} pieces of road, ${(raisedMetres / 1000).toFixed(1)} km; metro: ${viaducts.length} pieces`);
 console.log(`Roads: ${roads.length}; poles: ${poleCount}; parked vehicles: ${parkedCount}; trees: ${treeCount}`);
 console.log(`Traffic: ${trafficNetwork.points.length / 2} points, ${trafficNetwork.linkKinds.length} stretches of road, ${trafficNetwork.signals.length} junctions with signals, ${trafficNetwork.zebras.length / 4} zebras; ${looseEnds} roads end at the detailed map without joining one`);
-console.log(`Beside the bigger roads: ${dividers.kerbs.length} pieces of kerb, ${dividers.things.length} lamps, ${busStops.length} bus stops, ${petrolPumps.length} petrol pumps, ${speedBreakers.length} speed breakers, ${boards.length} direction boards`);
+console.log(`Beside the bigger roads: ${dividers.kerbs.length} pieces of kerb, ${dividers.things.length} lamps, ${busStops.length} bus stops (${madeUpBusStops} of them made up), ${petrolPumps.length} petrol pumps, ${speedBreakers.length} speed breakers, ${boards.length} direction boards`);
+console.log(`Landmarks: ${(railTracks.length)} tracks with ${masts.length} masts, ${metroStations.length} metro stations with ${entranceCount} entrances (${metroStations.map(({ name }) => name).join(', ')}), ${standingPylons.length} power towers, ${placesOfWorship.length} places of worship and water towers`);
+console.log(`Trains: ${trainPaths.map(({ kind, stopsMetres, line }) => `${kind} (${line.length} points, ${stopsMetres.length} stops)`).join(', ')}`);
 console.log(`Wrote ${tiles.size} tiles, ${(bytes / 1e6).toFixed(1)} MB, to ${DATA_FILES.outerOutputFolder}/`);

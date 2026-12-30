@@ -35,7 +35,7 @@ export interface StandIn {
   tint: THREE.Color;
 }
 
-const NUMBERS_PER_CARD = 11;
+export const NUMBERS_PER_CARD = 11;
 
 /** Where the camera is, seen from the card; the sun's shadow camera looks along one direction instead. */
 const cardCorner = /* glsl */ `
@@ -149,6 +149,35 @@ export class StandIns {
     this.mesh.customDepthMaterial = shadowMaterial;
   }
 
+  /** Cards that stay where they are, as a mesh of their own with the same pictures. `numbers`: NUMBERS_PER_CARD for each, all zero = no card. */
+  fixed(cards: StandIn[]): { mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; numbers: THREE.InstancedInterleavedBuffer } {
+    const { index, attributes } = this.mesh.geometry;
+    const geometry = new THREE.InstancedBufferGeometry();
+    geometry.setIndex(index);
+    geometry.setAttribute('position', attributes.position);
+    geometry.setAttribute('normal', attributes.normal);
+    const numbers = new THREE.InstancedInterleavedBuffer(new Float32Array(cards.length * NUMBERS_PER_CARD), NUMBERS_PER_CARD);
+    this.write(cards, geometry, numbers);
+    geometry.instanceCount = cards.length;
+    const around = new THREE.Box3().setFromPoints(cards.map(({ x, y, z }) => new THREE.Vector3(x, y, z)));
+    geometry.boundingSphere = around.getBoundingSphere(new THREE.Sphere());
+    geometry.boundingSphere.radius += Math.max(...cards.map(({ model, scale }) => this.sizes[model].height * scale));
+    return { mesh: new THREE.Mesh(geometry, this.mesh.material), numbers };
+  }
+
+  private write(cards: StandIn[], geometry: THREE.InstancedBufferGeometry, numbers: THREE.InstancedInterleavedBuffer): void {
+    if (!geometry.attributes.cardSpot || (geometry.attributes.cardSpot as THREE.InterleavedBufferAttribute).data !== numbers) {
+      geometry.setAttribute('cardSpot', new THREE.InterleavedBufferAttribute(numbers, 4, 0));
+      geometry.setAttribute('cardShape', new THREE.InterleavedBufferAttribute(numbers, 4, 4));
+      geometry.setAttribute('cardTint', new THREE.InterleavedBufferAttribute(numbers, 3, 8));
+    }
+    cards.forEach(({ model, x, y, z, turnRadians, scale, heightTimes = 1, tint }, index) => {
+      const { halfWidth, height } = this.sizes[model];
+      numbers.array.set([x, y, z, turnRadians, halfWidth * scale, height * scale * heightTimes, model, 0, tint.r, tint.g, tint.b], index * NUMBERS_PER_CARD);
+    });
+    numbers.needsUpdate = true;
+  }
+
   /** From now on these cards are drawn, and no others. */
   show(cards: StandIn[]): void {
     const { geometry } = this.mesh;
@@ -156,15 +185,8 @@ export class StandIns {
       // A little to spare, or every few steps would need a bigger list.
       this.numbers = new THREE.InstancedInterleavedBuffer(new Float32Array(Math.ceil(cards.length * 1.3) * NUMBERS_PER_CARD), NUMBERS_PER_CARD);
       geometry.dispose();
-      geometry.setAttribute('cardSpot', new THREE.InterleavedBufferAttribute(this.numbers, 4, 0));
-      geometry.setAttribute('cardShape', new THREE.InterleavedBufferAttribute(this.numbers, 4, 4));
-      geometry.setAttribute('cardTint', new THREE.InterleavedBufferAttribute(this.numbers, 3, 8));
     }
-    cards.forEach(({ model, x, y, z, turnRadians, scale, heightTimes = 1, tint }, index) => {
-      const { halfWidth, height } = this.sizes[model];
-      this.numbers.array.set([x, y, z, turnRadians, halfWidth * scale, height * scale * heightTimes, model, 0, tint.r, tint.g, tint.b], index * NUMBERS_PER_CARD);
-    });
-    this.numbers.needsUpdate = true;
+    this.write(cards, geometry, this.numbers);
     geometry.instanceCount = cards.length;
     this.mesh.visible = cards.length > 0;
   }

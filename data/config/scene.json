@@ -49,10 +49,29 @@
     "framesBetweenParts": 2
   },
   "outerCity": {
-    "note": "The simple city round the detailed map, as the game draws it (what is in it: generation-rules.json → outerArea). Far away every house is a plain box; how far that goes is up to the graphics level (farHousesWithinMetres)",
+    "note": "The simple city round the detailed map, as the game draws it (what is in it: generation-rules.json → outerArea). Far away a house is its outline pulled up, with windows painted on, a road is a flat ribbon and a tree a card with its picture; how far that goes is up to the graphics level (farHousesWithinMetres)",
     "farRoofBrightness": 0.72,
+    "farRoofEdgeMetres": 0.7,
     "farHouseSinksMetres": 1,
-    "farHousesPerFrame": 400
+    "farHousesPerFrame": 250,
+    "windows": {
+      "note": "Painted on the walls of the far houses, one in the middle of every everyMetres of wall and on every floor. share: so many of those places have one; litShare: of those so many are lit at night",
+      "everyMetres": 3.1,
+      "share": 0.86,
+      "widthShare": 0.42,
+      "heightShare": 0.46,
+      "floorEdgeColour": "far-floor-edge",
+      "sillColour": "far-window-sill",
+      "glassColours": ["far-glass-grey", "far-glass-light", "far-glass-dark", "far-glass-curtain", "far-glass-brown"],
+      "litShare": 0.42,
+      "litColours": ["lit-window-warm", "lit-window-cream", "lit-window-white", "lit-window-amber"],
+      "brightness": 0.9
+    },
+    "farRoads": {
+      "note": "liftMetres: above the ground, the wider kinds on top. A road narrower than fromWidthMetres is not drawn. Their colours are the streets' own (street-styles.json → roadColours)",
+      "fromWidthMetres": 4,
+      "liftMetres": { "main": 0.32, "local": 0.26, "gali": 0.2, "footpath": 0.2, "dirt": 0.2 }
+    }
   },
   "graphics": {
     "note": "The Graphics choice in Settings: each level is a bundle of the costly drawing settings, cheapest first. The player steps through them in this order; until they choose, a computer starts on startLevel.computers and a phone or tablet on startLevel.touchDevices. maxPixelRatio caps sharpness (a phone screen has 3 pixels per point; drawing all of them is 9 times the work of 1). shadows is only where the separate Shadows switch starts: shadows mean drawing everything a second time (measured: 925 drawing instructions a frame with them, 395 without). edgeSamples smooths slanted edges (0, 2 or 4 looks at every dot) and can only be set when the page loads, so it changes after a reload. shadowSharpnessShare: of sun → shadowMapSize. grownTreesAtMost: trees with real branches, the others are cards. spareChunks: how wide a ring of streets beyond those seen is made ready out of sight, so nothing pops up on the way; it takes memory. drawnAtMostPeople: only this many people, the nearest ones, are drawn and walk at a time (every person is about 8 separately drawn parts)",

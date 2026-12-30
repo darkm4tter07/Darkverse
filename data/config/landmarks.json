@@ -1,0 +1,392 @@
+{
+  "$schema": "./schemas/landmarks.schema.json",
+  "note": "What makes a place outside the detailed map recognisable from afar: railway tracks, metro stations, power lines, places of worship, water towers. Where they are comes from OpenStreetMap (npm run map:download-outer-places and map:download-outer-roads); how they look is made up here, and no real name or logo is on them but the names of the stations",
+  "tracks": {
+    "note": "Railway tracks on the ground: a bed of stones with sleepers and two rails. A mast stands on the left of a track unless the next track is closer than clearOfTracksMetres",
+    "pointEveryMetres": 12,
+    "clearOfTreesMetres": 3,
+    "bed": {
+      "topWidthMetres": 2.8,
+      "footWidthMetres": 4.2,
+      "heightMetres": 0.24,
+      "colour": "road-stones"
+    },
+    "sleepers": {
+      "shownWithinMetres": 350,
+      "everyMetres": 0.6,
+      "lengthMetres": 2.5,
+      "widthMetres": 0.26,
+      "colour": "roof-concrete-light"
+    },
+    "rails": {
+      "gaugeMetres": 1.676,
+      "widthMetres": 0.09,
+      "heightMetres": 0.15,
+      "colour": "rail-steel"
+    },
+    "masts": {
+      "everyMetres": 55,
+      "besideTrackMetres": 2.9,
+      "clearOfTracksMetres": 2.4
+    },
+    "wireAboveRailsMetres": 5.7,
+    "platforms": {
+      "heightMetres": 0.8,
+      "topColour": "roof-concrete-light",
+      "sideColour": "flyover-concrete"
+    }
+  },
+  "metroStations": {
+    "note": "A station is where OpenStreetMap has one within onViaductWithinMetres of a metro line on pillars; those under the ground are left out. An entrance stands on each side of the road at the first free spot counted from the middle of the line, and a covered way leads from it into the hall",
+    "onViaductWithinMetres": 45,
+    "apartMetres": 250,
+    "wordsLeftOut": [
+      "Metro Station",
+      "metro station",
+      "(Delhi Metro)"
+    ],
+    "lineColours": { "Violet": "metro-violet", "Magenta": "metro-magenta", "Aqua": "metro-aqua", "Yellow": "metro-yellow", "Blue": "metro-blue", "Red": "metro-red", "Green": "metro-green", "Pink": "metro-pink", "Grey": "metro-grey", "Orange": "metro-orange", "Airport": "metro-orange", "Rapid": "metro-violet" },
+    "entrances": {
+      "lengthMetres": 14,
+      "depthMetres": 5,
+      "fromMiddleMetres": {
+        "min": 13,
+        "max": 45
+      },
+      "stepMetres": 2,
+      "alongMetres": 40
+    },
+    "wayAcross": {
+      "widthMetres": 3,
+      "heightMetres": 2.7,
+      "belowDeckMetres": 4.6,
+      "colour": "window-glass-sky",
+      "roofColour": "toll-roof"
+    },
+    "nameBoard": { "belowDeckMetres": 1.9, "fromMiddleMetres": 8.75, "widthMetres": 14, "heightMetres": 1.6, "boardColour": "board-blue", "letteringColour": "sign-lettering" }
+  },
+  "powerLines": {
+    "note": "Cables hang from tower to tower. Heights and places across the line fit the arms of the tower (street-styles.json → roadsideThings → transmission-tower)",
+    "tower": "transmission-tower",
+    "cables": [{ "sideMetres": 4.4, "upMetres": 24.6 }, { "sideMetres": 3.8, "upMetres": 28.6 }, { "sideMetres": 3.2, "upMetres": 32.6 }],
+    "sagShareOfLength": 0.03,
+    "piecesPerSpan": 8,
+    "colour": "rail-steel",
+    "brightnessAtNight": 0.05
+  },
+  "landmarks": {
+    "note": "The dome, tower or minarets of a place of worship stand on the roof of the house at that spot, shareOfRoof as wide as it; where there is no house within onHouseWithinMetres it is a small building of its own",
+    "onHouseWithinMetres": 12,
+    "shareOfRoof": 0.8,
+    "sizeMetres": {
+      "min": 3,
+      "max": 9
+    },
+    "alone": {
+      "sizeMetres": {
+        "temple": 8,
+        "mosque": 10,
+        "gurudwara": 10,
+        "church": 10,
+        "water-tower": 10,
+        "chimney": 10
+      }
+    }
+  },
+  "trains": {
+    "note": "Trains go by a timetable that is worked out from these numbers, always the same: nothing on the way stops them, and they are only drawn within shownWithinMetres. A train appears at one end of its track and is gone at the other. Tracks are joined where they go straight on within joinWithinDegrees",
+    "joinWithinDegrees": 25,
+    "shortestPathMetres": 2500,
+    "pointEveryMetres": 20,
+    "stopWithinMetres": 25,
+    "shownWithinMetres": 1800,
+    "windowGlassColour": "glass-dark",
+    "windowLightColour": "lit-window-cream",
+    "windowBrightness": 0.9,
+    "kinds": {
+      "metro": { "topSpeedKmh": 65, "speedsUpMetresPerSecondSquared": 0.9, "stopsForSeconds": 22, "everySeconds": 170, "carEveryMetres": 22.3, "trains": [{ "first": "metro-head", "middle": "metro-car", "last": "metro-head", "cars": 6 }] },
+      "rail": {
+        "topSpeedKmh": 70, "speedsUpMetresPerSecondSquared": 0.4, "stopsForSeconds": 0, "everySeconds": 210, "carEveryMetres": 22.6,
+        "trains": [
+          { "first": "rail-engine", "middle": "rail-coach", "last": "rail-coach", "cars": 16 },
+          { "first": "rail-engine", "middle": "goods-wagon", "last": "goods-wagon", "cars": 22 },
+          { "first": "rail-engine", "middle": "rail-coach", "last": "rail-coach", "cars": 12 },
+          { "first": "rail-engine", "middle": "container-wagon", "last": "container-wagon", "cars": 20 }
+        ]
+      }
+    }
+  },
+  "modelledAtMetres": 10,
+  "kinds": {
+    "metro-head": {
+      "note": "The first car of a metro train, its nose ahead. No name and no logo on it",
+      "solidAlongMetres": 0,
+      "solidAcrossMetres": 0,
+      "parts": [
+        { "what": "wheels", "colour": "glass-dark", "alongMetres": 3.4, "upMetres": 0.8, "acrossMetres": 2.2, "bottomMetres": 0, "offsetAlongMetres": -7.4 },
+        { "what": "wheels", "colour": "glass-dark", "alongMetres": 3.4, "upMetres": 0.8, "acrossMetres": 2.2, "bottomMetres": 0, "offsetAlongMetres": 7.4 },
+        { "what": "body", "colour": "train-steel", "alongMetres": 21.4, "upMetres": 2.75, "acrossMetres": 2.9, "bottomMetres": 0.75 },
+        { "what": "roof", "colour": "roof-concrete-light", "alongMetres": 21, "upMetres": 0.3, "acrossMetres": 2.5, "bottomMetres": 3.5 },
+        { "what": "windows", "isLitAtNight": true, "colour": "glass-dark", "alongMetres": 19.6, "upMetres": 0.85, "acrossMetres": 2.93, "bottomMetres": 1.95 },
+        { "what": "line", "colour": "metro-violet", "alongMetres": 21.42, "upMetres": 0.22, "acrossMetres": 2.94, "bottomMetres": 1.5 },
+        { "what": "upper line", "colour": "metro-violet", "alongMetres": 21.42, "upMetres": 0.14, "acrossMetres": 2.94, "bottomMetres": 3.1 },
+        { "what": "door", "colour": "train-door", "alongMetres": 1.4, "upMetres": 2, "acrossMetres": 2.96, "bottomMetres": 0.95, "offsetAlongMetres": -2.6 },
+        { "what": "door", "colour": "train-door", "alongMetres": 1.4, "upMetres": 2, "acrossMetres": 2.96, "bottomMetres": 0.95, "offsetAlongMetres": 2.6 },
+        { "what": "nose", "colour": "train-steel", "alongMetres": 1.1, "upMetres": 2.1, "acrossMetres": 2.7, "bottomMetres": 0.8, "offsetAlongMetres": 11 },
+        { "what": "windscreen", "colour": "glass-dark", "alongMetres": 0.9, "upMetres": 1.05, "acrossMetres": 2.4, "bottomMetres": 1.95, "offsetAlongMetres": 11.15 },
+        { "what": "stripe on the nose", "colour": "metro-violet", "alongMetres": 1.14, "upMetres": 0.3, "acrossMetres": 2.72, "bottomMetres": 1.45, "offsetAlongMetres": 11 }
+      ]
+    },
+    "metro-car": {
+      "note": "A car of a metro train",
+      "solidAlongMetres": 0,
+      "solidAcrossMetres": 0,
+      "parts": [
+        { "what": "wheels", "colour": "glass-dark", "alongMetres": 3.4, "upMetres": 0.8, "acrossMetres": 2.2, "bottomMetres": 0, "offsetAlongMetres": -7.4 },
+        { "what": "wheels", "colour": "glass-dark", "alongMetres": 3.4, "upMetres": 0.8, "acrossMetres": 2.2, "bottomMetres": 0, "offsetAlongMetres": 7.4 },
+        { "what": "body", "colour": "train-steel", "alongMetres": 21.4, "upMetres": 2.75, "acrossMetres": 2.9, "bottomMetres": 0.75 },
+        { "what": "roof", "colour": "roof-concrete-light", "alongMetres": 21, "upMetres": 0.3, "acrossMetres": 2.5, "bottomMetres": 3.5 },
+        { "what": "windows", "isLitAtNight": true, "colour": "glass-dark", "alongMetres": 19.6, "upMetres": 0.85, "acrossMetres": 2.93, "bottomMetres": 1.95 },
+        { "what": "line", "colour": "metro-violet", "alongMetres": 21.42, "upMetres": 0.22, "acrossMetres": 2.94, "bottomMetres": 1.5 },
+        { "what": "upper line", "colour": "metro-violet", "alongMetres": 21.42, "upMetres": 0.14, "acrossMetres": 2.94, "bottomMetres": 3.1 },
+        { "what": "door", "colour": "train-door", "alongMetres": 1.4, "upMetres": 2, "acrossMetres": 2.96, "bottomMetres": 0.95, "offsetAlongMetres": -7.6 },
+        { "what": "door", "colour": "train-door", "alongMetres": 1.4, "upMetres": 2, "acrossMetres": 2.96, "bottomMetres": 0.95, "offsetAlongMetres": -2.6 },
+        { "what": "door", "colour": "train-door", "alongMetres": 1.4, "upMetres": 2, "acrossMetres": 2.96, "bottomMetres": 0.95, "offsetAlongMetres": 2.6 },
+        { "what": "door", "colour": "train-door", "alongMetres": 1.4, "upMetres": 2, "acrossMetres": 2.96, "bottomMetres": 0.95, "offsetAlongMetres": 7.6 }
+      ]
+    },
+    "rail-engine": {
+      "note": "An electric engine",
+      "solidAlongMetres": 0,
+      "solidAcrossMetres": 0,
+      "parts": [
+        { "what": "wheels", "colour": "glass-dark", "alongMetres": 4.4, "upMetres": 0.9, "acrossMetres": 2.3, "bottomMetres": 0, "offsetAlongMetres": -6 },
+        { "what": "wheels", "colour": "glass-dark", "alongMetres": 4.4, "upMetres": 0.9, "acrossMetres": 2.3, "bottomMetres": 0, "offsetAlongMetres": 6 },
+        { "what": "body", "colour": "train-engine-red", "alongMetres": 19, "upMetres": 2.9, "acrossMetres": 3, "bottomMetres": 0.85 },
+        { "what": "band", "colour": "train-coach-cream", "alongMetres": 19.02, "upMetres": 0.4, "acrossMetres": 3.02, "bottomMetres": 1.7 },
+        { "what": "front window", "colour": "glass-dark", "alongMetres": 19.1, "upMetres": 0.75, "acrossMetres": 2.3, "bottomMetres": 2.7 },
+        { "what": "roof", "colour": "roof-concrete", "alongMetres": 17, "upMetres": 0.4, "acrossMetres": 2.5, "bottomMetres": 3.75 },
+        { "what": "pantograph", "colour": "mast-steel", "alongMetres": 1.6, "upMetres": 1.3, "acrossMetres": 1.8, "bottomMetres": 4.15, "offsetAlongMetres": -5 }
+      ]
+    },
+    "rail-coach": {
+      "note": "A coach of a passenger train",
+      "solidAlongMetres": 0,
+      "solidAcrossMetres": 0,
+      "parts": [
+        { "what": "wheels", "colour": "glass-dark", "alongMetres": 3.4, "upMetres": 0.8, "acrossMetres": 2.2, "bottomMetres": 0, "offsetAlongMetres": -7.4 },
+        { "what": "wheels", "colour": "glass-dark", "alongMetres": 3.4, "upMetres": 0.8, "acrossMetres": 2.2, "bottomMetres": 0, "offsetAlongMetres": 7.4 },
+        { "what": "body", "colour": "train-coach-blue", "alongMetres": 21.6, "upMetres": 2.8, "acrossMetres": 3, "bottomMetres": 0.8 },
+        { "what": "band with the windows", "colour": "train-coach-cream", "alongMetres": 21.62, "upMetres": 1, "acrossMetres": 3.02, "bottomMetres": 2 },
+        { "what": "windows", "isLitAtNight": true, "colour": "glass-dark", "alongMetres": 18.5, "upMetres": 0.62, "acrossMetres": 3.05, "bottomMetres": 2.2 },
+        { "what": "roof", "colour": "roof-concrete-light", "alongMetres": 21.4, "upMetres": 0.45, "acrossMetres": 2.6, "bottomMetres": 3.6 }
+      ]
+    },
+    "goods-wagon": {
+      "note": "An open wagon",
+      "solidAlongMetres": 0,
+      "solidAcrossMetres": 0,
+      "parts": [
+        { "what": "wheels", "colour": "glass-dark", "alongMetres": 3.4, "upMetres": 0.8, "acrossMetres": 2.2, "bottomMetres": 0, "offsetAlongMetres": -7.4 },
+        { "what": "wheels", "colour": "glass-dark", "alongMetres": 3.4, "upMetres": 0.8, "acrossMetres": 2.2, "bottomMetres": 0, "offsetAlongMetres": 7.4 },
+        { "what": "floor", "colour": "rail-steel", "alongMetres": 20.5, "upMetres": 0.35, "acrossMetres": 2.9, "bottomMetres": 0.8 },
+        { "what": "box", "colour": "train-wagon-brown", "alongMetres": 19.8, "upMetres": 2.6, "acrossMetres": 2.9, "bottomMetres": 1.15 },
+        { "what": "ribs", "colour": "rail-steel", "alongMetres": 0.2, "upMetres": 2.6, "acrossMetres": 3, "bottomMetres": 1.15, "offsetAlongMetres": -6 },
+        { "what": "ribs", "colour": "rail-steel", "alongMetres": 0.2, "upMetres": 2.6, "acrossMetres": 3, "bottomMetres": 1.15 },
+        { "what": "ribs", "colour": "rail-steel", "alongMetres": 0.2, "upMetres": 2.6, "acrossMetres": 3, "bottomMetres": 1.15, "offsetAlongMetres": 6 }
+      ]
+    },
+    "container-wagon": {
+      "note": "A flat wagon with two containers",
+      "solidAlongMetres": 0,
+      "solidAcrossMetres": 0,
+      "parts": [
+        { "what": "wheels", "colour": "glass-dark", "alongMetres": 3.4, "upMetres": 0.8, "acrossMetres": 2.2, "bottomMetres": 0, "offsetAlongMetres": -7.4 },
+        { "what": "wheels", "colour": "glass-dark", "alongMetres": 3.4, "upMetres": 0.8, "acrossMetres": 2.2, "bottomMetres": 0, "offsetAlongMetres": 7.4 },
+        { "what": "floor", "colour": "rail-steel", "alongMetres": 20.5, "upMetres": 0.35, "acrossMetres": 2.6, "bottomMetres": 0.8 },
+        { "what": "container", "colour": "trim-blue", "alongMetres": 9.6, "upMetres": 2.7, "acrossMetres": 2.5, "bottomMetres": 1.15, "offsetAlongMetres": -5 },
+        { "what": "container", "colour": "brick-red", "alongMetres": 9.6, "upMetres": 2.7, "acrossMetres": 2.5, "bottomMetres": 1.15, "offsetAlongMetres": 5 }
+      ]
+    },
+    "rail-mast": {
+      "note": "The mast that holds the electric wire over a track, which lies on its right",
+      "solidAlongMetres": 0.5,
+      "solidAcrossMetres": 0.5,
+      "parts": [
+        { "what": "mast", "colour": "mast-steel", "alongMetres": 0.22, "upMetres": 7.2, "acrossMetres": 0.22, "bottomMetres": 0 },
+        { "what": "arm", "colour": "mast-steel", "alongMetres": 0.08, "upMetres": 0.08, "acrossMetres": 2.9, "bottomMetres": 6.5, "offsetAcrossMetres": 1.45 },
+        { "what": "lower arm", "colour": "mast-steel", "alongMetres": 0.08, "upMetres": 0.08, "acrossMetres": 2.7, "bottomMetres": 5.75, "offsetAcrossMetres": 1.35 },
+        { "what": "foot", "colour": "roof-concrete", "alongMetres": 0.7, "upMetres": 0.35, "acrossMetres": 0.7, "bottomMetres": 0 }
+      ]
+    },
+    "metro-station": {
+      "note": "A metro station on the pillars of its line, counted from the deck: platforms, walls with windows, a curved roof, the hall below. Its real look is made up. The pillars of the viaduct carry it",
+      "solidAlongMetres": 0,
+      "solidAcrossMetres": 0,
+      "parts": [
+        { "what": "platform", "colour": "flyover-concrete", "alongMetres": 140, "upMetres": 1.3, "acrossMetres": 4, "bottomMetres": -0.1, "offsetAcrossMetres": 7 },
+        { "what": "yellow line at the edge", "colour": "railing-yellow", "alongMetres": 140, "upMetres": 0.03, "acrossMetres": 0.35, "bottomMetres": 1.2, "offsetAcrossMetres": 5.3 },
+        { "what": "wall", "colour": "off-white-plaster", "alongMetres": 140, "upMetres": 1.3, "acrossMetres": 0.2, "bottomMetres": 1.2, "offsetAcrossMetres": 9 },
+        { "what": "windows", "colour": "window-glass-sky", "alongMetres": 138, "upMetres": 1.7, "acrossMetres": 0.12, "bottomMetres": 2.5, "offsetAcrossMetres": 9 },
+        { "what": "wall above the windows", "colour": "off-white-plaster", "alongMetres": 140, "upMetres": 0.5, "acrossMetres": 0.2, "bottomMetres": 4.2, "offsetAcrossMetres": 9 },
+        { "what": "band in the colour of the line", "colour": "metro-violet", "alongMetres": 140.2, "upMetres": 0.5, "acrossMetres": 0.3, "bottomMetres": 1.5, "offsetAcrossMetres": 9.02 },
+        { "what": "side of the deck", "colour": "flyover-concrete", "alongMetres": 140, "upMetres": 1.2, "acrossMetres": 3.6, "bottomMetres": -1.3, "offsetAcrossMetres": 7.2 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": -66, "offsetAcrossMetres": 8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": -55, "offsetAcrossMetres": 8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": -44, "offsetAcrossMetres": 8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": -33, "offsetAcrossMetres": 8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": -22, "offsetAcrossMetres": 8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": -11, "offsetAcrossMetres": 8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAcrossMetres": 8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": 11, "offsetAcrossMetres": 8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": 22, "offsetAcrossMetres": 8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": 33, "offsetAcrossMetres": 8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": 44, "offsetAcrossMetres": 8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": 55, "offsetAcrossMetres": 8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": 66, "offsetAcrossMetres": 8.6 },
+        { "what": "platform", "colour": "flyover-concrete", "alongMetres": 140, "upMetres": 1.3, "acrossMetres": 4, "bottomMetres": -0.1, "offsetAcrossMetres": -7 },
+        { "what": "yellow line at the edge", "colour": "railing-yellow", "alongMetres": 140, "upMetres": 0.03, "acrossMetres": 0.35, "bottomMetres": 1.2, "offsetAcrossMetres": -5.3 },
+        { "what": "wall", "colour": "off-white-plaster", "alongMetres": 140, "upMetres": 1.3, "acrossMetres": 0.2, "bottomMetres": 1.2, "offsetAcrossMetres": -9 },
+        { "what": "windows", "colour": "window-glass-sky", "alongMetres": 138, "upMetres": 1.7, "acrossMetres": 0.12, "bottomMetres": 2.5, "offsetAcrossMetres": -9 },
+        { "what": "wall above the windows", "colour": "off-white-plaster", "alongMetres": 140, "upMetres": 0.5, "acrossMetres": 0.2, "bottomMetres": 4.2, "offsetAcrossMetres": -9 },
+        { "what": "band in the colour of the line", "colour": "metro-violet", "alongMetres": 140.2, "upMetres": 0.5, "acrossMetres": 0.3, "bottomMetres": 1.5, "offsetAcrossMetres": -9.02 },
+        { "what": "side of the deck", "colour": "flyover-concrete", "alongMetres": 140, "upMetres": 1.2, "acrossMetres": 3.6, "bottomMetres": -1.3, "offsetAcrossMetres": -7.2 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": -66, "offsetAcrossMetres": -8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": -55, "offsetAcrossMetres": -8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": -44, "offsetAcrossMetres": -8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": -33, "offsetAcrossMetres": -8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": -22, "offsetAcrossMetres": -8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": -11, "offsetAcrossMetres": -8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAcrossMetres": -8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": 11, "offsetAcrossMetres": -8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": 22, "offsetAcrossMetres": -8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": 33, "offsetAcrossMetres": -8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": 44, "offsetAcrossMetres": -8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": 55, "offsetAcrossMetres": -8.6 },
+        { "what": "post", "colour": "mast-steel", "alongMetres": 0.3, "upMetres": 4.4, "acrossMetres": 0.3, "bottomMetres": 1.2, "offsetAlongMetres": 66, "offsetAcrossMetres": -8.6 },
+        { "what": "roof", "colour": "toll-roof", "alongMetres": 4.7, "upMetres": 0.22, "acrossMetres": 144, "bottomMetres": 4.9, "offsetAlongMetres": -8.3, "tiltDegrees": 24, "turnDegrees": 90 },
+        { "what": "roof", "colour": "toll-roof", "alongMetres": 4.7, "upMetres": 0.22, "acrossMetres": 144, "bottomMetres": 6.25, "offsetAlongMetres": -4.4, "tiltDegrees": 13, "turnDegrees": 90 },
+        { "what": "roof", "colour": "toll-roof", "alongMetres": 4.7, "upMetres": 0.22, "acrossMetres": 144, "bottomMetres": 6.8, "turnDegrees": 90 },
+        { "what": "roof", "colour": "toll-roof", "alongMetres": 4.7, "upMetres": 0.22, "acrossMetres": 144, "bottomMetres": 6.25, "offsetAlongMetres": 4.4, "tiltDegrees": -13, "turnDegrees": 90 },
+        { "what": "roof", "colour": "toll-roof", "alongMetres": 4.7, "upMetres": 0.22, "acrossMetres": 144, "bottomMetres": 4.9, "offsetAlongMetres": 8.3, "tiltDegrees": -24, "turnDegrees": 90 },
+        { "what": "concourse under the tracks", "colour": "off-white-plaster", "alongMetres": 64, "upMetres": 3.6, "acrossMetres": 17, "bottomMetres": -4.9 },
+        { "what": "windows of the concourse", "colour": "window-glass-sky", "alongMetres": 62, "upMetres": 1.5, "acrossMetres": 17.12, "bottomMetres": -3.8 },
+        { "what": "band on the concourse", "colour": "metro-violet", "alongMetres": 64.2, "upMetres": 0.45, "acrossMetres": 17.2, "bottomMetres": -1.9 },
+        { "what": "beam under the concourse", "colour": "flyover-concrete", "alongMetres": 1.6, "upMetres": 0.9, "acrossMetres": 15, "bottomMetres": -5.8, "offsetAlongMetres": -26 },
+        { "what": "beam under the concourse", "colour": "flyover-concrete", "alongMetres": 1.6, "upMetres": 0.9, "acrossMetres": 15, "bottomMetres": -5.8, "offsetAlongMetres": -9 },
+        { "what": "beam under the concourse", "colour": "flyover-concrete", "alongMetres": 1.6, "upMetres": 0.9, "acrossMetres": 15, "bottomMetres": -5.8, "offsetAlongMetres": 9 },
+        { "what": "beam under the concourse", "colour": "flyover-concrete", "alongMetres": 1.6, "upMetres": 0.9, "acrossMetres": 15, "bottomMetres": -5.8, "offsetAlongMetres": 26 }
+      ]
+    },
+    "metro-entrance": {
+      "note": "The stairs up to a metro station",
+      "solidAlongMetres": 14,
+      "solidAcrossMetres": 5,
+      "parts": [
+        { "what": "building", "colour": "off-white-plaster", "alongMetres": 14, "upMetres": 7.4, "acrossMetres": 5, "bottomMetres": 0 },
+        { "what": "glass front", "colour": "window-glass-sky", "alongMetres": 8, "upMetres": 4.2, "acrossMetres": 5.1, "bottomMetres": 1.2 },
+        { "what": "doorway", "colour": "glass-dark", "alongMetres": 4, "upMetres": 2.6, "acrossMetres": 5.2, "bottomMetres": 0, "offsetAlongMetres": -4.6 },
+        { "what": "roof", "colour": "toll-roof", "alongMetres": 15, "upMetres": 0.3, "acrossMetres": 6.4, "bottomMetres": 7.4 },
+        { "what": "band in the colour of the line", "colour": "metro-violet", "alongMetres": 14.1, "upMetres": 0.6, "acrossMetres": 5.15, "bottomMetres": 6.5 },
+        { "what": "steps", "colour": "roof-concrete-light", "alongMetres": 5, "upMetres": 0.16, "acrossMetres": 7, "bottomMetres": 0, "offsetAlongMetres": -4.6 }
+      ]
+    },
+    "temple": {
+      "note": "A small temple: a hall, a curved tower and a flag. Ten metres wide",
+      "solidAlongMetres": 10,
+      "solidAcrossMetres": 7,
+      "parts": [
+        { "what": "hall", "colour": "off-white-plaster", "alongMetres": 10, "upMetres": 3.2, "acrossMetres": 7, "bottomMetres": 0 },
+        { "what": "edge of the roof", "colour": "flag-saffron", "alongMetres": 10.4, "upMetres": 0.35, "acrossMetres": 7.4, "bottomMetres": 3.2 },
+        { "what": "foot of the tower", "colour": "cream-plaster", "alongMetres": 4.6, "upMetres": 2, "acrossMetres": 4.6, "bottomMetres": 3.5, "offsetAlongMetres": 1.8 },
+        { "what": "tower", "shape": "spire", "colour": "cream-plaster", "alongMetres": 4.4, "upMetres": 6.5, "acrossMetres": 4.4, "bottomMetres": 5.5, "offsetAlongMetres": 1.8 },
+        { "what": "ring", "shape": "dome", "colour": "fork-gold", "alongMetres": 1.1, "upMetres": 0.5, "acrossMetres": 1.1, "bottomMetres": 11.7, "offsetAlongMetres": 1.8 },
+        { "what": "pinnacle", "shape": "cone", "colour": "fork-gold", "alongMetres": 0.3, "upMetres": 1.2, "acrossMetres": 0.3, "bottomMetres": 12.1, "offsetAlongMetres": 1.8 },
+        { "what": "flagpole", "colour": "mast-steel", "alongMetres": 0.08, "upMetres": 3.4, "acrossMetres": 0.08, "bottomMetres": 11.5, "offsetAlongMetres": 2.6 },
+        { "what": "flag", "colour": "flag-saffron", "alongMetres": 1.4, "upMetres": 0.8, "acrossMetres": 0.05, "bottomMetres": 14.1, "offsetAlongMetres": 3.35 },
+        { "what": "small dome", "shape": "dome", "colour": "cream-plaster", "alongMetres": 2.8, "upMetres": 1.8, "acrossMetres": 2.8, "bottomMetres": 3.5, "offsetAlongMetres": -2.6 }
+      ]
+    },
+    "mosque": {
+      "note": "A mosque: a hall, a dome and two minarets. Ten metres wide",
+      "solidAlongMetres": 10,
+      "solidAcrossMetres": 8,
+      "parts": [
+        { "what": "hall", "colour": "house-whitewash", "alongMetres": 10, "upMetres": 4, "acrossMetres": 8, "bottomMetres": 0 },
+        { "what": "edge of the roof", "colour": "railing-green", "alongMetres": 10.3, "upMetres": 0.3, "acrossMetres": 8.3, "bottomMetres": 4 },
+        { "what": "drum", "shape": "cylinder", "colour": "house-whitewash", "alongMetres": 4.6, "upMetres": 0.9, "acrossMetres": 4.6, "bottomMetres": 4.3 },
+        { "what": "dome", "shape": "dome", "colour": "house-whitewash", "alongMetres": 5, "upMetres": 3.6, "acrossMetres": 5, "bottomMetres": 5.2 },
+        { "what": "point of the dome", "shape": "cone", "colour": "fork-gold", "alongMetres": 0.25, "upMetres": 1.3, "acrossMetres": 0.25, "bottomMetres": 8.7 },
+        { "what": "minaret", "shape": "cylinder", "colour": "house-whitewash", "alongMetres": 1.1, "upMetres": 12, "acrossMetres": 1.1, "bottomMetres": 0, "offsetAlongMetres": 4.6, "offsetAcrossMetres": 3.6 },
+        { "what": "balcony", "shape": "cylinder", "colour": "railing-green", "alongMetres": 1.7, "upMetres": 0.3, "acrossMetres": 1.7, "bottomMetres": 9.6, "offsetAlongMetres": 4.6, "offsetAcrossMetres": 3.6 },
+        { "what": "top of the minaret", "shape": "dome", "colour": "railing-green", "alongMetres": 1.3, "upMetres": 1.6, "acrossMetres": 1.3, "bottomMetres": 12, "offsetAlongMetres": 4.6, "offsetAcrossMetres": 3.6 },
+        { "what": "minaret", "shape": "cylinder", "colour": "house-whitewash", "alongMetres": 1.1, "upMetres": 12, "acrossMetres": 1.1, "bottomMetres": 0, "offsetAlongMetres": 4.6, "offsetAcrossMetres": -3.6 },
+        { "what": "balcony", "shape": "cylinder", "colour": "railing-green", "alongMetres": 1.7, "upMetres": 0.3, "acrossMetres": 1.7, "bottomMetres": 9.6, "offsetAlongMetres": 4.6, "offsetAcrossMetres": -3.6 },
+        { "what": "top of the minaret", "shape": "dome", "colour": "railing-green", "alongMetres": 1.3, "upMetres": 1.6, "acrossMetres": 1.3, "bottomMetres": 12, "offsetAlongMetres": 4.6, "offsetAcrossMetres": -3.6 }
+      ]
+    },
+    "gurudwara": {
+      "note": "A gurudwara: white, with a golden dome, small domes at its corners and a tall flag. Ten metres wide",
+      "solidAlongMetres": 10,
+      "solidAcrossMetres": 10,
+      "parts": [
+        { "what": "hall", "colour": "house-whitewash", "alongMetres": 10, "upMetres": 5, "acrossMetres": 10, "bottomMetres": 0 },
+        { "what": "edge of the roof", "colour": "fork-gold", "alongMetres": 10.3, "upMetres": 0.3, "acrossMetres": 10.3, "bottomMetres": 5 },
+        { "what": "drum", "shape": "cylinder", "colour": "house-whitewash", "alongMetres": 4.4, "upMetres": 1, "acrossMetres": 4.4, "bottomMetres": 5.3 },
+        { "what": "dome", "shape": "dome", "colour": "fork-gold", "alongMetres": 4.8, "upMetres": 3.4, "acrossMetres": 4.8, "bottomMetres": 6.3 },
+        { "what": "pinnacle", "shape": "cone", "colour": "fork-gold", "alongMetres": 0.25, "upMetres": 1.5, "acrossMetres": 0.25, "bottomMetres": 9.6 },
+        { "what": "small dome", "shape": "dome", "colour": "fork-gold", "alongMetres": 1.5, "upMetres": 1.3, "acrossMetres": 1.5, "bottomMetres": 5.3, "offsetAlongMetres": 4, "offsetAcrossMetres": 4 },
+        { "what": "small dome", "shape": "dome", "colour": "fork-gold", "alongMetres": 1.5, "upMetres": 1.3, "acrossMetres": 1.5, "bottomMetres": 5.3, "offsetAlongMetres": 4, "offsetAcrossMetres": -4 },
+        { "what": "small dome", "shape": "dome", "colour": "fork-gold", "alongMetres": 1.5, "upMetres": 1.3, "acrossMetres": 1.5, "bottomMetres": 5.3, "offsetAlongMetres": -4, "offsetAcrossMetres": 4 },
+        { "what": "small dome", "shape": "dome", "colour": "fork-gold", "alongMetres": 1.5, "upMetres": 1.3, "acrossMetres": 1.5, "bottomMetres": 5.3, "offsetAlongMetres": -4, "offsetAcrossMetres": -4 },
+        { "what": "flagpole", "colour": "flag-saffron", "alongMetres": 0.25, "upMetres": 16, "acrossMetres": 0.25, "bottomMetres": 0, "offsetAlongMetres": 6.2, "offsetAcrossMetres": 3 },
+        { "what": "flag", "colour": "flag-saffron", "alongMetres": 1.8, "upMetres": 1.3, "acrossMetres": 0.05, "bottomMetres": 14.5, "offsetAlongMetres": 7.2, "offsetAcrossMetres": 3 }
+      ]
+    },
+    "church": {
+      "note": "A small church with a spire. Ten metres wide",
+      "solidAlongMetres": 12,
+      "solidAcrossMetres": 7,
+      "parts": [
+        { "what": "hall", "colour": "cream-plaster", "alongMetres": 12, "upMetres": 5, "acrossMetres": 7, "bottomMetres": 0 },
+        { "what": "roof", "shape": "gable", "colour": "brick-red", "alongMetres": 12.4, "upMetres": 3, "acrossMetres": 7.6, "bottomMetres": 5 },
+        { "what": "tower", "colour": "cream-plaster", "alongMetres": 3.4, "upMetres": 9, "acrossMetres": 3.4, "bottomMetres": 0, "offsetAlongMetres": 5.4 },
+        { "what": "spire", "shape": "cone", "colour": "brick-red", "alongMetres": 3.7, "upMetres": 4.5, "acrossMetres": 3.7, "bottomMetres": 9, "offsetAlongMetres": 5.4 },
+        { "what": "cross", "colour": "plastic-white", "alongMetres": 0.15, "upMetres": 1.6, "acrossMetres": 0.15, "bottomMetres": 13.3, "offsetAlongMetres": 5.4 },
+        { "what": "arm of the cross", "colour": "plastic-white", "alongMetres": 0.15, "upMetres": 0.15, "acrossMetres": 0.9, "bottomMetres": 14.2, "offsetAlongMetres": 5.4 }
+      ]
+    },
+    "water-tower": {
+      "note": "A water tower on six columns, 25 m high. Ten metres wide",
+      "solidAlongMetres": 7.8,
+      "solidAcrossMetres": 7.8,
+      "parts": [
+        { "what": "shaft", "shape": "cylinder", "colour": "roof-concrete-light", "alongMetres": 2.6, "upMetres": 17, "acrossMetres": 2.6, "bottomMetres": 0 },
+        { "what": "foot of the tank", "shape": "funnel", "colour": "roof-concrete-light", "alongMetres": 9.5, "upMetres": 2.4, "acrossMetres": 9.5, "bottomMetres": 16.2 },
+        { "what": "tank", "shape": "cylinder", "colour": "roof-concrete-pale", "alongMetres": 10, "upMetres": 5, "acrossMetres": 10, "bottomMetres": 18.6 },
+        { "what": "band", "shape": "cylinder", "colour": "trim-blue", "alongMetres": 10.1, "upMetres": 0.7, "acrossMetres": 10.1, "bottomMetres": 21.6 },
+        { "what": "lid", "shape": "dome", "colour": "roof-concrete-light", "alongMetres": 10.2, "upMetres": 1.6, "acrossMetres": 10.2, "bottomMetres": 23.6 },
+        { "what": "column", "shape": "cylinder", "colour": "roof-concrete-light", "alongMetres": 0.6, "upMetres": 17, "acrossMetres": 0.6, "bottomMetres": 0, "offsetAlongMetres": 3.6 },
+        { "what": "column", "shape": "cylinder", "colour": "roof-concrete-light", "alongMetres": 0.6, "upMetres": 17, "acrossMetres": 0.6, "bottomMetres": 0, "offsetAlongMetres": 1.8, "offsetAcrossMetres": 3.12 },
+        { "what": "column", "shape": "cylinder", "colour": "roof-concrete-light", "alongMetres": 0.6, "upMetres": 17, "acrossMetres": 0.6, "bottomMetres": 0, "offsetAlongMetres": -1.8, "offsetAcrossMetres": 3.12 },
+        { "what": "column", "shape": "cylinder", "colour": "roof-concrete-light", "alongMetres": 0.6, "upMetres": 17, "acrossMetres": 0.6, "bottomMetres": 0, "offsetAlongMetres": -3.6 },
+        { "what": "column", "shape": "cylinder", "colour": "roof-concrete-light", "alongMetres": 0.6, "upMetres": 17, "acrossMetres": 0.6, "bottomMetres": 0, "offsetAlongMetres": -1.8, "offsetAcrossMetres": -3.12 },
+        { "what": "column", "shape": "cylinder", "colour": "roof-concrete-light", "alongMetres": 0.6, "upMetres": 17, "acrossMetres": 0.6, "bottomMetres": 0, "offsetAlongMetres": 1.8, "offsetAcrossMetres": -3.12 },
+        { "what": "ring between the columns", "shape": "cylinder", "colour": "roof-concrete-light", "alongMetres": 7.6, "upMetres": 0.4, "acrossMetres": 7.6, "bottomMetres": 5.5 },
+        { "what": "ring between the columns", "shape": "cylinder", "colour": "roof-concrete-light", "alongMetres": 7.6, "upMetres": 0.4, "acrossMetres": 7.6, "bottomMetres": 11 }
+      ]
+    },
+    "chimney": {
+      "note": "A tall chimney with red and white bands. Ten metres wide",
+      "solidAlongMetres": 10,
+      "solidAcrossMetres": 10,
+      "parts": [
+        { "what": "chimney", "shape": "chimney", "colour": "roof-concrete-light", "alongMetres": 10, "upMetres": 150, "acrossMetres": 10, "bottomMetres": 0 },
+        { "what": "band", "shape": "cylinder", "colour": "brick-red", "alongMetres": 6.6, "upMetres": 8, "acrossMetres": 6.6, "bottomMetres": 142 },
+        { "what": "band", "shape": "cylinder", "colour": "plastic-white", "alongMetres": 6.8, "upMetres": 8, "acrossMetres": 6.8, "bottomMetres": 134 },
+        { "what": "band", "shape": "cylinder", "colour": "brick-red", "alongMetres": 7.0, "upMetres": 8, "acrossMetres": 7.0, "bottomMetres": 126 },
+        { "what": "band", "shape": "cylinder", "colour": "plastic-white", "alongMetres": 7.199999999999999, "upMetres": 8, "acrossMetres": 7.199999999999999, "bottomMetres": 118 }
+      ]
+    }
+  }
+}

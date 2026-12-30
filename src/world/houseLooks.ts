@@ -14,8 +14,9 @@ export function mostFloorsOn(footprintSquareMetres: number): number {
   return limits.filter((limit) => limit.fromSquareMetres <= footprintSquareMetres).at(-1)!.mostFloors;
 }
 
-export function pickLooks(random: SeededRandom, outline: WorldPoint[]) {
-  const { floors, wallColours, roofColours } = generationRules.buildings;
+/** `wallColours`: with their chances; left out = those of the detailed map. */
+export function pickLooks(random: SeededRandom, outline: WorldPoint[], wallColours = generationRules.buildings.wallColours) {
+  const { floors, roofColours } = generationRules.buildings;
   const pick = <Value>(options: Array<{ value: Value; weight: number }>) =>
     random.pickWeighted(
       options.map((option) => option.value),
