@@ -39,6 +39,20 @@ export const landmarksSchema = z.strictObject({
     brightnessAtNight: share.meta({ description: 'Lines take no light from the sun, so they are turned down to this at night.' }),
   }),
   landmarks: z.strictObject({ note, onHouseWithinMetres: metres, shareOfRoof: share, sizeMetres: range, alone: z.strictObject({ sizeMetres: size }) }),
+  famousPlaces: z.strictObject({
+    note,
+    places: z.array(
+      z.strictObject({
+        name: z.string().meta({ description: 'For whoever reads the file.' }),
+        kind: z.string().meta({ description: 'Of kinds below.' }),
+        lat: z.number(),
+        lon: z.number(),
+        headingDegrees: z.number().meta({ description: 'Where its long side points, as on a compass; its front is to the right of that.' }),
+        groundMetres: z.tuple([positiveMetres, positiveMetres]).meta({ description: 'How much ground belongs to it, along and across: level, and without the houses and trees the map has there. What stands on it is in data/famous/.' }),
+      }),
+    ),
+    levelOutMetres: positiveMetres.meta({ description: 'Round its ground the land goes back to its own height over this far.' }),
+  }),
   trains: z.strictObject({
     note,
     joinWithinDegrees: positiveMetres,
@@ -72,7 +86,8 @@ export const landmarksSchema = z.strictObject({
         .array(
           z.strictObject({
             what: z.string().meta({ description: 'Which part this is, for whoever reads the file. Not used by the game.' }),
-            shape: z.enum(['box', 'cylinder', 'cone', 'dome', 'spire', 'funnel', 'gable', 'chimney']).optional().meta({ description: 'Left out = a box. spire = the curved tower of a temple, funnel = narrow below and wide on top, gable = a pitched roof, chimney = slightly narrower on top.' }),
+            shape: z.enum(['box', 'cylinder', 'cone', 'dome', 'spire', 'funnel', 'gable', 'chimney', 'arch', 'petal']).optional().meta({ description: 'Left out = a box. spire = the curved tower of a temple, funnel = narrow below and wide on top, gable = a pitched roof, chimney = slightly narrower on top, arch = the wall above a round arch, petal = a pointed leaf.' }),
+            timesAround: z.number().int().min(2).optional().meta({ description: 'So many of it, spread evenly round the middle of the whole thing.' }),
             isLitAtNight: z.boolean().optional().meta({ description: 'Only for trains: this part shines after dark.' }),
             colour: colourName,
             alongMetres: positiveMetres,

@@ -505,6 +505,77 @@
       ],
       "additionalProperties": false
     },
+    "famousPlaces": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "places": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "For whoever reads the file."
+              },
+              "kind": {
+                "type": "string",
+                "description": "Of kinds below."
+              },
+              "lat": {
+                "type": "number"
+              },
+              "lon": {
+                "type": "number"
+              },
+              "headingDegrees": {
+                "type": "number",
+                "description": "Where its long side points, as on a compass; its front is to the right of that."
+              },
+              "groundMetres": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "How much ground belongs to it, along and across: level, and without the houses and trees the map has there. What stands on it is in data/famous/."
+              }
+            },
+            "required": [
+              "name",
+              "kind",
+              "lat",
+              "lon",
+              "headingDegrees",
+              "groundMetres"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "levelOutMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Round its ground the land goes back to its own height over this far."
+        }
+      },
+      "required": [
+        "places",
+        "levelOutMetres"
+      ],
+      "additionalProperties": false
+    },
     "trains": {
       "type": "object",
       "properties": {
@@ -669,7 +740,7 @@
                   "description": "Which part this is, for whoever reads the file. Not used by the game."
                 },
                 "shape": {
-                  "description": "Left out = a box. spire = the curved tower of a temple, funnel = narrow below and wide on top, gable = a pitched roof, chimney = slightly narrower on top.",
+                  "description": "Left out = a box. spire = the curved tower of a temple, funnel = narrow below and wide on top, gable = a pitched roof, chimney = slightly narrower on top, arch = the wall above a round arch, petal = a pointed leaf.",
                   "type": "string",
                   "enum": [
                     "box",
@@ -679,8 +750,16 @@
                     "spire",
                     "funnel",
                     "gable",
-                    "chimney"
+                    "chimney",
+                    "arch",
+                    "petal"
                   ]
+                },
+                "timesAround": {
+                  "description": "So many of it, spread evenly round the middle of the whole thing.",
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 9007199254740991
                 },
                 "isLitAtNight": {
                   "description": "Only for trains: this part shines after dark.",
@@ -747,6 +826,7 @@
     "metroStations",
     "powerLines",
     "landmarks",
+    "famousPlaces",
     "trains",
     "modelledAtMetres",
     "kinds"

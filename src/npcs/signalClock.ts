@@ -13,8 +13,14 @@ export class SignalClock {
   /** By "from:to", so that a driver finds the signal at the end of a road at once. */
   private readonly byRoad = new Map<string, { junction: number; approach: SignalApproach }>();
 
+  /** `junctions`: a list that more are added to as the player gets about the city. */
   constructor(readonly junctions: SignalJunction[]) {
-    junctions.forEach(({ approaches }, junction) => {
+    this.learnJunctions();
+  }
+
+  /** Call when there are more junctions in the list. */
+  learnJunctions(): void {
+    this.junctions.forEach(({ approaches }, junction) => {
       for (const approach of approaches) this.byRoad.set(`${approach.from}:${approach.to}`, { junction, approach });
     });
   }

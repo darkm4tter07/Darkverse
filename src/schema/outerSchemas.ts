@@ -54,6 +54,7 @@ export const outerIndexSchema = z.strictObject({
   osmDate: z.string().meta({ description: 'How new the bigger roads and the bridges are.' }),
   bounds: z.strictObject({ minX: z.number(), maxX: z.number(), minZ: z.number(), maxZ: z.number() }).meta({ description: 'How far the player can go.' }),
   tileKeys: z.array(z.string()),
+  districtKeys: z.array(z.string()).meta({ description: 'What the game has to know of the city well before the player is there comes in a file for each district (outerDistrictSchema).' }),
   farCover: z
     .strictObject({ firstColumn: z.number().int(), firstRow: z.number().int(), columns: z.number().int().positive(), rows: z.number().int().positive(), cover: z.string() })
     .meta({ description: 'The same for the whole city with one square per chunk, for the ground at the horizon. Counted in chunks from the centre of the map.' }),
@@ -66,23 +67,20 @@ export const outerOverviewSchema = z.strictObject({
   waterLines: z.array(z.strictObject({ width: z.number().int().positive(), isNala: z.boolean().optional(), line: wholeNumbers.min(4) })),
 });
 
-/** Everything of the outer city that stands on pillars. It is in one file, because one flyover crosses many tiles. */
-export const outerFlyoversSchema = z.strictObject({ flyovers: z.array(flyoverSchema), viaducts: z.array(flyoverSchema) });
-
 /** The ways trains go. Places are decimetres from the centre of the map. */
 export const outerTrainsSchema = z.strictObject({
   paths: z.array(
     z.strictObject({
       kind: z.string().meta({ description: 'Of landmarks.json → trains → kinds; after a colon the colour of the line.' }),
       line: wholeNumbers.min(4).meta({ description: 'In the way it is driven.' }),
-      heights: wholeNumbers.meta({ description: 'Top of the rails above the ground at each point, in decimetres.' }),
+      heights: wholeNumbers.meta({ description: 'Top of the rails at each point, in decimetres above street level where the player starts.' }),
       stops: wholeNumbers.meta({ description: 'How many metres along it the middle of a train stands in a station.' }),
     }),
   ),
 });
 export type TrainPathPacked = z.infer<typeof outerTrainsSchema>['paths'][number];
 
-/** The roads traffic drives on in the whole city, the detailed map's among them, packed: links one after the other with the same looks are one road. */
+/** The roads traffic drives on in a district, the detailed map's among them if it lies there, packed: links one after the other with the same looks are one road. */
 export const outerTrafficSchema = z.strictObject({
   points: wholeNumbers.meta({ description: 'Flat [x, z, ...] list in decimetres from the centre of the map, each place counted from the one before it.' }),
   roads: z.array(
@@ -100,12 +98,13 @@ export const outerTrafficSchema = z.strictObject({
   deckLevels: wholeNumbers.meta({ description: 'Flat [number of the point, height of the road there in decimetres above street level where the player starts, ...] list for the points on flyovers: two roads may cross up there.' }),
   signals: z.array(signalJunctionSchema),
   zebras: zebrasSchema,
+  meetsOthersAt: wholeNumbers.meta({ description: 'The numbers of the points on the border of the district, where the roads of the next one go on.' }),
 });
 
 export type OuterTraffic = z.infer<typeof outerTrafficSchema>;
 
 /** The same roads as everybody else reads them. */
-export function unpackTraffic({ points, roads, deckLevels, signals, zebras }: OuterTraffic): WalkingNetwork & { deckLevels: Map<number, number> } {
+export function unpackTraffic({ points, roads, deckLevels, signals, zebras, meetsOthersAt }: OuterTraffic): WalkingNetwork & { deckLevels: Map<number, number>; meetsOthersAt: number[] } {
   const network: WalkingNetwork = { points: [], links: [], linkHalfWidths: [], linkClearHalfWidths: [], flyoverLinks: [], linkKinds: [], oneWayLinks: [], linkSpeedsKmh: [], linkLanes: [], signals, zebras };
   points.forEach((change, index) => network.points.push(Math.round(change + (network.points[index - 2] ?? 0) * 10) / 10));
   for (const { kind, halfWidth, clearHalfWidth, speedKmh, lanes, isOneWay, isFlyover, points: along } of roads) {
@@ -121,7 +120,7 @@ export function unpackTraffic({ points, roads, deckLevels, signals, zebras }: Ou
       if (isFlyover) network.flyoverLinks.push(link);
     });
   }
-  return { ...network, deckLevels: new Map(Array.from({ length: deckLevels.length / 2 }, (_, index) => [deckLevels[index * 2], deckLevels[index * 2 + 1] / 10])) };
+  return { ...network, meetsOthersAt, deckLevels: new Map(Array.from({ length: deckLevels.length / 2 }, (_, index) => [deckLevels[index * 2], deckLevels[index * 2 + 1] / 10])) };
 }
 
 const packedNetSchema = z
@@ -135,15 +134,19 @@ const packedNetSchema = z
   })
   .refine((net) => net.heights.length === net.columns * net.rows, { message: 'heights needs one number for every point of the net' });
 
-/** How high the land of the whole city lies, the detailed map included, and the water cut into it (src/world/raisedGround.ts, waterways.ts). Places are decimetres from the centre of the map. */
+/** How high the land of a district lies, the detailed map included, and the water cut into it (src/world/raisedGround.ts, waterways.ts). Places are decimetres from the centre of the map. */
 export const outerLandSchema = z.strictObject({
   terrain: packedNetSchema.transform(unpackNet),
   waterLevels: packedNetSchema.transform(unpackNet),
-  water: z.array(z.strictObject({ isNala: z.boolean().optional(), outline: wholeNumbers.min(6) })),
-  waterLines: z.array(z.strictObject({ width: z.number().int().positive(), isNala: z.boolean().optional(), line: wholeNumbers.min(4) })),
+  water: z.array(z.strictObject({ outline: wholeNumbers.min(6), level: z.number().int().optional() })).meta({ description: 'Whole outlines, in the file of every district they touch. level: how high the water of a pond stands, in centimetres above street level where the player starts.' }),
+  waterLines: z.array(z.strictObject({ width: z.number().int().positive(), isNala: z.boolean().optional(), line: wholeNumbers.min(4), levels: wholeNumbers.optional() })).meta({ description: 'levels: how high the water stands at each point, in centimetres.' }),
   causeways: z.array(z.strictObject({ width: z.number().int().positive(), line: wholeNumbers.min(4) })).meta({ description: 'Where a road without a bridge crosses water: there it lies on a bank of earth.' }),
 });
 
+/** Everything about a district that is needed further off than its tiles: whatever stands on pillars, the slope of the land, the water in it and the roads of the traffic. */
+export const outerDistrictSchema = z.strictObject({ land: outerLandSchema, flyovers: z.array(flyoverSchema), viaducts: z.array(flyoverSchema), traffic: outerTrafficSchema });
+
+export type OuterDistrict = z.infer<typeof outerDistrictSchema>;
 export type PackedNet = z.infer<typeof packedNetSchema>;
 export type OuterLand = z.infer<typeof outerLandSchema>;
 export type OuterOverview = z.infer<typeof outerOverviewSchema>;

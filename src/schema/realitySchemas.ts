@@ -471,18 +471,16 @@ export type RealityZones = z.infer<typeof realityZonesSchema>;
 export type MeasuredRoadWidths = z.infer<typeof measuredRoadWidthsSchema>;
 export type MeasuredRoadPositions = z.infer<typeof measuredRoadPositionsSchema>;
 /** data/sources/terrain/terrain.json, written by tools/download-terrain.ts: radar heights above sea level, roofs and treetops included. */
-export const terrainSourceSchema = z
-  .strictObject({
-    source: z.string(),
-    west: z.number(),
-    north: z.number(),
-    degreesPerColumn: z.number().positive(),
-    degreesPerRow: z.number().positive(),
-    columns: z.number().int().positive(),
-    rows: z.number().int().positive(),
-    heightsMetres: z.array(z.number()).meta({ description: 'Row by row from the north-west corner.' }),
-  })
-  .refine((terrain) => terrain.heightsMetres.length === terrain.columns * terrain.rows, { message: 'heightsMetres needs one height for every square' });
+export const terrainSourceSchema = z.strictObject({
+  source: z.string(),
+  west: z.number(),
+  north: z.number(),
+  degreesPerColumn: z.number().positive(),
+  degreesPerRow: z.number().positive(),
+  columns: z.number().int().positive(),
+  rows: z.number().int().positive(),
+  packedHeights: z.string().meta({ description: 'Row by row from the north-west corner, packed by tools/packedHeights.ts.' }),
+});
 
 export type ObservedRoadWidths = z.infer<typeof observedRoadWidthsSchema>;
 export type PaintedRoads = z.infer<typeof paintedRoadsSchema>;

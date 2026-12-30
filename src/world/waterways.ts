@@ -8,7 +8,7 @@ import { generationRules } from '../config/worldConfig';
 import type { Nala } from '../schema/mapOutputSchemas';
 import type { OuterLand } from '../schema/outerSchemas';
 import { boxAround, distanceToSegment, easeInOut, nearestPointOnSegment, pointsFromFlat, polygonArea, withPointsEvery } from './geometry';
-import { HeightNet } from './heightNet';
+import type { HeightNet } from './heightNet';
 import type { Bounds } from './mapBounds';
 import { toMetres, unpackLine } from './outerPlaces';
 import type { WorldPoint } from './projection';
@@ -81,25 +81,39 @@ function outlineOfLine(points: WorldPoint[], widthMetres: number): WorldPoint[] 
   return [...points.map((_, index) => sideAt(index, -widthMetres / 2)), ...points.map((_, index) => sideAt(index, widthMetres / 2)).reverse()];
 }
 
+/** Without `level` and `levels` it works them out itself, which needs the land all along the water: the map builder does, and writes them down for the game. */
+export type WaterOfLand = Pick<OuterLand, 'water' | 'waterLines' | 'causeways'>;
+
 export class Waterways {
   private readonly squares = new Map<number, Square>();
-  private readonly levels: HeightNet;
   /** Where the nala of the detailed map ends and its water carries on in here. */
   private readonly nalaEnds: { ends: WorldPoint[]; belowLandMetres: number } | null = null;
+  /** The outlines that are in already: a river that touches several districts comes with each of them. */
+  private readonly knownOutlines = new Set<string>();
+  /** Of each line of water that was joined on without levels, the points it was looked at and how high the water stands there. */
+  readonly workedOutLines: Array<{ points: WorldPoint[]; levelsMetres: number[] }> = [];
 
   constructor(
-    land: Pick<OuterLand, 'waterLevels' | 'water' | 'waterLines' | 'causeways'>,
     /** The land as if there were no water. */
     private readonly dryLand: HeightNet,
+    /** How high wide water stands (landHeights.ts). */
+    private readonly levels: HeightNet,
     detailedNala: Nala | null,
   ) {
     if (detailedNala) {
       const points = pointsFromFlat(detailedNala.centreLine);
       this.nalaEnds = { ends: [points[0], points.at(-1)!], belowLandMetres: detailedNala.waterSurfaceBelowGroundMetres };
     }
-    this.levels = new HeightNet(land.waterLevels);
-    for (const { outline } of land.water) this.addOutline(pointsFromFlat(unpackLine(outline, MAP_CENTRE)));
-    for (const { line, width, isNala = false } of land.waterLines) this.addLine(pointsFromFlat(unpackLine(line, MAP_CENTRE)), toMetres(width), isNala);
+  }
+
+  join(land: WaterOfLand): void {
+    for (const { outline, level } of land.water) {
+      const key = `${outline.length} ${outline.slice(0, 6)}`;
+      if (this.knownOutlines.has(key)) continue;
+      this.knownOutlines.add(key);
+      this.addOutline(pointsFromFlat(unpackLine(outline, MAP_CENTRE)), level === undefined ? undefined : level / 100);
+    }
+    for (const { line, width, isNala = false, levels } of land.waterLines) this.addLine(pointsFromFlat(unpackLine(line, MAP_CENTRE)), toMetres(width), isNala, levels?.map((level) => level / 100));
     for (const { line, width } of land.causeways) {
       const points = pointsFromFlat(unpackLine(line, MAP_CENTRE));
       const halfWidthMetres = toMetres(width) / 2;
@@ -130,24 +144,39 @@ export class Waterways {
     return { bankMetres, belowLandMetres: usual.belowLandMetres * share, deepestMetres: usual.deepestMetres * share };
   }
 
-  private addOutline(corners: WorldPoint[]): void {
-    const { belowLandMetres, ...shape } = Waterways.shapeOf(false, Math.sqrt(polygonArea(corners)));
+  /** How high the water of a pond stands, or undefined for bigger water, which follows the land. */
+  pondLevel(corners: WorldPoint[]): number | undefined {
     const { minX, maxX, minZ, maxZ } = boxAround(corners);
-    const isPond = Math.hypot(maxX - minX, maxZ - minZ) <= rules.pondsAtMostMetres;
-    const levelMetres = Math.min(...corners.map(({ x, z }) => this.dryLand.at(x, z))) - belowLandMetres;
-    const edges = corners.map((start, index): Edge => ({ start, end: corners[(index + 1) % corners.length] }));
-    this.addWater({ isNala: false, reachMetres: REACH_METRES, ...shape, ...(isPond ? { levelMetres } : {}) }, edges);
+    if (Math.hypot(maxX - minX, maxZ - minZ) > rules.pondsAtMostMetres) return undefined;
+    return Math.min(...corners.map(({ x, z }) => this.dryLand.at(x, z))) - Waterways.shapeOf(false, Math.sqrt(polygonArea(corners))).belowLandMetres;
   }
 
-  private addLine(line: WorldPoint[], widthMetres: number, isNala: boolean): void {
+  private addOutline(corners: WorldPoint[], levelMetres = this.pondLevel(corners)): void {
+    const { bankMetres, deepestMetres } = Waterways.shapeOf(false, Math.sqrt(polygonArea(corners)));
+    const edges = corners.map((start, index): Edge => ({ start, end: corners[(index + 1) % corners.length] }));
+    this.addWater({ isNala: false, reachMetres: REACH_METRES, bankMetres, deepestMetres, ...(levelMetres === undefined ? {} : { levelMetres }) }, edges);
+  }
+
+  private addLine(line: WorldPoint[], widthMetres: number, isNala: boolean, knownLevelsMetres?: number[]): void {
     const { belowLandMetres, ...shape } = Waterways.shapeOf(isNala, widthMetres);
     // The water does not follow every bump of the land along it: its level is that of the land some way up and down the line, blended.
-    const points = withPointsEvery(line, rules.lineLevels.everyMetres);
+    const points = knownLevelsMetres ? line : withPointsEvery(line, rules.lineLevels.everyMetres);
     const corners = outlineOfLine(points, widthMetres);
+    const levelsMetres = knownLevelsMetres ?? this.levelsAlong(points, corners, belowLandMetres, isNala);
+    if (!knownLevelsMetres) this.workedOutLines.push({ points, levelsMetres });
+    const levelAtCorner = [...levelsMetres, ...[...levelsMetres].reverse()];
+    const edges = corners.map((start, index): Edge => {
+      const next = (index + 1) % corners.length;
+      return { start, end: corners[next], isOpenEnd: next % points.length === 0, levelsMetres: { start: levelAtCorner[index], end: levelAtCorner[next] } };
+    });
+    this.addWater({ isNala, reachMetres: Math.max(REACH_METRES, widthMetres), ...shape }, edges);
+  }
+
+  private levelsAlong(points: WorldPoint[], corners: WorldPoint[], belowLandMetres: number, isNala: boolean): number[] {
     // Of the two banks the lower one counts, or the water would stand above it.
     const landMetres = points.map((_, index) => Math.min(...[corners[index], corners[corners.length - 1 - index]].map(({ x, z }) => this.dryLand.at(x, z))));
     const reach = Math.round(rules.lineLevels.blendMetres / rules.lineLevels.everyMetres);
-    const levelsMetres = points.map((point, index) => {
+    return points.map((point, index) => {
       const nearby = landMetres.slice(Math.max(0, index - reach), index + reach + 1);
       // In a dip it goes down with the land, or it would stand above its banks.
       const levelMetres = Math.min(landMetres[index], nearby.reduce((sum, metres) => sum + metres, 0) / nearby.length) - belowLandMetres;
@@ -156,12 +185,6 @@ export class Waterways {
       const levelAtNala = landMetres[index] - this.nalaEnds.belowLandMetres;
       return levelAtNala + (levelMetres - levelAtNala) * easeInOut(metresAway / rules.meetsNalaOverMetres);
     });
-    const levelAtCorner = [...levelsMetres, ...[...levelsMetres].reverse()];
-    const edges = corners.map((start, index): Edge => {
-      const next = (index + 1) % corners.length;
-      return { start, end: corners[next], isOpenEnd: next % points.length === 0, levelsMetres: { start: levelAtCorner[index], end: levelAtCorner[next] } };
-    });
-    this.addWater({ isNala, reachMetres: Math.max(REACH_METRES, widthMetres), ...shape }, edges);
   }
 
   private addWater(body: WaterBody, edges: Edge[]): void {

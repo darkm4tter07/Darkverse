@@ -95,6 +95,17 @@
           "maximum": 9007199254740991,
           "description": "One file holds this many chunks from west to east, and as many from north to south."
         },
+        "tilesPerDistrictSide": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991,
+          "description": "What the game has to know well before the player is there (land heights, flyovers, the roads of the traffic) comes in one file for so many tiles each way."
+        },
+        "districtMarginMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The map builder works out one district at a time and looks this far beyond its border, so that what it makes there fits the next one."
+        },
         "mostDownloadMegabytes": {
           "type": "number",
           "exclusiveMinimum": 0,
@@ -104,6 +115,8 @@
       "required": [
         "box",
         "chunksPerTileSide",
+        "tilesPerDistrictSide",
+        "districtMarginMetres",
         "mostDownloadMegabytes"
       ],
       "additionalProperties": false,

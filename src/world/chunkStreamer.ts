@@ -67,7 +67,9 @@ export class ChunkStreamer {
   private readonly nearOnly = new Map<string, NearOnly[]>();
   private readonly farHeaps: StandIns;
   private readonly simpleTrees = new Map<string, THREE.Group>();
-  private readonly grownTrees: GrownTrees;
+  readonly grownTrees: GrownTrees;
+  /** Trees that belong to no chunk: those of the famous places. */
+  treesBeside: () => TreeSpot[] = () => [];
   // What is near and what is far is only worked out again after the player has moved a little, or something came or went.
   private readonly lookedFrom = new THREE.Vector3(Infinity, 0, 0);
   private wasSeenFromAbove = false;
@@ -147,7 +149,7 @@ export class ChunkStreamer {
     this.lookAgain();
   }
 
-  private lookAgain(): void {
+  lookAgain(): void {
     this.lookedFrom.x = Infinity;
   }
 
@@ -185,7 +187,7 @@ export class ChunkStreamer {
     }
     this.farHeaps.show(farHeaps);
 
-    const isDrawingAll = this.grownTrees.update(spot, [...this.treeSpots].flatMap(([key, spots]) => (this.shownKeys.has(key) ? spots : [])), isSeenFromAbove);
+    const isDrawingAll = this.grownTrees.update(spot, [...this.treeSpots].flatMap(([key, spots]) => (this.shownKeys.has(key) ? spots : [])).concat(this.treesBeside()), isSeenFromAbove);
     for (const trees of this.simpleTrees.values()) trees.visible = !isDrawingAll;
   }
 

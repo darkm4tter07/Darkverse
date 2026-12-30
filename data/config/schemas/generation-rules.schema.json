@@ -177,6 +177,13 @@
           },
           "description": "Kinds of road the data has that roadTypes does not list, and the entry there that stands in for each."
         },
+        "roadTypesLeftOut": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What the data has among its roads but nobody can drive or walk on: not built yet, or inside a building."
+        },
         "smallestHouseSquareMetres": {
           "type": "number",
           "exclusiveMinimum": 0
@@ -1117,6 +1124,7 @@
       },
       "required": [
         "otherRoadTypes",
+        "roadTypesLeftOut",
         "smallestHouseSquareMetres",
         "waterWidthsMetres",
         "nalaKinds",

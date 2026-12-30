@@ -10,7 +10,9 @@ import { measuredRoadPositionsSchema, measuredRoadWidthsSchema, observedRoadWidt
 export const DATA_FILES = {
   osm: 'data/sources/osm/area.json',
   satelliteBuildings: 'data/sources/overture/buildings.json',
-  outerArea: 'data/sources/overture/outer-area.json',
+  outerAreaFolder: 'data/sources/overture/outer',
+  /** What the builder of the outer map keeps between its steps; made anew each time. */
+  outerWorkingFolder: 'data/sources/overture/outer/working',
   outerRoads: 'data/sources/osm/outer-roads.json',
   roadPoints: 'data/sources/osm/road-points.json',
   outerPlaces: 'data/sources/osm/outer-places.json',

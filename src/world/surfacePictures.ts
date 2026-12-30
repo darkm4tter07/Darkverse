@@ -75,6 +75,18 @@ function patternAt(part: PicturePart, u: number, v: number, seed: number): numbe
       return clouds(u, v, across, Math.max(1, Math.round(across / 7)), seed);
     case 'scratches':
       return Math.pow(hills(u, v, across * 3, 3, seed), 7);
+    case 'blocks':
+    case 'slabs': {
+      const JOINT = 0.035;
+      const row = Math.floor(v * across);
+      // Blocks are twice as long as high, every other row half a block further on.
+      const stonesInRow = part.pattern === 'blocks' ? across / 2 : across;
+      const place = u * stonesInRow + (part.pattern === 'blocks' && row % 2 === 1 ? 0.5 : 0);
+      const [alongStone, upStone] = [place - Math.floor(place), v * across - row];
+      const jointAlong = part.pattern === 'blocks' ? JOINT / 2 : JOINT;
+      const isJoint = alongStone < jointAlong || alongStone > 1 - jointAlong || upStone < JOINT || upStone > 1 - JOINT;
+      return isJoint ? 0 : 0.65 + 0.35 * scatter(wrap(Math.floor(place), stonesInRow), row, seed);
+    }
   }
 }
 

@@ -336,12 +336,59 @@
       ],
       "additionalProperties": false
     },
+    "famousPlaces": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "builtWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "From the edge of its ground. Further away its simple shape stands there."
+        },
+        "forgottenBeyondMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Must be more than builtWithinMetres, or it would come and go."
+        },
+        "fineWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Small work (isFine) is only drawn this close."
+        },
+        "sectionMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "It is drawn in squares of this size, so that those behind the camera can be left out."
+        },
+        "buildMillisecondsPerFrame": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "So much of every frame may go into building one."
+        }
+      },
+      "required": [
+        "builtWithinMetres",
+        "forgottenBeyondMetres",
+        "fineWithinMetres",
+        "sectionMetres",
+        "buildMillisecondsPerFrame"
+      ],
+      "additionalProperties": false
+    },
     "outerCity": {
       "type": "object",
       "properties": {
         "note": {
           "description": "Why this value is what it is. Not used by the game.",
           "type": "string"
+        },
+        "districtsWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Land heights, flyovers and the roads of the traffic are read this far ahead. Must be more than street-styles.json → land → coarseWithinMetres by a few cells."
         },
         "farRoofBrightness": {
           "type": "number",
@@ -491,6 +538,7 @@
         }
       },
       "required": [
+        "districtsWithinMetres",
         "farRoofBrightness",
         "farHouseSinksMetres",
         "farRoofEdgeMetres",
@@ -882,6 +930,7 @@
     "smallThings",
     "behindHouses",
     "chunkLoading",
+    "famousPlaces",
     "outerCity",
     "graphics"
   ],

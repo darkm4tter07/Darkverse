@@ -2196,8 +2196,10 @@ const raisedRoads = reality.raisedRoads.map((raised): RaisedRoad => {
 // The slope of the land, from radar heights that include the houses (data/sources/terrain/)
 // ---------------------------------------------------------------------------
 
-// An estimate, for the whole city: public/outer/land.json has the same one for the game.
-const landNet = new HeightNet((await estimateLand()).terrain);
+// An estimate; the files of the districts in public/outer/ have the same one for the game.
+const LAND_BEYOND_THE_MAP_METRES = 300;
+const landBox = { minX: bounds.minX - LAND_BEYOND_THE_MAP_METRES, maxX: bounds.maxX + LAND_BEYOND_THE_MAP_METRES, minZ: bounds.minZ - LAND_BEYOND_THE_MAP_METRES, maxZ: bounds.maxZ + LAND_BEYOND_THE_MAP_METRES };
+const landNet = new HeightNet((await estimateLand(landBox)).terrain);
 
 // ---------------------------------------------------------------------------
 // Flyovers: roads on pillars, with ramps where they come down

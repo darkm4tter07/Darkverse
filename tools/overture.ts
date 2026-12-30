@@ -40,7 +40,7 @@ export class OvertureReader {
   }
 
   /** `kind` as Overture names it: "buildings/building", "transportation/segment". */
-  async readRows(kind: string, box: GeoBox, columns: string[], visit: (row: OvertureRow) => void): Promise<void> {
+  async readRows(kind: string, box: GeoBox, columns: string[], visit: (row: OvertureRow) => void | Promise<void>): Promise<void> {
     for (const url of await this.filesOverlapping(kind, box)) {
       const file = this.counted(await asyncBufferFromUrl({ url }));
       const metadata = await parquetMetadataAsync(file);
@@ -49,7 +49,7 @@ export class OvertureReader {
         const rowCount = Number(group.num_rows);
         if (boxesOverlap(boxOfGroup(group), box)) {
           const rows = await parquetReadObjects({ file, metadata, compressors, columns: ['bbox', ...columns], rowStart: firstRowOfGroup, rowEnd: firstRowOfGroup + rowCount });
-          for (const row of rows) if (boxesOverlap({ west: row.bbox.xmin, east: row.bbox.xmax, south: row.bbox.ymin, north: row.bbox.ymax }, box)) visit(row);
+          for (const row of rows) if (boxesOverlap({ west: row.bbox.xmin, east: row.bbox.xmax, south: row.bbox.ymin, north: row.bbox.ymax }, box)) await visit(row);
           console.log(`  ${kind}: read a group of ${rowCount} rows, ${(this.bytesDownloaded / 1e6).toFixed(1)} MB so far`);
         }
         firstRowOfGroup += rowCount;
@@ -73,13 +73,27 @@ export class OvertureReader {
     return fileUrls;
   }
 
+  /** Hundreds of pieces come one after the other: one lost connection must not end it all. */
+  private async persistently<Answer>(ask: () => Answer | Promise<Answer>): Promise<Answer> {
+    const WAIT_SECONDS = [2, 8, 30];
+    for (const seconds of WAIT_SECONDS) {
+      try {
+        return await ask();
+      } catch (error) {
+        console.warn(`  asked again in ${seconds} s: ${error}`);
+        await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+      }
+    }
+    return ask();
+  }
+
   private counted(file: AsyncBuffer): AsyncBuffer {
     return {
       byteLength: file.byteLength,
       slice: (start, end) => {
         this.bytesDownloaded += (end ?? file.byteLength) - start;
         if (this.bytesDownloaded > this.mostBytes) throw new Error(`This would download more than ${Math.round(this.mostBytes / 1e6)} MB; stopped.`);
-        return file.slice(start, end);
+        return this.persistently(() => file.slice(start, end));
       },
     };
   }

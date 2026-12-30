@@ -1,5 +1,5 @@
-// Puts together the roads traffic drives on in the whole city: those of the detailed map (walking-network.json), and out
-// of it the bigger roads of OpenStreetMap, joined where the detailed ones end. Used by build-outer-area.ts.
+// Puts together the roads traffic drives on in a district: those of the detailed map (walking-network.json) if it lies there, and out
+// of it the bigger roads of OpenStreetMap, joined where the detailed ones end. Used by build-outer-district.ts.
 
 import { generationRules } from '../src/config/worldConfig';
 import type { RoadPiece, WalkingNetwork } from '../src/schema/mapOutputSchemas';
@@ -39,12 +39,14 @@ interface Sources {
   heightOnDetailedFlyover(spot: WorldPoint): number;
   dryLandAt(spot: WorldPoint): number;
   isInDetailedMap(spot: WorldPoint): boolean;
+  /** Whether the road goes on in the next district there. */
+  isOnDistrictBorder(spot: WorldPoint): boolean;
 }
 
 const spotKey = ({ x, z }: WorldPoint) => `${toDecimetres(x)},${toDecimetres(z)}`;
 const metresBetween = (one: WorldPoint, other: WorldPoint) => Math.hypot(one.x - other.x, one.z - other.z);
 
-export function buildOuterTraffic({ detailed, roads, marks, isRaised, heightOnDetailedFlyover, dryLandAt, isInDetailedMap }: Sources): { network: WalkingNetwork; deckLevels: Map<number, number>; looseEnds: number } {
+export function buildOuterTraffic({ detailed, roads, marks, isRaised, heightOnDetailedFlyover, dryLandAt, isInDetailedMap, isOnDistrictBorder }: Sources): { network: WalkingNetwork; deckLevels: Map<number, number>; meetsOthersAt: number[]; looseEnds: number } {
   const network: Omit<WalkingNetwork, 'signals' | 'zebras'> = structuredClone({ ...detailed, signals: undefined, zebras: undefined });
   const deckLevels = new Map<number, number>();
   const detailedPoints = pointsFromFlat(detailed.points);
@@ -93,7 +95,7 @@ export function buildOuterTraffic({ detailed, roads, marks, isRaised, heightOnDe
       const numbers = new Map<number, number>();
       for (const [end, stretch] of [[first, first], [last, last - 1]]) {
         // The end of the road itself is a real end, or a junction with another road out here.
-        if ((end === 0 || end === line.length - 1) && !isInDetailedMap(line[end])) continue;
+        if ((end === 0 || end === line.length - 1 || isOnDistrictBorder(line[end])) && !isInDetailedMap(line[end])) continue;
         const joined = detailedPointNear(line[end], isUp(stretch)) ?? detailedPointNear(line[end], !isUp(stretch));
         if (joined === null) looseEnds += Number(isInDetailedMap(line[end]));
         else numbers.set(end, joined);
@@ -141,11 +143,11 @@ export function buildOuterTraffic({ detailed, roads, marks, isRaised, heightOnDe
     else markedPoints.crossings.push(point);
   }
   const controls = findRoadControls(network, markedPoints);
-  return { network: { ...network, signals: [...detailed.signals, ...controls.signals], zebras: [...detailed.zebras, ...controls.zebras] }, deckLevels, looseEnds };
+  return { network: { ...network, signals: [...detailed.signals, ...controls.signals], zebras: [...detailed.zebras, ...controls.zebras] }, deckLevels, meetsOthersAt: [...pointAt.values()].filter((point) => isOnDistrictBorder({ x: network.points[point * 2], z: network.points[point * 2 + 1] })), looseEnds };
 }
 
 /** The same, small: see outerTrafficSchema. */
-export function packTraffic(network: WalkingNetwork, deckLevels: Map<number, number>): OuterTraffic {
+export function packTraffic(network: WalkingNetwork, deckLevels: Map<number, number>, meetsOthersAt: number[]): OuterTraffic {
   const oneWay = new Set(network.oneWayLinks);
   const onFlyover = new Set(network.flyoverLinks);
   const drivable = generationRules.drivableRoadKinds;
@@ -175,5 +177,6 @@ export function packTraffic(network: WalkingNetwork, deckLevels: Map<number, num
     deckLevels: [...deckLevels].flatMap(([point, metres]) => [point, toDecimetres(metres)]),
     signals: network.signals,
     zebras: network.zebras,
+    meetsOthersAt,
   };
 }

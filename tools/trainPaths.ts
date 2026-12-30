@@ -14,7 +14,7 @@ export interface TrainPath {
   kind: string;
   /** The way it is driven. */
   line: WorldPoint[];
-  /** Above the ground. */
+  /** Top of the rails above the street where the player starts. */
   heightsMetres: number[];
   /** How far along it the middle of a train stands in a station. */
   stopsMetres: number[];
@@ -69,15 +69,15 @@ function joined(ways: OuterWay[]): Array<{ line: WorldPoint[]; names: string[] }
   return paths;
 }
 
-export function railPaths(ways: OuterWay[], isIn: (spot: WorldPoint) => boolean): TrainPath[] {
+export function railPaths(ways: OuterWay[], isIn: (spot: WorldPoint) => boolean, groundAt: (spot: WorldPoint) => number): TrainPath[] {
   const { bed, rails } = rules.tracks;
   return joined(ways.filter(({ tags, geometry }) => tags.railway === 'rail' && !tags.service && !isYes(tags.tunnel) && geometry.length > 1))
     .map(({ line }) => withPointsEvery(line, pointEveryMetres).filter(isIn))
     .filter((line) => line.length > 1 && lengthOf(line) >= shortestPathMetres)
-    .map((line) => ({ kind: 'rail', line, heightsMetres: line.map(() => bed.heightMetres + rails.heightMetres), stopsMetres: [] }));
+    .map((line) => ({ kind: 'rail', line, heightsMetres: line.map((point) => groundAt(point) + bed.heightMetres + rails.heightMetres), stopsMetres: [] }));
 }
 
-export function metroPaths(ways: OuterWay[], viaductLines: WorldPoint[][], deckMetresAt: (spot: WorldPoint) => number, stations: MetroStation[]): TrainPath[] {
+export function metroPaths(ways: OuterWay[], viaductLines: WorldPoint[][], deckLevelAt: (spot: WorldPoint) => number, stations: MetroStation[]): TrainPath[] {
   const { fromMiddleMetres, bedHeightMetres, railHeightMetres } = streetStyles.flyovers.tracks;
   const middles = new RoadSegments();
   viaductLines.forEach((line, number) => middles.addRoad(number, line, 0));
@@ -95,7 +95,7 @@ export function metroPaths(ways: OuterWay[], viaductLines: WorldPoint[][], deckM
       const isOnTheRight = (point.x - middle.x) * left.x + (point.z - middle.z) * left.z < -0.3;
       const side = isOnTheRight ? -fromMiddleMetres : fromMiddleMetres;
       path.line.push({ x: middle.x + left.x * side, z: middle.z + left.z * side });
-      path.heightsMetres.push(deckMetresAt(middle) + bedHeightMetres + railHeightMetres);
+      path.heightsMetres.push(deckLevelAt(middle) + bedHeightMetres + railHeightMetres);
     });
     if (path.line.length < 2 || lengthOf(path.line) < shortestPathMetres / 2) return [];
     let alongMetres = 0;

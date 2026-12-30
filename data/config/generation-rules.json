@@ -43,7 +43,8 @@
 
   "outerArea": {
     "note": "The simple city round the detailed map (map-area.json → outerArea). Its houses follow the same rules for floors and colours as the detailed map's. After a change run npm run map:build-outer; balconyShare works at once",
-    "otherRoadTypes": { "unknown": "residential", "cycleway": "path" },
+    "otherRoadTypes": { "unknown": "residential", "cycleway": "path", "bridleway": "path" },
+    "roadTypesLeftOut": ["construction", "proposed", "corridor", "platform", "elevator", "raceway"],
     "smallestHouseSquareMetres": 12,
     "waterWidthsMetres": { "canal": 12, "drain": 6, "stream": 5 },
     "nalaKinds": ["drain", "stream"],

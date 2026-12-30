@@ -68,10 +68,10 @@ export class Trains {
   private readonly meshes = new Map<string, THREE.InstancedMesh[]>();
   private secondsOnTheClock = 0;
 
-  constructor(packed: TrainPathPacked[], heightAt: (x: number, z: number) => number) {
+  constructor(packed: TrainPathPacked[]) {
     this.paths = packed.map(({ kind, line, heights, stops }) => {
       const [name, lineColour] = kind.split(':');
-      const points = pointsFromFlat(unpackLine(line, { x: 0, z: 0 })).map(({ x, z }, index) => new THREE.Vector3(x, heightAt(x, z) + toMetres(heights[index]), z));
+      const points = pointsFromFlat(unpackLine(line, { x: 0, z: 0 })).map(({ x, z }, index) => new THREE.Vector3(x, toMetres(heights[index]), z));
       let alongMetres = 0;
       const metres = points.map((point, index) => (alongMetres += index > 0 ? point.distanceTo(points[index - 1]) : 0));
       const rules = kinds[name];
@@ -98,6 +98,9 @@ export class Trains {
         const [here, next] = [timetable[entry], timetable[Math.min(entry + 1, timetable.length - 1)]];
         const front = here.metres + (next.metres - here.metres) * ((onTheWaySeconds - here.seconds) / (next.seconds - here.seconds || 1));
         const { first, middle, last, cars: carCount } = rules.trains[(((train + number) % rules.trains.length) + rules.trains.length) % rules.trains.length];
+        // Most of them are at the other end of the city.
+        const noseAt = this.pointAt(path, Math.min(front, lengthMetres));
+        if (Math.hypot(noseAt.x - spot.x, noseAt.z - spot.z) > shownWithinMetres + carCount * rules.carEveryMetres) continue;
         for (let car = 0; car < carCount; car++) {
           const metres = front - (car + 0.5) * rules.carEveryMetres;
           if (metres < WHEELS_FROM_MIDDLE_METRES || metres > lengthMetres - WHEELS_FROM_MIDDLE_METRES) continue;

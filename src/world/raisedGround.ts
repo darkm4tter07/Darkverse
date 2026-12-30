@@ -79,7 +79,7 @@ const SLOPE_PROBE_METRES = 0.25;
 
 // A road overhead counts as underfoot only if whoever asks stands no lower than this below it. More than a
 // fast vehicle climbs on a ramp in one frame, far less than the height of a flyover. Not a game decision.
-const STEPS_UP_AT_MOST_METRES = 0.8;
+export const STEPS_UP_AT_MOST_METRES = 0.8;
 
 // Flyovers are far apart, so they are looked up in squares this many times as wide as those of the banks. Not a game decision.
 const DECK_SQUARE_TIMES = 8;
@@ -97,6 +97,19 @@ function slopeOf(heightAt: GroundHeight, x: number, z: number): { risePerMetreEa
 /** A flyover's stretches, and the box that holds every spot on it. */
 interface Deck extends Omit<Bank, 'flatHalfWidthMetres' | 'slopeWidthMetres' | 'reachMetres'> {
   halfWidthMetres: number;
+}
+
+/** A level floor or an even slope that one can stand on, inside or on top of a building. Heights are in the world, not above the land. */
+export interface Floor {
+  x: number;
+  z: number;
+  /** Level, one long: it slopes this way, from `startMetres` up or down to `endMetres`. */
+  along: { x: number; z: number };
+  halfLengthMetres: number;
+  halfWidthMetres: number;
+  startMetres: number;
+  endMetres: number;
+  isRound?: boolean;
 }
 
 function stretchesOf(centreLine: number[], heightsMetres: number[]): Stretch[] {
@@ -126,6 +139,8 @@ export class RaisedGround implements GroundToFollow {
   private readonly banksBySquare = new Map<number, Array<Bank & { wholeBank: Bank }>>();
   /** For each big square of the map the flyovers over it: the whole city has hundreds, and everybody up on one asks every frame. */
   private readonly decksBySquare = new Map<number, Deck[]>();
+  /** For each square the floors of the buildings one can walk into; they come and go with the player (famousPlaces.ts). */
+  private readonly floorsBySquare = new Map<number, Floor[]>();
 
   /** `drawing`: how closely surfaces follow the ground (street-styles.json → raisedGround); the map builder, which draws nothing, leaves it out. */
   constructor(
@@ -155,6 +170,11 @@ export class RaisedGround implements GroundToFollow {
         }
       }
     }
+    this.addDecks(flyovers);
+  }
+
+  /** Flyovers of a part of the city that has just been read; the land under them must be known. */
+  addDecks(flyovers: Array<Pick<Flyover, 'centreLine' | 'heightsMetres' | 'halfWidthMetres'>>): void {
     for (const { centreLine, heightsMetres, halfWidthMetres } of flyovers) {
       // A deck runs straight from point to point, whatever the land and the water under it do in between.
       const stretches = stretchesOf(centreLine, heightsMetres.map((heightMetres, point) => this.dryLandAt(centreLine[point * 2], centreLine[point * 2 + 1]) + heightMetres));
@@ -163,6 +183,39 @@ export class RaisedGround implements GroundToFollow {
         this.decksBySquare.set(square, [...(this.decksBySquare.get(square) ?? []), deck]);
       }
     }
+  }
+
+  addFloors(floors: Floor[]): void {
+    for (const floor of floors) for (const square of RaisedGround.squaresUnder(floor)) this.floorsBySquare.set(square, [...(this.floorsBySquare.get(square) ?? []), floor]);
+  }
+
+  removeFloors(floors: Floor[]): void {
+    const gone = new Set(floors);
+    for (const square of new Set(floors.flatMap((floor) => [...RaisedGround.squaresUnder(floor)]))) {
+      const left = (this.floorsBySquare.get(square) ?? []).filter((floor) => !gone.has(floor));
+      if (left.length > 0) this.floorsBySquare.set(square, left);
+      else this.floorsBySquare.delete(square);
+    }
+  }
+
+  private static squaresUnder({ x, z, along, halfLengthMetres, halfWidthMetres }: Floor): Generator<number> {
+    const east = Math.abs(along.x) * halfLengthMetres + Math.abs(along.z) * halfWidthMetres;
+    const south = Math.abs(along.z) * halfLengthMetres + Math.abs(along.x) * halfWidthMetres;
+    return squaresIn(x - east, x + east, z - south, z + south);
+  }
+
+  /** The highest floor of a building at a spot that somebody standing at a height can step on, or null. */
+  private floorAt(x: number, z: number, standingAt: number): number | null {
+    let highestMetres: number | null = null;
+    for (const floor of this.floorsBySquare.get(squareAt(x, z)) ?? []) {
+      const alongMetres = (x - floor.x) * floor.along.x + (z - floor.z) * floor.along.z;
+      const acrossMetres = (z - floor.z) * floor.along.x - (x - floor.x) * floor.along.z;
+      if (Math.abs(alongMetres) > floor.halfLengthMetres || Math.abs(acrossMetres) > floor.halfWidthMetres) continue;
+      if (floor.isRound && (alongMetres / floor.halfLengthMetres) ** 2 + (acrossMetres / floor.halfWidthMetres) ** 2 > 1) continue;
+      const metres = floor.startMetres + (floor.endMetres - floor.startMetres) * (alongMetres / floor.halfLengthMetres / 2 + 0.5);
+      if (metres <= standingAt + STEPS_UP_AT_MOST_METRES && (highestMetres === null || metres > highestMetres)) highestMetres = metres;
+    }
+    return highestMetres;
   }
 
   /** The boxes that hold all the raised ground: outside them there is only the slope of the land. */
@@ -202,8 +255,9 @@ export class RaisedGround implements GroundToFollow {
 
   /** How high the ground is at a spot: the slope of the land, a bank on top of it, or the flyover the asker is standing on. */
   heightAt: GroundHeight = (x, z, standingAt) => {
-    const groundMetres = this.landHeightAt(x, z) + this.bankHeightAt(x, z);
-    if (standingAt === undefined) return groundMetres;
+    const bareGroundMetres = this.landHeightAt(x, z) + this.bankHeightAt(x, z);
+    if (standingAt === undefined) return bareGroundMetres;
+    const groundMetres = Math.max(bareGroundMetres, this.floorAt(x, z, standingAt) ?? -Infinity);
     const decksInReach: Array<{ metres: number; shareOfWidth: number }> = [];
     for (const deck of this.decksBySquare.get(squareAt(x / DECK_SQUARE_TIMES, z / DECK_SQUARE_TIMES)) ?? []) {
       if (x < deck.minX || x > deck.maxX || z < deck.minZ || z > deck.maxZ) continue;

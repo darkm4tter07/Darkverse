@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { buildingStyles, character, driving, scene } from '../config/worldConfig';
 import type { Building } from '../schema/mapOutputSchemas';
 import { buildingHeight } from '../world/buildingMeshes';
+import type { HighWall } from '../world/famousBuilder';
 import { headingAndTiltBetween, headingDifference, offsetForHeadingAndTilt } from '../world/viewAngles';
 import type { CameraChanges } from './playerInput';
 
@@ -51,29 +52,34 @@ export interface Head {
  * testing every drawn triangle each frame was the slowest thing the game did on a phone.
  * Balconies and stair rooms are ignored, so the camera can pass through those.
  */
-function metresToFirstWall(from: THREE.Vector3, direction: THREE.Vector3, reachMetres: number, buildingsByChunk: Building[][], groundMetres: number): number | null {
+function metresToFirstWall(from: THREE.Vector3, direction: THREE.Vector3, reachMetres: number, buildingsByChunk: Building[][], groundMetres: number, walls: HighWall[]): number | null {
   let nearestMetres: number | null = null;
+  const lookAtWall = (startX: number, startZ: number, endX: number, endZ: number, topMetres: number, bottomMetres: number) => {
+    const [wallX, wallZ] = [endX - startX, endZ - startZ];
+    // Seen from above, the sight line and the wall are two lines on the ground: find where they cross.
+    const facing = direction.x * wallZ - direction.z * wallX;
+    if (facing === 0) return;
+    const alongSight = ((startX - from.x) * wallZ - (startZ - from.z) * wallX) / facing;
+    const alongWall = ((startX - from.x) * direction.z - (startZ - from.z) * direction.x) / facing;
+    if (alongSight <= 0 || alongSight > reachMetres || alongWall < 0 || alongWall > 1) return;
+    // Over the top of the wall, or under it, is not blocked.
+    const heightThere = from.y + direction.y * alongSight;
+    if (heightThere > topMetres || heightThere < bottomMetres) return;
+    if (nearestMetres === null || alongSight < nearestMetres) nearestMetres = alongSight;
+  };
   for (const buildings of buildingsByChunk) {
     for (const building of buildings) {
       // The land is as good as level over the few metres the camera reaches.
       const wallTopMetres = groundMetres + buildingHeight(building) + buildingStyles.rooftop.parapetHeightMetres;
-      const footprint = building.footprint;
-      for (let corner = 0; corner < footprint.length; corner += 2) {
-        const startX = footprint[corner];
-        const startZ = footprint[corner + 1];
-        const wallX = footprint[(corner + 2) % footprint.length] - startX;
-        const wallZ = footprint[(corner + 3) % footprint.length] - startZ;
-        // Seen from above, the sight line and the wall are two lines on the ground: find where they cross.
-        const facing = direction.x * wallZ - direction.z * wallX;
-        if (facing === 0) continue;
-        const alongSight = ((startX - from.x) * wallZ - (startZ - from.z) * wallX) / facing;
-        const alongWall = ((startX - from.x) * direction.z - (startZ - from.z) * direction.x) / facing;
-        if (alongSight <= 0 || alongSight > reachMetres || alongWall < 0 || alongWall > 1) continue;
-        // Over the top of the wall is not blocked.
-        if (from.y + direction.y * alongSight > wallTopMetres) continue;
-        if (nearestMetres === null || alongSight < nearestMetres) nearestMetres = alongSight;
-      }
+      const { footprint } = building;
+      for (let corner = 0; corner < footprint.length; corner += 2) lookAtWall(footprint[corner], footprint[corner + 1], footprint[(corner + 2) % footprint.length], footprint[(corner + 3) % footprint.length], wallTopMetres, -Infinity);
     }
+  }
+  for (const { outline, bottomMetres, topMetres } of walls) {
+    outline.forEach((start, corner) => {
+      const end = outline[(corner + 1) % outline.length];
+      lookAtWall(start.x, start.z, end.x, end.z, topMetres, bottomMetres);
+    });
   }
   return nearestMetres;
 }
@@ -171,7 +177,7 @@ export class FollowCamera {
   }
 
   /** `walkingHeadingDegrees` is the way the player is walking, or null when standing still. Without a `head` they are seen from behind (menus). */
-  update(secondsPassed: number, playerFeet: THREE.Vector3, walkingHeadingDegrees: number | null, blockers: Building[][], ceilingAbove: CeilingAbove, head?: Head): void {
+  update(secondsPassed: number, playerFeet: THREE.Vector3, walkingHeadingDegrees: number | null, blockers: Building[][], ceilingAbove: CeilingAbove, head?: Head, walls: HighWall[] = []): void {
     this.secondsSinceDragged += secondsPassed;
     // From above and from the seat the view is fixed to the vehicle; a glance aside turns along with it.
     const vehicleHeading = head?.vehicleHeadingDegrees ?? null;
@@ -208,7 +214,7 @@ export class FollowCamera {
 
     // Anything solid between the player and where the camera wants to be? Then come closer.
     let distance = isFromAbove ? topView.heightMetres : this.distanceMetres;
-    const wallMetres = isFromAbove ? null : metresToFirstWall(target, awayFromPlayer, distance, blockers, playerFeet.y);
+    const wallMetres = isFromAbove ? null : metresToFirstWall(target, awayFromPlayer, distance, blockers, playerFeet.y, walls);
     if (wallMetres !== null) distance = Math.max(settings.minDistanceMetres * 0.5, wallMetres - settings.closestToWallMetres);
 
     const wantedPosition = target.clone().addScaledVector(awayFromPlayer, distance);

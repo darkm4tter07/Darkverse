@@ -548,6 +548,10 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "coarseWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
         "farPieceMetres": {
           "type": "number",
           "exclusiveMinimum": 0,
@@ -589,6 +593,7 @@
         "cellMetres",
         "patchMetres",
         "fineWithinMetres",
+        "coarseWithinMetres",
         "farPieceMetres",
         "farSinksMetres",
         "skirtMetres",

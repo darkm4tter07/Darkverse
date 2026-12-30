@@ -1,4 +1,4 @@
-// The open ground of the whole city, in square pieces. Near the player, and wherever there is water to be seen, a piece
+// The open ground round the player, in square pieces. Near the player, and wherever there is water to be seen, a piece
 // follows every slope and bank; further off a coarse one stands in for it, or the hills and canals of the city would take
 // far more memory than all its houses.
 
@@ -10,9 +10,9 @@ import { buildLandMesh, coarseLandMaterial } from './meshBuilders';
 import type { WorldPoint } from './projection';
 import type { RaisedGround } from './raisedGround';
 
-const { cellMetres, fineWithinMetres, farPieceMetres, farSinksMetres, skirtMetres, patchMetres } = streetStyles.land;
+const { cellMetres, fineWithinMetres, coarseWithinMetres, farPieceMetres, farSinksMetres, skirtMetres, patchMetres } = streetStyles.land;
 /** The coarse ground of this many cells each way is one mesh, so what is behind the camera is not drawn. Not a game decision. */
-const CELLS_PER_BLOCK = 8;
+const CELLS_PER_BLOCK = 4;
 const farPiecesPerCell = cellMetres / farPieceMetres;
 
 interface Cell {
@@ -36,50 +36,84 @@ interface Block {
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
+const keyOfBlock = (firstColumn: number, firstRow: number) => `${firstColumn}_${firstRow}`;
+const metresTo = (spot: WorldPoint, column: number, row: number, cellCount: number) =>
+  Math.hypot(Math.max(column * cellMetres - spot.x, 0, spot.x - (column + cellCount) * cellMetres), Math.max(row * cellMetres - spot.z, 0, spot.z - (row + cellCount) * cellMetres));
+
 export class LandSheet {
   readonly group = new THREE.Group();
-  private readonly cells: Cell[] = [];
-  private readonly blocks: Block[] = [];
+  private readonly blocks = new Map<string, Block>();
+  /** The cells the channel lies in. */
+  private readonly fixed: { firstColumn: number; lastColumn: number; firstRow: number; lastRow: number } | null = null;
 
-  /** `dugOut`: the outline of a channel cut into the ground (the nala), which has a ground of its own lower down. */
+  /** `dugOut`: the outline of a channel cut into the ground (the nala), which has a ground of its own lower down. `isLandKnown`: whether the heights in a box have been read. */
   constructor(
-    bounds: Bounds,
+    private readonly bounds: Bounds,
     dugOut: WorldPoint[] | null,
     private readonly raisedGround: RaisedGround,
+    private readonly isLandKnown: (box: Bounds) => boolean,
   ) {
-    const beyondMetres = streetStyles.groundBeyondMapMetres;
-    const [firstColumn, lastColumn] = [Math.floor((bounds.minX - beyondMetres) / cellMetres), Math.ceil((bounds.maxX + beyondMetres) / cellMetres)];
-    const [firstRow, lastRow] = [Math.floor((bounds.minZ - beyondMetres) / cellMetres), Math.ceil((bounds.maxZ + beyondMetres) / cellMetres)];
-    const [xs, zs] = [(dugOut ?? []).map(({ x }) => x), (dugOut ?? []).map(({ z }) => z)];
-    const fixed = {
+    if (!dugOut) return;
+    const [xs, zs] = [dugOut.map(({ x }) => x), dugOut.map(({ z }) => z)];
+    this.fixed = {
       firstColumn: Math.floor(Math.min(...xs) / cellMetres),
       lastColumn: Math.ceil(Math.max(...xs) / cellMetres),
       firstRow: Math.floor(Math.min(...zs) / cellMetres),
       lastRow: Math.ceil(Math.max(...zs) / cellMetres),
     };
-    for (let blockColumn = firstColumn; blockColumn < lastColumn; blockColumn += CELLS_PER_BLOCK) {
-      for (let blockRow = firstRow; blockRow < lastRow; blockRow += CELLS_PER_BLOCK) {
-        const block: Block = { mesh: this.buildCoarse(blockColumn, blockRow), firstColumn: blockColumn, firstRow: blockRow, cells: [], hasChanged: true };
-        for (let column = blockColumn; column < blockColumn + CELLS_PER_BLOCK; column++) {
-          for (let row = blockRow; row < blockRow + CELLS_PER_BLOCK; row++) {
-            const isFixed = dugOut !== null && column >= fixed.firstColumn && column < fixed.lastColumn && row >= fixed.firstRow && row < fixed.lastRow;
-            const [minX, minZ] = [column * cellMetres, row * cellMetres];
-            const hasWater = raisedGround.hasOpenWaterIn({ minX, maxX: minX + cellMetres, minZ, maxZ: minZ + cellMetres });
-            block.cells.push({ column, row, hasWater, block, fine: null, isUnderWay: false, isFixed });
-          }
-        }
-        this.cells.push(...block.cells);
-        this.blocks.push(block);
-        this.group.add(block.mesh);
+    const [west, east, north, south] = [this.fixed.firstColumn, this.fixed.lastColumn, this.fixed.firstRow, this.fixed.lastRow].map((line) => line * cellMetres);
+    const aroundIt = buildLandMesh({ minX: west, maxX: east, minZ: north, maxZ: south }, raisedGround.land, skirtMetres, dugOut);
+    keepOnlyOnTheCard([aroundIt]);
+    this.group.add(aroundIt);
+  }
+
+  private get cells(): Cell[] {
+    return [...this.blocks.values()].flatMap((block) => block.cells);
+  }
+
+  private isFixed(column: number, row: number): boolean {
+    return this.fixed !== null && column >= this.fixed.firstColumn && column < this.fixed.lastColumn && row >= this.fixed.firstRow && row < this.fixed.lastRow;
+  }
+
+  /** The coarse ground goes along with the player, as far as they can see. */
+  private keepBlocksRound(spot: WorldPoint): void {
+    const beyondMetres = streetStyles.groundBeyondMapMetres;
+    const firstOf = (metres: number) => Math.floor(metres / cellMetres / CELLS_PER_BLOCK) * CELLS_PER_BLOCK;
+    for (let column = firstOf(Math.max(spot.x - coarseWithinMetres, this.bounds.minX - beyondMetres)); column * cellMetres < Math.min(spot.x + coarseWithinMetres, this.bounds.maxX + beyondMetres); column += CELLS_PER_BLOCK) {
+      for (let row = firstOf(Math.max(spot.z - coarseWithinMetres, this.bounds.minZ - beyondMetres)); row * cellMetres < Math.min(spot.z + coarseWithinMetres, this.bounds.maxZ + beyondMetres); row += CELLS_PER_BLOCK) {
+        if (this.blocks.has(keyOfBlock(column, row)) || metresTo(spot, column, row, CELLS_PER_BLOCK) > coarseWithinMetres) continue;
+        const [minX, minZ, blockMetres] = [column * cellMetres, row * cellMetres, CELLS_PER_BLOCK * cellMetres];
+        if (this.isLandKnown({ minX, maxX: minX + blockMetres, minZ, maxZ: minZ + blockMetres })) this.addBlock(column, row);
       }
     }
-    if (dugOut) {
-      const [west, east, north, south] = [fixed.firstColumn, fixed.lastColumn, fixed.firstRow, fixed.lastRow].map((line) => line * cellMetres);
-      const aroundIt = buildLandMesh({ minX: west, maxX: east, minZ: north, maxZ: south }, raisedGround.land, skirtMetres, dugOut);
-      keepOnlyOnTheCard([aroundIt]);
-      this.group.add(aroundIt);
+    for (const [key, block] of this.blocks) {
+      if (metresTo(spot, block.firstColumn, block.firstRow, CELLS_PER_BLOCK) < coarseWithinMetres + CELLS_PER_BLOCK * cellMetres || block.cells.some(({ isUnderWay }) => isUnderWay)) continue;
+      for (const cell of block.cells) this.dropFine(cell);
+      this.group.remove(block.mesh);
+      block.mesh.geometry.dispose();
+      this.blocks.delete(key);
     }
-    this.showCoarse();
+  }
+
+  private addBlock(firstColumn: number, firstRow: number): void {
+    const block: Block = { mesh: this.buildCoarse(firstColumn, firstRow), firstColumn, firstRow, cells: [], hasChanged: true };
+    for (let column = firstColumn; column < firstColumn + CELLS_PER_BLOCK; column++) {
+      for (let row = firstRow; row < firstRow + CELLS_PER_BLOCK; row++) {
+        const [minX, minZ] = [column * cellMetres, row * cellMetres];
+        const hasWater = this.raisedGround.hasOpenWaterIn({ minX, maxX: minX + cellMetres, minZ, maxZ: minZ + cellMetres });
+        block.cells.push({ column, row, hasWater, block, fine: null, isUnderWay: false, isFixed: this.isFixed(column, row) });
+      }
+    }
+    this.blocks.set(keyOfBlock(firstColumn, firstRow), block);
+    this.group.add(block.mesh);
+  }
+
+  private dropFine(cell: Cell): void {
+    if (!cell.fine) return;
+    this.group.remove(cell.fine);
+    for (const part of cell.fine.children) (part as THREE.Mesh).geometry.dispose();
+    cell.fine = null;
+    cell.block.hasChanged = true;
   }
 
   private buildCoarse(firstColumn: number, firstRow: number): THREE.Mesh {
@@ -110,7 +144,7 @@ export class LandSheet {
   /** Draws the coarse ground of every cell that has no fine one. */
   private showCoarse(): void {
     const perSide = CELLS_PER_BLOCK * farPiecesPerCell + 1;
-    for (const block of this.blocks) {
+    for (const block of this.blocks.values()) {
       if (!block.hasChanged) continue;
       block.hasChanged = false;
       const index = block.mesh.geometry.getIndex()!;
@@ -133,25 +167,21 @@ export class LandSheet {
 
   /** Call every frame. Water is seen as far as `waterWithinMetres`. `isPlaying`: then no frame has to build a whole piece. */
   update(spot: WorldPoint, waterWithinMetres: number, isPlaying: boolean): void {
-    const metresAway = ({ column, row }: Cell) => Math.hypot(Math.max(column * cellMetres - spot.x, 0, spot.x - (column + 1) * cellMetres), Math.max(row * cellMetres - spot.z, 0, spot.z - (row + 1) * cellMetres));
+    this.keepBlocksRound(spot);
+    const { cells } = this;
     let nearest: Cell | null = null;
     let nearestMetres = Infinity;
-    for (const cell of this.cells) {
+    for (const cell of cells) {
       if (cell.isFixed) continue;
-      const metres = metresAway(cell);
+      const metres = metresTo(spot, cell.column, cell.row, 1);
       const withinMetres = cell.hasWater ? Math.max(fineWithinMetres, waterWithinMetres) : fineWithinMetres;
-      if (cell.fine && metres > withinMetres + cellMetres / 2) {
-        this.group.remove(cell.fine);
-        for (const part of cell.fine.children) (part as THREE.Mesh).geometry.dispose();
-        cell.fine = null;
-        cell.block.hasChanged = true;
-      }
+      if (metres > withinMetres + cellMetres / 2) this.dropFine(cell);
       if (cell.fine || cell.isUnderWay || metres > withinMetres || metres >= nearestMetres) continue;
       nearest = cell;
       nearestMetres = metres;
     }
     // One after the other, the nearest first; behind the loading screen each frame begins one.
-    const isBuilding = this.cells.some(({ isUnderWay }) => isUnderWay);
+    const isBuilding = cells.some(({ isUnderWay }) => isUnderWay);
     if (nearest && (!isPlaying || !isBuilding)) void this.buildFine(nearest, isPlaying);
     this.showCoarse();
   }

@@ -118,9 +118,11 @@
                     "weave",
                     "folds",
                     "ridges",
-                    "scratches"
+                    "scratches",
+                    "blocks",
+                    "slabs"
                   ],
-                  "description": "clouds = soft lumps, grains = sand, cells = pebbles, cracks = a net of cracks, weave = threads, folds = cloth folds, ridges = long grain running up, scratches = fine lines."
+                  "description": "clouds = soft lumps, grains = sand, cells = pebbles, cracks = a net of cracks, weave = threads, folds = cloth folds, ridges = long grain running up, scratches = fine lines, blocks = cut stones laid like bricks (across = how many rows, an even number), slabs = square stones side by side."
                 },
                 "across": {
                   "type": "integer",

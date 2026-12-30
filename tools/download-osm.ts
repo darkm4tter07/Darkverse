@@ -16,7 +16,7 @@ const OUTPUT_FILE = DATA_FILES.osm;
 const boxParameter = [MAP_BOX.west, MAP_BOX.south, MAP_BOX.east, MAP_BOX.north].join(',');
 // The OSM API asks every tool to identify itself.
 const response = await fetch(`${OSM_MAP_API}?bbox=${boxParameter}`, {
-  headers: { 'User-Agent': 'gali-quest-map-builder/0.1' },
+  headers: { 'User-Agent': 'map-builder/0.1' },
 });
 if (!response.ok) {
   throw new Error(`OSM download failed: ${response.status} ${await response.text()}`);

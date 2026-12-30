@@ -39,7 +39,7 @@ const unlitColours = Object.fromEntries(LAMPS_FROM_THE_TOP.map((light) => [light
 
 export class TrafficSignals {
   readonly group = new THREE.Group();
-  private readonly poles: SignalPole[];
+  private poles: SignalPole[] = [];
   private near: SignalPole[] = [];
   private lamps: THREE.InstancedMesh | null = null;
   private lookedFrom: WorldPoint = { x: Infinity, z: 0 };
@@ -50,7 +50,13 @@ export class TrafficSignals {
     private readonly clock: SignalClock,
     private readonly groundHeightAt: GroundHeight,
   ) {
-    this.poles = clock.junctions.flatMap(({ approaches }, junction) => approaches.flatMap((approach) => polesOf(junction, approach)));
+    this.learnJunctions();
+  }
+
+  /** Call when the clock knows more junctions. */
+  learnJunctions(): void {
+    this.lookedFrom = { x: Infinity, z: 0 };
+    this.poles = this.clock.junctions.flatMap(({ approaches }, junction) => approaches.flatMap((approach) => polesOf(junction, approach)));
   }
 
   /** Call every frame. */

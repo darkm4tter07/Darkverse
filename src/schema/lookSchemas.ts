@@ -8,8 +8,8 @@ const positive = z.number().positive();
 
 const picturePart = z.strictObject({
   pattern: z
-    .enum(['clouds', 'grains', 'cells', 'cracks', 'weave', 'folds', 'ridges', 'scratches'])
-    .meta({ description: 'clouds = soft lumps, grains = sand, cells = pebbles, cracks = a net of cracks, weave = threads, folds = cloth folds, ridges = long grain running up, scratches = fine lines.' }),
+    .enum(['clouds', 'grains', 'cells', 'cracks', 'weave', 'folds', 'ridges', 'scratches', 'blocks', 'slabs'])
+    .meta({ description: 'clouds = soft lumps, grains = sand, cells = pebbles, cracks = a net of cracks, weave = threads, folds = cloth folds, ridges = long grain running up, scratches = fine lines, blocks = cut stones laid like bricks (across = how many rows, an even number), slabs = square stones side by side.' }),
   across: z.number().int().positive().meta({ description: 'How many of them fit across the picture.' }),
   strength: number.min(-1).max(1).meta({ description: 'Below 0 = pressed in instead of standing out.' }),
   into: z.enum(['both', 'height', 'shade']).meta({ description: 'Whether it shapes the surface, only colours it, or both.' }),

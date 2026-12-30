@@ -48,8 +48,17 @@
     "retryFailedAfterSeconds": 5,
     "framesBetweenParts": 2
   },
+  "famousPlaces": {
+    "note": "The places of landmarks.json → famousPlaces one can walk into; data/famous/ says what they are made of",
+    "builtWithinMetres": 260,
+    "forgottenBeyondMetres": 420,
+    "fineWithinMetres": 70,
+    "sectionMetres": 60,
+    "buildMillisecondsPerFrame": 3
+  },
   "outerCity": {
     "note": "The simple city round the detailed map, as the game draws it (what is in it: generation-rules.json → outerArea). Far away a house is its outline pulled up, with windows painted on, a road is a flat ribbon and a tree a card with its picture; how far that goes is up to the graphics level (farHousesWithinMetres)",
+    "districtsWithinMetres": 5400,
     "farRoofBrightness": 0.72,
     "farRoofEdgeMetres": 0.7,
     "farHouseSinksMetres": 1,

@@ -1011,10 +1011,11 @@
     "sinkNote": "The bank is drawn this much lower than it really is, so its edge slips under the flat ground instead of flickering against it, and roads always stay above it"
   },
   "land": {
-    "note": "How the open ground of the whole city is drawn: in squares of cellMetres. Within fineWithinMetres of the player, and wherever there is a canal, river or pond to be seen, a square follows the slopes and banks; the others are coarse, in pieces of farPieceMetres, and lie farSinksMetres lower so that nothing sticks out through a street. Everything that lies on the ground is cut into flat pieces that stay within errorMetres of it, never shorter than shortestPieceMetres nor longer than longestPieceMetres. A fine square is built patchMetres at a time, one a frame, and hangs down by skirtMetres at its edges to close the gap to the coarse ones",
+    "note": "How the open ground is drawn: in squares of cellMetres, as far as coarseWithinMetres from the player, which is where the haze has swallowed everything. Within fineWithinMetres of the player, and wherever there is a canal, river or pond to be seen, a square follows the slopes and banks; the others are coarse, in pieces of farPieceMetres, and lie farSinksMetres lower so that nothing sticks out through a street. Everything that lies on the ground is cut into flat pieces that stay within errorMetres of it, never shorter than shortestPieceMetres nor longer than longestPieceMetres. A fine square is built patchMetres at a time, one a frame, and hangs down by skirtMetres at its edges to close the gap to the coarse ones",
     "cellMetres": 512,
     "patchMetres": 128,
     "fineWithinMetres": 700,
+    "coarseWithinMetres": 3200,
     "farPieceMetres": 128,
     "farSinksMetres": 1.2,
     "skirtMetres": 4,

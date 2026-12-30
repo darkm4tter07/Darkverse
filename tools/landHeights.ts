@@ -2,12 +2,16 @@
 // The detailed map and the city round it both use it, so the land runs on across the border between them.
 
 import type * as z from 'zod';
-import { character, generationRules, parseDataFile } from '../src/config/worldConfig';
+import { character, generationRules, landmarks, parseDataFile } from '../src/config/worldConfig';
 import { terrainSourceSchema } from '../src/schema/realitySchemas';
 import type { Terrain } from '../src/schema/mapOutputSchemas';
-import { HeightNet } from '../src/world/heightNet';
+import { easeInOut } from '../src/world/geometry';
+import { HeightNet, netOver } from '../src/world/heightNet';
+import type { Bounds } from '../src/world/mapBounds';
 import { toLatLon, toWorld, type WorldPoint } from '../src/world/projection';
+import { directionOfHeading } from '../src/world/viewAngles';
 import { DATA_FILES, readJson } from './dataFiles';
+import { unpackHeights } from './packedHeights';
 
 const rules = generationRules.terrain;
 
@@ -35,57 +39,113 @@ function heightsRankedAround(heights: ArrayLike<number>, columns: number, rows: 
   return ranked;
 }
 
-export async function estimateLand(): Promise<Land> {
+/** How far beyond a spot the heights that decide about it can lie. */
+const LOOKS_BEYOND_METRES = rules.housesNarrowerThanMetres * 2 + rules.smoothOverMetres * 3 + rules.waterLevel.lowestWithinMetres + rules.waterLevel.smoothOverMetres * 3;
+/** Round where the player starts, to count all heights from there. */
+const ROUND_THE_START_METRES = 200;
+
+/** `box`: the part of the city wanted; its points lie where they would in a net over all of it. */
+export async function estimateLand(box: Bounds): Promise<Land> {
   const source = parseDataFile(DATA_FILES.terrain, terrainSourceSchema, await readJson(DATA_FILES.terrain));
-  const northWest = toWorld(source.north, source.west);
-  const southEast = toWorld(source.north - source.rows * source.degreesPerRow, source.west + source.columns * source.degreesPerColumn);
-  const [columnMetres, rowMetres] = [(southEast.x - northWest.x) / source.columns, (southEast.z - northWest.z) / source.rows];
+  const heights = unpackHeights(source.packedHeights);
+  const start = toWorld(character.spawn.lat, character.spawn.lon);
+  const roundTheStart = { minX: start.x - ROUND_THE_START_METRES, maxX: start.x + ROUND_THE_START_METRES, minZ: start.z - ROUND_THE_START_METRES, maxZ: start.z + ROUND_THE_START_METRES };
+  const startMetres = new HeightNet(landIn(roundTheStart, source, heights).terrain).at(start.x, start.z);
+  const { terrain, waterLevels } = landIn(box, source, heights);
+  levelFamousPlaces(terrain, source, heights);
+  const fromStart = (net: Terrain): Terrain => ({ ...net, heightsMetres: net.heightsMetres.map((heightMetres) => Math.round((heightMetres - startMetres) * 10) / 10) });
+  return { terrain: fromStart(terrain), waterLevels: fromStart(waterLevels), radarHeightAt: radarHeights(source, heights, startMetres) };
+}
+
+/** The ground of a famous place is level: its floors and stairs are. Round it the land goes back to its own height. */
+function levelFamousPlaces(net: Terrain, source: HeightPicture, decimetres: Int16Array): void {
+  const { places, levelOutMetres } = landmarks.famousPlaces;
+  // Between its points the net bends smoothly, each point counting two steps far.
+  const levelToMetres = net.stepMetres * 2;
+  for (const { lat, lon, headingDegrees, groundMetres: [alongMetres, acrossMetres] } of places) {
+    const middle = toWorld(lat, lon);
+    const reachMetres = Math.hypot(alongMetres, acrossMetres) / 2 + levelToMetres + levelOutMetres;
+    if (middle.x + reachMetres < net.west || middle.x - reachMetres > net.west + net.columns * net.stepMetres || middle.z + reachMetres < net.north || middle.z - reachMetres > net.north + net.rows * net.stepMetres) continue;
+    const roundIt = { minX: middle.x - net.stepMetres * 4, maxX: middle.x + net.stepMetres * 4, minZ: middle.z - net.stepMetres * 4, maxZ: middle.z + net.stepMetres * 4 };
+    const levelMetres = new HeightNet(landIn(roundIt, source, decimetres).terrain).at(middle.x, middle.z);
+    const along = directionOfHeading(headingDegrees);
+    net.heightsMetres.forEach((heightMetres, index) => {
+      const [east, south] = [net.west + (index % net.columns) * net.stepMetres - middle.x, net.north + Math.floor(index / net.columns) * net.stepMetres - middle.z];
+      const beyond = Math.hypot(Math.max(0, Math.abs(east * along.x + south * along.z) - alongMetres / 2), Math.max(0, Math.abs(south * along.x - east * along.z) - acrossMetres / 2));
+      const share = 1 - easeInOut((beyond - levelToMetres) / levelOutMetres);
+      net.heightsMetres[index] = heightMetres + (levelMetres - heightMetres) * share;
+    });
+  }
+}
+
+type HeightPicture = Omit<z.infer<typeof terrainSourceSchema>, 'packedHeights' | 'source'>;
+
+function landIn(box: Bounds, picture: HeightPicture, decimetres: Int16Array): Pick<Land, 'terrain' | 'waterLevels'> {
+  const northWest = toWorld(picture.north, picture.west);
+  const southEast = toWorld(picture.north - picture.rows * picture.degreesPerRow, picture.west + picture.columns * picture.degreesPerColumn);
+  const [columnMetres, rowMetres] = [(southEast.x - northWest.x) / picture.columns, (southEast.z - northWest.z) / picture.rows];
+
+  // Only the part of the picture that matters here.
+  const [firstColumn, firstRow] = [Math.max(0, Math.floor((box.minX - LOOKS_BEYOND_METRES - northWest.x) / columnMetres)), Math.max(0, Math.floor((box.minZ - LOOKS_BEYOND_METRES - northWest.z) / rowMetres))];
+  const columns = Math.min(picture.columns, Math.ceil((box.maxX + LOOKS_BEYOND_METRES - northWest.x) / columnMetres)) - firstColumn;
+  const rows = Math.min(picture.rows, Math.ceil((box.maxZ + LOOKS_BEYOND_METRES - northWest.z) / rowMetres)) - firstRow;
+  const heights = Float32Array.from({ length: columns * rows }, (_, index) => decimetres[(firstRow + Math.floor(index / columns)) * picture.columns + firstColumn + (index % columns)] / 10);
+  const corner = { x: northWest.x + firstColumn * columnMetres, z: northWest.z + firstRow * rowMetres };
 
   // First down to the lowest heights nearby, which are streets and open plots, then up again to the highest of those:
   // houses and trees are gone, but a slope or the edge of a canal is still where it was.
   const reach = Math.round(rules.housesNarrowerThanMetres / 2 / rowMetres);
-  const lowest = heightsRankedAround(source.heightsMetres, source.columns, source.rows, reach, rules.lowestShare);
-  const streets = heightsRankedAround(lowest, source.columns, source.rows, reach, 1 - rules.lowestShare);
+  const lowest = heightsRankedAround(heights, columns, rows, reach, rules.lowestShare);
+  const streets = heightsRankedAround(lowest, columns, rows, reach, 1 - rules.lowestShare);
 
-  /** A net over the whole city whose points are the blended heights around them. `middleOfSquare`: where in its square each of those was measured, 0.5 = in the middle, 0 = at the corner. */
-  const blendedNet = (heightAt: (column: number, row: number) => number, squareColumns: number, squareRows: number, squareEast: number, squareSouth: number, middleOfSquare: number, stepMetres: number, blendMetres: number): Terrain => {
-    const columns = Math.floor((southEast.x - northWest.x) / stepMetres) + 1;
-    const rows = Math.floor((southEast.z - northWest.z) / stepMetres) + 1;
-    const [reachColumns, reachRows] = [Math.ceil((blendMetres * 3) / squareEast), Math.ceil((blendMetres * 3) / squareSouth)];
+  /** A net over a box whose points are the blended heights around them. `squares`: where the first of those was measured and how far apart they are. */
+  const blendedNet = (heightsThere: ArrayLike<number>, squares: { x: number; z: number; eastMetres: number; southMetres: number; columns: number; rows: number }, netBox: Bounds, stepMetres: number, blendMetres: number): Terrain => {
+    const net = netOver(netBox, stepMetres);
+    const [reachColumns, reachRows] = [Math.ceil((blendMetres * 3) / squares.eastMetres), Math.ceil((blendMetres * 3) / squares.southMetres)];
     const heightsMetres: number[] = [];
-    for (let row = 0; row < rows; row++) {
-      for (let column = 0; column < columns; column++) {
-        const [across, down] = [(column * stepMetres) / squareEast - middleOfSquare, (row * stepMetres) / squareSouth - middleOfSquare];
+    for (let row = 0; row < net.rows; row++) {
+      for (let column = 0; column < net.columns; column++) {
+        const [across, down] = [(net.west + column * stepMetres - squares.x) / squares.eastMetres, (net.north + row * stepMetres - squares.z) / squares.southMetres];
+        const [middleColumn, middleRow] = [Math.max(0, Math.min(squares.columns - 1, Math.round(across))), Math.max(0, Math.min(squares.rows - 1, Math.round(down)))];
         let [sum, weights] = [0, 0];
-        for (let near = Math.max(0, Math.round(down) - reachRows); near <= Math.min(squareRows - 1, Math.round(down) + reachRows); near++) {
-          for (let beside = Math.max(0, Math.round(across) - reachColumns); beside <= Math.min(squareColumns - 1, Math.round(across) + reachColumns); beside++) {
-            const weight = Math.exp(-(((beside - across) * squareEast) ** 2 + ((near - down) * squareSouth) ** 2) / (2 * blendMetres ** 2));
-            sum += heightAt(beside, near) * weight;
+        for (let near = Math.max(0, middleRow - reachRows); near <= Math.min(squares.rows - 1, middleRow + reachRows); near++) {
+          for (let beside = Math.max(0, middleColumn - reachColumns); beside <= Math.min(squares.columns - 1, middleColumn + reachColumns); beside++) {
+            const weight = Math.exp(-(((beside - across) * squares.eastMetres) ** 2 + ((near - down) * squares.southMetres) ** 2) / (2 * blendMetres ** 2));
+            sum += heightsThere[near * squares.columns + beside] * weight;
             weights += weight;
           }
         }
         heightsMetres.push(sum / weights);
       }
     }
-    return { west: northWest.x, north: northWest.z, stepMetres, columns, rows, heightsMetres };
+    return { ...net, heightsMetres };
   };
-  const land = blendedNet((column, row) => streets[row * source.columns + column], source.columns, source.rows, columnMetres, rowMetres, 0.5, rules.netEveryMetres, rules.smoothOverMetres);
+  const wider = (metres: number): Bounds => ({ minX: box.minX - metres, maxX: box.maxX + metres, minZ: box.minZ - metres, maxZ: box.maxZ + metres });
+  const inPicture = { x: corner.x + columnMetres / 2, z: corner.z + rowMetres / 2, eastMetres: columnMetres, southMetres: rowMetres, columns, rows };
+  const terrain = blendedNet(streets, inPicture, box, rules.netEveryMetres, rules.smoothOverMetres);
 
   const level = rules.waterLevel;
+  const land = blendedNet(streets, inPicture, wider(level.lowestWithinMetres + level.smoothOverMetres * 3), rules.netEveryMetres, rules.smoothOverMetres);
   const lowLand = heightsRankedAround(land.heightsMetres, land.columns, land.rows, Math.round(level.lowestWithinMetres / rules.netEveryMetres), 0);
-  const waterLevels = blendedNet((column, row) => lowLand[row * land.columns + column], land.columns, land.rows, land.stepMetres, land.stepMetres, 0, level.netEveryMetres, level.smoothOverMetres);
+  const waterLevels = blendedNet(lowLand, { x: land.west, z: land.north, eastMetres: land.stepMetres, southMetres: land.stepMetres, columns: land.columns, rows: land.rows }, box, level.netEveryMetres, level.smoothOverMetres);
+  return { terrain, waterLevels };
+}
 
-  const start = toWorld(character.spawn.lat, character.spawn.lon);
-  const startMetres = new HeightNet(land).at(start.x, start.z);
-  const fromStart = (net: Terrain): Terrain => ({ ...net, heightsMetres: net.heightsMetres.map((heightMetres) => Math.round((heightMetres - startMetres) * 10) / 10) });
-  return { terrain: fromStart(land), waterLevels: fromStart(waterLevels), radarHeightAt: radarHeights(source, startMetres) };
+/** The part of a net that lies in a box. */
+export function partOfNet(net: Terrain, box: Bounds): Terrain {
+  const part = netOver(box, net.stepMetres);
+  const [firstColumn, firstRow] = [Math.max(0, (part.west - net.west) / net.stepMetres), Math.max(0, (part.north - net.north) / net.stepMetres)];
+  const columns = Math.min(net.columns, (part.west - net.west) / net.stepMetres + part.columns) - firstColumn;
+  const rows = Math.min(net.rows, (part.north - net.north) / net.stepMetres + part.rows) - firstRow;
+  const heightsMetres = Array.from({ length: columns * rows }, (_, index) => net.heightsMetres[(firstRow + Math.floor(index / columns)) * net.columns + firstColumn + (index % columns)]);
+  return { west: net.west + firstColumn * net.stepMetres, north: net.north + firstRow * net.stepMetres, stepMetres: net.stepMetres, columns, rows, heightsMetres };
 }
 
 /** What the radar saw at a spot, roofs and trees included, counted from the street where the player starts; null outside its picture. */
-function radarHeights({ west, north, degreesPerColumn, degreesPerRow, columns, rows, heightsMetres }: z.infer<typeof terrainSourceSchema>, startMetres: number): Land['radarHeightAt'] {
+function radarHeights({ west, north, degreesPerColumn, degreesPerRow, columns, rows }: HeightPicture, decimetres: Int16Array, startMetres: number): Land['radarHeightAt'] {
   return ({ x, z: south }) => {
     const { lat, lon } = toLatLon(x, south);
     const [column, row] = [Math.floor((lon - west) / degreesPerColumn), Math.floor((north - lat) / degreesPerRow)];
-    return column < 0 || row < 0 || column >= columns || row >= rows ? null : heightsMetres[row * columns + column] - startMetres;
+    return column < 0 || row < 0 || column >= columns || row >= rows ? null : decimetres[row * columns + column] / 10 - startMetres;
   };
 }

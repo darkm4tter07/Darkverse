@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { gameFileAddress } from '../config/gameFiles';
 import { landmarks, mapArea, scene as sceneSettings } from '../config/worldConfig';
 import type { Area, ChunkData, RoadPiece, WaterLine } from '../schema/mapOutputSchemas';
-import { outerIndexSchema, outerOverviewSchema, outerTileSchema, type OuterChunk, type OuterIndex, type OuterOverview, type OuterTile } from '../schema/outerSchemas';
+import { outerOverviewSchema, outerTileSchema, type OuterChunk, type OuterIndex, type OuterOverview, type OuterTile } from '../schema/outerSchemas';
 import { keepOnlyOnTheCard } from './cardMemory';
 import { FarHouses } from './farHouses';
 import { buildFarRoads } from './farRoads';
@@ -14,6 +14,7 @@ import { boxAround, rectangle, type Box } from './geometry';
 import { canopyColour, type GrownTrees, type TreeSpot } from './grownTrees';
 import { cellsPerTileSide, coverPictures, GroundCoverPicture, treesOfChunk, unpackCover } from './groundCover';
 import { buildLandmarks, SLEEPERS, solidsOfLandmarks } from './landmarkMeshes';
+import type { CityDistricts } from './cityDistricts';
 import type { Bounds } from './mapBounds';
 import { buildAreasMesh, buildWaterGroup } from './meshBuilders';
 import { emptyOuterChunk, unpackChunk, unpackHouse, unpackRoads } from './outerChunk';
@@ -58,6 +59,9 @@ function isWithin(mesh: THREE.InstancedMesh, spot: WorldPoint, metres: number): 
   return Math.hypot(center.x - spot.x, center.z - spot.z) < radius + metres;
 }
 
+/** What stands at the edge of a tile looks this far over it for the ground. Not a game decision. */
+const LAND_BESIDE_TILE_METRES = 60;
+
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
 export class OuterCity {
@@ -72,20 +76,16 @@ export class OuterCity {
   private builtChunks: ReadonlySet<string> = new Set();
   private overviewAnswer: Promise<OuterOverview> | null = null;
 
-  static async load(renderer: THREE.WebGLRenderer, scene: THREE.Scene, raisedGround: RaisedGround): Promise<OuterCity> {
-    const index = outerIndexSchema.parse(await (await fetch(gameFileAddress('outer/index.json'))).json());
-    return new OuterCity(renderer, index, scene, raisedGround);
-  }
-
   private readonly coverPicture: GroundCoverPicture;
   /** The far trees are cards with pictures of the grown ones, which the streets have (chunkStreamer.ts). */
   trees: GrownTrees | null = null;
 
-  private constructor(
+  constructor(
     renderer: THREE.WebGLRenderer,
     private readonly index: OuterIndex,
     private readonly scene: THREE.Scene,
     private readonly raisedGround: RaisedGround,
+    private readonly districts: CityDistricts,
   ) {
     this.tileKeys = new Set(index.tileKeys);
     this.coverPicture = new GroundCoverPicture(renderer, index.farCover, mapArea.chunkSizeMetres);
@@ -120,10 +120,17 @@ export class OuterCity {
     };
   }
 
+  /** With the land under it: nothing can be put on ground whose height nobody knows. */
+  private async readTileAndLand(tileKey: string): Promise<LoadedTile> {
+    const { x, z } = cornerOfTile(tileKey);
+    const [tile] = await Promise.all([this.readTile(tileKey), this.districts.whenReady({ minX: x - LAND_BESIDE_TILE_METRES, maxX: x + tileSizeMetres + LAND_BESIDE_TILE_METRES, minZ: z - LAND_BESIDE_TILE_METRES, maxZ: z + tileSizeMetres + LAND_BESIDE_TILE_METRES })]);
+    return tile;
+  }
+
   private tileFor(tileKey: string): Promise<LoadedTile> {
     let answer = this.tiles.get(tileKey);
     if (!answer) {
-      answer = this.readTile(tileKey);
+      answer = this.readTileAndLand(tileKey);
       this.tiles.set(tileKey, answer);
       answer.then(
         (loaded) => {
@@ -162,8 +169,8 @@ export class OuterCity {
     return this.overviewAnswer;
   }
 
-  /** Call every frame. `builtChunks`: where the streets themselves are to be seen. */
-  update(spot: WorldPoint, withinMetres: number, builtChunks: ReadonlySet<string>): void {
+  /** Call every frame. `builtChunks`: where the streets themselves are to be seen. `builtLandmarks`: the kinds that stand there in full (famousPlaces.ts). */
+  update(spot: WorldPoint, withinMetres: number, builtChunks: ReadonlySet<string>, builtLandmarks: ReadonlySet<string>): void {
     const wanted = new Set<string>();
     for (let x = spot.x - withinMetres; x < spot.x + withinMetres + tileSizeMetres; x += tileSizeMetres) {
       for (let z = spot.z - withinMetres; z < spot.z + withinMetres + tileSizeMetres; z += tileSizeMetres) {
@@ -175,7 +182,12 @@ export class OuterCity {
     }
     this.wantedTiles = wanted;
     coverPictures.coverCentre.value.set(spot.x, spot.z);
-    for (const { group } of this.standing()) for (const part of group.children) if (part.name === SLEEPERS) part.visible = isWithin(part as THREE.InstancedMesh, spot, landmarks.tracks.sleepers.shownWithinMetres);
+    for (const { group } of this.standing()) {
+      for (const part of group.children) {
+        if (part.name === SLEEPERS) part.visible = isWithin(part as THREE.InstancedMesh, spot, landmarks.tracks.sleepers.shownWithinMetres);
+        else if (part.name in landmarks.kinds) part.visible = !builtLandmarks.has(part.name);
+      }
+    }
     for (const key of wanted) {
       if (this.shown.has(key) || (this.retryAt.get(key) ?? 0) > performance.now()) continue;
       this.shown.set(key, 'under way');
@@ -208,7 +220,8 @@ export class OuterCity {
       if (loaded.areas.length > 0) group.add(buildAreasMesh(loaded.areas, this.raisedGround));
       if (loaded.areas.length + loaded.waterLines.length > 0) group.add(buildWaterGroup(loaded.areas, loaded.waterLines, this.raisedGround));
       const heightAt = (x: number, z: number) => this.raisedGround.heightAt(x, z);
-      group.add(...buildLandmarks(loaded.tile, loaded.corner, heightAt).children);
+      const { children: landmarks } = buildLandmarks(loaded.tile, loaded.corner, heightAt);
+      if (landmarks.length > 0) group.add(...landmarks);
       const farRoads = buildFarRoads(loaded.tile.chunks.map(({ key, roads }) => ({ key, roads: unpackRoads(roads, loaded.tile, loaded.corner) })), loaded.corner, heightAt);
       await nextFrame();
       const parts = [farRoads, await this.buildFarHouses(loaded), await this.buildFarTrees(loaded, tileKey)].filter((part) => part !== null);

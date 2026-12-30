@@ -5,10 +5,12 @@
   "box": { "south": 28.482, "west": 77.302, "north": 28.4955, "east": 77.319 },
   "chunkSizeMetres": 128,
   "outerArea": {
-    "note": "The city round the detailed map, about 8 km each way: simple houses and roads (28 Dec 2026, a trial before all of Delhi NCR). Changing the box needs npm run map:download-outer and npm run map:build-outer.",
-    "box": { "south": 28.41, "west": 77.23, "north": 28.56, "east": 77.4 },
+    "note": "The city round the detailed map: all of Delhi with Noida, Gurugram and Faridabad, simple houses and roads (30 Dec 2026; before that a trial of 8 km each way). It is built and read in districts of tilesPerDistrictSide tiles each way. Changing the box needs all the map:download-outer… and map:download-terrain downloads, then npm run map:build and npm run map:build-outer.",
+    "box": { "south": 28.33, "west": 76.84, "north": 28.88, "east": 77.52 },
     "chunksPerTileSide": 8,
-    "mostDownloadMegabytes": 88
+    "tilesPerDistrictSide": 8,
+    "districtMarginMetres": 1500,
+    "mostDownloadMegabytes": 560
   },
   "focusArea": {
     "note": "The area being made accurate first: the wedge between the highway and the canal, from Street Number 73 down to the MCD toll. Estimated from the 20 Dec 2026 reference screenshot, so the edges are approximate.",

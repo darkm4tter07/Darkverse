@@ -146,8 +146,11 @@ interface SolidWall extends Box {
 // A ramp climbs this much at most along one piece of wall. Not a game decision.
 const SAME_DECK_METRES = 0.8;
 
+/** Those of all districts: one goes on as the other across the border between them. */
+const flyoversByEnd = { road: new Map<string, Flyover[]>(), railway: new Map<string, Flyover[]>() };
+
 /**
- * All the flyovers, or all the railway viaducts. They are not in the chunks, since one crosses many of them; each is built
+ * The flyovers, or the railway viaducts, of a district. They are not in the chunks, since one crosses many of them; each is built
  * when the player gets near and thrown away again far off, as the whole city has far too many to keep.
  */
 export class Flyovers {
@@ -157,7 +160,7 @@ export class Flyovers {
   private readonly far: FarFlyovers;
   private readonly deckMaterial: THREE.Material;
   /** The flyovers that begin or end at a spot. */
-  private readonly byEnd = new Map<string, Flyover[]>();
+  private readonly byEnd: Map<string, Flyover[]>;
 
   constructor(
     flyovers: Flyover[],
@@ -172,6 +175,7 @@ export class Flyovers {
       Object.assign(this.deckMaterial, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
     }
     this.planned = flyovers.map((flyover, number) => ({ number, flyover, box: boxAround(pointsFromFlat(flyover.centreLine)), built: null, walls: [] }));
+    this.byEnd = flyoversByEnd[carries];
     for (const flyover of flyovers) for (const end of [0, flyover.heightsMetres.length - 1]) this.byEnd.set(endKey(flyover, end), [...(this.byEnd.get(endKey(flyover, end)) ?? []), flyover]);
     this.far = new FarFlyovers(flyovers.map((flyover) => ({ sections: this.sectionsOf(flyover), halfWidthMetres: flyover.halfWidthMetres, pillars: flyover.pillars })), carries, (x, z) => ground.heightAt(x, z));
     this.group.add(this.far.mesh);

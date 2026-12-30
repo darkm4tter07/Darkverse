@@ -47,13 +47,35 @@ export interface RoadNetwork {
   signals: SignalJunction[];
   /** How high the road stands at the points on flyovers, for a network in which two of them may cross. */
   deckLevels?: Map<number, number>;
+  /** The points on the border of a district, where the roads of the next one go on (joinNetwork). */
+  meetsOthersAt?: number[];
+}
+
+export const emptyRoadNetwork = (): RoadNetwork => ({ points: [], neighbours: [], signals: [], deckLevels: new Map(), meetsOthersAt: [] });
+
+/** Adds the roads of another district to those known so far, whose points keep their numbers. */
+export function joinNetwork(whole: RoadNetwork, part: RoadNetwork): void {
+  const placeKey = ({ x, z }: WorldPoint) => `${Math.round(x * 10)},${Math.round(z * 10)}`;
+  const knownAt = new Map((whole.meetsOthersAt ?? []).map((point) => [placeKey(whole.points[point]), point]));
+  const onBorder = new Set(part.meetsOthersAt);
+  const numbers = part.points.map((spot, point) => {
+    const known = onBorder.has(point) ? knownAt.get(placeKey(spot)) : undefined;
+    if (known !== undefined) return known;
+    whole.points.push(spot);
+    whole.neighbours.push([]);
+    if (onBorder.has(point)) whole.meetsOthersAt?.push(whole.points.length - 1);
+    return whole.points.length - 1;
+  });
+  part.neighbours.forEach((links, point) => whole.neighbours[numbers[point]].push(...links.map((link) => ({ ...link, point: numbers[link.point] }))));
+  whole.signals.push(...part.signals.map(({ approaches }) => ({ approaches: approaches.map((approach) => ({ ...approach, from: numbers[approach.from], to: numbers[approach.to] })) })));
+  for (const [point, metres] of part.deckLevels ?? []) if (!whole.deckLevels?.has(numbers[point])) whole.deckLevels?.set(numbers[point], metres);
 }
 
 /**
  * The map's road network, keeping only the stretches of the given kinds (people and traffic use different ones).
  * `keepsToOneWay`: for traffic. People walk along a one-way road whichever way they like.
  */
-export function readRoadNetwork(network: WalkingNetwork & Pick<RoadNetwork, 'deckLevels'>, roadKinds: readonly RoadKind[], keepsToOneWay?: OneWayRules): RoadNetwork {
+export function readRoadNetwork(network: WalkingNetwork & Pick<RoadNetwork, 'deckLevels' | 'meetsOthersAt'>, roadKinds: readonly RoadKind[], keepsToOneWay?: OneWayRules): RoadNetwork {
   const points: WorldPoint[] = [];
   for (let index = 0; index < network.points.length; index += 2) points.push({ x: network.points[index], z: network.points[index + 1] });
   const neighbours: RoadLink[][] = points.map(() => []);
@@ -72,16 +94,17 @@ export function readRoadNetwork(network: WalkingNetwork & Pick<RoadNetwork, 'dec
     neighbours[from].push({ point: to, ...looks });
     if (!isOneWay) neighbours[to].push({ point: from, ...looks });
   }
-  if (keepsToOneWay) joinRoadEnds({ points, neighbours }, keepsToOneWay);
-  return { points, neighbours, signals: network.signals, ...(network.deckLevels ? { deckLevels: network.deckLevels } : {}) };
+  if (keepsToOneWay) joinRoadEnds({ points, neighbours }, keepsToOneWay, new Set(network.meetsOthersAt));
+  return { points, neighbours, signals: network.signals, ...(network.deckLevels ? { deckLevels: network.deckLevels } : {}), ...(network.meetsOthersAt ? { meetsOthersAt: network.meetsOthersAt } : {}) };
 }
 
 /**
  * A one-way road ends at the edge of the map, and the one coming the other way passes beside it. Both really go on; here
  * the end of the one is joined to the nearest spot of the other, so traffic turns round there instead of driving back the wrong way.
+ * `goesOnAt`: points where the next district has the rest of the road.
  * A road that goes on only as a gali too narrow for what arrives has ended too.
  */
-function joinRoadEnds({ points, neighbours }: Pick<RoadNetwork, 'points' | 'neighbours'>, { turnRoundWithinMetres, wideEnoughHalfWidthMetres }: OneWayRules): void {
+function joinRoadEnds({ points, neighbours }: Pick<RoadNetwork, 'points' | 'neighbours'>, { turnRoundWithinMetres, wideEnoughHalfWidthMetres }: OneWayRules, goesOnAt: ReadonlySet<number>): void {
   const directionOf = (from: number, to: number): WorldPoint => {
     const metres = Math.hypot(points[to].x - points[from].x, points[to].z - points[from].z) || 1;
     return { x: (points[to].x - points[from].x) / metres, z: (points[to].z - points[from].z) / metres };
@@ -91,6 +114,7 @@ function joinRoadEnds({ points, neighbours }: Pick<RoadNetwork, 'points' | 'neig
     for (const arriving of links) {
       if (!arriving.isOneWay) continue;
       const end = arriving.point;
+      if (goesOnAt.has(end)) continue;
       const neededHalfWidth = Math.min(arriving.clearHalfWidth, wideEnoughHalfWidthMetres);
       if (neighbours[end].some((link) => link.clearHalfWidth >= neededHalfWidth)) continue;
       const arrivingWay = directionOf(before, end);

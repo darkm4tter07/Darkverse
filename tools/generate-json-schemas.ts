@@ -23,6 +23,7 @@ import { cockpitsSchema } from '../src/schema/cockpitSchema';
 import { cameraLookSchema, surfacesSchema } from '../src/schema/lookSchemas';
 import { screensSchema } from '../src/schema/screenSchemas';
 import { skySchema } from '../src/schema/skySchemas';
+import { famousGroupsSchema, famousPlaceSchema } from '../src/schema/famousPlaceSchema';
 import { landmarksSchema } from '../src/schema/landmarksSchema';
 import { placeNamesSchema } from '../src/schema/placeNamesSchema';
 import { touchControlsSchema } from '../src/schema/touchControlsSchema';
@@ -53,6 +54,10 @@ const SCHEMAS_FOR_FOLDER: Record<string, Record<string, z.ZodType>> = {
     'touch-controls': touchControlsSchema,
     'place-names': placeNamesSchema,
     landmarks: landmarksSchema,
+  },
+  'data/famous/schemas': {
+    'famous-place': famousPlaceSchema,
+    'famous-groups': famousGroupsSchema,
   },
   'data/reality/schemas': {
     roads: realityRoadsSchema,

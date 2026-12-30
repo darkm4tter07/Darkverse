@@ -18,6 +18,8 @@ export const mapAreaSchema = z.strictObject({
       note,
       box: z.strictObject({ south: z.number(), west: z.number(), north: z.number(), east: z.number() }),
       chunksPerTileSide: z.number().int().positive().meta({ description: 'One file holds this many chunks from west to east, and as many from north to south.' }),
+      tilesPerDistrictSide: z.number().int().positive().meta({ description: 'What the game has to know well before the player is there (land heights, flyovers, the roads of the traffic) comes in one file for so many tiles each way.' }),
+      districtMarginMetres: positiveMetres.meta({ description: 'The map builder works out one district at a time and looks this far beyond its border, so that what it makes there fits the next one.' }),
       mostDownloadMegabytes: z.number().positive().meta({ description: 'npm run map:download-outer stops before it downloads more than this.' }),
     })
     .meta({ description: 'The city round the detailed map: only simple houses and roads, worked out from open data and never corrected by hand.' }),
@@ -87,6 +89,7 @@ export const generationRulesSchema = z.strictObject({
     .strictObject({
       note,
       otherRoadTypes: z.record(z.string(), z.string()).meta({ description: 'Kinds of road the data has that roadTypes does not list, and the entry there that stands in for each.' }),
+      roadTypesLeftOut: z.array(z.string()).meta({ description: 'What the data has among its roads but nobody can drive or walk on: not built yet, or inside a building.' }),
       smallestHouseSquareMetres: positiveMetres,
       waterWidthsMetres: z.record(z.string(), positiveMetres).meta({ description: 'How wide water drawn as a line is, by its kind. A kind that is not here is left out: rivers have an outline of their own.' }),
       nalaKinds: z.array(z.string()).meta({ description: 'The kinds of water that are dirty and dark.' }),
@@ -1128,6 +1131,7 @@ export const streetStylesSchema = z.strictObject({
       cellMetres: positiveMetres,
       patchMetres: positiveMetres.meta({ description: 'A square is built in patches this wide, one a frame. cellMetres has to be a whole number of them.' }),
       fineWithinMetres: positiveMetres,
+      coarseWithinMetres: positiveMetres,
       farPieceMetres: positiveMetres.meta({ description: 'cellMetres has to be a whole number of these.' }),
       farSinksMetres: metres,
       skirtMetres: metres,
@@ -1472,8 +1476,17 @@ export const sceneSchema = z.strictObject({
     framesBetweenParts: z.number().int().positive().meta({ description: 'While playing, a new piece of the map is built in parts, with this many frames drawn between one part and the next.' }),
     note,
   }),
+  famousPlaces: z.strictObject({
+    note,
+    builtWithinMetres: positiveMetres.meta({ description: 'From the edge of its ground. Further away its simple shape stands there.' }),
+    forgottenBeyondMetres: positiveMetres.meta({ description: 'Must be more than builtWithinMetres, or it would come and go.' }),
+    fineWithinMetres: positiveMetres.meta({ description: 'Small work (isFine) is only drawn this close.' }),
+    sectionMetres: positiveMetres.meta({ description: 'It is drawn in squares of this size, so that those behind the camera can be left out.' }),
+    buildMillisecondsPerFrame: z.number().positive().meta({ description: 'So much of every frame may go into building one.' }),
+  }),
   outerCity: z.strictObject({
     note,
+    districtsWithinMetres: positiveMetres.meta({ description: 'Land heights, flyovers and the roads of the traffic are read this far ahead. Must be more than street-styles.json → land → coarseWithinMetres by a few cells.' }),
     farRoofBrightness: share.meta({ description: 'The top of a far house against its walls.' }),
     farHouseSinksMetres: metres.meta({ description: 'How deep a far house stands in the ground, which may slope under it.' }),
     farRoofEdgeMetres: metres.meta({ description: 'The walls go up this much past the roof.' }),

@@ -243,6 +243,7 @@ export class Traffic {
   /** The points of the network round the player, where the whole fleet is kept: the city is far too big for it. */
   private pointsRoundPlayer: number[] = [];
   private gatheredRound: WorldPoint | null = null;
+  private hasNewRoads = false;
   private secondsOnTheClock = 0;
   private playerAtLastPick: WorldPoint | null = null;
   /** Stretches of road where something got stuck lately, as "lower point:higher point", and the clock time until which others go another way. */
@@ -278,11 +279,18 @@ export class Traffic {
     }
   }
 
+  /** Call when the network has grown. */
+  learnRoads(): void {
+    this.signalClock.learnJunctions();
+    this.hasNewRoads = true;
+  }
+
   /** Keeps the fleet round the player: looks up the roads there again when they have gone some way. `isFarAway`: all who are left behind come along at once. */
   private gatherRound(player: WorldPoint): void {
-    if (this.gatheredRound && Math.hypot(player.x - this.gatheredRound.x, player.z - this.gatheredRound.z) < roundPlayer.lookAgainAfterMetres) return;
+    if (this.gatheredRound && !this.hasNewRoads && Math.hypot(player.x - this.gatheredRound.x, player.z - this.gatheredRound.z) < roundPlayer.lookAgainAfterMetres) return;
     const isFarAway = !this.gatheredRound || Math.hypot(player.x - this.gatheredRound.x, player.z - this.gatheredRound.z) > roundPlayer.withinMetres / 2;
     this.gatheredRound = { x: player.x, z: player.z };
+    this.hasNewRoads = false;
     this.pointsRoundPlayer = this.network.points.flatMap((point, index) => (Math.hypot(point.x - player.x, point.z - player.z) < roundPlayer.withinMetres ? [index] : []));
     this.findStartingRoads(this.pointsRoundPlayer);
     if (isFarAway) for (const vehicle of this.vehicles) if (!vehicle.body && this.isLeftBehind(vehicle)) this.putSomewhere(vehicle);

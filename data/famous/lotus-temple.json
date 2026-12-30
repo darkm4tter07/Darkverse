@@ -1,0 +1,51 @@
+{
+  "$schema": "./schemas/famous-place.schema.json",
+  "note": "Rebuilt from its known plan: nine sides, nine pools, nine doors, three rings of nine leaves, 34 m high. All nine doors are open",
+  "groups": {
+    "pew": [
+      { "make": "block", "what": "seat", "size": [0.42, 0.07, 1.8], "colour": "cart-wood", "feel": "floor", "at": [0, 0.4, 0] },
+      { "make": "block", "what": "back", "size": [0.06, 0.45, 1.8], "colour": "cart-wood", "at": [0.22, 0.42, 0] },
+      { "make": "block", "what": "leg", "size": [0.36, 0.4, 0.07], "colour": "cart-wood", "mirror": "across", "at": [0, 0, 0.78] }
+    ],
+    "door-bay": [
+      { "make": "ground", "what": "walk to the door", "kind": "paving", "size": [36, 8], "colour": "sandstone-paving", "at": [50, 0.02, 0] },
+      { "make": "stairs", "what": "stairs", "size": [4, 1.6, 8], "steps": 8, "colour": "marble-paving", "turnDegrees": 180, "at": [33.6, 0, 0] },
+      { "make": "arcade", "what": "door", "size": [13.4, 7.6, 0.9], "openings": 1, "openingMetres": [4.4, 5.6], "arch": "pointed", "colour": "monument-marble", "feel": "solid", "turnDegrees": 90, "at": [18.2, 1.6, 0] },
+      { "make": "block", "what": "side of the porch", "size": [7, 5.6, 1], "colour": "monument-marble", "feel": "solid", "mirror": "across", "at": [22.2, 1.6, 4.6] },
+      { "make": "block", "what": "roof of the porch", "size": [8.4, 0.7, 10.4], "colour": "monument-marble", "feel": "solid", "topShare": 0.93, "at": [22.4, 7.2, 0] },
+      { "make": "block", "what": "leaf over the door", "shape": "petal", "size": [2.6, 10.5, 15], "colour": "monument-marble", "tiltDegrees": 26, "at": [25.4, 6.6, 0] },
+      { "make": "block", "what": "inner leaf", "shape": "petal", "size": [2.4, 22.5, 13.6], "colour": "monument-marble", "tiltDegrees": -14, "at": [11.6, 11, 0] },
+      { "make": "group", "group": "hedge", "row": {"times": 7, "step": [4, 0, 0]}, "at": [54, 0, 4.8] },
+      { "make": "group", "group": "hedge", "row": {"times": 7, "step": [4, 0, 0]}, "at": [54, 0, -4.8] },
+      { "make": "group", "group": "lamp-post", "mirror": "across", "at": [67, 0, 5.4] }
+    ],
+    "leaf-side": [
+      { "make": "block", "what": "big leaf", "shape": "petal", "size": [3.4, 25, 18.4], "colour": "monument-marble", "tiltDegrees": -13, "at": [20.6, 1.6, 0] },
+      { "make": "block", "what": "low leaf", "shape": "petal", "size": [2.2, 9.5, 14], "colour": "monument-marble", "tiltDegrees": 22, "at": [28, 1.6, 0] },
+      { "make": "block", "what": "foot of the leaf", "size": [2.6, 3, 7.6], "colour": "monument-marble", "feel": "solid", "at": [19.4, 1.6, 0] },
+      { "make": "group", "group": "round-pool", "scale": 2.5, "at": [46, 0, 0] },
+      { "make": "ground", "what": "lawn by the pool", "kind": "lawn", "size": [17, 24], "colour": "monument-lawn", "at": [69, 0, 0] },
+      { "make": "trees", "what": "tree", "heightMetres": {"min": 6, "max": 9}, "at": [74, 0, 0] },
+      { "make": "trees", "what": "tree", "heightMetres": {"min": 7, "max": 10}, "at": [86, 0, 12] },
+      { "make": "trees", "what": "tree", "heightMetres": {"min": 7, "max": 10}, "at": [86, 0, -12] }
+    ],
+    "temple": [
+      { "make": "block", "what": "terrace", "shape": "cylinder", "size": [63, 1.6, 63], "colour": "marble-paving", "feel": "floor" },
+      { "make": "group", "group": "door-bay", "turnDegrees": 20, "timesAround": 9 },
+      { "make": "group", "group": "leaf-side", "timesAround": 9 },
+      { "make": "ground", "what": "path round the garden", "kind": "paving", "size": [4, 46], "colour": "buff-paving", "timesAround": 9, "at": [62, 0.03, 0] },
+      { "make": "block", "what": "platform in the middle", "shape": "cylinder", "size": [7, 0.35, 7], "colour": "monument-marble", "feel": "floor", "at": [0, 1.6, 0] },
+      { "make": "block", "what": "reading desk", "size": [0.6, 1.15, 0.9], "colour": "cart-wood", "feel": "solid", "at": [0, 1.95, 0] },
+      { "make": "block", "what": "star in the roof", "shape": "prism", "size": [5, 1, 5], "colour": "monument-marble", "topShare": 0.4, "at": [0, 31.2, 0] },
+      { "make": "block", "what": "gold tip", "shape": "cone", "size": [1.2, 2.2, 1.2], "colour": "brass-gold", "at": [0, 32.2, 0] },
+      { "make": "group", "group": "pew", "timesAround": 14, "at": [7, 1.6, 0] },
+      { "make": "group", "group": "pew", "timesAround": 18, "at": [9.2, 1.6, 0] },
+      { "make": "group", "group": "pew", "timesAround": 24, "at": [11.4, 1.6, 0] },
+      { "make": "group", "group": "pew", "timesAround": 28, "at": [13.6, 1.6, 0] }
+    ]
+  },
+  "things": [
+    { "make": "ground", "what": "garden", "kind": "lawn", "size": [198, 198], "colour": "monument-lawn", "isRound": true },
+    { "make": "group", "group": "temple", "turnDegrees": 7.5 }
+  ]
+}

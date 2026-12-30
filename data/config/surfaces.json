@@ -27,6 +27,66 @@
     "grass": {"note": "Grass", "tileMetres": 1.2, "bumpMetres": 0.05, "shadeVariation": 0.45, "roughness": 0.95, "roughnessVariation": 0.05, "metalness": 0, "mirror": 1, "glowThrough": 0.25, "rustShare": 0, "grime": 0, "soaksUpWater": 1, "reliefMetres": 0.03, "picture": [{"pattern": "grains", "across": 70, "strength": 0.8, "into": "both"}, {"pattern": "clouds", "across": 7, "strength": 0.6, "into": "both"}, {"pattern": "cells", "across": 30, "strength": 0.3, "into": "both"}]},
     "glass": {"note": "Window glass: smooth, mirrors the sky", "tileMetres": 2, "bumpMetres": 0.0004, "shadeVariation": 0.02, "roughness": 0.06, "roughnessVariation": 0.02, "metalness": 0, "mirror": 3.6, "glowThrough": 0, "rustShare": 0, "grime": 0, "soaksUpWater": 0, "reliefMetres": 0, "picture": [{"pattern": "clouds", "across": 2, "strength": 1, "into": "both"}]},
     "glazed-tile": {"note": "Glazed tiles", "tileMetres": 1.8, "bumpMetres": 0.0016, "shadeVariation": 0.1, "roughness": 0.24, "roughnessVariation": 0.15, "metalness": 0, "mirror": 2.2, "glowThrough": 0, "rustShare": 0, "grime": 0.25, "soaksUpWater": 0.2, "reliefMetres": 0, "picture": [{"pattern": "clouds", "across": 7, "strength": 0.8, "into": "both"}, {"pattern": "grains", "across": 60, "strength": 0.1, "into": "both"}]},
+    "cut-stone": {
+      "note": "Old walls of cut sandstone: rows of blocks with thin joints, each a little lighter or darker",
+      "tileMetres": 4,
+      "bumpMetres": 0.012,
+      "shadeVariation": 0.2,
+      "roughness": 0.9,
+      "roughnessVariation": 0.08,
+      "metalness": 0,
+      "mirror": 1,
+      "glowThrough": 0,
+      "rustShare": 0,
+      "grime": 0.12,
+      "soaksUpWater": 0.8,
+      "reliefMetres": 0,
+      "picture": [
+        {"pattern": "blocks", "across": 8, "strength": 0.75, "into": "both"},
+        {"pattern": "clouds", "across": 7, "strength": 0.4, "into": "both"},
+        {"pattern": "grains", "across": 80, "strength": 0.14, "into": "both"}
+      ]
+    },
+    "stone-slabs": {
+      "note": "Floors of stone slabs",
+      "tileMetres": 4.8,
+      "bumpMetres": 0.008,
+      "shadeVariation": 0.16,
+      "roughness": 0.82,
+      "roughnessVariation": 0.12,
+      "metalness": 0,
+      "mirror": 1,
+      "glowThrough": 0,
+      "rustShare": 0,
+      "grime": 0,
+      "soaksUpWater": 0.8,
+      "reliefMetres": 0,
+      "picture": [
+        {"pattern": "slabs", "across": 6, "strength": 0.7, "into": "both"},
+        {"pattern": "clouds", "across": 8, "strength": 0.4, "into": "both"},
+        {"pattern": "grains", "across": 90, "strength": 0.12, "into": "both"}
+      ]
+    },
+    "marble": {
+      "note": "Polished white marble in slabs, softly veined",
+      "tileMetres": 6,
+      "bumpMetres": 0.003,
+      "shadeVariation": 0.07,
+      "roughness": 0.42,
+      "roughnessVariation": 0.14,
+      "metalness": 0,
+      "mirror": 1,
+      "glowThrough": 0,
+      "rustShare": 0,
+      "grime": 0.05,
+      "soaksUpWater": 0.2,
+      "reliefMetres": 0,
+      "picture": [
+        {"pattern": "slabs", "across": 6, "strength": 0.35, "into": "both"},
+        {"pattern": "clouds", "across": 5, "strength": 0.7, "into": "both"},
+        {"pattern": "cracks", "across": 5, "strength": -0.12, "into": "both"}
+      ]
+    },
     "water": {"note": "Still dirty water", "tileMetres": 3.4, "bumpMetres": 0.02, "shadeVariation": 0.14, "roughness": 0.08, "roughnessVariation": 0.04, "metalness": 0, "mirror": 1.6, "glowThrough": 0, "rustShare": 0, "grime": 0, "soaksUpWater": 0, "reliefMetres": 0, "picture": [{"pattern": "clouds", "across": 4, "strength": 0.8, "into": "both"}, {"pattern": "folds", "across": 5, "strength": 0.4, "into": "both"}]},
     "rubbish": {"note": "Kachra: crushed, layered, damp", "tileMetres": 1.0, "bumpMetres": 0.06, "shadeVariation": 0.5, "roughness": 0.95, "roughnessVariation": 0.1, "metalness": 0, "mirror": 1, "glowThrough": 0, "rustShare": 0, "grime": 0.2, "soaksUpWater": 1, "reliefMetres": 0, "picture": [{"pattern": "cells", "across": 8, "strength": -0.5, "into": "both"}, {"pattern": "clouds", "across": 7, "strength": 0.9, "into": "both"}, {"pattern": "grains", "across": 50, "strength": 0.35, "into": "both"}]},
     "smooth-paint": {"note": "Boards, signs, printed sheets", "tileMetres": 1.6, "bumpMetres": 0.0015, "shadeVariation": 0.1, "roughness": 0.55, "roughnessVariation": 0.2, "metalness": 0, "mirror": 1.4, "glowThrough": 0, "rustShare": 0.03, "grime": 0.3, "soaksUpWater": 0.2, "reliefMetres": 0, "picture": [{"pattern": "clouds", "across": 4, "strength": 0.8, "into": "both"}, {"pattern": "grains", "across": 60, "strength": 0.15, "into": "both"}]}

@@ -7,17 +7,16 @@ import type { RoadLink, RoadNetwork } from './roadNetwork';
 export type CostOfRoad = (fromPoint: number, link: RoadLink, lengthMetres: number) => number;
 
 export class RouteFinder {
-  private readonly cheapest: Float64Array;
-  private readonly cameFrom: Int32Array;
+  private cheapest = new Float64Array();
+  private cameFrom = new Int32Array();
 
-  constructor(private readonly network: RoadNetwork) {
-    this.cheapest = new Float64Array(network.points.length);
-    this.cameFrom = new Int32Array(network.points.length);
-  }
+  constructor(private readonly network: RoadNetwork) {}
 
   /** The points to walk through after `start`, ending with `goal`; null if there is no way, or none that costs less than `costAtMost`. */
   find(start: number, goal: number, costOf: CostOfRoad, costAtMost = Infinity): number[] | null {
     const { points, neighbours } = this.network;
+    // The network grows as the player gets about the city.
+    if (this.cheapest.length < points.length) [this.cheapest, this.cameFrom] = [new Float64Array(points.length), new Int32Array(points.length)];
     this.cheapest.fill(Infinity);
     this.cheapest[start] = 0;
     this.cameFrom[start] = -1;

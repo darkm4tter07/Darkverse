@@ -8,3 +8,4 @@ dist/
 world-package/
 # Big, and downloaded again with npm run map:download-outer.
 data/sources/overture/outer-area.json
+data/sources/overture/outer/

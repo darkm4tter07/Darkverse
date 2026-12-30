@@ -32,6 +32,19 @@ const ROUND_SIDES = 14;
 /** Half its width at each height, both from 0 to 1. */
 const turned = (outline: Array<[number, number]>) => new THREE.LatheGeometry(outline.map(([half, up]) => new THREE.Vector2(half, up)), ROUND_SIDES).toNonIndexed();
 const halfCircle = Array.from({ length: 7 }, (_, step) => (step / 6) * (Math.PI / 2));
+
+/** The wall above and beside a round arch; its opening is as wide as the wall and ends a little below its top. */
+function wallWithArch(): THREE.BufferGeometry {
+  const [ARCH_FROM, ARCH_RISES, STEPS] = [0.62, 0.3, 12];
+  const underside = Array.from({ length: STEPS + 1 }, (_, step) => {
+    const angle = (step / STEPS) * Math.PI;
+    return new THREE.Vector2(-0.5 * Math.cos(angle), ARCH_FROM + ARCH_RISES * Math.sin(angle));
+  });
+  const wall = new THREE.Shape([...underside, new THREE.Vector2(0.5, 1), new THREE.Vector2(-0.5, 1)]);
+  const extruded = new THREE.ExtrudeGeometry(wall, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5);
+  return extruded.index ? extruded.toNonIndexed() : extruded;
+}
+
 /** One metre each way, standing on the ground. */
 const shapes: Record<NonNullable<Part['shape']>, THREE.BufferGeometry> = {
   box: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0).toNonIndexed(),
@@ -43,11 +56,16 @@ const shapes: Record<NonNullable<Part['shape']>, THREE.BufferGeometry> = {
   funnel: turned([[0, 0], [0.16, 0], [0.5, 1], [0, 1]]),
   gable: new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-0.5, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0, 1)]), { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5).rotateY(Math.PI / 2),
   chimney: turned([[0, 0], [0.5, 0], [0.32, 1], [0, 1]]),
+  arch: wallWithArch(),
+  petal: turned([[0, 0], [0.34, 0], [0.47, 0.2], [0.5, 0.38], [0.42, 0.62], [0.24, 0.84], [0, 1]]),
 };
+
+/** Leaves round a flower, columns round a hall: the same part again and again. */
+const eachTimeAround = (part: Part): Part[] => Array.from({ length: part.timesAround ?? 1 }, (_, turn) => ({ ...part, turnDegrees: (part.turnDegrees ?? 0) + (turn * 360) / (part.timesAround ?? 1) }));
 
 /** A described thing as one shape: its long side runs along x, the side a road would be on is +z. */
 function shapeFromParts(parts: Part[]): THREE.BufferGeometry {
-  const pieces = parts.map((part) => {
+  const pieces = parts.flatMap(eachTimeAround).map((part) => {
     const piece = shapes[part.shape ?? 'box'].clone();
     const isGable = part.shape === 'gable';
     if (!piece.getAttribute('normal')) piece.computeVertexNormals();
@@ -266,6 +284,7 @@ export function buildLandmarks(tile: OuterTile, corner: WorldPoint, heightAt: He
     });
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    mesh.name = kind;
     group.add(mesh);
   }
   const { belowDeckMetres, fromMiddleMetres, ...board } = rules.metroStations.nameBoard;
@@ -287,9 +306,12 @@ export function buildLandmarks(tile: OuterTile, corner: WorldPoint, heightAt: He
   return group;
 }
 
+const famousKinds = new Set(rules.famousPlaces.places.map(({ kind }) => kind));
+
 /** What of a tile's landmarks nobody can walk or drive through, as outlines on the ground. */
 export function solidsOfLandmarks(tile: OuterTile, corner: WorldPoint): WorldPoint[][] {
-  const standing = landmarksIn(tile, corner).flatMap((placed) => {
+  // The simple shape of a famous place is only seen from afar; close by the place has walls of its own (famousPlaces.ts).
+  const standing = landmarksIn(tile, corner).filter(({ kind }) => !famousKinds.has(kind)).flatMap((placed) => {
     const { solidAlongMetres, solidAcrossMetres } = partsOf(placed.kind);
     return placed.liftMetres > 0 || solidAlongMetres === 0 ? [] : [rectangle(placed, placed.headingDegrees, solidAlongMetres * placed.size, solidAcrossMetres * placed.size)];
   });
