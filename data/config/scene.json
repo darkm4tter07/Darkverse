@@ -54,7 +54,7 @@
     "stationsBuiltWithinMetres": 170,
     "forgottenBeyondMetres": 420,
     "fineWithinMetres": 70,
-    "lampColours": ["station-light", "station-ceiling", "roof-light", "shed-underside"],
+    "lampColours": ["station-light", "station-ceiling", "roof-light", "shed-underside", "train-ceiling"],
     "stationGlowAtNight": 0.15,
     "clearColours": ["train-window"],
     "clearOpacity": 0.45,

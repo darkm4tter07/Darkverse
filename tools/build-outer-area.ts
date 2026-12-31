@@ -156,7 +156,7 @@ const { places } = (await readJson(DATA_FILES.outerPlaces)) as OuterPlacesSource
 const metroLines = viaducts.map(({ isSingleTrack }, number) => ({ line: viaductLines[number], isSingleTrack }));
 const stations = metroStationsOn(places, metroLines, () => '', () => true);
 const trainPaths = [...railPaths(ways, (spot) => isIn(cityBounds, spot), ({ x, z }) => raisedGround.dryGroundAt(x, z)), ...metroPaths(ways, metroLines, deckLevelAt, stations)];
-const paths = trainPaths.map(({ kind, line, heightsMetres, stopsMetres }) => ({ kind, line: packLine(line, { x: 0, z: 0 }), heights: heightsMetres.map(toDecimetres), stops: stopsMetres.map(Math.round) }));
+const paths = trainPaths.map(({ kind, line, heightsMetres, stops }) => ({ kind, line: packLine(line, { x: 0, z: 0 }), heights: heightsMetres.map(toDecimetres), stops: stops.map(({ metres }) => Math.round(metres)), stopNames: stops.map(({ name }) => name) }));
 
 await writeFile(`${DATA_FILES.outerOutputFolder}/trains.json`, JSON.stringify(outerTrainsSchema.parse({ paths })));
 await writeFile(`${DATA_FILES.outerOutputFolder}/overview.json`, JSON.stringify(outerOverviewSchema.parse(overview)));
@@ -173,5 +173,5 @@ for (const fileName of await readdir(DATA_FILES.outerOutputFolder)) {
   else bytes += (await stat(`${DATA_FILES.outerOutputFolder}/${fileName}`)).size;
 }
 for (const [what, count] of counts) console.log(`  ${what}: ${Math.round(count).toLocaleString('en')}`);
-console.log(`  trains: ${trainPaths.length} ways, ${stations.length} metro stations above the ground, ${trainPaths.reduce((sum, { stopsMetres }) => sum + stopsMetres.length, 0)} stops`);
+console.log(`  trains: ${trainPaths.length} ways, ${stations.length} metro stations above the ground, ${trainPaths.reduce((sum, { stops }) => sum + stops.length, 0)} stops`);
 console.log(`Wrote ${tileKeys.length} tiles and ${parts.size} districts, ${(bytes / 1e6).toFixed(1)} MB, to ${DATA_FILES.outerOutputFolder}/`);

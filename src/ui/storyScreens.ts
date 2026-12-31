@@ -53,6 +53,13 @@ export function showSpeed(metresPerSecond: number | null): void {
   if (speedNumber.textContent !== line) speedNumber.textContent = line;
 }
 
+const trainLine = document.querySelector<HTMLDivElement>('#train-line')!;
+/** The next train or the next stop; null hides it. */
+export function showTrainLine(line: string | null): void {
+  if (trainLine.hidden !== (line === null)) trainLine.hidden = line === null;
+  if (line !== null && trainLine.textContent !== line) trainLine.textContent = line;
+}
+
 let regionShown = '';
 let vehicleShown: string | null = null;
 /** Names the part of town when it changes, or the vehicle just got into; it fades by itself. */

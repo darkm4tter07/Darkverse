@@ -256,6 +256,7 @@
     "canopy-green": { "hex": "#6fae8c", "surface": "smooth-paint", "note": "Glazed canopies" },
     "panel-green": { "hex": "#7fae6a", "surface": "smooth-paint", "note": "Painted panels of the front of New Delhi station" },
     "panel-yellow": { "hex": "#e4c04c", "surface": "smooth-paint", "note": "Painted panels of the front of New Delhi station" },
+    "train-ceiling": { "hex": "#8a8f92", "surface": "smooth-paint", "note": "Inside a metro car, lit by its own lamps" },
     "shed-underside": { "hex": "#8b9093", "surface": "smooth-paint", "note": "The roofs over railway platforms from below, lit by their lamps" },
     "step-concrete": { "hex": "#a8a39a", "surface": "concrete", "note": "Steps and seats of poured concrete" },
     "shed-tin-green": { "hex": "#6f8f7c", "surface": "rust", "note": "Painted tin sheet" },

@@ -31,6 +31,11 @@ export class SeededRandom {
     return min + (max - min) * this.next();
   }
 
+  /** A whole number, both ends included. */
+  int(min: number, max: number): number {
+    return Math.floor(this.between(min, max + 1));
+  }
+
   pick<Item>(items: readonly Item[]): Item {
     return items[Math.floor(this.next() * items.length)];
   }

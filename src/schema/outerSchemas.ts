@@ -83,6 +83,7 @@ export const outerTrainsSchema = z.strictObject({
       line: wholeNumbers.min(4).meta({ description: 'In the way it is driven.' }),
       heights: wholeNumbers.meta({ description: 'Top of the rails at each point, in decimetres above street level where the player starts.' }),
       stops: wholeNumbers.meta({ description: 'How many metres along it the middle of a train stands in a station.' }),
+      stopNames: z.array(z.string()).meta({ description: 'The station of each stop.' }),
     }),
   ),
 });

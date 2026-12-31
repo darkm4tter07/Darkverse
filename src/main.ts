@@ -34,6 +34,7 @@ import { loadCharacterLooks, saveCharacterLooks, type CharacterLooks } from './p
 import { circleAround, CollisionWorld } from './player/collision';
 import { DrivableVehicle } from './player/drivableVehicle';
 import { paceShareOnSlope } from './player/slopePace';
+import { TrainRide } from './player/trainRide';
 import { FollowCamera, type Head } from './player/followCamera';
 import { soundHorn, soundThud, startEngine, stopEngine, updateEngine } from './player/vehicleSounds';
 import { PlayerInput } from './player/playerInput';
@@ -50,7 +51,7 @@ import { MiniMap } from './ui/miniMap';
 import { handlePauseKey, hidePauseMenu, showPauseMenu, type PauseCallbacks } from './ui/pauseMenu';
 import { exportSaveFile, pickSaveFile } from './ui/saveFiles';
 import { handleMenuKey, hideLoadingScreen, hideMenu, hideTitleScreen, hideTitleUpdate, showLoadingProgress, showLoadingScreen, showMenu, showTitleScreen, type LastSave } from './ui/startScreens';
-import { announce, hideDialogue, hideQuestComplete, notify, offerUpdate, showDialogue, showObjective, showObjectiveDistance, showQuestComplete, showPlace, showSpeed, showStats } from './ui/storyScreens';
+import { announce, hideDialogue, hideQuestComplete, notify, offerUpdate, showDialogue, showObjective, showObjectiveDistance, showQuestComplete, showPlace, showSpeed, showStats, showTrainLine } from './ui/storyScreens';
 import { ChunkStreamer } from './world/chunkStreamer';
 import { isWithin, partsWithin } from './world/mapBounds';
 import { boxRound, CityDistricts } from './world/cityDistricts';
@@ -76,6 +77,7 @@ import { RaisedGround } from './world/raisedGround';
 import { roadSurfacesOf } from './world/roadDust';
 import { Flyovers } from './world/flyovers';
 import { Trains } from './world/trains';
+import { chimeOfDoors, rollWheels } from './world/trainSounds';
 import { withoutWhatIsUnderBridges } from './world/underBridges';
 import { FamousPlaces } from './world/famousPlaces';
 import { beepOfGate } from './world/gateSound';
@@ -92,6 +94,7 @@ import { Surroundings } from './world/surroundings';
 const { camera: mapCameraSettings, sun: sunSettings, fog: fogSettings, ambientLight, chunkLoading } = sceneSettings;
 const { movement, text } = character;
 const { metroStations: metroRules } = landmarks;
+const { ride: rideRules, doors: trainDoorRules } = landmarks.trains.closeUp;
 const colourOf = (colourName: string) => new THREE.Color(colourHex(colourName));
 
 // ---------------------------------------------------------------------------
@@ -655,29 +658,149 @@ function standToBeSearched(): void {
   wasSearched = isSearched;
 }
 
-/** Moves the player for one frame; returns the heading they're walking in, or null when standing. */
-function walk(secondsPassed: number): number | null {
-  if (input.touch) input.touch.pushingRuns = !player.isCrouching;
-  rideEscalator(secondsPassed);
+// ---- In the metro ----
+
+let trainRide: TrainRide | null = null;
+
+/** Call once the trains have moved: whoever is in one moves with it, and so does the camera. */
+function goWithTheTrain(): void {
+  if (!trainRide) return;
+  const carried = trainRide.carry(trains?.close ?? []);
+  if (!carried) {
+    // It has gone where the map has no track: the player stands in the street below.
+    trainRide = null;
+    putPlayerAt({ x: player.position.x, z: player.position.z });
+    seatOrStandFigure();
+    return;
+  }
+  player.position.copy(carried.position);
+  player.headingDegrees = (player.headingDegrees + carried.turnedDegrees + 360) % 360;
+  followCamera.carryAlong(carried.moved, carried.turnedDegrees);
+}
+
+function getIntoTrain(ride: TrainRide): void {
+  land();
+  standUp();
+  trainRide = ride;
+}
+
+function getOutOfTrain(): void {
+  trainRide?.standUp();
+  trainRide = null;
+  seatOrStandFigure();
+}
+
+/** Walks about in the train for one frame; returns the heading they're walking in, or null when standing or sitting. */
+function walkInTrain(ride: TrainRide, secondsPassed: number): number | null {
+  const { directionX, directionZ, length, effort, isRunning } = wishedWay();
+  input.takeJumpPress();
+  input.takeCrouchPress();
+  updateStamina(secondsPassed, false);
+  if (ride.seat && effort >= 0.05) {
+    ride.standUp();
+    figure?.setPose(null);
+  }
+  if (ride.seat) {
+    player.headingDegrees = ride.seatHeadingDegrees;
+    animatePlayer(0, secondsPassed);
+    return null;
+  }
+  const isWalking = effort >= 0.05;
+  const speed = isWalking ? Math.min((isRunning ? movement.runMetresPerSecond : movement.walkMetresPerSecond) * effort, player.metresPerSecond + movement.speedUpMetresPerSecondSquared * secondsPassed) : 0;
+  const metres = isWalking ? (speed * secondsPassed) / length : 0;
+  const movedMetres = ride.walk({ x: directionX * metres, z: directionZ * metres }, secondsPassed, stationPeople.standingIn(ride.train.id));
+  player.position.copy(ride.position);
+  player.metresPerSecond = speed;
+  if (ride.isOut) getOutOfTrain();
+  if (!isWalking) {
+    animatePlayer(0, secondsPassed);
+    return null;
+  }
+  return strideTowards(directionX, directionZ, movedMetres, speed, movement.strideMetres, effort * (isRunning ? 2 : 1), secondsPassed);
+}
+
+let doorsChimedFor: string | null = null;
+/** What the train says: the next stop, and the notes before its doors shut. At its last stop nobody can stay in. */
+function hearTheTrain({ train }: TrainRide): void {
+  const { stop, nextStop, metresPerSecond } = train;
+  const { text, doorChime } = rideRules;
+  rollWheels(Math.min(1, (metresPerSecond * 3.6) / landmarks.trains.kinds.metro.topSpeedKmh));
+  if (!stop) {
+    showTrainLine(nextStop && fillIn(nextStop.isLast ? text.nextIsLast : text.nextStop, { name: nextStop.name }));
+    return;
+  }
+  const shutsInSeconds = stop.leftSeconds - trainDoorRules.shutSeconds - trainDoorRules.movesSeconds;
+  if (shutsInSeconds < doorChime.beforeTheyShutSeconds && doorsChimedFor !== stop.id) {
+    doorsChimedFor = stop.id;
+    chimeOfDoors();
+  }
+  showTrainLine(fillIn(stop.isLast ? text.atLastStop : text.atStop, { name: stop.name, seconds: Math.max(0, Math.ceil(shutsInSeconds)) }));
+  const outside = stop.isLast && shutsInSeconds < 0 ? trainRide?.spotOutside : null;
+  if (!outside) return;
+  getOutOfTrain();
+  player.position.copy(outside);
+  notify(fillIn(text.putOut, { name: stop.name }));
+}
+
+/** On the platform of a metro station: which train comes next. */
+function announceNextTrain(): void {
+  const isInStation = mode === 'walk' && !trainRide && famousPlaces.stationNear(player.position, 0) !== null;
+  const arrival = isInStation ? trains?.nextAt(player.position) : null;
+  if (!arrival) {
+    showTrainLine(null);
+    return;
+  }
+  const { towards, nextStop, inSeconds } = arrival;
+  const { text } = rideRules;
+  const [comes, isHere] = nextStop === towards ? [text.comesForOneStop, text.isHereForOneStop] : [text.comes, text.isHere];
+  showTrainLine(nextStop === null ? text.endsHere : fillIn(inSeconds > 0 ? comes : isHere, { towards, next: nextStop, seconds: Math.ceil(inSeconds) }));
+}
+
+/** Where the player wants to go on foot. "Forward" is away from the camera, like in third-person games. */
+function wishedWay() {
   const wish = input.readMovement();
   // Sprint by itself, without a direction, runs the way the player is facing.
   const sprintsAhead = wish.running && wish.forward === 0 && wish.right === 0;
   const effort = sprintsAhead ? 1 : Math.min(1, Math.hypot(wish.forward, wish.right));
+  const forward = directionOfHeading(sprintsAhead ? player.headingDegrees : followCamera.headingDegrees);
+  const right = { x: -forward.z, z: forward.x };
+  const pushedAhead = sprintsAhead ? 1 : wish.forward;
+  const directionX = forward.x * pushedAhead + right.x * wish.right;
+  const directionZ = forward.z * pushedAhead + right.z * wish.right;
+  return { directionX, directionZ, length: Math.hypot(directionX, directionZ), effort, isRunning: wish.running };
+}
+
+/** Turns the player the way they walk and moves their legs; returns that way. `swing`: 1 walking, 2 jogging, 3 sprinting. */
+function strideTowards(directionX: number, directionZ: number, movedMetres: number, speed: number, strideMetres: number, swing: number, secondsPassed: number): number {
+  const walkingHeading = (Math.atan2(directionX, -directionZ) * 180) / Math.PI;
+  player.stridePhase += (movedMetres / strideMetres) * Math.PI;
+  const turnAllowed = movement.turnDegreesPerSecond * secondsPassed;
+  player.headingDegrees = (player.headingDegrees + THREE.MathUtils.clamp(headingDifference(player.headingDegrees, walkingHeading), -turnAllowed, turnAllowed) + 360) % 360;
+  // Pushing against a wall, the legs do not run on the spot.
+  const gettingAnywhereShare = Math.min(1, movedMetres / Math.max(0.0001, speed * secondsPassed));
+  animatePlayer(swing * gettingAnywhereShare, secondsPassed);
+  return walkingHeading;
+}
+
+/** Moves the player for one frame; returns the heading they're walking in, or null when standing. */
+function walk(secondsPassed: number): number | null {
+  if (input.touch) input.touch.pushingRuns = !player.isCrouching;
+  if (trainRide) return walkInTrain(trainRide, secondsPassed);
+  rideEscalator(secondsPassed);
+  const { directionX, directionZ, length, effort, isRunning } = wishedWay();
   // In the nala: wading while the water is shallow, swimming once it is deep.
   const groundHere = groundAt(player.position);
   const isInWater = groundHere.waterDepthMetres > 0;
   const isSwimming = isDeepEnoughToSwim(groundHere);
   figure?.setSwimming(isSwimming);
   jump(secondsPassed, isInWater);
-  crouch(secondsPassed, wish.running || isInWater);
+  crouch(secondsPassed, isRunning || isInWater);
 
-  // "Forward" is away from the camera, like in third-person games.
-  const forward = directionOfHeading(sprintsAhead ? player.headingDegrees : followCamera.headingDegrees);
-  const right = { x: -forward.z, z: forward.x };
-  const pushedAhead = sprintsAhead ? 1 : wish.forward;
-  const directionX = forward.x * pushedAhead + right.x * wish.right;
-  const directionZ = forward.z * pushedAhead + right.z * wish.right;
-  const length = Math.hypot(directionX, directionZ);
+  const ride = effort >= 0.05 ? TrainRide.boardFrom(player.position, { x: directionX / length, z: directionZ / length }, trains?.close ?? []) : null;
+  if (ride) {
+    getIntoTrain(ride);
+    return walkInTrain(ride, secondsPassed);
+  }
   // The slope of the ramp or bank in the direction walked: rise over distance, uphill positive. Water has its own pace.
   const lookAhead = movement.slopes.lookAheadMetres;
   const slopeAhead =
@@ -685,7 +808,7 @@ function walk(secondsPassed: number): number | null {
       ? 0
       : (raisedGround.heightAt(player.position.x + (directionX / length) * lookAhead, player.position.z + (directionZ / length) * lookAhead, player.position.y) - raisedGround.heightAt(player.position.x, player.position.z, player.position.y)) / lookAhead;
   // Nobody sprints through water.
-  const isSprinting = updateStamina(secondsPassed, wish.running && effort >= 0.05 && !isInWater, slopeAhead);
+  const isSprinting = updateStamina(secondsPassed, isRunning && effort >= 0.05 && !isInWater, slopeAhead);
 
   // Even standing still, stay out of anything solid (e.g. a chunk that just loaded around the player).
   if (effort < 0.05) {
@@ -698,10 +821,8 @@ function walk(secondsPassed: number): number | null {
     return null;
   }
 
-  const walkingHeading = (Math.atan2(directionX / length, -directionZ / length) * 180) / Math.PI;
-
   // Holding sprint: a full sprint while there's stamina, a jog once winded; otherwise a walk.
-  const speedOnLand = !wish.running ? movement.walkMetresPerSecond * (player.isCrouching ? movement.crouch.speedShare : 1) : isSprinting ? movement.sprintMetresPerSecond : movement.runMetresPerSecond;
+  const speedOnLand = !isRunning ? movement.walkMetresPerSecond * (player.isCrouching ? movement.crouch.speedShare : 1) : isSprinting ? movement.sprintMetresPerSecond : movement.runMetresPerSecond;
   const fullSpeed = isSwimming ? movement.water.swimMetresPerSecond : isInWater ? speedOnLand * movement.water.wadeSpeedShare : speedOnLand;
   const speed = Math.min(fullSpeed * effort * paceShareOnSlope(slopeAhead), player.metresPerSecond + movement.speedUpMetresPerSecondSquared * secondsPassed);
   const wanted = { x: player.position.x + (directionX / length) * speed * secondsPassed, z: player.position.z + (directionZ / length) * speed * secondsPassed };
@@ -713,14 +834,7 @@ function walk(secondsPassed: number): number | null {
 
   // One stride is half a swing cycle (left leg forward, then right); sprinting strides are longer. A swimmer's arm stroke counts the same way.
   const strideMetres = isSwimming ? movement.water.swimStrokeMetres : isSprinting ? movement.sprintStrideMetres : movement.strideMetres;
-  player.stridePhase += (movedMetres / strideMetres) * Math.PI;
-  const turnAllowed = movement.turnDegreesPerSecond * secondsPassed;
-  player.headingDegrees = (player.headingDegrees + THREE.MathUtils.clamp(headingDifference(player.headingDegrees, walkingHeading), -turnAllowed, turnAllowed) + 360) % 360;
-  // How hard the arms and legs swing: 1 walking, 2 jogging, 3 sprinting.
-  // Pushing against a wall, the legs do not run on the spot.
-  const gettingAnywhereShare = Math.min(1, movedMetres / Math.max(0.0001, speed * secondsPassed));
-  animatePlayer(effort * (isSprinting ? 3 : wish.running ? 2 : 1) * gettingAnywhereShare, secondsPassed);
-  return walkingHeading;
+  return strideTowards(directionX, directionZ, movedMetres, speed, strideMetres, effort * (isSprinting ? 3 : isRunning ? 2 : 1), secondsPassed);
 }
 
 /** Asked to get out while still moving: the driver is braking to a stop first. */
@@ -788,8 +902,8 @@ function headOnFoot(secondsPassed: number): Head {
   const forward = directionOfHeading(followCamera.headingDegrees);
   const eyes = player.position.clone();
   const sprintShare = THREE.MathUtils.smoothstep(player.metresPerSecond, movement.walkMetresPerSecond, movement.sprintMetresPerSecond);
-  const isSwimming = isDeepEnoughToSwim(groundAt(player.position));
-  const standingUpMetres = (figure?.heightMetres ?? driving.camera.standingEyesMetres) - firstPerson.eyesBelowTopMetres + player.airMetres - player.crouchedShare * firstPerson.crouchDownMetres;
+  const isSwimming = !trainRide && isDeepEnoughToSwim(groundAt(player.position));
+  const standingUpMetres = (figure?.heightMetres ?? driving.camera.standingEyesMetres) - firstPerson.eyesBelowTopMetres + player.airMetres - player.crouchedShare * firstPerson.crouchDownMetres + sittingUpMetres();
   const swimmingUpMetres = movement.water.bodyBelowSurfaceMetres + firstPerson.aboveWaterMetres;
   // The body takes a moment to float up, and the eyes go over just as slowly, or they would dip under the water.
   const mostChange = (movement.water.settleMetresPerSecond * secondsPassed) / Math.max(0.1, standingUpMetres - swimmingUpMetres);
@@ -812,6 +926,10 @@ function headOnFoot(secondsPassed: number): Head {
   return { eyes, vehicleHeadingDegrees: null, leanRadians: 0, noseUpRadians: 0, fieldOfViewDegrees: firstPerson.fieldOfViewDegrees + firstPerson.sprintWidensDegrees * sprintShare };
 }
 
+/** On a seat of a train the body is this much lower than standing. */
+const sittingUpMetres = () => (trainRide?.seat && figure ? rideRules.inside.seatMetres - figure.hipHeightMetres : 0);
+const ceilingOfTrain = () => player.position.y + rideRules.inside.cameraBelowMetres - trainDoorRules.floorMetres;
+
 /** Points the camera, from behind or through the player's eyes. */
 function followThePlayer(secondsPassed: number, focus: THREE.Vector3, movingHeading: number | null): void {
   const isInGame = isPlaying() || mode === 'talk' || mode === 'paused';
@@ -821,9 +939,10 @@ function followThePlayer(secondsPassed: number, focus: THREE.Vector3, movingHead
     const face = new THREE.Vector3(position.x, position.y + (partnerFigure?.heightMetres ?? driving.camera.standingEyesMetres) - character.camera.firstPerson.eyesBelowTopMetres, position.z);
     followCamera.turnEyesTo(face, head.eyes, secondsPassed);
   }
-  followCamera.update(secondsPassed, focus, movingHeading, chunkStreamer.buildingsNear(player.position), ceilingAbove, head, famousPlaces.wallsForCamera(player.position, FLYOVER_WALLS_WITHIN_METRES));
+  if (trainRide) followCamera.update(secondsPassed, focus, movingHeading, [], ceilingOfTrain, head, [], (from, to) => trainRide!.cameraShare(from, to));
+  else followCamera.update(secondsPassed, focus, movingHeading, chunkStreamer.buildingsNear(player.position), ceilingAbove, head, [...famousPlaces.wallsForCamera(player.position, FLYOVER_WALLS_WITHIN_METRES), ...(trains?.wallsNear(player.position) ?? [])]);
   // On foot the body faces where the eyes look, also when stepping aside.
-  if (mode === 'walk' && isSeenThroughEyes()) player.headingDegrees = followCamera.headingDegrees;
+  if (mode === 'walk' && isSeenThroughEyes() && !trainRide?.seat) player.headingDegrees = followCamera.headingDegrees;
   input.letMouseLook(input.enabled && isSeenThroughEyes());
 }
 
@@ -831,12 +950,14 @@ function followThePlayer(secondsPassed: number, focus: THREE.Vector3, movingHead
 function placeFigure(): void {
   if (!figure) return;
   // On foot nothing of the player is in their own sight; driving, their hands and legs are.
-  figure.group.visible = !currentVehicle?.profile.ridersAreHidden && !(isSeenThroughEyes() && !currentVehicle);
+  // With a wall of a train right behind them their head would fill the picture.
+  const isInTheCamera = trainRide !== null && camera.position.distanceTo(player.position.clone().setY(camera.position.y)) < rideRules.hidesPlayerWithinMetres;
+  figure.group.visible = !currentVehicle?.profile.ridersAreHidden && !(isSeenThroughEyes() && !currentVehicle) && !isInTheCamera;
   figure.lookOut(isSeenThroughEyes());
   currentVehicle?.showToDriver(isSeenThroughEyes());
   // Driving, the figure is part of the vehicle's body and goes where that goes.
   if (currentVehicle) return;
-  figure.group.position.copy(player.position).setY(player.position.y + player.airMetres);
+  figure.group.position.copy(player.position).setY(player.position.y + player.airMetres + sittingUpMetres());
   // The figure is built facing north; turning it by -heading points it the player's way.
   figure.group.rotation.set(0, -THREE.MathUtils.degToRad(player.headingDegrees), 0);
 }
@@ -1046,7 +1167,9 @@ function metresFromPlayer(spot: { x: number; z: number }): number {
 
 function saveGame(): void {
   if (!isTestVisit) {
-    gameState.place = { x: player.position.x, y: player.position.y, z: player.position.z, headingDegrees: player.headingDegrees, hourOfDay: skyAbove.hour };
+    // Nobody can start again in the middle of a train.
+    const { x, y, z } = trainRide?.boardedAt ?? player.position;
+    gameState.place = { x, y, z, headingDegrees: player.headingDegrees, hourOfDay: skyAbove.hour };
     gameState.vehicles = {
       leftAt: freeVehicles.map(({ id, type, colour, position, headingDegrees, isSunk }) => ({ id, type, colour, x: position.x, y: position.y, z: position.z, headingDegrees, sunk: isSunk })),
       drivingId: currentVehicle?.id ?? null,
@@ -1059,6 +1182,7 @@ function saveGame(): void {
 function goToSavedPlace(): void {
   const place = gameState.place;
   isStoppingToGetOut = false;
+  trainRide = null;
   restoreSavedVehicles();
   putPlayerAt(place ?? spawn);
   regionNow = null;
@@ -1509,6 +1633,15 @@ renderer.setAnimationLoop(() => {
     secondsSinceReadout = 0;
     millisecondsSpent.game = millisecondsSpent.traffic = millisecondsSpent.people = millisecondsSpent.miniMap = millisecondsSpent.draw = 0;
   }
+  // Before anybody else moves: whoever is in a train goes where it goes.
+  if (trains) trains.playersTrainId = trainRide?.train.id ?? null;
+  trains?.update(mode === 'paused' && pauseTab === 'map' ? mapControls.target : player.position, mode === 'paused' ? 0 : secondsPassed);
+  goWithTheTrain();
+  if (trainRide && mode === 'walk') hearTheTrain(trainRide);
+  else {
+    rollWheels(null);
+    announceNextTrain();
+  }
   let focus: THREE.Vector3;
   let viewDistance: number;
 
@@ -1531,15 +1664,18 @@ renderer.setAnimationLoop(() => {
     if (mode === 'walk') {
       movingHeading = walk(secondsPassed);
       // Next to someone: offer to talk (E). Next to a vehicle: offer to get in (F). Talking wins the line; on a phone each has its own button.
-      const partner = nearestTalkPartner();
-      const reachable = reachableVehicle();
-      const gate = partner ? null : ticketGateNear();
+      const partner = trainRide ? null : nearestTalkPartner();
+      const reachable = trainRide ? null : reachableVehicle();
+      const gate = partner || trainRide ? null : ticketGateNear();
+      const seat = trainRide && !trainRide.seat ? trainRide.freeSeatNear((wanted) => stationPeople.isSeatTaken(trainRide!.train.id, trainRide!.car, wanted)) : null;
+      const { text: rideText } = rideRules;
       const type = reachable ? ('free' in reachable ? reachable.free.type : reachable.parked.type) : null;
       if (partner) showPrompt(fillIn(progression.text.talkPrompt, { name: partnerOf(partner).name }));
       else if (stationPeople.isPlayerSearched) showPrompt(metroRules.people.search.playerPrompt);
       else if (gate) showPrompt(metroRules.doors.cardPrompt);
+      else if (trainRide) showPrompt(trainRide.seat ? rideText.standPrompt : seat ? rideText.sitPrompt : null);
       else showPrompt(type ? fillIn(drivingProfileOf(type).enterPrompt, { name: vehicleNameOf(type) }) : null);
-      input.touch?.offerButtons({ talk: partner ? progression.text.talkButton : gate ? metroRules.doors.cardButton : undefined, vehicle: type ? driving.text.enterButton : undefined });
+      input.touch?.offerButtons({ talk: partner ? progression.text.talkButton : gate ? metroRules.doors.cardButton : trainRide?.seat ? rideText.standButton : seat ? rideText.sitButton : undefined, vehicle: type ? driving.text.enterButton : undefined });
       // Both presses are used up every frame, so one made with nobody around doesn't fire later.
       const wantsToTalk = input.takeTalkPress();
       const wantsToGetIn = input.takeActionPress();
@@ -1549,6 +1685,13 @@ renderer.setAnimationLoop(() => {
       else if (wantsToTalk && gate) {
         gate.open('card', player.position, metroRules.doors.cardWithinMetres);
         beepOfGate();
+      } else if (wantsToTalk && trainRide?.seat) {
+        trainRide.standUp();
+        figure?.setPose(null);
+      } else if (wantsToTalk && trainRide && seat) {
+        trainRide.sitDown(seat);
+        player.position.copy(trainRide.position);
+        figure?.setPose('resting');
       }
       else if (wantsToGetIn && reachable) getInto('free' in reachable ? reachable.free : takeParkedVehicle(reachable.parked, reachable.chunk));
     } else if (mode === 'drive' && currentVehicle) {
@@ -1609,7 +1752,6 @@ renderer.setAnimationLoop(() => {
   outerCity.update(focus, graphicsLevel().farHousesWithinMetres, chunkStreamer.builtKeys, famousPlaces.builtNames());
   landSheet.update(focus, graphicsLevel().farHousesWithinMetres, isPlaying());
   trafficSignals.update(focus);
-  trains?.update(focus, mode === 'paused' ? 0 : secondsPassed);
   const loadedChunks = [...chunkStreamer.loadedChunksData];
   // The colony stands still while the pause menu is up.
   if (mode !== 'paused') {
@@ -1637,7 +1779,7 @@ renderer.setAnimationLoop(() => {
     crowd.update(secondsPassed, player.position, skyAbove.hour, [...traffic.drivingVehicleCircles(), ...playerVehicleCircles], vehiclesOnTheMove, solidForPeople, () => loadedChunks.flatMap((chunk) => chunk.stillPeople));
     animals.update(secondsPassed, player.position, skyAbove.hour, vehiclesOnTheMove, isPlaying(), solidForAnimals);
     millisecondsSpent.people += performance.now() - peopleStartedAt;
-    stationPeople.update(secondsPassed, stationHere(), { x: player.position.x, y: player.position.y, z: player.position.z, isOnFoot: mode === 'walk' }, skyAbove.hour, trains?.close ?? []);
+    stationPeople.update(secondsPassed, stationHere(), { x: player.position.x, y: player.position.y, z: player.position.z, isOnFoot: mode === 'walk' && !trainRide, seat: trainRide?.seat ? { trainId: trainRide.train.id, car: trainRide.car, number: trainRide.seat.number } : null }, skyAbove.hour, trains?.close ?? []);
     platformPeople.update(secondsPassed, famousPlaces.railwayStationNear(player.position, landmarks.railwayStations.people.withinMetres)?.waiting ?? NOBODY_WAITS, player.position, skyAbove.hour);
     standToBeSearched();
     questCast.update(player.position, clock.elapsedTime);

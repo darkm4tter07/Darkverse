@@ -6,8 +6,7 @@ import * as THREE from 'three';
 import { colourHex, landmarks, parseDataFile, scene } from '../config/worldConfig';
 import { famousPlaceSchema, type FamousGroups } from '../schema/famousPlaceSchema';
 import { FamousBuilder, type FamousSection } from './famousBuilder';
-import { clearMaterial, lampMaterial, readPlaceFile } from './famousPlaces';
-import { paintedMaterial } from './landmarkMeshes';
+import { clearMaterial, lampMaterial, readPlaceFile, stationMaterial } from './famousPlaces';
 import type { WorldPoint } from './projection';
 
 const { closeUp, windowLightColour } = landmarks.trains;
@@ -28,8 +27,9 @@ windowMaterial.emissiveIntensity = 0;
 
 /** By night one sees from outside that there is light inside. */
 export function lightCloseWindows(brightness: number): void {
-  windowMaterial.emissiveIntensity = brightness;
+  windowGlow = brightness;
 }
+let windowGlow = 0;
 
 const FILE = 'metro-train';
 /** A car is built in the middle of one of the squares of the builder, or it would come in pieces. */
@@ -46,7 +46,7 @@ class Copies {
   constructor(private readonly group: THREE.Group, private readonly atMost: number) {}
 
   addSection({ shape, isLit, isClear }: FamousSection): void {
-    const mesh = new THREE.InstancedMesh(shape, isLit ? lampMaterial : isClear ? windowMaterial : paintedMaterial, this.atMost);
+    const mesh = new THREE.InstancedMesh(shape, isLit ? lampMaterial : isClear ? windowMaterial : stationMaterial, this.atMost);
     mesh.count = 0;
     mesh.frustumCulled = false;
     mesh.castShadow = !isLit && !isClear;
@@ -109,7 +109,9 @@ export class TrainCars {
     return copies;
   }
 
-  draw(cars: CloseCar[]): void {
+  draw(cars: CloseCar[], isSeenFromInside: boolean): void {
+    // Whoever looks out would see nothing but the glow.
+    windowMaterial.emissiveIntensity = isSeenFromInside ? 0 : windowGlow;
     for (const { line } of cars) {
       if (this.lines.has(line)) continue;
       const leavesOfCar = closeUp.doors.alongMetres.length * 4;

@@ -35,6 +35,11 @@ const VIEWS_IN_VEHICLE: View[] = ['behind', 'eyes', 'top'];
 /** How high the roof over the head of somebody standing at a spot is; Infinity under the open sky. */
 type CeilingAbove = (spot: { x: number; y: number; z: number }) => number;
 
+/** What the camera stays out of. */
+export type CameraWall = Pick<HighWall, 'outline' | 'bottomMetres' | 'topMetres'>;
+/** How far the camera gets from the player towards a spot before it would leave the room they are in: 1 = all the way. */
+type ShareInside = (from: THREE.Vector3, to: THREE.Vector3) => number;
+
 /** Where the player's head is this frame, for seeing through their eyes. */
 export interface Head {
   eyes: THREE.Vector3;
@@ -52,7 +57,7 @@ export interface Head {
  * testing every drawn triangle each frame was the slowest thing the game did on a phone.
  * Balconies and stair rooms are ignored, so the camera can pass through those.
  */
-function metresToFirstWall(from: THREE.Vector3, direction: THREE.Vector3, reachMetres: number, buildingsByChunk: Building[][], groundMetres: number, walls: HighWall[]): number | null {
+function metresToFirstWall(from: THREE.Vector3, direction: THREE.Vector3, reachMetres: number, buildingsByChunk: Building[][], groundMetres: number, walls: CameraWall[]): number | null {
   let nearestMetres: number | null = null;
   const lookAtWall = (startX: number, startZ: number, endX: number, endZ: number, topMetres: number, bottomMetres: number) => {
     const [wallX, wallZ] = [endX - startX, endZ - startZ];
@@ -176,8 +181,15 @@ export class FollowCamera {
     this.update(Infinity, playerFeet, null, blockers, ceilingAbove);
   }
 
+  /** Goes along with what the player stands in, a train: it and what it looks at move as that does. */
+  carryAlong(moved: THREE.Matrix4, turnedDegrees: number): void {
+    this.camera.position.applyMatrix4(moved);
+    this.lookAtPoint.applyMatrix4(moved);
+    this.headingDegrees = (this.headingDegrees + turnedDegrees + 360) % 360;
+  }
+
   /** `walkingHeadingDegrees` is the way the player is walking, or null when standing still. Without a `head` they are seen from behind (menus). */
-  update(secondsPassed: number, playerFeet: THREE.Vector3, walkingHeadingDegrees: number | null, blockers: Building[][], ceilingAbove: CeilingAbove, head?: Head, walls: HighWall[] = []): void {
+  update(secondsPassed: number, playerFeet: THREE.Vector3, walkingHeadingDegrees: number | null, blockers: Building[][], ceilingAbove: CeilingAbove, head?: Head, walls: CameraWall[] = [], shareInside: ShareInside = () => 1): void {
     this.secondsSinceDragged += secondsPassed;
     // From above and from the seat the view is fixed to the vehicle; a glance aside turns along with it.
     const vehicleHeading = head?.vehicleHeadingDegrees ?? null;
@@ -226,11 +238,13 @@ export class FollowCamera {
       const ceilingMetres = Math.min(ceilingAbove(playerFeet), ceilingAbove({ x: wantedPosition.x, y: playerFeet.y, z: wantedPosition.z }));
       wantedPosition.y = Math.min(wantedPosition.y, ceilingMetres - settings.belowRoofMetres);
     }
+    wantedPosition.lerpVectors(target, wantedPosition, shareInside(target, wantedPosition));
     // Ease towards the wanted spot; the same feel at any frame rate.
     const catchUp = this.hasJustStarted ? 1 : 1 - Math.exp(-settings.followSharpness * secondsPassed);
     this.hasJustStarted = false;
     this.camera.position.lerp(wantedPosition, catchUp);
     this.lookAtPoint.lerp(target, catchUp);
+    this.camera.position.lerpVectors(target, this.camera.position, shareInside(target, this.camera.position));
     this.camera.lookAt(this.lookAtPoint);
   }
 

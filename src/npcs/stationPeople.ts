@@ -1,5 +1,6 @@
 // The passengers of a metro station, while the player is there: in from the street, in line for the security check, some to
 // the ticket machine, through a ticket gate, up to the platform and into the train; and those who get off, the other way.
+// In the train they sit down or hold on, and ride along with the player until their own stop.
 // They keep to lines laid out beforehand, so nobody has to look for a way. The guards and the clerks stay where they are.
 // Numbers: data/config/landmarks.json → metroStations → people. What a station is made of: world/metroStationShape.ts.
 
@@ -13,8 +14,9 @@ import type { StationForPeople } from '../world/metroStationShape';
 import type { MovingParts } from '../world/movingParts';
 import type { WorldPoint } from '../world/projection';
 import { SeededRandom } from '../world/seededRandom';
+import { carAt, carSeats, floorOfCar, hasNose, intoCar, nearestDoorTo, sideOf, spotOfSeat, standingSpots, type CarSeat } from '../world/trainInside';
 import type { CloseTrain } from '../world/trains';
-import { headingDifference } from '../world/viewAngles';
+import { directionOfHeading, headingDifference } from '../world/viewAngles';
 import { randomLooksOf } from './crowd';
 import { shareOutAt } from './dayRhythm';
 
@@ -50,8 +52,20 @@ interface Passenger extends Figure {
   side: End;
   doorAlong: number;
   secondsBlocked: number;
-  /** While they are in a train: where in which car. */
-  ride: { trainId: string; car: number; at: THREE.Vector3 } | null;
+  ride: Ride | null;
+}
+
+/** Somebody in a train. Spots and ways are measured in their car. */
+interface Ride {
+  trainId: string;
+  car: number;
+  at: THREE.Vector3;
+  way: THREE.Vector3[];
+  seat: CarSeat | null;
+  headingInCar: number;
+  /** At so many more stops they stay in. */
+  stopsLeft: number;
+  isGettingOff: boolean;
 }
 
 /** One of the two security checks. */
@@ -66,6 +80,8 @@ interface Line {
 export interface PlayerInStation extends WorldPoint {
   y: number;
   isOnFoot: boolean;
+  /** The seat they have in a train. */
+  seat: { trainId: string; car: number; number: number } | null;
 }
 
 // Not game decisions: how near is there, and when somebody stops waiting for whoever is in the way.
@@ -90,6 +106,8 @@ export class StationPeople {
   private readonly emptied = new Set<string>();
   private random = new SeededRandom('metro');
   private nextInSeconds = 0;
+  /** How busy it is at this hour. */
+  private shareNow = 1;
   private playerSearchedSeconds = 0;
 
   constructor(private readonly scene: THREE.Scene) {}
@@ -100,19 +118,26 @@ export class StationPeople {
   }
 
   update(secondsPassed: number, here: { forPeople: StationForPeople; moving: MovingParts } | null, player: PlayerInStation, hourOfDay: number, trains: CloseTrain[]): void {
+    this.trains = trains;
+    this.playersSeat = player.seat;
     if (here?.forPeople.key !== this.at?.key || here?.moving !== this.moving) this.goTo(here);
-    if (!this.at || !this.moving) return;
-    this.useTrains(trains);
+    if (!this.at || !this.moving) {
+      for (const passenger of [...this.passengers]) this.rideTrain(passenger, secondsPassed);
+      return;
+    }
+    this.useTrains(player);
     this.searchThePlayer(player, secondsPassed);
 
-    const atMost = Math.round(Math.min(rules.atMost, graphicsNow().drawnAtMostPeople * rules.shareOfDrawnPeople) * shareOutAt(rules.shareByHour, hourOfDay));
+    this.shareNow = shareOutAt(rules.shareByHour, hourOfDay);
+    const atMost = Math.round(Math.min(rules.atMost, graphicsNow().drawnAtMostPeople * rules.shareOfDrawnPeople) * this.shareNow);
     this.nextInSeconds -= secondsPassed;
     if (this.nextInSeconds <= 0 && this.at.ways.length > 0) {
       this.nextInSeconds = this.random.between(rules.everySeconds.min, rules.everySeconds.max);
-      if (this.passengers.length + this.toCome.length < atMost * rules.alreadyThereShare) this.toCome.push(() => this.add(this.wayIn(), 0));
+      if (this.passengers.filter(({ ride }) => !ride).length + this.toCome.length < atMost * rules.alreadyThereShare) this.toCome.push(() => this.add(this.wayIn(), 0));
     }
     // A few a frame: many at once would be a jerk.
-    for (const come of this.toCome.splice(0, drawingRules.newPeoplePerFrame)) if (this.passengers.length < atMost) come();
+    const isRoom = () => this.passengers.filter(({ ride }) => !ride).length < atMost;
+    for (const come of this.toCome.splice(0, drawingRules.newPeoplePerFrame)) if (isRoom()) come();
 
     for (const passenger of [...this.passengers]) this.move(passenger, secondsPassed, player);
     for (const { guard, searched } of this.lines) this.stand(guard, secondsPassed, searched !== null);
@@ -130,11 +155,13 @@ export class StationPeople {
   // ---- Coming and going ----
 
   private goTo(here: { forPeople: StationForPeople; moving: MovingParts } | null): void {
-    for (const { figure } of [...this.passengers, ...this.clerks, ...this.lines.map(({ guard }) => guard)]) this.scene.remove(figure.group);
-    [this.passengers, this.lines, this.clerks] = [[], [], []];
+    // Those in a train go on to where they want to go.
+    const [riding, left] = [this.passengers.filter(({ ride }) => ride), this.passengers.filter(({ ride }) => !ride)];
+    for (const { figure } of [...left, ...this.clerks, ...this.lines.map(({ guard }) => guard)]) this.scene.remove(figure.group);
+    [this.passengers, this.lines, this.clerks] = [riding, [], []];
     this.toCome.length = 0;
     this.emptied.clear();
-    this.filled.clear();
+    for (const trainId of this.filled) if (!this.trains.some(({ id }) => id === trainId)) this.filled.delete(trainId);
     [this.at, this.moving] = [here?.forPeople ?? null, here?.moving ?? null];
     if (!here) return;
     this.random = new SeededRandom(`${npcSpawns.seed}:${here.forPeople.key}`);
@@ -441,6 +468,17 @@ export class StationPeople {
   // ---- Trains ----
 
   private trains: CloseTrain[] = [];
+  private playersSeat: PlayerInStation['seat'] = null;
+
+  /** Where the others in a train stand, for the player to walk round. */
+  standingIn(trainId: string): THREE.Vector3[] {
+    return this.passengers.filter(({ ride }) => ride?.trainId === trainId && !ride.seat).map(({ position }) => position);
+  }
+
+  isSeatTaken(trainId: string, car: number, seat: CarSeat): boolean {
+    const isThis = (other: { trainId: string; car: number; number?: number } | null) => other?.trainId === trainId && other.car === car && other.number === seat.number;
+    return isThis(this.playersSeat) || this.passengers.some(({ ride }) => ride?.seat && isThis({ trainId: ride.trainId, car: ride.car, number: ride.seat.number }));
+  }
 
   private isBoarding({ stop }: CloseTrain): boolean {
     if (!stop) return false;
@@ -462,47 +500,130 @@ export class StationPeople {
     return null;
   }
 
-  /** Where they stand in the car, from now on. */
   private getIn(passenger: Passenger, train: CloseTrain): void {
-    const middles = train.cars.map((car) => new THREE.Vector3().setFromMatrixPosition(car));
-    const car = middles.reduce((nearest, middle, number) => (metresBetween(middle, passenger.position) < metresBetween(middles[nearest], passenger.position) ? number : nearest), 0);
-    passenger.ride = { trainId: train.id, car, at: passenger.position.clone().applyMatrix4(train.cars[car].clone().invert()) };
+    const car = carAt(train.cars, passenger.position);
+    const at = intoCar(passenger.position, train.cars[car]);
+    passenger.ride = { trainId: train.id, car, at, ...this.placeInCar(train, car, at.x), stopsLeft: this.random.int(rules.riders.stops.min, rules.riders.stops.max), isGettingOff: false };
+    const { ride } = passenger;
+    const goal = ride.seat ? spotOfSeat(ride.seat) : ride.way[0];
+    // First clear of the door, then along the middle.
+    ride.way = [this.inAisle(at.x), this.inAisle(goal.x), goal];
+  }
+
+  private inAisle(along: number): THREE.Vector3 {
+    return new THREE.Vector3(along, floorOfCar, 0.1);
+  }
+
+  /** A seat, if they want one and one near them is free, or else somewhere to hold on. */
+  private placeInCar(train: CloseTrain, car: number, near: number): Pick<Ride, 'seat' | 'way' | 'headingInCar'> {
+    const nose = hasNose(train.cars, car);
+    const isThere = (along: number) => !nose || along < landmarks.trains.closeUp.ride.inside.driverWallMetres - rules.apartMetres;
+    const seats = carSeats.filter((seat) => isThere(seat.along) && !this.isSeatTaken(train.id, car, seat)).sort((one, other) => Math.abs(one.along - near) - Math.abs(other.along - near));
+    if (seats.length > 0 && this.random.next() < rules.riders.sitsShare) {
+      // Not everybody takes the very nearest.
+      const seat = seats[this.random.int(0, Math.min(seats.length - 1, carSeats.length / 4))];
+      return { seat, way: [], headingInCar: seat.side > 0 ? 0 : 180 };
+    }
+    const isFree = (spot: THREE.Vector3) => !this.passengers.some(({ ride }) => ride && ride.trainId === train.id && ride.car === car && Math.min(metresBetween(ride.at, spot), ...ride.way.map((goal) => metresBetween(goal, spot))) < rules.apartMetres / 2);
+    const spots = standingSpots.filter((spot) => isThere(spot.x) && isFree(spot)).sort((one, other) => Math.abs(one.x - near) - Math.abs(other.x - near));
+    const spot = spots[this.random.int(0, Math.min(spots.length - 1, 5))] ?? this.inAisle(near);
+    // They look out of the window.
+    return { seat: null, way: [spot.clone()], headingInCar: spot.z > 0 ? 180 : 0 };
   }
 
   private rideTrain(passenger: Passenger, secondsPassed: number): void {
-    const { trainId, car, at } = passenger.ride!;
-    const place = this.trains.find(({ id }) => id === trainId)?.cars[car];
-    if (!place) {
+    const ride = passenger.ride!;
+    const train = this.trains.find(({ id }) => id === ride.trainId);
+    const place = train?.cars[ride.car];
+    if (!train || !place) {
       this.remove(passenger);
       return;
     }
-    passenger.position.copy(at).applyMatrix4(place);
-    this.animate(passenger, 0, secondsPassed);
+    const [goal] = ride.way;
+    let goes = 0;
+    if (goal) {
+      const metres = metresBetween(ride.at, goal);
+      goes = Math.min(metres, passenger.pace * secondsPassed);
+      if (metres > THERE_METRES) {
+        const share = goes / metres;
+        ride.headingInCar = compassHeading({ x: goal.x - ride.at.x, z: goal.z - ride.at.z });
+        ride.at.lerp(goal, share);
+      } else ride.way.shift();
+      passenger.figure.setPose(null);
+    } else if (ride.isGettingOff) {
+      if (this.leaveTrain(passenger, train)) return;
+    } else if (ride.seat) {
+      ride.at.copy(spotOfSeat(ride.seat));
+      ride.headingInCar = ride.seat.side > 0 ? 0 : 180;
+      passenger.figure.setPose('resting');
+    }
+    const isSitting = ride.seat !== null && ride.way.length === 0;
+    passenger.position.copy(ride.at).applyMatrix4(place);
+    if (isSitting) passenger.position.y += landmarks.trains.closeUp.ride.inside.seatMetres - passenger.figure.hipHeightMetres;
+    const facing = directionOfHeading(ride.headingInCar);
+    const heading = compassHeading({ x: facing.x * place.elements[0] + facing.z * place.elements[8], z: facing.x * place.elements[2] + facing.z * place.elements[10] });
+    // The train may turn as fast as it likes; only they themselves turn slowly.
+    if (ride.way.length > 0) this.turnTo(passenger, heading, secondsPassed);
+    else passenger.headingDegrees = heading;
+    this.animate(passenger, goes, secondsPassed);
   }
 
-  /** Those who will get off here can be seen in the train as it comes in. */
-  private fill(train: CloseTrain): void {
+  /** Up and to the door that opens on this side. */
+  private startGettingOff(passenger: Passenger, train: CloseTrain, towards: WorldPoint): void {
+    const ride = passenger.ride!;
+    const door = nearestDoorTo(ride.at.x) + this.random.between(-0.25, 0.25);
+    const { aisleHalfMetres, wallMetres } = landmarks.trains.closeUp.ride.inside;
+    const side = sideOf(train.cars[ride.car], towards);
+    if (ride.seat) ride.at.set(ride.seat.along, floorOfCar, (ride.seat.side * aisleHalfMetres) / 2);
+    ride.seat = null;
+    ride.isGettingOff = true;
+    ride.way = [this.inAisle(ride.at.x), this.inAisle(door), new THREE.Vector3(door, floorOfCar, side * wallMetres * 0.6)];
+  }
+
+  /** Through the door, from where they walk like everybody on the platform. False if it is too late for that. */
+  private leaveTrain(passenger: Passenger, train: CloseTrain): boolean {
+    const ride = passenger.ride!;
+    const side = ([1, -1] as const).find((oneSide) => this.trainAt(oneSide)?.id === train.id);
+    if (!side || !this.isBoarding(train)) {
+      Object.assign(ride, { isGettingOff: false, stopsLeft: 0, ...this.placeInCar(train, ride.car, ride.at.x) });
+      if (ride.seat) ride.way = [spotOfSeat(ride.seat)];
+      return false;
+    }
+    const { shiftMetres } = this.trainAt(side)!;
+    const metresTo = (along: number) => metresBetween(this.onPlatform(along + shiftMetres, this.fromEdge(side, 0)), passenger.position);
+    const door = trainDoors.alongMetres.reduce((nearest, other) => (metresTo(other) < metresTo(nearest) ? other : nearest));
+    Object.assign(passenger, this.wayOut(this.at!.layout === 'single' && this.random.next() < 0.5 ? (-side as End) : side, door, shiftMetres), { next: 0, ride: null, isBusy: false });
+    return true;
+  }
+
+  /** People who were in it before it came. */
+  private fill(train: CloseTrain, player: PlayerInStation): void {
     this.filled.add(train.id);
-    const getOff = Math.floor(this.random.between(0.4, 1) * rules.boarding.getOffAtMost);
-    for (let number = 0; number < getOff; number++) {
+    const { atMost, getOffHereShare, stops } = rules.riders;
+    const riding = this.passengers.filter(({ ride }) => ride).length;
+    const riderCount = Math.min(atMost - riding, Math.round(this.random.between(0.6, 1) * Math.min(atMost, graphicsNow().drawnAtMostPeople * rules.shareOfDrawnPeople) * this.shareNow));
+    const metresTo = (car: number) => Math.hypot(train.cars[car].elements[12] - player.x, train.cars[car].elements[14] - player.z);
+    const nearestCars = [...train.cars.keys()].filter((car) => train.cars[car]).sort((one, other) => metresTo(one) - metresTo(other));
+    for (let number = 0; number < riderCount; number++) {
       this.toCome.push(() => {
-        const car = this.random.pick([...train.cars.keys()]);
-        const { alongMetres, floorMetres } = landmarks.trains.closeUp.doors;
-        const at = new THREE.Vector3(this.random.pick(alongMetres) + this.random.between(-0.4, 0.4), floorMetres, this.random.between(-0.5, 0.5));
-        const place = this.trains.find(({ id }) => id === train.id)?.cars[car];
-        if (!place) return;
+        // Most where the player can see them.
+        const car = nearestCars[Math.floor(this.random.next() ** 2 * nearestCars.length)];
+        const now = this.trains.find(({ id }) => id === train.id);
+        const place = now?.cars[car];
+        if (!now || !place) return;
+        const spot = this.placeInCar(now, car, this.random.between(-1, 1) * landmarks.trains.closeUp.ride.inside.driverWallMetres);
+        const at = spot.seat ? spotOfSeat(spot.seat) : spot.way[0];
         this.add({ steps: [{ at: at.clone().applyMatrix4(place), does: 'walk' }], side: 1, doorAlong: 0 }, 0);
-        this.passengers.at(-1)!.ride = { trainId: train.id, car, at };
+        this.passengers.at(-1)!.ride = { trainId: train.id, car, at, ...spot, way: [], stopsLeft: this.random.next() < getOffHereShare ? 0 : this.random.int(stops.min, stops.max), isGettingOff: false };
       });
     }
   }
 
-  private useTrains(trains: CloseTrain[]): void {
-    this.trains = trains;
-    const { layout } = this.at!;
+  private useTrains(player: PlayerInStation): void {
+    const { trains } = this;
     for (const train of trains) {
       train.doorsOpenTowards = [];
-      if (!this.filled.has(train.id) && train.cars.length > 0 && this.at!.ways.length > 0) this.fill(train);
+      if (!this.filled.has(train.id) && train.cars.length > 0 && this.at!.ways.length > 0) this.fill(train, player);
     }
     for (const side of [1, -1] as const) {
       const train = this.trainAt(side);
@@ -515,12 +636,10 @@ export class StationPeople {
       if (this.emptied.has(train.stop.id) || !this.isBoarding(train) || this.at!.ways.length === 0) continue;
       this.emptied.add(train.stop.id);
       for (const passenger of this.passengers) {
-        if (passenger.ride?.trainId !== train.id) continue;
-        const nearestDoor = trainDoors.alongMetres.reduce((nearest, door) => {
-          const metresTo = (along: number) => metresBetween(this.onPlatform(along + train.shiftMetres, this.fromEdge(side, 0)), passenger.position);
-          return metresTo(door) < metresTo(nearest) ? door : nearest;
-        });
-        Object.assign(passenger, this.wayOut(layout === 'single' && this.random.next() < 0.5 ? (-side as End) : side, nearestDoor, train.shiftMetres), { next: 0, ride: null, isBusy: false });
+        const { ride } = passenger;
+        if (ride?.trainId !== train.id) continue;
+        if (ride.stopsLeft <= 0 || train.stop.isLast) this.startGettingOff(passenger, train, towards);
+        else ride.stopsLeft--;
       }
     }
   }

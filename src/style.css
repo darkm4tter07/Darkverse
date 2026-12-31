@@ -792,6 +792,15 @@ body:not([data-mode='drive']) #speedometer {
   pointer-events: none;
 }
 
+#train-line {
+  max-width: calc(100vw - 32px);
+  padding: 6px 14px;
+  background: var(--patch);
+  font: 600 20px/1.25 var(--heading-font);
+  text-align: center;
+  text-wrap: balance;
+}
+
 #interact-prompt {
   font: 600 24px/1.1 var(--heading-font);
   white-space: nowrap;

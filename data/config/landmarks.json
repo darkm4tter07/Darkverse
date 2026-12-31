@@ -84,7 +84,8 @@
       "stairs": {"footAlong": 28.9, "topAlong": 40.4, "middleAcross": 7.97, "escalatorAcross": 0.95, "stairsAcross": -0.65},
       "wayOut": {"along": 14.5, "across": 3},
       "platform": {"fromEdgeMetres": {"min": 1.3, "max": 2.1}, "besideDoorMetres": 1.3},
-      "boarding": {"afterDoorsOpenSeconds": 1.2, "notInTheLastSeconds": 4, "getOffAtMost": 12}
+      "boarding": {"afterDoorsOpenSeconds": 1.2, "notInTheLastSeconds": 4},
+      "riders": {"atMost": 26, "getOffHereShare": 0.35, "stops": {"min": 1, "max": 6}, "sitsShare": 0.7}
     },
     "signs": [
       {"text": ["{name}"], "on": "station", "at": [0, -0.35, 9.95], "faces": "across", "mirror": "across", "widthMetres": 14, "heightMetres": 1.5, "boardColour": "board-blue", "letteringColour": "sign-lettering"},
@@ -225,6 +226,7 @@
     "shortestPathMetres": 2500,
     "pointEveryMetres": 20,
     "stopWithinMetres": 25,
+    "endsBeyondTrainMetres": 12,
     "shownWithinMetres": 1800,
     "stopAtHallWithinMetres": 230,
     "windowGlassColour": "glass-dark",
@@ -235,10 +237,58 @@
       "withinMetres": 110,
       "windowBrightnessShare": 0.3,
       "doors": { "alongMetres": [-7.8, -2.6, 2.6, 7.8], "acrossMetres": 1.42, "slidesOutMetres": 0.09, "floorMetres": 1.04, "leafMetres": 0.7, "shutSeconds": 0.8, "movesSeconds": 1.3 },
-      "solid": { "lengthMetres": 22.3, "widthMetres": 2.9, "heightMetres": 3.8 }
+      "solid": { "lengthMetres": 22.3, "widthMetres": 2.9, "heightMetres": 3.8 },
+      "ride": {
+        "note": "In through an open door by walking, out the same way. Spots in a car are measured from its middle and from the top of the rails",
+        "passableFromShare": 0.6,
+        "goesInFromShare": 0.3,
+        "stepMetres": 0.6,
+        "pushedMetresPerSecond": 1.6,
+        "sitWithinMetres": 0.95,
+        "hidesPlayerWithinMetres": 0.8,
+        "platform": { "fromMiddleMetres": 2.15, "withinMetres": 75, "trackWithinMetres": 6.4 },
+        "inside": {
+          "bodyMetres": 0.26,
+          "apartMetres": 0.45,
+          "wallMetres": 1.34,
+          "aisleHalfMetres": 0.8,
+          "standingRoomMetres": 0.85,
+          "endWallMetres": 10.9,
+          "throughHalfMetres": 0.64,
+          "driverWallMetres": 8.55,
+          "cameraBelowMetres": 2.85,
+          "cameraAboveFloorMetres": 0.15,
+          "cameraFromWallMetres": 0.12,
+          "polesAlong": [-7.8, -5.2, -2.6, 0, 2.6, 5.2, 7.8],
+          "benchesAlong": [[-10.75, -8.7], [-6.9, -3.5], [-1.7, 1.7], [3.5, 6.9], [8.7, 10.75]],
+          "seatEveryMetres": 0.48,
+          "seatAcrossMetres": 1.1,
+          "seatMetres": 0.5,
+          "standBesideDoorMetres": 0.64,
+          "standAcrossMetres": { "atDoor": 0.98, "betweenSeats": 0.52 }
+        },
+        "doorChime": { "beforeTheyShutSeconds": 2, "hz": [988, 784], "noteSeconds": 0.28, "volume": 0.05 },
+        "rolling": { "volume": 0.05, "cutoffHz": { "standing": 90, "topSpeed": 420 }, "followsWithinSeconds": 0.3 },
+        "text": {
+          "nextStop": "Next stop: {name}",
+          "nextIsLast": "Next stop: {name} · last stop of this train",
+          "atStop": "{name} · doors close in {seconds} s",
+          "atLastStop": "{name} · last stop, please get off",
+          "comes": "Train to {towards} in {seconds} s · next stop {next}",
+          "isHere": "Train to {towards} · next stop {next}",
+          "comesForOneStop": "Train to {towards} in {seconds} s",
+          "isHereForOneStop": "Train to {towards}",
+          "endsHere": "This train ends here",
+          "sitPrompt": "[E] Sit down",
+          "standPrompt": "[E] Stand up",
+          "sitButton": "Sit",
+          "standButton": "Stand",
+          "putOut": "The train ends at {name}. You are back on the platform"
+        }
+      }
     },
     "kinds": {
-      "metro": { "topSpeedKmh": 65, "speedsUpMetresPerSecondSquared": 0.9, "stopsForSeconds": 22, "everySeconds": 170, "carEveryMetres": 22.3, "trains": [{ "first": "metro-head", "middle": "metro-car", "last": "metro-head", "cars": 6 }] },
+      "metro": { "topSpeedKmh": 65, "speedsUpMetresPerSecondSquared": 0.9, "stopsForSeconds": 22, "everySeconds": 120, "carEveryMetres": 22.3, "trains": [{ "first": "metro-head", "middle": "metro-car", "last": "metro-head", "cars": 6 }] },
       "rail": {
         "topSpeedKmh": 70, "speedsUpMetresPerSecondSquared": 0.4, "stopsForSeconds": 45, "everySeconds": 210, "carEveryMetres": 22.6,
         "trains": [

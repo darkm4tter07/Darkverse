@@ -41,7 +41,7 @@ export const lampMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
 export const clearMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: settings.clearOpacity, depthWrite: false });
 
 /** Stations are full of lamps: after dark everything in them shines a little in its own colour. */
-const stationMaterial = surfaceMaterial('plaster', { vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0 }, { shinesInItsColour: true });
+export const stationMaterial = surfaceMaterial('plaster', { vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0 }, { shinesInItsColour: true });
 /** `litShare` is 0 by day and 1 at night. */
 export function lightStations(litShare: number): void {
   stationMaterial.emissiveIntensity = litShare * settings.stationGlowAtNight;

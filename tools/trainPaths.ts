@@ -17,7 +17,7 @@ export interface TrainPath {
   /** Top of the rails above the street where the player starts. */
   heightsMetres: number[];
   /** How far along it the middle of a train stands in a station. */
-  stopsMetres: number[];
+  stops: Array<{ metres: number; name: string }>;
 }
 
 const isYes = (tag: string | undefined) => tag !== undefined && tag !== 'no';
@@ -74,13 +74,13 @@ export function railPaths(ways: OuterWay[], isIn: (spot: WorldPoint) => boolean,
   return joined(ways.filter(({ tags, geometry }) => tags.railway === 'rail' && !tags.service && !isYes(tags.tunnel) && geometry.length > 1))
     .map(({ line }) => withPointsEvery(line, pointEveryMetres).filter(isIn))
     .filter((line) => line.length > 1 && lengthOf(line) >= shortestPathMetres)
-    .map((line) => ({ kind: 'rail', line, heightsMetres: line.map((point) => groundAt(point) + bed.heightMetres + rails.heightMetres), stopsMetres: stopsOn(line) }));
+    .map((line) => ({ kind: 'rail', line, heightsMetres: line.map((point) => groundAt(point) + bed.heightMetres + rails.heightMetres), stops: stopsOn(line) }));
 }
 
 /** Beside the halls of the big stations. */
-function stopsOn(line: WorldPoint[]): number[] {
+function stopsOn(line: WorldPoint[]): TrainPath['stops'] {
   return rules.railwayStations.placed
-    .flatMap(({ lat, lon }): number[] => {
+    .flatMap(({ name, lat, lon }): TrainPath['stops'] => {
       const hall = toWorld(lat, lon);
       let [nearestMetres, stopMetres, alongMetres] = [rules.trains.stopAtHallWithinMetres, -1, 0];
       line.slice(1).forEach((end, index) => {
@@ -89,20 +89,18 @@ function stopsOn(line: WorldPoint[]): number[] {
         if (metres < nearestMetres) [nearestMetres, stopMetres] = [metres, alongMetres + Math.hypot(spot.x - line[index].x, spot.z - line[index].z)];
         alongMetres += Math.hypot(end.x - line[index].x, end.z - line[index].z);
       });
-      return stopMetres < 0 ? [] : [stopMetres];
+      return stopMetres < 0 ? [] : [{ metres: stopMetres, name }];
     })
-    .sort((one, other) => one - other);
+    .sort((one, other) => one.metres - other.metres);
 }
 
 export function metroPaths(ways: OuterWay[], viaducts: MetroLine[], deckLevelAt: (spot: WorldPoint) => number, stations: MetroStation[]): TrainPath[] {
   const { fromMiddleMetres, bedHeightMetres, railHeightMetres } = streetStyles.flyovers.tracks;
   const middles = new RoadSegments();
   viaducts.forEach(({ line }, number) => middles.addRoad(number, line, 0));
-  const tracks = joined(ways.filter(({ tags, geometry }) => tags.railway === 'subway' && isYes(tags.bridge) && !tags.service && geometry.length > 1));
-  return tracks.flatMap(({ line, names }) => {
-    const path: TrainPath = { kind: `metro:${colourOfLine(names.find((name) => colourOfLine(name) && name.includes('Line')))}`, line: [], heightsMetres: [], stopsMetres: [] };
-    const points = withPointsEvery(line, pointEveryMetres);
-    points.forEach((point, index) => {
+  /** Where a track lies on the viaduct under it, for each of its points that has one. */
+  const onViaduct = (points: WorldPoint[]) =>
+    points.flatMap((point, index) => {
       const next = points[index + 1] ?? point;
       const before = points[index - 1] ?? point;
       const metres = Math.hypot(next.x - before.x, next.z - before.z) || 1;
@@ -111,12 +109,20 @@ export function metroPaths(ways: OuterWay[], viaducts: MetroLine[], deckLevelAt:
         .near(point)
         .map(({ wayId, start, end }) => ({ ...nearestPointOnSegment(point.x, point.z, start, end), isSingleTrack: viaducts[wayId].isSingleTrack }))
         .sort((one, other) => Math.hypot(one.x - point.x, one.z - point.z) - Math.hypot(other.x - point.x, other.z - point.z))[0];
-      if (!middle || Math.hypot(middle.x - point.x, middle.z - point.z) > fromMiddleMetres * 3) return;
-      const isOnTheRight = (point.x - middle.x) * left.x + (point.z - middle.z) * left.z < -0.3;
-      const side = middle.isSingleTrack ? 0 : isOnTheRight ? -fromMiddleMetres : fromMiddleMetres;
-      path.line.push({ x: middle.x + left.x * side, z: middle.z + left.z * side });
-      path.heightsMetres.push(deckLevelAt(middle) + bedHeightMetres + railHeightMetres);
+      if (!middle || Math.hypot(middle.x - point.x, middle.z - point.z) > fromMiddleMetres * 3) return [];
+      const leftMetres = (point.x - middle.x) * left.x + (point.z - middle.z) * left.z;
+      return [{ middle, left, leftOrRight: middle.isSingleTrack ? 0 : leftMetres < -0.3 ? -1 : 1 }];
     });
+  const tracks = joined(ways.filter(({ tags, geometry }) => tags.railway === 'subway' && isYes(tags.bridge) && !tags.service && geometry.length > 1));
+  return tracks.flatMap(({ line, names }) => {
+    const path: TrainPath = { kind: `metro:${colourOfLine(names.find((name) => colourOfLine(name) && name.includes('Line')))}`, line: [], heightsMetres: [], stops: [] };
+    let places = onViaduct(withPointsEvery(line, pointEveryMetres));
+    // Trains keep to the left. Some tracks are drawn against that, and nobody could ever ride back.
+    if (places.reduce((sum, { leftOrRight }) => sum + leftOrRight, 0) < 0) places = onViaduct(withPointsEvery(line, pointEveryMetres).reverse());
+    for (const { middle, left, leftOrRight } of places) {
+      path.line.push({ x: middle.x + left.x * leftOrRight * fromMiddleMetres, z: middle.z + left.z * leftOrRight * fromMiddleMetres });
+      path.heightsMetres.push(deckLevelAt(middle) + bedHeightMetres + railHeightMetres);
+    }
     if (path.line.length < 2 || lengthOf(path.line) < shortestPathMetres / 2) return [];
     let alongMetres = 0;
     // A line that turns round at its end passes a station twice, and stops there both times.
@@ -134,7 +140,30 @@ export function metroPaths(ways: OuterWay[], viaducts: MetroLine[], deckLevelAt:
       }
       alongMetres += Math.hypot(point.x - before.x, point.z - before.z);
     });
-    path.stopsMetres = passes.map((pass) => pass.alongMetres).sort((one, other) => one - other);
+    path.stops = passes.map((pass) => ({ metres: pass.alongMetres, name: pass.station.name })).sort((one, other) => one.metres - other.metres);
+    makeRoomAtTheEnds(path);
     return [path];
   });
+}
+
+/** Where the track ends in the middle of a platform it goes on straight, so that a whole train can stand there. */
+function makeRoomAtTheEnds({ line, heightsMetres, stops }: TrainPath): void {
+  const { carEveryMetres, trains } = rules.trains.kinds.metro;
+  const neededMetres = (Math.max(...trains.map(({ cars }) => cars)) * carEveryMetres) / 2 + rules.trains.endsBeyondTrainMetres;
+  if (stops.length === 0) return;
+  const beyond = (end: WorldPoint, beforeEnd: WorldPoint, metres: number) => {
+    const share = metres / (Math.hypot(end.x - beforeEnd.x, end.z - beforeEnd.z) || 1);
+    return { x: end.x + (end.x - beforeEnd.x) * share, z: end.z + (end.z - beforeEnd.z) * share };
+  };
+  const missingAfter = neededMetres - (lengthOf(line) - stops.at(-1)!.metres);
+  if (missingAfter > 0) {
+    line.push(beyond(line.at(-1)!, line.at(-2)!, missingAfter));
+    heightsMetres.push(heightsMetres.at(-1)!);
+  }
+  const missingBefore = neededMetres - stops[0].metres;
+  if (missingBefore > 0) {
+    line.unshift(beyond(line[0], line[1], missingBefore));
+    heightsMetres.unshift(heightsMetres[0]);
+    for (const stop of stops) stop.metres += missingBefore;
+  }
 }
