@@ -5,7 +5,7 @@ import { landmarks as rules, streetStyles } from '../src/config/worldConfig';
 import { nearestPointOnSegment, withPointsEvery } from '../src/world/geometry';
 import { toWorld, type WorldPoint } from '../src/world/projection';
 import type { OuterWay } from './download-outer-roads';
-import type { MetroStation } from './outerLandmarks';
+import type { MetroLine, MetroStation } from './outerLandmarks';
 import { RoadSegments } from './roadSegments';
 
 const { joinWithinDegrees, shortestPathMetres, pointEveryMetres, stopWithinMetres } = rules.trains;
@@ -74,13 +74,30 @@ export function railPaths(ways: OuterWay[], isIn: (spot: WorldPoint) => boolean,
   return joined(ways.filter(({ tags, geometry }) => tags.railway === 'rail' && !tags.service && !isYes(tags.tunnel) && geometry.length > 1))
     .map(({ line }) => withPointsEvery(line, pointEveryMetres).filter(isIn))
     .filter((line) => line.length > 1 && lengthOf(line) >= shortestPathMetres)
-    .map((line) => ({ kind: 'rail', line, heightsMetres: line.map((point) => groundAt(point) + bed.heightMetres + rails.heightMetres), stopsMetres: [] }));
+    .map((line) => ({ kind: 'rail', line, heightsMetres: line.map((point) => groundAt(point) + bed.heightMetres + rails.heightMetres), stopsMetres: stopsOn(line) }));
 }
 
-export function metroPaths(ways: OuterWay[], viaductLines: WorldPoint[][], deckLevelAt: (spot: WorldPoint) => number, stations: MetroStation[]): TrainPath[] {
+/** Beside the halls of the big stations. */
+function stopsOn(line: WorldPoint[]): number[] {
+  return rules.railwayStations.placed
+    .flatMap(({ lat, lon }): number[] => {
+      const hall = toWorld(lat, lon);
+      let [nearestMetres, stopMetres, alongMetres] = [rules.trains.stopAtHallWithinMetres, -1, 0];
+      line.slice(1).forEach((end, index) => {
+        const spot = nearestPointOnSegment(hall.x, hall.z, line[index], end);
+        const metres = Math.hypot(spot.x - hall.x, spot.z - hall.z);
+        if (metres < nearestMetres) [nearestMetres, stopMetres] = [metres, alongMetres + Math.hypot(spot.x - line[index].x, spot.z - line[index].z)];
+        alongMetres += Math.hypot(end.x - line[index].x, end.z - line[index].z);
+      });
+      return stopMetres < 0 ? [] : [stopMetres];
+    })
+    .sort((one, other) => one - other);
+}
+
+export function metroPaths(ways: OuterWay[], viaducts: MetroLine[], deckLevelAt: (spot: WorldPoint) => number, stations: MetroStation[]): TrainPath[] {
   const { fromMiddleMetres, bedHeightMetres, railHeightMetres } = streetStyles.flyovers.tracks;
   const middles = new RoadSegments();
-  viaductLines.forEach((line, number) => middles.addRoad(number, line, 0));
+  viaducts.forEach(({ line }, number) => middles.addRoad(number, line, 0));
   const tracks = joined(ways.filter(({ tags, geometry }) => tags.railway === 'subway' && isYes(tags.bridge) && !tags.service && geometry.length > 1));
   return tracks.flatMap(({ line, names }) => {
     const path: TrainPath = { kind: `metro:${colourOfLine(names.find((name) => colourOfLine(name) && name.includes('Line')))}`, line: [], heightsMetres: [], stopsMetres: [] };
@@ -90,24 +107,34 @@ export function metroPaths(ways: OuterWay[], viaductLines: WorldPoint[][], deckL
       const before = points[index - 1] ?? point;
       const metres = Math.hypot(next.x - before.x, next.z - before.z) || 1;
       const left = { x: (next.z - before.z) / metres, z: -(next.x - before.x) / metres };
-      const middle = middles.near(point).map(({ start, end }) => nearestPointOnSegment(point.x, point.z, start, end)).sort((one, other) => Math.hypot(one.x - point.x, one.z - point.z) - Math.hypot(other.x - point.x, other.z - point.z))[0];
+      const middle = middles
+        .near(point)
+        .map(({ wayId, start, end }) => ({ ...nearestPointOnSegment(point.x, point.z, start, end), isSingleTrack: viaducts[wayId].isSingleTrack }))
+        .sort((one, other) => Math.hypot(one.x - point.x, one.z - point.z) - Math.hypot(other.x - point.x, other.z - point.z))[0];
       if (!middle || Math.hypot(middle.x - point.x, middle.z - point.z) > fromMiddleMetres * 3) return;
       const isOnTheRight = (point.x - middle.x) * left.x + (point.z - middle.z) * left.z < -0.3;
-      const side = isOnTheRight ? -fromMiddleMetres : fromMiddleMetres;
+      const side = middle.isSingleTrack ? 0 : isOnTheRight ? -fromMiddleMetres : fromMiddleMetres;
       path.line.push({ x: middle.x + left.x * side, z: middle.z + left.z * side });
       path.heightsMetres.push(deckLevelAt(middle) + bedHeightMetres + railHeightMetres);
     });
     if (path.line.length < 2 || lengthOf(path.line) < shortestPathMetres / 2) return [];
     let alongMetres = 0;
-    const near = stations.map(() => ({ metres: stopWithinMetres, alongMetres: 0 }));
+    // A line that turns round at its end passes a station twice, and stops there both times.
+    const passes: Array<{ station: MetroStation; lastPoint: number; metres: number; alongMetres: number }> = [];
     path.line.forEach((point, index) => {
-      if (index > 0) alongMetres += Math.hypot(point.x - path.line[index - 1].x, point.z - path.line[index - 1].z);
-      stations.forEach((station, number) => {
-        const metres = Math.hypot(station.x - point.x, station.z - point.z);
-        if (metres < near[number].metres) near[number] = { metres, alongMetres };
-      });
+      const before = path.line[index - 1] ?? point;
+      for (const station of stations) {
+        const beside = nearestPointOnSegment(station.x, station.z, before, point);
+        const metres = Math.hypot(station.x - beside.x, station.z - beside.z);
+        if (metres >= stopWithinMetres) continue;
+        let pass = passes.find((other) => other.station === station && other.lastPoint === index - 1);
+        if (!pass) passes.push((pass = { station, lastPoint: index, metres: Infinity, alongMetres: 0 }));
+        pass.lastPoint = index;
+        if (metres < pass.metres) Object.assign(pass, { metres, alongMetres: alongMetres + Math.hypot(beside.x - before.x, beside.z - before.z) });
+      }
+      alongMetres += Math.hypot(point.x - before.x, point.z - before.z);
     });
-    path.stopsMetres = near.filter(({ metres }) => metres < stopWithinMetres).map((stop) => stop.alongMetres).sort((one, other) => one - other);
+    path.stopsMetres = passes.map((pass) => pass.alongMetres).sort((one, other) => one - other);
     return [path];
   });
 }

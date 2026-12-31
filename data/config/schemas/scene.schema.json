@@ -348,6 +348,11 @@
           "exclusiveMinimum": 0,
           "description": "From the edge of its ground. Further away its simple shape stands there."
         },
+        "stationsBuiltWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The same for metro stations, of which one passes many."
+        },
         "forgottenBeyondMetres": {
           "type": "number",
           "exclusiveMinimum": 0,
@@ -357,6 +362,36 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "description": "Small work (isFine) is only drawn this close."
+        },
+        "lampColours": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A colour name from data/config/palettes.json."
+          },
+          "description": "What has one of these colours shines by itself, by night too: lamps, and the ceilings they light up."
+        },
+        "stationGlowAtNight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Everything in a station of the metro or the railway shines this much in its own colour after dark: it is full of lamps."
+        },
+        "clearColours": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A colour name from data/config/palettes.json."
+          },
+          "description": "Glass one can see through."
+        },
+        "clearOpacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "1 = one sees nothing through it."
         },
         "sectionMetres": {
           "type": "number",
@@ -371,8 +406,13 @@
       },
       "required": [
         "builtWithinMetres",
+        "stationsBuiltWithinMetres",
         "forgottenBeyondMetres",
         "fineWithinMetres",
+        "lampColours",
+        "stationGlowAtNight",
+        "clearColours",
+        "clearOpacity",
         "sectionMetres",
         "buildMillisecondsPerFrame"
       ],

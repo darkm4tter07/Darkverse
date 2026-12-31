@@ -9,7 +9,7 @@
 import { gameFileAddress } from './config/gameFiles';
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
-import { cameraLook, character, traffic as trafficRules, colourHex, driving, drivingProfileOf, fillIn, generationRules, palettes, placeNames, progression, scene as sceneSettings, screens, sky as skySettings, streetStyles, vehicleNameOf, npcSpawns, streetAnimals } from './config/worldConfig';
+import { cameraLook, character, traffic as trafficRules, colourHex, driving, drivingProfileOf, fillIn, generationRules, landmarks, palettes, placeNames, progression, scene as sceneSettings, screens, sky as skySettings, streetStyles, vehicleNameOf, npcSpawns, streetAnimals } from './config/worldConfig';
 import { Conversation, dialogueFor } from './game/conversation';
 import { GameState } from './game/gameState';
 import { graphicsNow, keepSmooth, startSmoothAgain } from './game/frameRateKeeper';
@@ -21,6 +21,8 @@ import { regionFrom, roadNameNear } from './world/placeNames';
 import { graphicsLevel, pickNextGraphicsLevel, shadowsAreOn, edgeSamplesAtPageLoad, toggleShadows, loweredGraphics } from './game/graphicsPreferences';
 import { continueGraphicsTrial } from './game/graphicsTrial';
 import { Crowd, type Person } from './npcs/crowd';
+import { PlatformPeople } from './npcs/platformPeople';
+import { StationPeople } from './npcs/stationPeople';
 import { emptyRoadNetwork, joinNetwork, readRoadNetwork } from './npcs/roadNetwork';
 import { loadAnimals } from './npcs/animalDrawing';
 import { StreetAnimals } from './npcs/streetAnimals';
@@ -76,6 +78,10 @@ import { Flyovers } from './world/flyovers';
 import { Trains } from './world/trains';
 import { withoutWhatIsUnderBridges } from './world/underBridges';
 import { FamousPlaces } from './world/famousPlaces';
+import { beepOfGate } from './world/gateSound';
+import type { StationForPeople } from './world/metroStationShape';
+import type { WaitingSpot } from './world/railwayStationShape';
+import type { MovingParts } from './world/movingParts';
 import { buildFootbridge, FootbridgeWalkways } from './world/footbridges';
 import { directionOfHeading, headingDifference, headingAndTiltBetween, offsetForHeadingAndTilt } from './world/viewAngles';
 import { CameraPicture } from './world/cameraPicture';
@@ -85,6 +91,7 @@ import { Surroundings } from './world/surroundings';
 
 const { camera: mapCameraSettings, sun: sunSettings, fog: fogSettings, ambientLight, chunkLoading } = sceneSettings;
 const { movement, text } = character;
+const { metroStations: metroRules } = landmarks;
 const colourOf = (colourName: string) => new THREE.Color(colourHex(colourName));
 
 // ---------------------------------------------------------------------------
@@ -183,7 +190,8 @@ function joinLand({ land }: OuterDistrict): void {
 }
 homeDistricts.forEach(joinLand);
 // The hills and slopes of the land, the canals cut into it, the banks a few roads stand on, and the flyovers.
-const raisedGround = new RaisedGround(landNet, manifest.raisedRoads, [...roadFlyovers, ...manifest.footbridges.flatMap((footbridge) => footbridge.decks)], {
+const homeViaducts = [...manifest.viaducts, ...homeDistricts.flatMap(({ viaducts }) => viaducts)];
+const raisedGround = new RaisedGround(landNet, manifest.raisedRoads, [...roadFlyovers, ...homeViaducts, ...manifest.footbridges.flatMap((footbridge) => footbridge.decks)], {
   longestOnBanksMetres: streetStyles.raisedGround.longestFlatPieceMetres,
   longestOnLandMetres: streetStyles.land.longestPieceMetres,
   shortestOnLandMetres: streetStyles.land.shortestPieceMetres,
@@ -195,7 +203,7 @@ if (manifest.nala) manifest.nala = withoutWhatIsUnderBridges(manifest.nala, rais
 const outerCity = new OuterCity(renderer, cityIndex, scene, raisedGround, cityDistricts);
 const landSheet = new LandSheet(outerCity.bounds, nalaShape?.outline() ?? null, raisedGround, (box) => cityDistricts.isReady(box));
 scene.add(landSheet.group);
-const allFlyovers = [new Flyovers(roadFlyovers, raisedGround), new Flyovers([...manifest.viaducts, ...homeDistricts.flatMap(({ viaducts }) => viaducts)], raisedGround, 'railway')];
+const allFlyovers = [new Flyovers(roadFlyovers, raisedGround), new Flyovers(homeViaducts, raisedGround, 'railway')];
 scene.add(...allFlyovers.map(({ group }) => group));
 let trains: Trains | null = null;
 fetch(gameFileAddress('outer/trains.json'))
@@ -259,7 +267,7 @@ scene.add(trafficSignals.group);
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 cityDistricts.join = async (district) => {
   joinLand(district);
-  raisedGround.addDecks(district.flyovers);
+  raisedGround.addDecks([...district.flyovers, ...district.viaducts]);
   // Each of these takes a while: not all in one frame.
   await nextFrame();
   joinRoads(district);
@@ -364,8 +372,11 @@ function seatOrStandFigure(): void {
   }
 }
 
-const famousPlaces = new FamousPlaces(scene, raisedGround, cityDistricts, chunkStreamer.grownTrees, () => chunkStreamer.lookAgain());
+const famousPlaces = new FamousPlaces(scene, raisedGround, cityDistricts, chunkStreamer.grownTrees, () => chunkStreamer.lookAgain(), (spot, withinMetres) => allFlyovers.flatMap((flyovers) => flyovers.railwaysNear(spot, withinMetres)));
+outerCity.whenStationsArrive = (stations, railwayStations) => famousPlaces.addStations(stations, railwayStations);
 chunkStreamer.treesBeside = () => famousPlaces.treeSpots();
+const stationPeople = new StationPeople(scene);
+const platformPeople = new PlatformPeople(scene);
 const collisionWorld = new CollisionWorld(manifest, takenVehicleIds, nalaShape, outerCity.bounds);
 
 /** Water this deep is swum in; anything shallower is waded through on the bed. */
@@ -433,7 +444,7 @@ function whereOnFoot(wanted: { x: number; z: number }): { x: number; z: number }
   const clearsMetres = player.airMetres > 0 ? player.airMetres + movement.jump.legsUpMetres : 0;
   // Whoever jumps high enough gets over the low wall of a flyover, as over a fence.
   const walls = clearsMetres > streetStyles.flyovers.parapet.heightMetres ? [] : flyoverWallsBeside(player.position);
-  const inTheWay = [...freeVehicleOutlines(y), ...peopleOutlines(), ...footbridgeSolidsBeside(player.position), ...landmarksBeside(player.position), ...famousPlaces.wallsForFeet({ x, y: y + clearsMetres, z }, FAMOUS_WALLS_WITHIN_METRES), ...walls];
+  const inTheWay = [...freeVehicleOutlines(y), ...peopleOutlines(), ...footbridgeSolidsBeside(player.position), ...landmarksBeside(player.position), ...famousPlaces.wallsForFeet({ x, y: y + clearsMetres, z }, FAMOUS_WALLS_WITHIN_METRES), ...(trains?.outlinesNear(player.position) ?? []), ...walls];
   const stepsUpMetres = pavementHeightAt(player.position, chunkStreamer.loadedChunksData) + Math.max(movement.stepUpMetres, clearsMetres);
   if (!raisedGround.isUpOnDeck(player.position)) return collisionWorld.resolve(wanted, movement.collisionRadiusMetres, chunkStreamer.loadedChunksData, inTheWay, Infinity, clearsMetres, stepsUpMetres);
   // The walls are thin, so again in small steps.
@@ -448,9 +459,16 @@ const FLYOVER_WALLS_WITHIN_METRES = 15;
 const FAMOUS_WALLS_WITHIN_METRES = 3;
 /** Outlines of everyone standing or walking nearby, the quest props and the traffic, for bumping into. */
 function peopleOutlines() {
+  const inStation = [...stationPeople.outlines(player.position), ...platformPeople.outlines(player.position)];
   // People, animals and quest characters keep to the ground: up on a flyover the player passes over them.
   const onTheGround = isUpOnFlyover(player.position) ? [] : [...crowd.outlines(), ...questCast.outlines(), ...animals.outlines()];
-  return [...onTheGround, ...traffic.outlines(player.position.y), ...(isUpOnFlyover(player.position) ? [] : trafficSignals.outlinesNear(player.position, SIGNAL_POLES_WITHIN_METRES))];
+  return [...onTheGround, ...inStation, ...traffic.outlines(player.position.y), ...(isUpOnFlyover(player.position) ? [] : trafficSignals.outlinesNear(player.position, SIGNAL_POLES_WITHIN_METRES))];
+}
+const NOBODY_WAITS: WaitingSpot[] = [];
+/** The metro station whose passengers are out: the one the player is at. */
+function stationHere(): { forPeople: StationForPeople; moving: MovingParts } | null {
+  const here = isPlaying() || mode === 'talk' ? famousPlaces.stationNear(player.position, metroRules.people.withinMetres) : null;
+  return here && { forPeople: here.station.forPeople, moving: here.moving };
 }
 const followCamera = new FollowCamera(camera, player.headingDegrees);
 
@@ -614,9 +632,33 @@ function standUp(): void {
   figure?.setCrouching(0);
 }
 
+/** The step under the player takes them along, whether they walk or stand. */
+function rideEscalator(secondsPassed: number): void {
+  const carried = player.airMetres === 0 && famousPlaces.stationNear(player.position, 0)?.moving.carries(player.position);
+  if (!carried) return;
+  const { x, z } = whereOnFoot({ x: player.position.x + carried.x * secondsPassed, z: player.position.z + carried.z * secondsPassed });
+  player.position.set(x, player.position.y, z);
+}
+
+/** The ticket gate the player could tap their card at. */
+function ticketGateNear(): MovingParts | null {
+  const moving = famousPlaces.stationNear(player.position, 0)?.moving;
+  moving?.makeWayFor(player.position);
+  return moving?.isShutNear('card', player.position, metroRules.doors.cardWithinMetres) ? moving : null;
+}
+
+let wasSearched = false;
+/** At the security check of a metro station the player holds out their arms like everybody else. */
+function standToBeSearched(): void {
+  const isSearched = mode === 'walk' && stationPeople.isPlayerSearched;
+  if (isSearched !== wasSearched && !currentVehicle) figure?.setPose(isSearched ? 'searched' : null);
+  wasSearched = isSearched;
+}
+
 /** Moves the player for one frame; returns the heading they're walking in, or null when standing. */
 function walk(secondsPassed: number): number | null {
   if (input.touch) input.touch.pushingRuns = !player.isCrouching;
+  rideEscalator(secondsPassed);
   const wish = input.readMovement();
   // Sprint by itself, without a direction, runs the way the player is facing.
   const sprintsAhead = wish.running && wish.forward === 0 && wish.right === 0;
@@ -1406,7 +1448,7 @@ resizeToWindow();
 
 const clock = new THREE.Clock();
 // Only while developing: lets the browser console read how much is being drawn (renderer.info), and what the people and the traffic are up to.
-if (import.meta.env.DEV) Object.assign(window, { darkverseDistricts: cityDistricts, darkverseTrains: () => trains, darkverseRenderer: renderer, darkverseCrowd: crowd, darkverseTraffic: traffic, darkverseAnimals: animals, darkverseCamera: camera, darkverseFollowCamera: followCamera, darkversePlayer: player, darkverseSky: skyAbove, darkverseBirds: birds, darkverseChunks: chunkStreamer, darkverseVehicles: freeVehicles, darkverseFlyovers: allFlyovers, darkverseFamous: famousPlaces, darkverseGround: raisedGround });
+if (import.meta.env.DEV) Object.assign(window, { darkverseDistricts: cityDistricts, darkverseTrains: () => trains, darkverseRenderer: renderer, darkverseCrowd: crowd, darkverseTraffic: traffic, darkverseAnimals: animals, darkverseCamera: camera, darkverseFollowCamera: followCamera, darkversePlayer: player, darkverseSky: skyAbove, darkverseBirds: birds, darkverseChunks: chunkStreamer, darkverseVehicles: freeVehicles, darkverseFlyovers: allFlyovers, darkverseFamous: famousPlaces, darkverseGround: raisedGround, darkverseStation: stationPeople, darkversePlatforms: platformPeople });
 // Only while developing: every few seconds the device tells the dev server how it is doing (see vite.config.ts).
 if (import.meta.env.DEV) {
   // How long a fixed amount of plain arithmetic takes: compares this device's raw speed with another's.
@@ -1491,16 +1533,23 @@ renderer.setAnimationLoop(() => {
       // Next to someone: offer to talk (E). Next to a vehicle: offer to get in (F). Talking wins the line; on a phone each has its own button.
       const partner = nearestTalkPartner();
       const reachable = reachableVehicle();
+      const gate = partner ? null : ticketGateNear();
       const type = reachable ? ('free' in reachable ? reachable.free.type : reachable.parked.type) : null;
       if (partner) showPrompt(fillIn(progression.text.talkPrompt, { name: partnerOf(partner).name }));
+      else if (stationPeople.isPlayerSearched) showPrompt(metroRules.people.search.playerPrompt);
+      else if (gate) showPrompt(metroRules.doors.cardPrompt);
       else showPrompt(type ? fillIn(drivingProfileOf(type).enterPrompt, { name: vehicleNameOf(type) }) : null);
-      input.touch?.offerButtons({ talk: partner ? progression.text.talkButton : undefined, vehicle: type ? driving.text.enterButton : undefined });
+      input.touch?.offerButtons({ talk: partner ? progression.text.talkButton : gate ? metroRules.doors.cardButton : undefined, vehicle: type ? driving.text.enterButton : undefined });
       // Both presses are used up every frame, so one made with nobody around doesn't fire later.
       const wantsToTalk = input.takeTalkPress();
       const wantsToGetIn = input.takeActionPress();
       input.takeHornPress();
       if (input.takeViewPress()) followCamera.nextView();
       if (wantsToTalk && partner) startTalking(partner);
+      else if (wantsToTalk && gate) {
+        gate.open('card', player.position, metroRules.doors.cardWithinMetres);
+        beepOfGate();
+      }
       else if (wantsToGetIn && reachable) getInto('free' in reachable ? reachable.free : takeParkedVehicle(reachable.parked, reachable.chunk));
     } else if (mode === 'drive' && currentVehicle) {
       movingHeading = driveVehicle(currentVehicle, secondsPassed);
@@ -1556,8 +1605,8 @@ renderer.setAnimationLoop(() => {
     }
   }
   cityDistricts.update(focus);
-  famousPlaces.update(focus, focus === mapControls.target);
-  outerCity.update(focus, graphicsLevel().farHousesWithinMetres, chunkStreamer.builtKeys, famousPlaces.builtKinds());
+  famousPlaces.update(focus, focus === mapControls.target, mode === 'paused' ? 0 : secondsPassed);
+  outerCity.update(focus, graphicsLevel().farHousesWithinMetres, chunkStreamer.builtKeys, famousPlaces.builtNames());
   landSheet.update(focus, graphicsLevel().farHousesWithinMetres, isPlaying());
   trafficSignals.update(focus);
   trains?.update(focus, mode === 'paused' ? 0 : secondsPassed);
@@ -1588,6 +1637,9 @@ renderer.setAnimationLoop(() => {
     crowd.update(secondsPassed, player.position, skyAbove.hour, [...traffic.drivingVehicleCircles(), ...playerVehicleCircles], vehiclesOnTheMove, solidForPeople, () => loadedChunks.flatMap((chunk) => chunk.stillPeople));
     animals.update(secondsPassed, player.position, skyAbove.hour, vehiclesOnTheMove, isPlaying(), solidForAnimals);
     millisecondsSpent.people += performance.now() - peopleStartedAt;
+    stationPeople.update(secondsPassed, stationHere(), { x: player.position.x, y: player.position.y, z: player.position.z, isOnFoot: mode === 'walk' }, skyAbove.hour, trains?.close ?? []);
+    platformPeople.update(secondsPassed, famousPlaces.railwayStationNear(player.position, landmarks.railwayStations.people.withinMetres)?.waiting ?? NOBODY_WAITS, player.position, skyAbove.hour);
+    standToBeSearched();
     questCast.update(player.position, clock.elapsedTime);
   }
   if (isPlaying()) autosave(secondsPassed);

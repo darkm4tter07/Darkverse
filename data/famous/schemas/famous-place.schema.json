@@ -165,6 +165,10 @@
                     "solid",
                     "floor"
                   ]
+                },
+                "isHidden": {
+                  "description": "Not drawn: it only stops people, where what one sees is slanted.",
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -359,6 +363,132 @@
               "properties": {
                 "make": {
                   "type": "string",
+                  "const": "skin"
+                },
+                "what": {
+                  "description": "Which part this is, for whoever reads the file. Not used by the game.",
+                  "type": "string"
+                },
+                "at": {
+                  "description": "Where the middle of its foot is. Left out = [0, 0, 0].",
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "turnDegrees": {
+                  "description": "Turned clockwise, seen from above.",
+                  "type": "number"
+                },
+                "row": {
+                  "description": "So many of it, each this much further on. `at` is the middle of the row.",
+                  "type": "object",
+                  "properties": {
+                    "times": {
+                      "type": "integer",
+                      "minimum": 2,
+                      "maximum": 9007199254740991
+                    },
+                    "step": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "description": "Metres along, up and across, from the middle of the place (or of its group)."
+                    }
+                  },
+                  "required": [
+                    "times",
+                    "step"
+                  ],
+                  "additionalProperties": false
+                },
+                "mirror": {
+                  "description": "The same again on the opposite side: at the other end along, on the other side across, or in all four corners.",
+                  "type": "string",
+                  "enum": [
+                    "along",
+                    "across",
+                    "both"
+                  ]
+                },
+                "timesAround": {
+                  "description": "So many of it, spread evenly round the middle.",
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 9007199254740991
+                },
+                "isFine": {
+                  "description": "Small work that is only drawn close by.",
+                  "type": "boolean"
+                },
+                "rows": {
+                  "minItems": 2,
+                  "type": "array",
+                  "items": {
+                    "minItems": 2,
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "description": "Metres along, up and across, from the middle of the place (or of its group)."
+                    }
+                  },
+                  "description": "A bent sheet through these points: rows from below upwards, all with as many points, each row to the right as seen from outside."
+                },
+                "colour": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A colour name from data/config/palettes.json."
+                }
+              },
+              "required": [
+                "make",
+                "rows",
+                "colour"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "make": {
+                  "type": "string",
                   "const": "stairs"
                 },
                 "what": {
@@ -485,6 +615,273 @@
               "properties": {
                 "make": {
                   "type": "string",
+                  "const": "escalator"
+                },
+                "what": {
+                  "description": "Which part this is, for whoever reads the file. Not used by the game.",
+                  "type": "string"
+                },
+                "at": {
+                  "description": "Where the middle of its foot is. Left out = [0, 0, 0].",
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "turnDegrees": {
+                  "description": "Turned clockwise, seen from above.",
+                  "type": "number"
+                },
+                "row": {
+                  "description": "So many of it, each this much further on. `at` is the middle of the row.",
+                  "type": "object",
+                  "properties": {
+                    "times": {
+                      "type": "integer",
+                      "minimum": 2,
+                      "maximum": 9007199254740991
+                    },
+                    "step": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "description": "Metres along, up and across, from the middle of the place (or of its group)."
+                    }
+                  },
+                  "required": [
+                    "times",
+                    "step"
+                  ],
+                  "additionalProperties": false
+                },
+                "mirror": {
+                  "description": "The same again on the opposite side: at the other end along, on the other side across, or in all four corners.",
+                  "type": "string",
+                  "enum": [
+                    "along",
+                    "across",
+                    "both"
+                  ]
+                },
+                "timesAround": {
+                  "description": "So many of it, spread evenly round the middle.",
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 9007199254740991
+                },
+                "isFine": {
+                  "description": "Small work that is only drawn close by.",
+                  "type": "boolean"
+                },
+                "size": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "description": "As for stairs."
+                },
+                "steps": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "colour": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A colour name from data/config/palettes.json."
+                },
+                "edgeColour": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A line along the edge of each step."
+                },
+                "isDown": {
+                  "description": "Left out = it carries people up.",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "make",
+                "size",
+                "steps",
+                "colour",
+                "edgeColour"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "make": {
+                  "type": "string",
+                  "const": "door"
+                },
+                "what": {
+                  "description": "Which part this is, for whoever reads the file. Not used by the game.",
+                  "type": "string"
+                },
+                "at": {
+                  "description": "Where the middle of its foot is. Left out = [0, 0, 0].",
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "turnDegrees": {
+                  "description": "Turned clockwise, seen from above.",
+                  "type": "number"
+                },
+                "row": {
+                  "description": "So many of it, each this much further on. `at` is the middle of the row.",
+                  "type": "object",
+                  "properties": {
+                    "times": {
+                      "type": "integer",
+                      "minimum": 2,
+                      "maximum": 9007199254740991
+                    },
+                    "step": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "description": "Metres along, up and across, from the middle of the place (or of its group)."
+                    }
+                  },
+                  "required": [
+                    "times",
+                    "step"
+                  ],
+                  "additionalProperties": false
+                },
+                "mirror": {
+                  "description": "The same again on the opposite side: at the other end along, on the other side across, or in all four corners.",
+                  "type": "string",
+                  "enum": [
+                    "along",
+                    "across",
+                    "both"
+                  ]
+                },
+                "timesAround": {
+                  "description": "So many of it, spread evenly round the middle.",
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 9007199254740991
+                },
+                "isFine": {
+                  "description": "Small work that is only drawn close by.",
+                  "type": "boolean"
+                },
+                "size": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "description": "How thick, how high and how wide it is; its two leaves draw back to the sides."
+                },
+                "colour": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A colour name from data/config/palettes.json."
+                },
+                "opens": {
+                  "type": "string",
+                  "enum": [
+                    "card",
+                    "check",
+                    "exit",
+                    "train"
+                  ],
+                  "description": "card = for a metro card, check = after the guard has searched somebody, exit = for whoever comes from ahead (along) and not for those from behind, train = while a train stands there."
+                }
+              },
+              "required": [
+                "make",
+                "size",
+                "colour",
+                "opens"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "make": {
+                  "type": "string",
                   "const": "group"
                 },
                 "what": {
@@ -573,6 +970,27 @@
                 "scale": {
                   "type": "number",
                   "exclusiveMinimum": 0
+                },
+                "stretch": {
+                  "description": "So many times as long, as high and as wide as it is described.",
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3,
+                  "maxItems": 3
                 }
               },
               "required": [
@@ -973,6 +1391,10 @@
                   "solid",
                   "floor"
                 ]
+              },
+              "isHidden": {
+                "description": "Not drawn: it only stops people, where what one sees is slanted.",
+                "type": "boolean"
               }
             },
             "required": [
@@ -1167,6 +1589,132 @@
             "properties": {
               "make": {
                 "type": "string",
+                "const": "skin"
+              },
+              "what": {
+                "description": "Which part this is, for whoever reads the file. Not used by the game.",
+                "type": "string"
+              },
+              "at": {
+                "description": "Where the middle of its foot is. Left out = [0, 0, 0].",
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "turnDegrees": {
+                "description": "Turned clockwise, seen from above.",
+                "type": "number"
+              },
+              "row": {
+                "description": "So many of it, each this much further on. `at` is the middle of the row.",
+                "type": "object",
+                "properties": {
+                  "times": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 9007199254740991
+                  },
+                  "step": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "description": "Metres along, up and across, from the middle of the place (or of its group)."
+                  }
+                },
+                "required": [
+                  "times",
+                  "step"
+                ],
+                "additionalProperties": false
+              },
+              "mirror": {
+                "description": "The same again on the opposite side: at the other end along, on the other side across, or in all four corners.",
+                "type": "string",
+                "enum": [
+                  "along",
+                  "across",
+                  "both"
+                ]
+              },
+              "timesAround": {
+                "description": "So many of it, spread evenly round the middle.",
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 9007199254740991
+              },
+              "isFine": {
+                "description": "Small work that is only drawn close by.",
+                "type": "boolean"
+              },
+              "rows": {
+                "minItems": 2,
+                "type": "array",
+                "items": {
+                  "minItems": 2,
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "description": "Metres along, up and across, from the middle of the place (or of its group)."
+                  }
+                },
+                "description": "A bent sheet through these points: rows from below upwards, all with as many points, each row to the right as seen from outside."
+              },
+              "colour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              }
+            },
+            "required": [
+              "make",
+              "rows",
+              "colour"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "make": {
+                "type": "string",
                 "const": "stairs"
               },
               "what": {
@@ -1293,6 +1841,273 @@
             "properties": {
               "make": {
                 "type": "string",
+                "const": "escalator"
+              },
+              "what": {
+                "description": "Which part this is, for whoever reads the file. Not used by the game.",
+                "type": "string"
+              },
+              "at": {
+                "description": "Where the middle of its foot is. Left out = [0, 0, 0].",
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "turnDegrees": {
+                "description": "Turned clockwise, seen from above.",
+                "type": "number"
+              },
+              "row": {
+                "description": "So many of it, each this much further on. `at` is the middle of the row.",
+                "type": "object",
+                "properties": {
+                  "times": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 9007199254740991
+                  },
+                  "step": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "description": "Metres along, up and across, from the middle of the place (or of its group)."
+                  }
+                },
+                "required": [
+                  "times",
+                  "step"
+                ],
+                "additionalProperties": false
+              },
+              "mirror": {
+                "description": "The same again on the opposite side: at the other end along, on the other side across, or in all four corners.",
+                "type": "string",
+                "enum": [
+                  "along",
+                  "across",
+                  "both"
+                ]
+              },
+              "timesAround": {
+                "description": "So many of it, spread evenly round the middle.",
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 9007199254740991
+              },
+              "isFine": {
+                "description": "Small work that is only drawn close by.",
+                "type": "boolean"
+              },
+              "size": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                ],
+                "items": false,
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "As for stairs."
+              },
+              "steps": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "colour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "edgeColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A line along the edge of each step."
+              },
+              "isDown": {
+                "description": "Left out = it carries people up.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "make",
+              "size",
+              "steps",
+              "colour",
+              "edgeColour"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "make": {
+                "type": "string",
+                "const": "door"
+              },
+              "what": {
+                "description": "Which part this is, for whoever reads the file. Not used by the game.",
+                "type": "string"
+              },
+              "at": {
+                "description": "Where the middle of its foot is. Left out = [0, 0, 0].",
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "turnDegrees": {
+                "description": "Turned clockwise, seen from above.",
+                "type": "number"
+              },
+              "row": {
+                "description": "So many of it, each this much further on. `at` is the middle of the row.",
+                "type": "object",
+                "properties": {
+                  "times": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 9007199254740991
+                  },
+                  "step": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "description": "Metres along, up and across, from the middle of the place (or of its group)."
+                  }
+                },
+                "required": [
+                  "times",
+                  "step"
+                ],
+                "additionalProperties": false
+              },
+              "mirror": {
+                "description": "The same again on the opposite side: at the other end along, on the other side across, or in all four corners.",
+                "type": "string",
+                "enum": [
+                  "along",
+                  "across",
+                  "both"
+                ]
+              },
+              "timesAround": {
+                "description": "So many of it, spread evenly round the middle.",
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 9007199254740991
+              },
+              "isFine": {
+                "description": "Small work that is only drawn close by.",
+                "type": "boolean"
+              },
+              "size": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                ],
+                "items": false,
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "How thick, how high and how wide it is; its two leaves draw back to the sides."
+              },
+              "colour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "opens": {
+                "type": "string",
+                "enum": [
+                  "card",
+                  "check",
+                  "exit",
+                  "train"
+                ],
+                "description": "card = for a metro card, check = after the guard has searched somebody, exit = for whoever comes from ahead (along) and not for those from behind, train = while a train stands there."
+              }
+            },
+            "required": [
+              "make",
+              "size",
+              "colour",
+              "opens"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "make": {
+                "type": "string",
                 "const": "group"
               },
               "what": {
@@ -1381,6 +2196,27 @@
               "scale": {
                 "type": "number",
                 "exclusiveMinimum": 0
+              },
+              "stretch": {
+                "description": "So many times as long, as high and as wide as it is described.",
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                ],
+                "items": false,
+                "minItems": 3,
+                "maxItems": 3
               }
             },
             "required": [

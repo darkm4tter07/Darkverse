@@ -147,7 +147,7 @@ export const generationRulesSchema = z.strictObject({
         raisedFromMetres: positiveMetres.meta({ description: 'A road less high than this simply lies on the ground.' }),
         overWater: z.strictObject({ note, aboveBanksMetres: metres }),
         metro: z
-          .strictObject({ heightMetres: positiveMetres, widthMetres: positiveMetres, tracksApartAtMostMetres: positiveMetres, slope: z.number().positive() })
+          .strictObject({ heightMetres: positiveMetres, widthMetres: positiveMetres, singleTrackWidthMetres: positiveMetres, tracksApartAtMostMetres: positiveMetres, slope: z.number().positive() })
           .meta({ description: 'The metro line on its pillars: both tracks share one deck. It goes higher where it crosses a flyover.' }),
       }),
       trafficNetwork: z.strictObject({
@@ -1479,8 +1479,13 @@ export const sceneSchema = z.strictObject({
   famousPlaces: z.strictObject({
     note,
     builtWithinMetres: positiveMetres.meta({ description: 'From the edge of its ground. Further away its simple shape stands there.' }),
+    stationsBuiltWithinMetres: positiveMetres.meta({ description: 'The same for metro stations, of which one passes many.' }),
     forgottenBeyondMetres: positiveMetres.meta({ description: 'Must be more than builtWithinMetres, or it would come and go.' }),
     fineWithinMetres: positiveMetres.meta({ description: 'Small work (isFine) is only drawn this close.' }),
+    lampColours: z.array(colourName).meta({ description: 'What has one of these colours shines by itself, by night too: lamps, and the ceilings they light up.' }),
+    stationGlowAtNight: share.meta({ description: 'Everything in a station of the metro or the railway shines this much in its own colour after dark: it is full of lamps.' }),
+    clearColours: z.array(colourName).meta({ description: 'Glass one can see through.' }),
+    clearOpacity: share.meta({ description: '1 = one sees nothing through it.' }),
     sectionMetres: positiveMetres.meta({ description: 'It is drawn in squares of this size, so that those behind the camera can be left out.' }),
     buildMillisecondsPerFrame: z.number().positive().meta({ description: 'So much of every frame may go into building one.' }),
   }),
@@ -1591,7 +1596,9 @@ const legPose = z.strictObject({
 const handsOnLapPose = legPose.extend({
   elbowRadians: z.number().nonnegative(),
   armRadians: z.number().meta({ description: 'How far the arms reach forward.' }),
+  armsOutRadians: z.number().optional().meta({ description: 'How far they are lifted to the sides; left out, as in walking.' }),
 });
+const standingPose = handsOnLapPose.extend({ legRadians: z.null() });
 const drivingPose = legPose.extend({
   leanRadians: z.number().nonnegative().meta({ description: 'How far the back leans forward.' }),
   elbowsOut: z.number().nonnegative().meta({ description: 'How far the elbows point out to the sides: 0 = straight down, 1 = as far out as down.' }),
@@ -1698,8 +1705,8 @@ export const characterSchema = z.strictObject({
         })
         .meta({ description: 'Hands that can close round something.' }),
       poses: z
-        .strictObject({ note, sitting: drivingPose, lowSeat: drivingPose, astride: drivingPose, pushing: drivingPose, resting: handsOnLapPose, passenger: handsOnLapPose, pillion: handsOnLapPose })
-        .meta({ description: 'Driving poses, and resting: someone sitting still on a stool, like a shopkeeper out front; passenger and pillion: people riding along. A positive turn swings a hanging limb forward.' }),
+        .strictObject({ note, sitting: drivingPose, lowSeat: drivingPose, astride: drivingPose, pushing: drivingPose, resting: handsOnLapPose, passenger: handsOnLapPose, pillion: handsOnLapPose, searched: standingPose, searching: standingPose })
+        .meta({ description: 'Driving poses, and resting: someone sitting still on a stool, like a shopkeeper out front; passenger and pillion: people riding along; searched and searching: at the security check of a metro station. A positive turn swings a hanging limb forward.' }),
       note,
     })
     .meta({ description: 'How people look and move.' }),

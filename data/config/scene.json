@@ -51,8 +51,13 @@
   "famousPlaces": {
     "note": "The places of landmarks.json → famousPlaces one can walk into; data/famous/ says what they are made of",
     "builtWithinMetres": 260,
+    "stationsBuiltWithinMetres": 170,
     "forgottenBeyondMetres": 420,
     "fineWithinMetres": 70,
+    "lampColours": ["station-light", "station-ceiling", "roof-light", "shed-underside"],
+    "stationGlowAtNight": 0.15,
+    "clearColours": ["train-window"],
+    "clearOpacity": 0.45,
     "sectionMetres": 60,
     "buildMillisecondsPerFrame": 3
   },

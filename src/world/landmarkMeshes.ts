@@ -10,7 +10,8 @@ import { pointsFromFlat, rectangle } from './geometry';
 import { toMetres, unpackLine } from './outerPlaces';
 import type { WorldPoint } from './projection';
 import { groupsOf } from './roadDetails';
-import { buildSignsMesh } from './signs';
+import { coloursOfStation, lookOfStation, stationsInTile, type MetroStation } from './metroStationShape';
+import { coloursOfRailwayStation, PlatformLine, railwayStationsInTile, type RailwayStation } from './railwayStationShape';
 import { setSurface, surfaceMaterial, surfaceOfColour } from './surfaces';
 import { directionOfHeading } from './viewAngles';
 
@@ -84,12 +85,12 @@ function shapeFromParts(parts: Part[]): THREE.BufferGeometry {
 }
 
 const shapeByKind = new Map<string, THREE.BufferGeometry>();
+const inColours = (parts: Part[], colours: Record<string, string>): Part[] => parts.map((part) => ({ ...part, colour: colours[part.colour] ?? part.colour }));
 /** The word that says which line of the metro something belongs to stands after a colon. */
 const partsOf = (kind: string) => {
   const [name, line] = kind.split(':');
   const { parts, ...rest } = rules.kinds[name] ?? streetStyles.roadsideThings.kinds[name];
-  const lineColour = line && rules.metroStations.lineColours[line];
-  return { ...rest, parts: lineColour ? parts.map((part) => (part.colour === 'metro-violet' ? { ...part, colour: lineColour } : part)) : parts };
+  return { ...rest, parts: line ? inColours(parts, { 'metro-violet': rules.metroStations.lineColours[line] }) : parts };
 };
 /** Of landmarks.json, or else one of the things that stand beside roads. */
 export function shapeOf(kind: string): THREE.BufferGeometry {
@@ -215,6 +216,80 @@ function buildPlatforms(outlines: WorldPoint[][], heightAt: HeightAt): THREE.Mes
   return pieces.toMesh(trackMaterial);
 }
 
+/** The platforms of stations, which may bend: from slice to slice. */
+function buildStationPlatforms(platforms: PlatformLine[]): THREE.Mesh | null {
+  const { topColour, sideColour, heightMetres } = rules.tracks.platforms;
+  const pieces = new PaintedPieces();
+  const [top, side] = [paint(topColour), paint(sideColour)];
+  for (const corners of platforms.map(cornersOf)) {
+    const down = (corner: THREE.Vector3) => corner.clone().setY(corner.y - heightMetres - 0.5);
+    for (let index = 0; index + 1 < corners.length; index++) {
+      const [here, next] = [corners[index], corners[index + 1]];
+      pieces.add([here.right, next.right, next.left, here.left], top);
+      pieces.add([down(here.right), down(next.right), next.right, here.right], side);
+      pieces.add([down(next.left), down(here.left), here.left, next.left], side);
+    }
+    for (const { left, right } of [corners[0], corners.at(-1)!]) pieces.add([down(left), down(right), right, left], side);
+  }
+  return pieces.toMesh(trackMaterial);
+}
+
+function cornersOf(platform: PlatformLine): Array<{ left: THREE.Vector3; right: THREE.Vector3 }> {
+  return platform.slices.map((slice, index) => {
+    const [before, after] = [platform.slices[index - 1] ?? slice, platform.slices[index + 1] ?? slice];
+    const metres = Math.hypot(after.x - before.x, after.z - before.z) || 1;
+    const right = { x: -(after.z - before.z) / metres, z: (after.x - before.x) / metres };
+    const corner = (out: number) => new THREE.Vector3(slice.x + right.x * out, platform.levelMetresAt(index), slice.z + right.z * out);
+    return { left: corner(-slice.widthMetres / 2), right: corner(slice.widthMetres / 2) };
+  });
+}
+
+/** Its hall, the roofs of its platforms and its bridges, plain and simple. */
+function buildFarRailwayStation({ key, name, hall, bridges }: RailwayStation, platforms: PlatformLine[], heightAt: HeightAt): THREE.Group {
+  const group = new THREE.Group();
+  group.name = key;
+  const { roofedShare, far, bridges: bridgeRules, platforms: platformRules } = rules.railwayStations;
+  const colours = coloursOfRailwayStation(name);
+  const boxes: Array<{ place: THREE.Matrix4; colour: THREE.Color }> = [];
+  const [roofColour, sideColour] = ['shed-roof', 'hall-trim'].map((colour) => paint(colours[colour]));
+  const addBox = (middle: THREE.Vector3, along: WorldPoint, lengthMetres: number, heightMetres: number, widthMetres: number, colour: THREE.Color) =>
+    boxes.push({ colour, place: new THREE.Matrix4().makeRotationY(-Math.atan2(along.z, along.x)).scale(new THREE.Vector3(lengthMetres, heightMetres, widthMetres)).setPosition(middle) });
+  for (const platform of platforms) {
+    const roofedMetres = platform.lengthMetres * roofedShare;
+    const count = Math.max(1, Math.round(roofedMetres / (platformRules.pieceMetres * 2)));
+    for (let piece = 0; piece < count; piece++) {
+      const place = platform.at((platform.lengthMetres - roofedMetres) / 2 + ((piece + 0.5) * roofedMetres) / count);
+      addBox(new THREE.Vector3(place.x, place.levelMetres + far.roofUpMetres, place.z), place.along, roofedMetres / count, far.roofThickMetres, place.widthMetres, roofColour);
+    }
+  }
+  for (const bridge of bridges) {
+    const [first, last] = [bridge[0], bridge.at(-1)!];
+    const metres = Math.hypot(last.x - first.x, last.z - first.z);
+    const middle = { x: (first.x + last.x) / 2, z: (first.z + last.z) / 2 };
+    const level = Math.max(...bridge.map(({ x, z }) => heightAt(x, z))) + rules.tracks.platforms.heightMetres + bridgeRules.upMetres;
+    addBox(new THREE.Vector3(middle.x, level, middle.z), { x: (last.x - first.x) / metres, z: (last.z - first.z) / metres }, metres + bridgeRules.halfWidthMetres * 2, far.bridgeHeightMetres, bridgeRules.halfWidthMetres * 2, sideColour);
+  }
+  if (boxes.length > 0) {
+    const mesh = new THREE.InstancedMesh(shapes.box, wayMaterial, boxes.length);
+    boxes.forEach(({ place, colour }, index) => {
+      mesh.setMatrixAt(index, place);
+      mesh.setColorAt(index, colour);
+    });
+    mesh.castShadow = true;
+    group.add(mesh);
+  }
+  if (hall) {
+    const shapeKey = `${hall.kind}:${JSON.stringify(colours)}`;
+    if (!stationShapes.has(shapeKey)) stationShapes.set(shapeKey, shapeFromParts(inColours(rules.kinds[hall.kind].parts, colours)));
+    const mesh = new THREE.InstancedMesh(stationShapes.get(shapeKey)!, paintedMaterial, 1);
+    mesh.setMatrixAt(0, new THREE.Matrix4().makeRotationY(THREE.MathUtils.degToRad(90 - hall.headingDegrees)).setPosition(hall.x, heightAt(hall.x, hall.z), hall.z));
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  return group;
+}
+
 // ---- Cables and covered ways ----
 
 function buildCables(cables: number[], corner: WorldPoint, heightAt: HeightAt): THREE.LineSegments | null {
@@ -236,15 +311,18 @@ function buildCables(cables: number[], corner: WorldPoint, heightAt: HeightAt): 
 }
 
 /** From the stairs beside the road into the hall under the metro's tracks. */
-function buildWaysAcross(ways: number[], corner: WorldPoint, heightAt: HeightAt): THREE.InstancedMesh | null {
-  const { widthMetres, heightMetres, belowDeckMetres, colour, roofColour } = rules.metroStations.wayAcross;
+function buildWaysAcross({ entrances, headingDegrees, deckMetres, ...to }: MetroStation, heightAt: HeightAt): THREE.InstancedMesh | null {
+  const { wayAcross, hall } = rules.metroStations;
+  const { widthMetres, heightMetres, colour, roofColour } = wayAcross;
   const placements: Array<{ place: THREE.Matrix4; colour: THREE.Color }> = [];
-  for (const [fromX, fromZ, toX, toZ, deckMetres] of groupsOf(ways, 5)) {
-    const [from, to] = [{ x: corner.x + toMetres(fromX), z: corner.z + toMetres(fromZ) }, { x: corner.x + toMetres(toX), z: corner.z + toMetres(toZ) }];
-    const middle = { x: (from.x + to.x) / 2, z: (from.z + to.z) / 2 };
-    const floor = heightAt(to.x, to.z) + toMetres(deckMetres) - belowDeckMetres;
-    const turn = new THREE.Matrix4().makeRotationY(-Math.atan2(to.z - from.z, to.x - from.x));
-    const lengthMetres = Math.hypot(to.x - from.x, to.z - from.z);
+  const along = directionOfHeading(headingDegrees);
+  for (const from of entrances) {
+    const alongMetres = (from.x - to.x) * along.x + (from.z - to.z) * along.z;
+    const inside = { x: to.x + along.x * alongMetres, z: to.z + along.z * alongMetres };
+    const middle = { x: (from.x + inside.x) / 2, z: (from.z + inside.z) / 2 };
+    const floor = heightAt(to.x, to.z) + deckMetres - hall.floorBelowDeckMetres;
+    const turn = new THREE.Matrix4().makeRotationY(-Math.atan2(inside.z - from.z, inside.x - from.x));
+    const lengthMetres = Math.hypot(inside.x - from.x, inside.z - from.z);
     for (const [bottom, height, width, tint] of [[floor, 0.3, widthMetres, roofColour], [floor + 0.3, heightMetres - 0.5, widthMetres - 0.2, colour], [floor + heightMetres - 0.2, 0.25, widthMetres + 0.5, roofColour]] as const) {
       placements.push({ place: turn.clone().scale(new THREE.Vector3(lengthMetres, height, width)).setPosition(middle.x, bottom, middle.z), colour: paint(tint) });
     }
@@ -257,6 +335,31 @@ function buildWaysAcross(ways: number[], corner: WorldPoint, heightAt: HeightAt)
   });
   mesh.castShadow = true;
   return mesh;
+}
+
+// ---- Metro stations from afar ----
+
+const stationShapes = new Map<string, THREE.BufferGeometry>();
+/** Plain and straight, in the colours of the one that stands there close by (metroStationShape.ts). */
+function buildFarStation({ key, name, lineColour, x, z, headingDegrees, deckMetres, entrances }: MetroStation, heightAt: HeightAt): THREE.Group {
+  const group = new THREE.Group();
+  group.name = key;
+  const look = lookOfStation(name);
+  const shapeKey = `${look.name}:${lineColour}`;
+  const colours = coloursOfStation(name, lineColour);
+  if (!stationShapes.has(shapeKey)) stationShapes.set(shapeKey, shapeFromParts(inColours([...rules.kinds['metro-station'].parts, ...rules.kinds[`metro-roof-${look.roof}`].parts], colours)));
+  const place = (kind: string, shape: THREE.BufferGeometry, spot: WorldPoint, heading: number, liftMetres: number) => {
+    // An InstancedMesh leaves its shape alone when it is thrown away with its tile: others have the same one.
+    const mesh = new THREE.InstancedMesh(shape, paintedMaterial, 1);
+    mesh.setMatrixAt(0, new THREE.Matrix4().makeRotationY(THREE.MathUtils.degToRad(90 - heading)).setPosition(spot.x, heightAt(spot.x, spot.z) + liftMetres, spot.z));
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.name = kind;
+    group.add(mesh);
+  };
+  place('metro-station', stationShapes.get(shapeKey)!, { x, z }, headingDegrees, deckMetres);
+  for (const entrance of entrances) place('metro-entrance', shapeOf(`metro-entrance:${lineColour}`), entrance, entrance.headingDegrees, 0);
+  return group;
 }
 
 // ---- All of a tile ----
@@ -275,7 +378,8 @@ function landmarksIn(tile: OuterTile, corner: WorldPoint): PlacedLandmark[] {
 export function buildLandmarks(tile: OuterTile, corner: WorldPoint, heightAt: HeightAt): THREE.Group {
   const group = new THREE.Group();
   const byKind = new Map<string, PlacedLandmark[]>();
-  for (const placed of landmarksIn(tile, corner)) byKind.set(placed.kind, [...(byKind.get(placed.kind) ?? []), placed]);
+  // Everything about a metro station comes and goes together.
+  for (const placed of landmarksIn(tile, corner).filter(({ kind }) => !kind.startsWith('metro-'))) byKind.set(placed.kind, [...(byKind.get(placed.kind) ?? []), placed]);
   for (const [kind, placed] of byKind) {
     const mesh = new THREE.InstancedMesh(shapeOf(kind), paintedMaterial, placed.length);
     placed.forEach(({ x, z, headingDegrees, liftMetres, size }, index) => {
@@ -287,20 +391,23 @@ export function buildLandmarks(tile: OuterTile, corner: WorldPoint, heightAt: He
     mesh.name = kind;
     group.add(mesh);
   }
-  const { belowDeckMetres, fromMiddleMetres, ...board } = rules.metroStations.nameBoard;
-  const nameBoards = tile.names.flatMap(({ text, at: [x, z, headingDegrees, deck] }) =>
-    [90, -90].map((turnDegrees) => {
-      const outwards = directionOfHeading(headingDegrees + turnDegrees);
-      const spot = { x: corner.x + toMetres(x) + outwards.x * fromMiddleMetres, z: corner.z + toMetres(z) + outwards.z * fromMiddleMetres };
-      return { ...board, ...spot, lines: [text], headingDegrees: (headingDegrees + turnDegrees + 360) % 360, bottomMetres: toMetres(deck) - belowDeckMetres };
-    }),
-  );
+  for (const station of stationsInTile(tile)) {
+    const far = buildFarStation(station, heightAt);
+    const ways = buildWaysAcross(station, heightAt);
+    if (ways) far.add(ways);
+    group.add(far);
+  }
+  const platformsOfStations: PlatformLine[] = [];
+  for (const station of railwayStationsInTile(tile)) {
+    const platforms = station.platforms.map((slices) => new PlatformLine(slices, heightAt));
+    platformsOfStations.push(...platforms);
+    group.add(buildFarRailwayStation(station, platforms, heightAt));
+  }
   const parts = [
+    buildStationPlatforms(platformsOfStations),
     ...buildTracks(tile.tracks.map((line) => pointsFromFlat(unpackLine(line, corner))), heightAt),
     buildPlatforms(tile.platforms.map((outline) => pointsFromFlat(unpackLine(outline, corner))), heightAt),
     buildCables(tile.cables, corner, heightAt),
-    buildWaysAcross(tile.waysAcross, corner, heightAt),
-    buildSignsMesh(nameBoards, heightAt),
   ];
   for (const part of parts) if (part) group.add(part);
   return group;
@@ -310,8 +417,8 @@ const famousKinds = new Set(rules.famousPlaces.places.map(({ kind }) => kind));
 
 /** What of a tile's landmarks nobody can walk or drive through, as outlines on the ground. */
 export function solidsOfLandmarks(tile: OuterTile, corner: WorldPoint): WorldPoint[][] {
-  // The simple shape of a famous place is only seen from afar; close by the place has walls of its own (famousPlaces.ts).
-  const standing = landmarksIn(tile, corner).filter(({ kind }) => !famousKinds.has(kind)).flatMap((placed) => {
+  // The simple shape of a famous place or a station is only seen from afar; close by it has walls of its own (famousPlaces.ts).
+  const standing = landmarksIn(tile, corner).filter(({ kind }) => !famousKinds.has(kind) && !kind.startsWith('metro-')).flatMap((placed) => {
     const { solidAlongMetres, solidAcrossMetres } = partsOf(placed.kind);
     return placed.liftMetres > 0 || solidAlongMetres === 0 ? [] : [rectangle(placed, placed.headingDegrees, solidAlongMetres * placed.size, solidAcrossMetres * placed.size)];
   });

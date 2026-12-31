@@ -4,7 +4,9 @@
 
 import { landmarks as rules } from '../src/config/worldConfig';
 import { compassHeading } from '../src/world/flyoverShape';
-import { centreOf, distanceToSegment, isInsidePolygon, polygonArea, rectangle, withPointsEvery } from '../src/world/geometry';
+import { centreOf, distanceToSegment, isInsidePolygon, nearestPointOnSegment, polygonArea, rectangle, withPointsEvery } from '../src/world/geometry';
+import { LineThrough } from '../src/world/lineThrough';
+import type { MetroLayout } from '../src/world/metroStationShape';
 import { boxAlongLongestWall } from '../src/world/houseBoxes';
 import { toWorld, type WorldPoint } from '../src/world/projection';
 import type { OuterPlace } from './download-outer-places';
@@ -36,6 +38,8 @@ export interface MetroStation extends Placed {
   name: string;
   /** Of metroStations.lineColours. */
   lineColour: string;
+  /** Two tracks between two platforms, one track, or one platform between two tracks. */
+  layout: MetroLayout;
 }
 
 /** Every railway track that lies on the ground, the metro's in its depots too. A bridge of the railway stays level: the road goes under it. */
@@ -67,35 +71,61 @@ const pointsOf = ({ line }: OuterPlace): WorldPoint[] => {
   return isRing ? points.slice(0, -1) : points;
 };
 
+/** A piece of the metro's viaduct: the line down its middle. */
+export interface MetroLine {
+  line: WorldPoint[];
+  isSingleTrack?: boolean;
+}
+
+/** The nearest spot on any of the lines, and the way its line runs there. */
+function nearestOnLines(lines: MetroLine[], spot: WorldPoint, withinMetres: number): { spot: WorldPoint; direction: WorldPoint; metres: number; on: MetroLine } | null {
+  let nearest: ReturnType<typeof nearestOnLines> = null;
+  for (const on of lines) {
+    for (let index = 0; index + 1 < on.line.length; index++) {
+      const [start, end] = [on.line[index], on.line[index + 1]];
+      const place = nearestPointOnSegment(spot.x, spot.z, start, end);
+      const metres = Math.hypot(place.x - spot.x, place.z - spot.z);
+      const lengthMetres = Math.hypot(end.x - start.x, end.z - start.z);
+      if (lengthMetres === 0 || metres >= (nearest?.metres ?? withinMetres)) continue;
+      nearest = { spot: place, direction: { x: (end.x - start.x) / lengthMetres, z: (end.z - start.z) / lengthMetres }, metres, on };
+    }
+  }
+  return nearest;
+}
+
 /** Stations of the metro that stand on its pillars; those under the ground only have their entrances, which the data does not have. */
-export function metroStationsOn(places: OuterPlace[], viaductLines: WorldPoint[][], lineColourAt: (spot: WorldPoint) => string, isOuter: (spot: WorldPoint) => boolean): MetroStation[] {
-  const { onViaductWithinMetres, apartMetres, wordsLeftOut } = rules.metroStations;
+export function metroStationsOn(places: OuterPlace[], lines: MetroLine[], lineColourAt: (spot: WorldPoint) => string, isOwn: (spot: WorldPoint) => boolean): MetroStation[] {
+  const { onViaductWithinMetres, apartMetres, wordsLeftOut, lengthMetres, islandTracksApartMetres } = rules.metroStations;
   const stations: MetroStation[] = [];
   for (const place of places) {
     if (place.tags.railway !== 'station' || place.tags.station !== 'subway' || !place.tags.name) continue;
     const marked = centreOf(pointsOf(place));
-    let nearestMetres = onViaductWithinMetres;
-    let station: MetroStation | null = null;
-    for (const line of viaductLines) {
-      for (let index = 0; index + 1 < line.length; index++) {
-        const [start, end] = [line[index], line[index + 1]];
-        const metres = distanceToSegment(marked.x, marked.z, start, end);
-        if (metres >= nearestMetres) continue;
-        const lengthMetres = Math.hypot(end.x - start.x, end.z - start.z) || 1;
-        const direction = { x: (end.x - start.x) / lengthMetres, z: (end.z - start.z) / lengthMetres };
-        const alongMetres = Math.max(0, Math.min(lengthMetres, (marked.x - start.x) * direction.x + (marked.z - start.z) * direction.z));
-        [nearestMetres, station] = [metres, { name: wordsLeftOut.reduce((name, words) => name.replace(words, ''), place.tags.name).trim(), ...further(start, direction, alongMetres), headingDegrees: headingOf(direction), lineColour: lineColourAt(marked) }];
+    const nearest = nearestOnLines(lines, marked, onViaductWithinMetres);
+    if (!nearest) continue;
+    // A single piece of the line may be short and point anywhere: what counts is the way it runs through the whole station.
+    const direction = new LineThrough(lines.map(({ line }) => line), nearest.spot, headingOf(nearest.direction), lengthMetres / 2).chord;
+    let [spot, layout]: [WorldPoint, MetroStation['layout']] = [nearest.spot, nearest.on.isSingleTrack ? 'single' : 'sides'];
+    if (layout === 'single') {
+      // Two decks with a track each, just far enough apart for a platform between them.
+      const middleApart = (islandTracksApartMetres.min + islandTracksApartMetres.max) / 2;
+      const [reachMetres, singles] = [(islandTracksApartMetres.max - islandTracksApartMetres.min) / 2, lines.filter(({ isSingleTrack }) => isSingleTrack)];
+      const others = [middleApart, -middleApart].flatMap((metres) => nearestOnLines(singles, leftOf(nearest.spot, direction, metres), reachMetres) ?? []);
+      if (others.length > 0) {
+        const other = others.sort((one, two) => one.metres - two.metres)[0].spot;
+        [spot, layout] = [{ x: (spot.x + other.x) / 2, z: (spot.z + other.z) / 2 }, 'island'];
       }
     }
     // Some are in the data twice, as a point and as an outline.
-    if (station && isOuter(station) && !stations.some((other) => Math.hypot(other.x - station.x, other.z - station.z) < apartMetres)) stations.push(station);
+    if (!isOwn(spot) || stations.some((other) => Math.hypot(other.x - spot.x, other.z - spot.z) < apartMetres)) continue;
+    stations.push({ name: wordsLeftOut.reduce((name, words) => name.replace(words, ''), place.tags.name).trim(), ...spot, headingDegrees: headingOf(direction), lineColour: lineColourAt(marked), layout });
   }
   return stations;
 }
 
-/** The stairs up to a station, one on each side of the road, wherever there is room for them. */
-export function entrancesOf({ x, z, headingDegrees }: MetroStation, isFree: (outline: WorldPoint[]) => boolean): Placed[] {
-  const { lengthMetres, depthMetres, fromMiddleMetres, stepMetres, alongMetres } = rules.metroStations.entrances;
+/** The stairs up to a station, one on each side of the road, wherever there is room for them; or where they were put by hand. */
+export function entrancesOf({ name, x, z, headingDegrees }: MetroStation, isFree: (outline: WorldPoint[]) => boolean): Placed[] {
+  const { lengthMetres, depthMetres, fromMiddleMetres, stepMetres, alongMetres, placedByHand } = rules.metroStations.entrances;
+  if (placedByHand[name]) return placedByHand[name].map(({ lat, lon, headingDegrees: heading }) => ({ ...toWorld(lat, lon), headingDegrees: heading }));
   const along = { x: Math.sin((headingDegrees * Math.PI) / 180), z: -Math.cos((headingDegrees * Math.PI) / 180) };
   return [1, -1].flatMap((side) => {
     for (let outMetres = fromMiddleMetres.min; outMetres <= fromMiddleMetres.max; outMetres += stepMetres) {

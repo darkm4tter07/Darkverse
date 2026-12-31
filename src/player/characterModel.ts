@@ -14,7 +14,7 @@ const { figure } = character;
 
 export type DrivingPose = 'sitting' | 'lowSeat' | 'astride' | 'pushing';
 /** Every pose in character.json → figure.poses: the driving ones, and those of people who sit without driving. */
-export type FigurePose = DrivingPose | 'resting' | 'passenger' | 'pillion';
+export type FigurePose = DrivingPose | 'resting' | 'passenger' | 'pillion' | 'searched' | 'searching';
 
 /** The player's choices, and the extras only the people of the colony have. */
 export interface FigureLooks extends CharacterLooks {
@@ -196,7 +196,7 @@ export function buildCharacterFigure(looks: FigureLooks, heightShare = 1): Chara
         const swing = -Math.sin(stridePhase + side * Math.PI) * opening * walk.armShareOfSwing;
         const isShown = shownHand === (side === 0 ? 'left' : 'right');
         // A turn about z lifts a hanging arm sideways: towards -x (the left arm's side) when negative.
-        const lift = isShown ? figure.raisedHandRadians : walk.armsOutRadians;
+        const lift = isShown ? figure.raisedHandRadians : (armsPosed?.armsOutRadians ?? walk.armsOutRadians);
         // The lifted arm stays out straight; only the other one swings with the walk.
         upper.rotation.set(isShown ? 0 : (armsPosed?.armRadians ?? swing), 0, side === 0 ? -lift : lift);
         fore.rotation.x = isShown ? 0 : (armsPosed?.elbowRadians ?? walk.elbowRadians * (1 + Math.max(0, strength - 1) * walk.elbowGrowsPerEffort) + Math.max(0, swing) * 0.5);

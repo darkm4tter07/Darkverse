@@ -13,6 +13,8 @@ import { buildFarRoads } from './farRoads';
 import { boxAround, rectangle, type Box } from './geometry';
 import { canopyColour, type GrownTrees, type TreeSpot } from './grownTrees';
 import { cellsPerTileSide, coverPictures, GroundCoverPicture, treesOfChunk, unpackCover } from './groundCover';
+import { stationsInTile, type MetroStation } from './metroStationShape';
+import { railwayStationsInTile, type RailwayStation } from './railwayStationShape';
 import { buildLandmarks, SLEEPERS, solidsOfLandmarks } from './landmarkMeshes';
 import type { CityDistricts } from './cityDistricts';
 import type { Bounds } from './mapBounds';
@@ -77,6 +79,8 @@ export class OuterCity {
   private overviewAnswer: Promise<OuterOverview> | null = null;
 
   private readonly coverPicture: GroundCoverPicture;
+  /** A tile has arrived, and these stand in it. */
+  whenStationsArrive: ((stations: MetroStation[], railwayStations: RailwayStation[]) => void) | null = null;
   /** The far trees are cards with pictures of the grown ones, which the streets have (chunkStreamer.ts). */
   trees: GrownTrees | null = null;
 
@@ -135,6 +139,7 @@ export class OuterCity {
       answer.then(
         (loaded) => {
           if (this.tiles.get(tileKey) === answer) this.arrived.set(tileKey, loaded);
+          this.whenStationsArrive?.(stationsInTile(loaded.tile), railwayStationsInTile(loaded.tile));
         },
         // Asked for anew the next time; whoever waits for it now hears of the failure.
         () => this.tiles.delete(tileKey),
@@ -169,7 +174,7 @@ export class OuterCity {
     return this.overviewAnswer;
   }
 
-  /** Call every frame. `builtChunks`: where the streets themselves are to be seen. `builtLandmarks`: the kinds that stand there in full (famousPlaces.ts). */
+  /** Call every frame. `builtChunks`: where the streets themselves are to be seen. `builtLandmarks`: the names of what stands there in full (famousPlaces.ts). */
   update(spot: WorldPoint, withinMetres: number, builtChunks: ReadonlySet<string>, builtLandmarks: ReadonlySet<string>): void {
     const wanted = new Set<string>();
     for (let x = spot.x - withinMetres; x < spot.x + withinMetres + tileSizeMetres; x += tileSizeMetres) {
@@ -185,7 +190,7 @@ export class OuterCity {
     for (const { group } of this.standing()) {
       for (const part of group.children) {
         if (part.name === SLEEPERS) part.visible = isWithin(part as THREE.InstancedMesh, spot, landmarks.tracks.sleepers.shownWithinMetres);
-        else if (part.name in landmarks.kinds) part.visible = !builtLandmarks.has(part.name);
+        else if (part.name) part.visible = !builtLandmarks.has(part.name);
       }
     }
     for (const key of wanted) {

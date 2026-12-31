@@ -153,8 +153,9 @@ function deckLevelAt(spot: WorldPoint): number {
   return levelMetres;
 }
 const { places } = (await readJson(DATA_FILES.outerPlaces)) as OuterPlacesSource;
-const stations = metroStationsOn(places, viaductLines, () => '', () => true);
-const trainPaths = [...railPaths(ways, (spot) => isIn(cityBounds, spot), ({ x, z }) => raisedGround.dryGroundAt(x, z)), ...metroPaths(ways, viaductLines, deckLevelAt, stations)];
+const metroLines = viaducts.map(({ isSingleTrack }, number) => ({ line: viaductLines[number], isSingleTrack }));
+const stations = metroStationsOn(places, metroLines, () => '', () => true);
+const trainPaths = [...railPaths(ways, (spot) => isIn(cityBounds, spot), ({ x, z }) => raisedGround.dryGroundAt(x, z)), ...metroPaths(ways, metroLines, deckLevelAt, stations)];
 const paths = trainPaths.map(({ kind, line, heightsMetres, stopsMetres }) => ({ kind, line: packLine(line, { x: 0, z: 0 }), heights: heightsMetres.map(toDecimetres), stops: stopsMetres.map(Math.round) }));
 
 await writeFile(`${DATA_FILES.outerOutputFolder}/trains.json`, JSON.stringify(outerTrainsSchema.parse({ paths })));

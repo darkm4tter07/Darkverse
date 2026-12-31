@@ -118,7 +118,9 @@
       "pushing": { "legRadians": null, "kneeRadians": 0, "legsOutRadians": 0, "leanRadians": 0.12, "elbowsOut": 0.4 },
       "resting": { "legRadians": 1.35, "kneeRadians": 1.3, "legsOutRadians": 0, "armRadians": 0.4, "elbowRadians": 0.75 },
       "passenger": { "legRadians": 1.7, "kneeRadians": 1.45, "legsOutRadians": 0.05, "armRadians": 0.45, "elbowRadians": 0.8 },
-      "pillion": { "legRadians": 1.3, "kneeRadians": 1.55, "legsOutRadians": 0.3, "armRadians": 0.45, "elbowRadians": 0.75 }
+      "pillion": { "legRadians": 1.3, "kneeRadians": 1.55, "legsOutRadians": 0.3, "armRadians": 0.45, "elbowRadians": 0.75 },
+      "searched": { "legRadians": null, "kneeRadians": 0, "legsOutRadians": 0, "armRadians": 0, "armsOutRadians": 1.35, "elbowRadians": 0 },
+      "searching": { "legRadians": null, "kneeRadians": 0, "legsOutRadians": 0, "armRadians": 1.15, "armsOutRadians": 0.12, "elbowRadians": 0.35 }
     }
   },
 

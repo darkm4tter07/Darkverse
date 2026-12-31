@@ -30,6 +30,7 @@ const block = z.strictObject({
   tiltDegrees: z.number().optional().meta({ description: 'Leans over towards where it stands from the middle (away from it below 0).' }),
   colour: colourName,
   feel: z.enum(['solid', 'floor']).optional().meta({ description: 'solid = nobody gets through it. floor = that, and one can stand on top of it. Left out = only to look at.' }),
+  isHidden: z.boolean().optional().meta({ description: 'Not drawn: it only stops people, where what one sees is slanted.' }),
 });
 
 const arcade = z.strictObject({
@@ -55,11 +56,37 @@ const stairs = z.strictObject({
   colour: colourName,
 });
 
+const skin = z.strictObject({
+  make: z.literal('skin'),
+  ...placing,
+  rows: z.array(z.array(spot).min(2)).min(2).meta({ description: 'A bent sheet through these points: rows from below upwards, all with as many points, each row to the right as seen from outside.' }),
+  colour: colourName,
+});
+
+const escalator = z.strictObject({
+  make: z.literal('escalator'),
+  ...placing,
+  size: z.tuple([positiveMetres, positiveMetres, positiveMetres]).meta({ description: 'As for stairs.' }),
+  steps: z.number().int().positive(),
+  colour: colourName,
+  edgeColour: colourName.meta({ description: 'A line along the edge of each step.' }),
+  isDown: z.boolean().optional().meta({ description: 'Left out = it carries people up.' }),
+});
+
+const door = z.strictObject({
+  make: z.literal('door'),
+  ...placing,
+  size: z.tuple([positiveMetres, positiveMetres, positiveMetres]).meta({ description: 'How thick, how high and how wide it is; its two leaves draw back to the sides.' }),
+  colour: colourName,
+  opens: z.enum(['card', 'check', 'exit', 'train']).meta({ description: 'card = for a metro card, check = after the guard has searched somebody, exit = for whoever comes from ahead (along) and not for those from behind, train = while a train stands there.' }),
+});
+
 const group = z.strictObject({
   make: z.literal('group'),
   ...placing,
   group: z.string().meta({ description: 'Of `groups` of this file or of data/famous/shared.json.' }),
   scale: z.number().positive().optional(),
+  stretch: z.tuple([z.number().positive(), z.number().positive(), z.number().positive()]).optional().meta({ description: 'So many times as long, as high and as wide as it is described.' }),
 });
 
 const ground = z.strictObject({
@@ -77,7 +104,7 @@ const trees = z.strictObject({
   heightMetres: range,
 });
 
-const thing = z.discriminatedUnion('make', [block, arcade, stairs, group, ground, trees]);
+const thing = z.discriminatedUnion('make', [block, arcade, skin, stairs, escalator, door, group, ground, trees]);
 const groups = z.record(z.string(), z.array(thing));
 
 export const famousPlaceSchema = z.strictObject({

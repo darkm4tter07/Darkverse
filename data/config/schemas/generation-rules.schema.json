@@ -638,6 +638,10 @@
                   "type": "number",
                   "exclusiveMinimum": 0
                 },
+                "singleTrackWidthMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
                 "tracksApartAtMostMetres": {
                   "type": "number",
                   "exclusiveMinimum": 0
@@ -650,6 +654,7 @@
               "required": [
                 "heightMetres",
                 "widthMetres",
+                "singleTrackWidthMetres",
                 "tracksApartAtMostMetres",
                 "slope"
               ],

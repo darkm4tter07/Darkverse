@@ -949,6 +949,10 @@
                 "armRadians": {
                   "type": "number",
                   "description": "How far the arms reach forward."
+                },
+                "armsOutRadians": {
+                  "description": "How far they are lifted to the sides; left out, as in walking.",
+                  "type": "number"
                 }
               },
               "required": [
@@ -987,6 +991,10 @@
                 "armRadians": {
                   "type": "number",
                   "description": "How far the arms reach forward."
+                },
+                "armsOutRadians": {
+                  "description": "How far they are lifted to the sides; left out, as in walking.",
+                  "type": "number"
                 }
               },
               "required": [
@@ -1025,6 +1033,86 @@
                 "armRadians": {
                   "type": "number",
                   "description": "How far the arms reach forward."
+                },
+                "armsOutRadians": {
+                  "description": "How far they are lifted to the sides; left out, as in walking.",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "legRadians",
+                "kneeRadians",
+                "legsOutRadians",
+                "elbowRadians",
+                "armRadians"
+              ],
+              "additionalProperties": false
+            },
+            "searched": {
+              "type": "object",
+              "properties": {
+                "legRadians": {
+                  "type": "null"
+                },
+                "kneeRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far the knees fold back; ignored while the legs keep walking."
+                },
+                "legsOutRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far each leg is turned out to its side."
+                },
+                "elbowRadians": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "armRadians": {
+                  "type": "number",
+                  "description": "How far the arms reach forward."
+                },
+                "armsOutRadians": {
+                  "description": "How far they are lifted to the sides; left out, as in walking.",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "legRadians",
+                "kneeRadians",
+                "legsOutRadians",
+                "elbowRadians",
+                "armRadians"
+              ],
+              "additionalProperties": false
+            },
+            "searching": {
+              "type": "object",
+              "properties": {
+                "legRadians": {
+                  "type": "null"
+                },
+                "kneeRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far the knees fold back; ignored while the legs keep walking."
+                },
+                "legsOutRadians": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "How far each leg is turned out to its side."
+                },
+                "elbowRadians": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "armRadians": {
+                  "type": "number",
+                  "description": "How far the arms reach forward."
+                },
+                "armsOutRadians": {
+                  "description": "How far they are lifted to the sides; left out, as in walking.",
+                  "type": "number"
                 }
               },
               "required": [
@@ -1044,10 +1132,12 @@
             "pushing",
             "resting",
             "passenger",
-            "pillion"
+            "pillion",
+            "searched",
+            "searching"
           ],
           "additionalProperties": false,
-          "description": "Driving poses, and resting: someone sitting still on a stool, like a shopkeeper out front; passenger and pillion: people riding along. A positive turn swings a hanging limb forward."
+          "description": "Driving poses, and resting: someone sitting still on a stool, like a shopkeeper out front; passenger and pillion: people riding along; searched and searching: at the security check of a metro station. A positive turn swings a hanging limb forward."
         },
         "note": {
           "description": "Why this value is what it is. Not used by the game.",

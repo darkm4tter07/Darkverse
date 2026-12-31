@@ -113,7 +113,7 @@
       "longestPieceMetres": 260,
       "raisedFromMetres": 0.12,
       "overWater": { "note": "A bridge over a canal, a river or a drain runs straight from bank to bank, this much higher than the land at its two ends. A guess: the data does not say how high", "aboveBanksMetres": 2 },
-      "metro": { "heightMetres": 11, "widthMetres": 9.6, "tracksApartAtMostMetres": 9, "slope": 0.03 }
+      "metro": { "heightMetres": 11, "widthMetres": 9.6, "singleTrackWidthMetres": 5, "tracksApartAtMostMetres": 9, "slope": 0.03 }
     },
     "trafficNetwork": {
       "note": "The roads traffic drives on out there: the bigger ones of OpenStreetMap. Where they meet the detailed map they go on from its nearest point, at most joinWithinMetres off. The detailed map's own roads stop up to closesGapsWithinMetres before its border; that last bit is taken from the outer map",

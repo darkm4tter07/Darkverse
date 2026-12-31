@@ -90,8 +90,8 @@ function crossSectionsOf(flyover: Flyover, ground: RaisedGround, goesOn: { befor
   });
 }
 
-/** The two tracks of a railway viaduct: a bed of dark stones each, with two rails on it. */
-function buildTracks(sections: CrossSection[]): THREE.Group {
+/** The tracks of a railway viaduct: a bed of dark stones each, with two rails on it. */
+function buildTracks(sections: CrossSection[], isSingleTrack: boolean): THREE.Group {
   const { fromMiddleMetres, bedWidthMetres, bedHeightMetres, bedColour, railGaugeMetres, railWidthMetres, railHeightMetres, railColour } = style.tracks;
   const beds = new Pieces();
   const rails = new Pieces();
@@ -103,7 +103,7 @@ function buildTracks(sections: CrossSection[]): THREE.Group {
   };
   for (let index = 0; index + 1 < sections.length; index++) {
     const [near, far] = [sections[index], sections[index + 1]];
-    for (const track of [fromMiddleMetres, -fromMiddleMetres]) {
+    for (const track of isSingleTrack ? [0] : [fromMiddleMetres, -fromMiddleMetres]) {
       addStrip(beds, near, far, track, bedWidthMetres, 0, bedHeightMetres);
       for (const rail of [railGaugeMetres / 2, -railGaugeMetres / 2]) addStrip(rails, near, far, track + rail, railWidthMetres, bedHeightMetres, bedHeightMetres + railHeightMetres);
     }
@@ -213,6 +213,12 @@ export class Flyovers {
       .flatMap((planned) => planned.walls.filter((wall) => isNear(wall, reachMetres) && y > wall.roadMetres - SAME_DECK_METRES && y < wall.roadMetres + style.parapet.heightMetres).map(({ outline }) => outline));
   }
 
+  /** The viaducts of the railway that come this close to a spot. */
+  railwaysNear({ x, z }: WorldPoint, withinMetres: number): Flyover[] {
+    if (this.carries === 'road') return [];
+    return this.planned.filter(({ box }) => x > box.minX - withinMetres && x < box.maxX + withinMetres && z > box.minZ - withinMetres && z < box.maxZ + withinMetres).map(({ flyover }) => flyover);
+  }
+
   private sectionsOf(flyover: Flyover): CrossSection[] {
     const last = flyover.heightsMetres.length - 1;
     return crossSectionsOf(flyover, this.ground, { before: this.nextPiecePoint(flyover, 0), after: this.nextPiecePoint(flyover, last) });
@@ -289,7 +295,7 @@ function buildFlyover(flyover: Flyover, sections: CrossSection[], others: Neighb
   const { apartMetres, widthMetres: girderMetres, fromEdgeMetres, railwayWidthMetres } = style.girders;
   const girderReach = half - fromEdgeMetres - girderMetres / 2;
   const girderCount = Math.max(2, Math.round((girderReach * 2) / apartMetres) + 1);
-  const girders = carries === 'railway' ? [{ leftMetres: 0, widthMetres: railwayWidthMetres }] : Array.from({ length: girderCount }, (_, girder) => ({ leftMetres: girderReach - (girder * girderReach * 2) / (girderCount - 1), widthMetres: girderMetres }));
+  const girders = carries === 'railway' ? [{ leftMetres: 0, widthMetres: Math.min(railwayWidthMetres, half * 2 * style.crossbeam.shareOfRoadWidth) }] : Array.from({ length: girderCount }, (_, girder) => ({ leftMetres: girderReach - (girder * girderReach * 2) / (girderCount - 1), widthMetres: girderMetres }));
   const hasAirBelow = ({ roadMetres, undersideMetres }: CrossSection) => roadMetres - undersideMetres < style.deckThicknessMetres + 0.01;
 
   for (let index = 0; index + 1 < sections.length; index++) {
@@ -341,7 +347,7 @@ function buildFlyover(flyover: Flyover, sections: CrossSection[], others: Neighb
   }
   if (flyover.lanes) addDeckLines(concrete, flyover.lanes, sections, half, others);
   flyoverGroup.add(deck.toMesh(deckMaterial), concrete.toMesh(concreteMaterial));
-  if (carries === 'railway') flyoverGroup.add(buildTracks(sections));
+  if (carries === 'railway') flyoverGroup.add(buildTracks(sections, Boolean(flyover.isSingleTrack)));
 
   const colour = (name: string) => new THREE.Color(colourHex(name));
   const concreteColour = colour(style.concreteColour);

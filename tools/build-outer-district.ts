@@ -46,8 +46,10 @@ import { OuterRoadside, type PlacedThing } from './outerRoadside';
 import { buildOuterTraffic, packTraffic, type DrivenRoad, type MarkedSpot } from './outerTraffic';
 import { workOutHeights } from './roadHeights';
 import type { OuterPlacesSource } from './download-outer-places';
-import { landmarksOf, mastsBeside, metroStationsOn, entrancesOf, powerLines, railwayPlatforms, tracksOnGround, type Placed } from './outerLandmarks';
+import { landmarksOf, mastsBeside, metroStationsOn, entrancesOf, powerLines, tracksOnGround, type MetroLine, type Placed } from './outerLandmarks';
+import { metroMiddleLines } from './metroLines';
 import { colourOfLine } from './trainPaths';
+import { groundOfHall, groundOfPlatform, railwayStationsOf, squareOfHall } from './railwayStations';
 import { RoadSegments } from './roadSegments';
 import { knownLanes, speedKmhOf } from './roadTags';
 import { walkAlong } from './walkAlong';
@@ -116,7 +118,7 @@ const runsIntoDetailedHouse = (start: WorldPoint, end: WorldPoint) =>
 const tiles = new Map<string, OuterTile>();
 function tileFor(tileKey: string): OuterTile {
   let tile = tiles.get(tileKey);
-  if (!tile) tiles.set(tileKey, (tile = { key: tileKey, roadNames: [], vehicleTypes: [], colours: [], thingKinds: [], cover: '', tracks: [], platforms: [], landmarkKinds: [], landmarks: [], cables: [], waysAcross: [], names: [], areas: [], waterLines: [], chunks: [] }));
+  if (!tile) tiles.set(tileKey, (tile = { key: tileKey, roadNames: [], vehicleTypes: [], colours: [], thingKinds: [], cover: '', tracks: [], platforms: [], railwayStations: [], landmarkKinds: [], landmarks: [], cables: [], waysAcross: [], names: [], areas: [], waterLines: [], chunks: [] }));
   return tile;
 }
 const chunks = new Map<string, OuterChunk>();
@@ -568,9 +570,99 @@ const { network: trafficNetwork, deckLevels, meetsOthersAt, looseEnds } = buildO
   isInDetailedMap: (spot) => isIn(manifest.bounds, spot),
   isOnDistrictBorder,
 });
+
+// ---- The metro line ----
+
+// Both tracks share one deck: it runs down the middle between them.
+// The short tracks on which trains change from one to the other are left out.
+const metroTracks = osmWaysNear.filter(({ tags }) => tags.railway === 'subway' && isYes(tags.bridge) && !tags.service);
+const metroDone = new RoadSegments();
+for (const { centreLine, halfWidthMetres } of manifest.viaducts) metroDone.addRoad(0, pointsFromFlat(centreLine), halfWidthMetres);
+const isMetroDone = (spot: WorldPoint) => metroDone.near(spot).some(({ start, end }) => distanceToSegment(spot.x, spot.z, start, end) < flyoverRules.metro.widthMetres / 4);
+/** Where the metro has to go higher, because a flyover passes underneath. */
+const metroPeaks: Array<WorldPoint & { metres: number }> = [];
+const viaductLines: MetroLine[] = [];
+for (const { id, line: middleLine } of metroMiddleLines(metroTracks)) {
+  const pieces: MetroLine[] = [];
+  let isGoingOn = false;
+  middleLine.slice(0, -1).forEach((start, index) => {
+    const end = middleLine[index + 1];
+    const middle = halfway(start, end);
+    if (!isIn(bounds, middle) || isMetroDone(middle)) return void (isGoingOn = false);
+    const isSingleTrack = start.isAlone && end.isAlone;
+    if (!isGoingOn || pieces.at(-1)!.isSingleTrack !== isSingleTrack) pieces.push({ line: [start], isSingleTrack });
+    pieces.at(-1)!.line.push(end);
+    isGoingOn = true;
+  });
+  for (const { line, isSingleTrack } of pieces) {
+    metroDone.addRoad(id, line, flyoverRules.metro.widthMetres / 2);
+    viaductLines.push({ line, isSingleTrack });
+    for (const point of line) {
+      for (const { wayId, start, end, halfWidth } of raisedSegments.near(point)) {
+        const road = roadByNumber.get(wayId);
+        if (!road?.heights || distanceToSegment(point.x, point.z, start, end) > halfWidth + flyoverRules.metro.widthMetres / 2) continue;
+        const roadMetres = Math.max(road.heights[road.line.indexOf(start)] ?? 0, road.heights[road.line.indexOf(end)] ?? 0);
+        if (roadMetres + flyoverRules.levelMetres > flyoverRules.metro.heightMetres) metroPeaks.push({ ...point, metres: roadMetres + flyoverRules.levelMetres });
+      }
+    }
+  }
+}
+/** How high the deck of the metro lies above the ground. */
+const metroDeckMetresAt = (point: WorldPoint) => Math.max(flyoverRules.metro.heightMetres, ...metroPeaks.map((peak) => peak.metres - Math.hypot(peak.x - point.x, peak.z - point.z) * flyoverRules.metro.slope));
+/** The pieces of a line inside the border. */
+function ownPiecesOf(line: WorldPoint[]): WorldPoint[][] {
+  const pieces: WorldPoint[][] = [];
+  let isGoingOn = false;
+  line.slice(0, -1).forEach((start, index) => {
+    const end = line[index + 1];
+    if (!isOwn(halfway(start, end))) return void (isGoingOn = false);
+    if (!isGoingOn) pieces.push([start]);
+    pieces.at(-1)!.push(end);
+    isGoingOn = true;
+  });
+  return pieces;
+}
+const viaducts = viaductLines.flatMap(({ line, isSingleTrack }) => ownPiecesOf(line).map((piece) => ({ line: piece, isSingleTrack }))).map(({ line, isSingleTrack }): Flyover => {
+  const pillars: number[] = [];
+  walkAlong(line, rules.flyovers.pillarsEveryMetres / 2, () => rules.flyovers.pillarsEveryMetres, (point, direction) => {
+    if (isClearForPillar(point) && !isUnderOrOnFlyover(point)) pillars.push(roundToDecimetre(point.x), roundToDecimetre(point.z), Math.round(compassHeading(direction)));
+  });
+  return { name: 'Delhi Metro', centreLine: flatten(line).map(roundToDecimetre), heightsMetres: line.map((point) => roundToCentimetre(metroDeckMetresAt(point))), halfWidthMetres: (isSingleTrack ? flyoverRules.metro.singleTrackWidthMetres : flyoverRules.metro.widthMetres) / 2, pillars, ...(isSingleTrack ? { isSingleTrack } : {}) };
+});
+
+// ---- Railway tracks and metro stations ----
+
+const osmPlaces = ((await readJson(DATA_FILES.outerPlaces)) as OuterPlacesSource).places;
+const railTracks = tracksOnGround(osmWaysNear);
+const trackSegmentsOnGround = new RoadSegments();
+for (const { id, line } of railTracks) trackSegmentsOnGround.addRoad(id, line, landmarkRules.tracks.bed.footWidthMetres / 2);
+const isOnTrack = (spot: WorldPoint, clearMetres = 0) => trackSegmentsOnGround.near(spot).some(({ start, end, halfWidth }) => distanceToSegment(spot.x, spot.z, start, end) < halfWidth + clearMetres);
+const isOnRoadOrTrack = (spot: WorldPoint, clearMetres: number) =>
+  roadSegments.near(spot).some((segment) => distanceToSegment(spot.x, spot.z, segment.start, segment.end) < segment.halfWidth + clearMetres) || isOnTrack(spot, clearMetres);
+const allViaductLines: MetroLine[] = [...manifest.viaducts.map(({ centreLine }) => ({ line: pointsFromFlat(centreLine) })), ...viaductLines];
+const metroNames = metroTracks.filter(({ tags }) => tags.name).map((track) => ({ name: track.tags.name, line: wayLine(track) }));
+const lineColourAt = (spot: WorldPoint) => {
+  const metresTo = (line: WorldPoint[]) => Math.min(...line.slice(1).map((end, index) => distanceToSegment(spot.x, spot.z, line[index], end)));
+  return colourOfLine(metroNames.map(({ name, line }) => ({ name, metres: metresTo(line) })).sort((one, other) => one.metres - other.metres)[0]?.name);
+};
+const metroStations = metroStationsOn(osmPlaces, allViaductLines, lineColourAt, (spot) => isIn(bounds, spot));
+const { lengthMetres: stationMetres, widthMetres: stationWidthMetres, hall } = landmarkRules.metroStations;
+/** The ground under each station, as a piece of road: houses are cut off at it. */
+const underStations = new RoadSegments();
+const underHalls = new RoadSegments();
+metroStations.forEach((station, number) => {
+  const along = directionOfHeading(station.headingDegrees);
+  const pieceOf = (metres: number) => [-1, 1].map((end) => ({ x: station.x + (along.x * end * metres) / 2, z: station.z + (along.z * end * metres) / 2 }));
+  underStations.addRoad(number, pieceOf(stationMetres), stationWidthMetres / 2);
+  underHalls.addRoad(number, pieceOf(hall.lengthMetres), stationWidthMetres / 2);
+});
+const isUnder = (what: RoadSegments, spot: WorldPoint) => what.near(spot).some(({ start, end, halfWidth }) => distanceToSegment(spot.x, spot.z, start, end) < halfWidth);
+
 const roadside = new OuterRoadside(drivenRoads, roadSegments, isOuter, isRaisedHeight, isUnderOrOnFlyover);
 const placeThings = (things: PlacedThing[]) => {
   for (const { kind, x, z, headingDegrees } of things) {
+    // Lamps and trees are higher than the floor of a station's hall.
+    if (isUnder(underHalls, { x, z })) continue;
     const { chunk, tile, corner } = chunkAt({ x, z });
     chunk.things.push(numberIn(tile.thingKinds, kind), toDecimetres(x - corner.x), toDecimetres(z - corner.z), headingDegrees);
   }
@@ -597,97 +689,10 @@ for (const { along } of petrolPumps) {
 }
 placeThings([...dividers.things, ...posts, ...petrolPumps.flatMap(({ things }) => things)]);
 
-// ---- The metro line ----
-
-// Both tracks share one deck: it runs down the middle between them.
-// The short tracks on which trains change from one to the other are left out.
-const metroTracks = osmWaysNear.filter(({ tags }) => tags.railway === 'subway' && isYes(tags.bridge) && !tags.service);
-const trackSegments = new RoadSegments();
-for (const track of metroTracks) trackSegments.addRoad(track.id, wayLine(track), flyoverRules.metro.tracksApartAtMostMetres);
-const metroDone = new RoadSegments();
-for (const { centreLine, halfWidthMetres } of manifest.viaducts) metroDone.addRoad(0, pointsFromFlat(centreLine), halfWidthMetres);
-const isMetroDone = (spot: WorldPoint) => metroDone.near(spot).some(({ start, end }) => distanceToSegment(spot.x, spot.z, start, end) < flyoverRules.metro.widthMetres / 4);
-/** Where the metro has to go higher, because a flyover passes underneath. */
-const metroPeaks: Array<WorldPoint & { metres: number }> = [];
-const viaductLines: WorldPoint[][] = [];
-for (const track of metroTracks) {
-  const middleLine = withPointsEvery(wayLine(track), rules.flyovers.sampleEveryMetres).map((point): WorldPoint => {
-    const others = trackSegments.near(point).filter(({ wayId }) => wayId !== track.id);
-    const nearest = others.map(({ start, end }) => nearestPointOnSegment(point.x, point.z, start, end)).sort((one, other) => Math.hypot(one.x - point.x, one.z - point.z) - Math.hypot(other.x - point.x, other.z - point.z))[0];
-    const apartMetres = nearest ? Math.hypot(nearest.x - point.x, nearest.z - point.z) : Infinity;
-    // Closer than a metre it is the next piece of the same track.
-    return apartMetres > 1 && apartMetres < flyoverRules.metro.tracksApartAtMostMetres ? halfway(point, nearest) : point;
-  });
-  let piece: WorldPoint[] = [];
-  const pieces: WorldPoint[][] = [];
-  middleLine.slice(0, -1).forEach((start, index) => {
-    const end = middleLine[index + 1];
-    const middle = halfway(start, end);
-    if (!isIn(bounds, middle) || isMetroDone(middle)) {
-      piece = [];
-      return;
-    }
-    if (piece.length === 0) pieces.push((piece = [start]));
-    piece.push(end);
-  });
-  for (const line of pieces) {
-    metroDone.addRoad(track.id, line, flyoverRules.metro.widthMetres / 2);
-    viaductLines.push(line);
-    for (const point of line) {
-      for (const { wayId, start, end, halfWidth } of raisedSegments.near(point)) {
-        const road = roadByNumber.get(wayId);
-        if (!road?.heights || distanceToSegment(point.x, point.z, start, end) > halfWidth + flyoverRules.metro.widthMetres / 2) continue;
-        const roadMetres = Math.max(road.heights[road.line.indexOf(start)] ?? 0, road.heights[road.line.indexOf(end)] ?? 0);
-        if (roadMetres + flyoverRules.levelMetres > flyoverRules.metro.heightMetres) metroPeaks.push({ ...point, metres: roadMetres + flyoverRules.levelMetres });
-      }
-    }
-  }
-}
-/** How high the deck of the metro lies above the ground. */
-const metroDeckMetresAt = (point: WorldPoint) => Math.max(flyoverRules.metro.heightMetres, ...metroPeaks.map((peak) => peak.metres - Math.hypot(peak.x - point.x, peak.z - point.z) * flyoverRules.metro.slope));
-/** The pieces of a line inside the border. */
-function ownPiecesOf(line: WorldPoint[]): WorldPoint[][] {
-  const pieces: WorldPoint[][] = [];
-  let isGoingOn = false;
-  line.slice(0, -1).forEach((start, index) => {
-    const end = line[index + 1];
-    if (!isOwn(halfway(start, end))) return void (isGoingOn = false);
-    if (!isGoingOn) pieces.push([start]);
-    pieces.at(-1)!.push(end);
-    isGoingOn = true;
-  });
-  return pieces;
-}
-const viaducts = viaductLines.flatMap(ownPiecesOf).map((line): Flyover => {
-  const pillars: number[] = [];
-  walkAlong(line, rules.flyovers.pillarsEveryMetres / 2, () => rules.flyovers.pillarsEveryMetres, (point, direction) => {
-    if (isClearForPillar(point) && !isUnderOrOnFlyover(point)) pillars.push(roundToDecimetre(point.x), roundToDecimetre(point.z), Math.round(compassHeading(direction)));
-  });
-  return { name: 'Delhi Metro', centreLine: flatten(line).map(roundToDecimetre), heightsMetres: line.map((point) => roundToCentimetre(metroDeckMetresAt(point))), halfWidthMetres: flyoverRules.metro.widthMetres / 2, pillars };
-});
-
-// ---- Railway tracks and metro stations ----
-
-const osmPlaces = ((await readJson(DATA_FILES.outerPlaces)) as OuterPlacesSource).places;
-const railTracks = tracksOnGround(osmWaysNear);
-const trackSegmentsOnGround = new RoadSegments();
-for (const { id, line } of railTracks) trackSegmentsOnGround.addRoad(id, line, landmarkRules.tracks.bed.footWidthMetres / 2);
-const isOnTrack = (spot: WorldPoint, clearMetres = 0) => trackSegmentsOnGround.near(spot).some(({ start, end, halfWidth }) => distanceToSegment(spot.x, spot.z, start, end) < halfWidth + clearMetres);
-const isOnRoadOrTrack = (spot: WorldPoint, clearMetres: number) =>
-  roadSegments.near(spot).some((segment) => distanceToSegment(spot.x, spot.z, segment.start, segment.end) < segment.halfWidth + clearMetres) || isOnTrack(spot, clearMetres);
-const allViaductLines = [...manifest.viaducts.map(({ centreLine }) => pointsFromFlat(centreLine)), ...viaductLines];
-const metroNames = metroTracks.filter(({ tags }) => tags.name).map((track) => ({ name: track.tags.name, line: wayLine(track) }));
-const lineColourAt = (spot: WorldPoint) => {
-  const metresTo = (line: WorldPoint[]) => Math.min(...line.slice(1).map((end, index) => distanceToSegment(spot.x, spot.z, line[index], end)));
-  return colourOfLine(metroNames.map(({ name, line }) => ({ name, metres: metresTo(line) })).sort((one, other) => one.metres - other.metres)[0]?.name);
-};
-const allMetroStations = metroStationsOn(osmPlaces, allViaductLines, lineColourAt, () => true);
-const metroStations = allMetroStations.filter(isOuter);
-
 // ---- Houses ----
 
 /** Every road, and what the detailed map's flyovers cover out here: no house stands through one. */
-const surfacesNear = (spot: WorldPoint) => [...roadSegments.near(spot), ...raisedSegments.near(spot).filter(({ wayId }) => wayId === DETAILED_FLYOVER)];
+const surfacesNear = (spot: WorldPoint) => [...roadSegments.near(spot), ...underStations.near(spot), ...raisedSegments.near(spot).filter(({ wayId }) => wayId === DETAILED_FLYOVER)];
 let trimmedOffRoads = 0;
 let leftOutOnRoads = 0;
 const houses = source.buildings.flatMap(({ outline: ring, floors, heightMetres }) => {
@@ -722,7 +727,14 @@ function bucketsOf(outline: WorldPoint[]): string[] {
   return buckets;
 }
 for (const { ground } of famousPlaces) for (const bucket of bucketsOf(ground)) keptByBucket.set(bucket, [...(keptByBucket.get(bucket) ?? []), ground]);
-const isOnFamousPlace = (outline: WorldPoint[]) => famousPlaces.some(({ ground }) => overlapArea(outline, ground) > 0);
+// The railway needs its ground too, before any house does.
+const isFreeOfRoads = (outline: WorldPoint[]) => [...withPointsEvery([...outline, outline[0]], 2), centreOf(outline)].every((spot) => isOuter(spot) && !isInWater(spot) && !isUnderOrOnFlyover(spot) && !isUnder(underStations, spot) && !roadSegments.near(spot).some(({ start, end, halfWidth }) => distanceToSegment(spot.x, spot.z, start, end) < halfWidth));
+const isFreeOfFlyovers = (line: WorldPoint[]) => withPointsEvery(line, 2).every((spot) => isOuter(spot) && !isUnderOrOnFlyover(spot));
+const { stations: railwayStations, leftOver: platformsLeftOver } = railwayStationsOf(osmPlaces, railTracks, (spot) => isIn(nearBounds, spot) && !isIn(manifest.bounds, spot), isFreeOfRoads, isFreeOfFlyovers, (spot, metres) => roadSegments.near(spot).some(({ start, end, halfWidth }) => distanceToSegment(spot.x, spot.z, start, end) < halfWidth + metres));
+const stationGrounds = railwayStations.flatMap(({ hall, platforms }) => [...(hall ? [groundOfHall(hall)] : []), ...platforms.flatMap(groundOfPlatform)]);
+for (const ground of stationGrounds) for (const bucket of bucketsOf(ground)) keptByBucket.set(bucket, [...(keptByBucket.get(bucket) ?? []), ground]);
+const stationSquares = railwayStations.flatMap(({ hall }) => (hall && hall.kind !== landmarkRules.railwayStations.commonHall ? [squareOfHall(hall)] : []));
+const isOnFamousPlace = (outline: WorldPoint[]) => [...famousPlaces.map(({ ground }) => ground), ...stationGrounds].some((ground) => overlapArea(outline, ground) > 0);
 // No house, no tree on the ground of a petrol pump.
 for (const { forecourt } of petrolPumps) for (const bucket of bucketsOf(forecourt)) keptByBucket.set(bucket, [...(keptByBucket.get(bucket) ?? []), forecourt]);
 const isOnForecourt = (outline: WorldPoint[]) => petrolPumps.some(({ forecourt }) => overlapArea(outline, forecourt) > 0);
@@ -777,7 +789,7 @@ for (const { line, widthMetres } of streets) {
       const clearMetres = rules.gapBetweenRoadAndHouseMetres / 2;
       const isAcrossRoad = [...new Set(lookAt.flatMap((spot) => [...roadSegments.near(spot), ...raisedSegments.near(spot)]))].some(({ start, end, halfWidth }) => overlapArea(plot, roadRectangle(start, end, halfWidth + clearMetres)) > 0);
       const isTaken = isAcrossRoad || lookAt.some((spot) => !isOuter(spot) || roadSegments.near(spot).some((segment) => distanceToSegment(spot.x, spot.z, segment.start, segment.end) < segment.halfWidth + clearMetres) || isUnderOrOnFlyover(spot) || isOnOpenGround(spot));
-      if (isTaken || bucketsOf(plot).flatMap((bucket) => keptByBucket.get(bucket) ?? []).some((neighbour) => overlapArea(neighbour, plot) > rules.houseWalls.mostOverlapSquareMetres)) return;
+      if (isTaken || stationSquares.some((square) => overlapArea(plot, square) > 0) || bucketsOf(plot).flatMap((bucket) => keptByBucket.get(bucket) ?? []).some((neighbour) => overlapArea(neighbour, plot) > rules.houseWalls.mostOverlapSquareMetres)) return;
       keptHouses.push({ outline: plot, squareMetres: polygonArea(plot), floors: null });
       for (const bucket of bucketsOf(plot)) keptByBucket.set(bucket, [...(keptByBucket.get(bucket) ?? []), plot]);
       madeUpHouses++;
@@ -855,7 +867,7 @@ for (const { number, line, kind, widthMetres, isOneWay: isOneWayRoad } of roads)
       const side = isOneWayRoad ? -1 : 1;
       const spot = { x: point.x - direction.z * offset * side, z: point.z + direction.x * offset * side };
       const heightMetres = random.between(poleRules.heightMetres.min, poleRules.heightMetres.max);
-      if (!isOuter(spot) || isOnAnotherRoad(spot, number) || isUnderOrOnFlyover(spot)) return;
+      if (!isOuter(spot) || isOnAnotherRoad(spot, number) || isUnderOrOnFlyover(spot) || isUnder(underHalls, spot)) return;
       const { chunk, corner } = chunkAt(spot);
       // The cables go from pole to pole along one road, never across to the next road's poles.
       if (chunk !== lastChunk) chunk.poles.push([]);
@@ -898,8 +910,8 @@ const isFreeGround = (outline: WorldPoint[]) => {
   const looks = [...withPointsEvery([...outline, outline[0]], 2), centreOf(outline)];
   return looks.every((spot) => isOuter(spot) && !isOnRoadOrTrack(spot, 0.3) && !isUnderOrOnFlyover(spot) && !isInWater(spot) && !hasHouse(spot)) && !houseNear(centreOf(outline)).some((house) => overlapArea(outline, house) > 0);
 };
-const placeLandmark = (kind: string, spot: Placed, liftMetres = 0, size = 1) => {
-  const { tile, corner } = chunkAt(spot);
+const placeLandmark = (kind: string, spot: Placed, liftMetres = 0, size = 1, inTileOf: WorldPoint = spot) => {
+  const { tile, corner } = chunkAt(inTileOf);
   tile.landmarks.push(numberIn(tile.landmarkKinds, kind), toDecimetres(spot.x - corner.x), toDecimetres(spot.z - corner.z), spot.headingDegrees, toDecimetres(liftMetres), Math.round(size * 100));
 };
 /** The pieces of a line by the tile they lie in. */
@@ -920,20 +932,30 @@ function byTile(line: WorldPoint[], keep: (middle: WorldPoint) => boolean): Arra
 for (const { line } of railTracks) for (const { tileKey, points } of byTile(line, isOuter)) tileFor(tileKey).tracks.push(packLine(points, cornerOfTile(tileKey)));
 const masts = mastsBeside(railTracks, (spot) => isOuter(spot) && !roadSegments.near(spot).some(({ start, end, halfWidth }) => distanceToSegment(spot.x, spot.z, start, end) < halfWidth) && !isUnderOrOnFlyover(spot) && !hasHouse(spot));
 for (const mast of masts) placeLandmark('rail-mast', mast);
-for (const outline of railwayPlatforms(osmPlaces)) {
+for (const outline of platformsLeftOver) {
   const middle = centreOf(outline);
-  if (!outline.every(isOuter)) continue;
   const tileKey = tileKeyAt(middle.x, middle.z);
   tileFor(tileKey).platforms.push(packLine(outline, cornerOfTile(tileKey)));
+}
+for (const { name, hall, platforms, bridges, ...spot } of railwayStations) {
+  const { tile, corner } = chunkAt(spot);
+  const inTile = ({ x, z }: WorldPoint) => [toDecimetres(x - corner.x), toDecimetres(z - corner.z)];
+  tile.railwayStations.push({
+    name,
+    hall: hall && { kind: hall.kind, at: [...inTile(hall), Math.round(hall.headingDegrees)] },
+    platforms: platforms.map((platform) => platform.flatMap((slice) => [...inTile(slice), toDecimetres(slice.widthMetres)])),
+    bridges: bridges.map((bridge) => bridge.flatMap(inTile)),
+  });
 }
 let entranceCount = 0;
 for (const station of metroStations) {
   const { tile, corner } = chunkAt(station);
   const deckMetres = metroDeckMetresAt(station);
-  placeLandmark(`metro-station:${station.lineColour}`, station, deckMetres);
+  placeLandmark(`metro-station:${station.lineColour}:${station.layout}`, station, deckMetres);
   tile.names.push({ text: station.name, at: [toDecimetres(station.x - corner.x), toDecimetres(station.z - corner.z), station.headingDegrees, toDecimetres(deckMetres)] });
   for (const entrance of entrancesOf(station, isFreeGround)) {
-    placeLandmark(`metro-entrance:${station.lineColour}`, entrance);
+    // A station and its entrances come and go together.
+    placeLandmark(`metro-entrance:${station.lineColour}`, entrance, 0, 1, station);
     keptByBucket.set(bucketsOf([entrance])[0], [...houseNear(entrance), rectangle(entrance, entrance.headingDegrees, landmarkRules.metroStations.entrances.lengthMetres, landmarkRules.metroStations.entrances.depthMetres)]);
     const along = directionOfHeading(station.headingDegrees);
     const alongMetres = (entrance.x - station.x) * along.x + (entrance.z - station.z) * along.z;
@@ -1046,7 +1068,7 @@ for (let west = own.minX; west < own.maxX; west += tileSizeMetres) {
       const tree = treeOfCell(kind, column, row);
       // A square without a tree goes on as the one before it: that packs smaller.
       const isBarred = tree
-        ? !isOuter(tree) || isInWater(tree) || isOnRoadOrTrack(tree, rules.trees.clearanceMetres / 2) || isUnderOrOnFlyover(tree, rules.trees.clearanceMetres) || hasHouse(tree)
+        ? !isOuter(tree) || isInWater(tree) || isOnRoadOrTrack(tree, rules.trees.clearanceMetres / 2) || isUnderOrOnFlyover(tree, rules.trees.clearanceMetres) || isUnder(underStations, tree) || hasHouse(tree)
         : index % cellsPerTileSide > 0 && (cells[index - 1] & NO_TREE) > 0;
       if (tree && !isBarred) treeCount++;
       cells[index] = kind | (isBarred ? NO_TREE : 0);

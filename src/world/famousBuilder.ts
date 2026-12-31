@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { colourHex, scene as sceneSettings } from '../config/worldConfig';
-import type { FamousGroups, FamousPlace, FamousThing } from '../schema/famousPlaceSchema';
+import type { FamousGroups, FamousThing } from '../schema/famousPlaceSchema';
 import { archOutline, OUTLINES, ShapeWriter, sidesFor } from './famousShapes';
 import { boxAround, type Box } from './geometry';
 import { canopyColour, type TreeSpot } from './grownTrees';
@@ -24,17 +24,50 @@ export interface HighWall extends Box {
 export interface FamousSection {
   shape: THREE.BufferGeometry;
   isFine: boolean;
+  /** Lamps: they need no light to be seen. */
+  isLit: boolean;
+  /** Glass one sees through. */
+  isClear: boolean;
+}
+
+/** Things that are built together. */
+export interface FamousPart {
+  things: FamousThing[];
+  /** Where in the world their middle is and which way they face. */
+  from: THREE.Matrix4;
+  /** For what lies along a bent line: from where a piece would be on a straight one to where it is. */
+  bend?: (place: THREE.Matrix4) => THREE.Matrix4;
+}
+
+/** What moves is drawn by movingParts.ts. */
+export interface BuiltEscalator extends Pick<Escalator, 'size' | 'steps' | 'colour' | 'edgeColour' | 'isDown'> {
+  place: THREE.Matrix4;
+}
+export interface BuiltDoor extends Pick<Door, 'size' | 'colour' | 'opens'> {
+  place: THREE.Matrix4;
+  /** While it is shut. */
+  wall: HighWall;
 }
 
 export interface BuiltPlace {
   floors: Floor[];
   walls: HighWall[];
+  escalators: BuiltEscalator[];
+  doors: BuiltDoor[];
   trees: TreeSpot[];
+}
+
+/** A section that is still being written. */
+interface FamousSectionWriter extends Omit<FamousSection, 'shape'> {
+  writer: ShapeWriter;
 }
 
 type Block = Extract<FamousThing, { make: 'block' }>;
 type Arcade = Extract<FamousThing, { make: 'arcade' }>;
+type Skin = Extract<FamousThing, { make: 'skin' }>;
 type Stairs = Extract<FamousThing, { make: 'stairs' }>;
+type Escalator = Extract<FamousThing, { make: 'escalator' }>;
+type Door = Extract<FamousThing, { make: 'door' }>;
 type Ground = Extract<FamousThing, { make: 'ground' }>;
 
 /** Flat things on the ground lie one above the other: grass, stone, water. Not a game decision. */
@@ -68,39 +101,47 @@ function* placesOf(thing: FamousThing, from: THREE.Matrix4): Generator<THREE.Mat
 }
 
 export class FamousBuilder {
-  private readonly writers = new Map<string, { writer: ShapeWriter; isFine: boolean }>();
+  private readonly writers = new Map<string, FamousSectionWriter>();
   private readonly floors: Floor[] = [];
   private readonly walls: HighWall[] = [];
+  private readonly escalators: BuiltEscalator[] = [];
+  private readonly doors: BuiltDoor[] = [];
   private readonly trees: TreeSpot[] = [];
   private readonly paints = new Map<string, { r: number; g: number; b: number; surface: number }>();
   private readonly random: SeededRandom;
+  private bend: FamousPart['bend'] | null = null;
 
   /** `groups`: those of the place and the ones all places share. */
   constructor(
     name: string,
     private readonly groups: FamousGroups,
+    /** What stands for a colour of the description here. */
+    private readonly colours: Record<string, string> = {},
   ) {
     this.random = new SeededRandom(name);
   }
 
   /**
-   * `from`: where in the world its middle is and which way it faces. Waits for `breathe` now and then: all at once would be a jerk.
+   * Waits for `breathe` now and then: all at once would be a jerk.
    * `showSection` gets each part as soon as it is ready, one a frame, as the graphics card needs time to take it in.
    */
-  async build(place: FamousPlace, from: THREE.Matrix4, breathe: () => Promise<unknown>, showSection: (section: FamousSection) => void): Promise<BuiltPlace> {
+  async build(parts: FamousPart[], breathe: () => Promise<unknown>, showSection: (section: FamousSection) => void): Promise<BuiltPlace> {
     let sliceBegan = performance.now();
-    for (const step of this.steps(place.things, from, false, 0)) {
-      step();
-      if (performance.now() - sliceBegan < settings.buildMillisecondsPerFrame) continue;
-      await breathe();
-      sliceBegan = performance.now();
+    for (const { things, from, bend } of parts) {
+      this.bend = bend ?? null;
+      for (const step of this.steps(things, from, false, 0)) {
+        step();
+        if (performance.now() - sliceBegan < settings.buildMillisecondsPerFrame) continue;
+        await breathe();
+        sliceBegan = performance.now();
+      }
     }
-    for (const [key, { writer, isFine }] of this.writers) {
-      showSection({ shape: writer.toGeometry(), isFine });
+    for (const [key, { writer, ...section }] of this.writers) {
+      showSection({ shape: writer.toGeometry(), ...section });
       this.writers.delete(key);
       await breathe();
     }
-    return { floors: this.floors, walls: this.walls, trees: this.trees };
+    return { floors: this.floors, walls: this.walls, escalators: this.escalators, doors: this.doors, trees: this.trees };
   }
 
   private *steps(things: FamousThing[], from: THREE.Matrix4, isFine: boolean, depth: number): Generator<() => void> {
@@ -109,12 +150,13 @@ export class FamousBuilder {
       const isFineToo = isFine || Boolean(thing.isFine);
       for (const place of placesOf(thing, from)) {
         if (thing.make !== 'group') {
-          yield () => this.add(thing, place, isFineToo);
+          yield () => this.add(thing, this.bend ? this.bend(place) : place, isFineToo);
           continue;
         }
         const parts = this.groups[thing.group];
         if (!parts) throw new Error(`Group "${thing.group}" of a famous place is not described`);
         if (thing.scale) place.scale(new THREE.Vector3(thing.scale, thing.scale, thing.scale));
+        if (thing.stretch) place.scale(new THREE.Vector3(...thing.stretch));
         yield* this.steps(parts, place, isFineToo, depth + 1);
       }
     }
@@ -123,8 +165,13 @@ export class FamousBuilder {
   private add(thing: Exclude<FamousThing, { make: 'group' }>, place: THREE.Matrix4, isFine: boolean): void {
     if (thing.make === 'block') this.addBlock(thing, place, isFine);
     else if (thing.make === 'arcade') this.addArcade(thing, place, isFine);
+    else if (thing.make === 'skin') this.addSkin(thing, place, isFine);
     else if (thing.make === 'stairs') this.addStairs(thing, place, isFine);
-    else if (thing.make === 'ground') this.addGround(thing, place);
+    else if (thing.make === 'escalator') this.addEscalator(thing, place);
+    else if (thing.make === 'door') {
+      const { size, colour, opens } = thing;
+      this.doors.push({ place, size, colour: this.colours[colour] ?? colour, opens, wall: this.wallOf(place, fourCorners(size[0] / 2, size[2] / 2), 0, size[1]) });
+    } else if (thing.make === 'ground') this.addGround(thing, place);
     else {
       const [x, y, z] = place.elements.slice(12, 15);
       const heightMetres = this.random.between(thing.heightMetres.min, thing.heightMetres.max);
@@ -134,11 +181,14 @@ export class FamousBuilder {
 
   // ---- What is drawn ----
 
-  private writerAt(place: THREE.Matrix4, colour: string, isFine: boolean): ShapeWriter {
+  private writerAt(place: THREE.Matrix4, described: string, isFine: boolean): ShapeWriter {
+    const colour = this.colours[described] ?? described;
+    const isLit = settings.lampColours.includes(colour);
+    const isClear = settings.clearColours.includes(colour);
     const [x, , z] = place.elements.slice(12, 15);
-    const key = `${isFine ? 'fine' : 'rough'} ${Math.floor(x / settings.sectionMetres)} ${Math.floor(z / settings.sectionMetres)}`;
+    const key = `${isLit ? 'lit' : ''} ${isClear ? 'clear' : ''} ${isFine ? 'fine' : 'rough'} ${Math.floor(x / settings.sectionMetres)} ${Math.floor(z / settings.sectionMetres)}`;
     let section = this.writers.get(key);
-    if (!section) this.writers.set(key, (section = { writer: new ShapeWriter(), isFine }));
+    if (!section) this.writers.set(key, (section = { writer: new ShapeWriter(), isFine, isLit, isClear }));
     let paint = this.paints.get(colour);
     if (!paint) {
       const { r, g, b } = new THREE.Color(colourHex(colour));
@@ -148,7 +198,20 @@ export class FamousBuilder {
     return section.writer;
   }
 
-  private addBlock({ shape = 'box', size, topShare = 1, tiltDegrees, colour, feel }: Block, place: THREE.Matrix4, isFine: boolean): void {
+  private addBlock({ isHidden, ...block }: Block, place: THREE.Matrix4, isFine: boolean): void {
+    if (!isHidden) this.drawBlock(block, place, isFine);
+    const { shape = 'box', size: [length, height, width], feel } = block;
+    if (!feel) return;
+    if (shape === 'wedge') {
+      this.addFloor(place, length, width, 0, height);
+      return;
+    }
+    const isRound = shape !== 'box';
+    this.addWall(place, isRound ? eightCorners(length / 2, width / 2) : fourCorners(length / 2, width / 2), 0, height);
+    if (feel === 'floor') this.addFloor(place, length, width, height, height, isRound);
+  }
+
+  private drawBlock({ shape = 'box', size, topShare = 1, tiltDegrees, colour }: Block, place: THREE.Matrix4, isFine: boolean): void {
     const [length, height, width] = size;
     // Leaning is only for the eye: petals, not walls.
     const drawnAt = tiltDegrees ? place.clone().multiply(moved(0, height / 2, 0)).multiply(new THREE.Matrix4().makeRotationZ(THREE.MathUtils.degToRad(-tiltDegrees))).multiply(moved(0, -height / 2, 0)) : place;
@@ -166,15 +229,6 @@ export class FamousBuilder {
     else if (shape === 'cone') writer.turned([[0, 0], [0.5, 0], [0, 1]], size, { sides });
     else if (shape === 'fluted') writer.turned([[0.5, 0], [0.5 * topShare, 1], [0, 1]], size, { sides: FLUTED_SIDES, ribs: FLUTED_RIBS });
     else writer.turned(OUTLINES[shape], size, { sides, isSmooth: true });
-
-    if (!feel) return;
-    if (shape === 'wedge') {
-      this.addFloor(place, length, width, 0, height);
-      return;
-    }
-    const isRound = shape !== 'box';
-    this.addWall(place, isRound ? eightCorners(length / 2, width / 2) : fourCorners(length / 2, width / 2), 0, height);
-    if (feel === 'floor') this.addFloor(place, length, width, height, height, isRound);
   }
 
   private addArcade({ size, openings, openingMetres: [openingWidth, openingHeight], sillMetres = 0, arch, colour, insideColour = colour, frameColour, isBlind = false, feel }: Arcade, place: THREE.Matrix4, isFine: boolean): void {
@@ -245,6 +299,14 @@ export class FamousBuilder {
     }
   }
 
+  private addSkin({ rows, colour }: Skin, place: THREE.Matrix4, isFine: boolean): void {
+    const writer = this.writerAt(place, colour, isFine);
+    for (let row = 0; row + 1 < rows.length; row++) {
+      const [low, high] = [rows[row], rows[row + 1]];
+      for (let point = 0; point + 1 < low.length; point++) writer.face(low[point], low[point + 1], high[point + 1], high[point]);
+    }
+  }
+
   private addStairs({ size: [length, height, width], steps, colour }: Stairs, place: THREE.Matrix4, isFine: boolean): void {
     const writer = this.writerAt(place, colour, isFine);
     const [run, rise, side] = [length / steps, height / steps, width / 2];
@@ -256,6 +318,17 @@ export class FamousBuilder {
       writer.face([to, 0, -side], [from, 0, -side], [from, top, -side], [to, top, -side]);
     }
     writer.face([length / 2, 0, side], [length / 2, 0, -side], [length / 2, height, -side], [length / 2, height, side]);
+    this.addSlope(place, [length, height, width], rise);
+  }
+
+  private addEscalator({ size, steps, colour, edgeColour, isDown }: Escalator, place: THREE.Matrix4): void {
+    this.escalators.push({ place, size, steps, colour, edgeColour, isDown });
+    this.addSlope(place, size, size[1] / steps);
+  }
+
+  /** What one climbs; from the side it is a wall. */
+  private addSlope(place: THREE.Matrix4, [length, height, width]: Stairs['size'], rise: number): void {
+    const side = width / 2;
     this.addFloor(place, length, width, rise / 2, height);
     const slices = Math.max(1, Math.ceil(height / STAIR_SLICE_METRES));
     for (let slice = 1; slice < slices; slice++) {
@@ -276,28 +349,33 @@ export class FamousBuilder {
 
   // ---- What it feels like ----
 
-  private addWall(place: THREE.Matrix4, corners: Array<[along: number, across: number]>, fromUp: number, toUp: number): void {
+  private addWall(...wall: Parameters<FamousBuilder['wallOf']>): void {
+    this.walls.push(this.wallOf(...wall));
+  }
+
+  private wallOf(place: THREE.Matrix4, corners: Array<[along: number, across: number]>, fromUp: number, toUp: number): HighWall {
     const outline = corners.map(([along, across]) => {
       const { x, z } = new THREE.Vector3(along, 0, across).applyMatrix4(place);
       return { x, z };
     });
     const [bottomMetres, topMetres] = [fromUp, toUp].map((up) => new THREE.Vector3(0, up, 0).applyMatrix4(place).y);
-    this.walls.push({ outline, bottomMetres, topMetres, ...boxAround(outline) });
+    return { outline, bottomMetres, topMetres, ...boxAround(outline) };
   }
 
   private addFloor(place: THREE.Matrix4, length: number, width: number, startUp: number, endUp: number, isRound = false): void {
     const middle = new THREE.Vector3().setFromMatrixPosition(place);
     const along = new THREE.Vector3(1, 0, 0).applyMatrix4(place).sub(middle);
-    // Everything about a place is scaled alike in all directions.
-    const scale = along.length();
+    const timesAlong = Math.hypot(along.x, along.z);
+    const timesAcross = new THREE.Vector3(0, 0, 1).applyMatrix4(place).distanceTo(middle);
+    const levelAt = (end: number, up: number) => new THREE.Vector3((end * length) / 2, up, 0).applyMatrix4(place).y;
     this.floors.push({
       x: middle.x,
       z: middle.z,
-      along: { x: along.x / scale, z: along.z / scale },
-      halfLengthMetres: (length / 2) * scale,
-      halfWidthMetres: (width / 2) * scale,
-      startMetres: middle.y + startUp * scale,
-      endMetres: middle.y + endUp * scale,
+      along: { x: along.x / timesAlong, z: along.z / timesAlong },
+      halfLengthMetres: (length / 2) * timesAlong,
+      halfWidthMetres: (width / 2) * timesAcross,
+      startMetres: levelAt(-1, startUp),
+      endMetres: levelAt(1, endUp),
       isRound,
     });
   }

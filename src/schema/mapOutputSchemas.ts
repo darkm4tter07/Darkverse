@@ -238,6 +238,7 @@ export const flyoverSchema = z
     halfWidthMetres: positiveMetres,
     lanes: z.number().int().positive().optional().meta({ description: 'Painted lanes; left out = none.' }),
     pillars: flatGroupsOf(3, 'Flat [x, z, headingDegrees, ...] list; the heading is the road’s, and the crossbeam lies across it.'),
+    isSingleTrack: z.literal(true).optional().meta({ description: 'Only for railways: one track runs down its middle instead of two beside each other.' }),
   })
   .refine((flyover) => flyover.heightsMetres.length === flyover.centreLine.length / 2, { message: 'heightsMetres needs one height for every centre-line point' });
 

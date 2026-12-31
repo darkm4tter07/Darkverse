@@ -8,6 +8,7 @@ import { lightWindows } from './buildingMeshes';
 import { lightDials } from './dials';
 import { lightFarWindows } from './farHouses';
 import { lightHeadlights } from './movingVehicle';
+import { lightStations } from './famousPlaces';
 import { dimCables } from './landmarkMeshes';
 import { openShops } from './shopfronts';
 import { lightStreetLamps } from './streetFurniture';
@@ -24,6 +25,7 @@ export function lightTheNight(sunDegreesUp: number, hourOfDay: number): void {
   lightHeadlights(litShare);
   lightTrainWindows(litShare);
   dimCables(litShare);
+  lightStations(litShare);
   lightDials(litShare);
   openShops(hourOfDay, litShare);
 }

@@ -41,7 +41,15 @@ export const outerTileSchema = z.strictObject({
   waterLines: z.array(z.strictObject({ width: z.number().int().positive(), isNala: z.boolean().optional(), line: wholeNumbers.min(4) })),
   chunks: z.array(outerChunkSchema),
   tracks: z.array(wholeNumbers.min(4)).meta({ description: 'The railway tracks on the ground, one line each.' }),
-  platforms: z.array(wholeNumbers.min(6)).meta({ description: 'Outlines of the railway’s platforms.' }),
+  platforms: z.array(wholeNumbers.min(6)).meta({ description: 'Outlines of platforms of the railway that belong to no station.' }),
+  railwayStations: z.array(
+    z.strictObject({
+      name: z.string(),
+      hall: z.strictObject({ kind: z.string().meta({ description: 'Of landmarks.json → railwayStations → halls.' }), at: wholeNumbers.length(3).meta({ description: '[x, z, compass heading]; its front is on the right of that.' }) }).nullable(),
+      platforms: z.array(wholeNumbers.min(6)).meta({ description: 'Flat [x, z of its middle, width, ...] list from one end to the other.' }),
+      bridges: z.array(wholeNumbers.min(4)).meta({ description: 'Flat [x, z, ...] list of the spots on platforms it goes over, from one end to the other.' }),
+    }),
+  ),
   landmarkKinds: z.array(z.string()),
   landmarks: wholeNumbers.meta({ description: 'Things seen from afar (data/config/landmarks.json): flat [number of the kind in landmarkKinds, x, z, compass heading, height above the ground, size in hundredths of the one described, ...] list.' }),
   cables: wholeNumbers.meta({ description: 'Between the towers of the big power lines: flat [x, z of one tower, x, z of the next, ...] list.' }),

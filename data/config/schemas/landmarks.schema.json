@@ -218,6 +218,109 @@
           },
           "description": "By a word in the name of a line: what stands for metro-violet on its stations and trains. The first is for a line without a name."
         },
+        "lengthMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "widthMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Houses are cut off under it."
+        },
+        "islandTracksApartMetres": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "Two decks this far apart have one platform between them."
+        },
+        "hall": {
+          "type": "object",
+          "properties": {
+            "lengthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "floorBelowDeckMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "wallFromMiddleMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "wallPieceMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "How long a piece of its wall is described."
+            },
+            "doorwayMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "lengthMetres",
+            "floorBelowDeckMetres",
+            "wallFromMiddleMetres",
+            "wallPieceMetres",
+            "doorwayMetres"
+          ],
+          "additionalProperties": false
+        },
+        "platformEdgeMetres": {
+          "type": "object",
+          "properties": {
+            "sides": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "single": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "sides",
+            "single"
+          ],
+          "additionalProperties": false,
+          "description": "From the middle of the station."
+        },
+        "platformUpMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Above the deck."
+        },
+        "island": {
+          "type": "object",
+          "properties": {
+            "describedHalfWidthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "trackToPlatformMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "From the middle of the track to the edge of the platform."
+            }
+          },
+          "required": [
+            "describedHalfWidthMetres",
+            "trackToPlatformMetres"
+          ],
+          "additionalProperties": false
+        },
         "entrances": {
           "type": "object",
           "properties": {
@@ -252,6 +355,103 @@
             "alongMetres": {
               "type": "number",
               "minimum": 0
+            },
+            "landingFromMiddleMetres": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Where the covered way begins, from the middle of the entrance towards its upper end."
+            },
+            "people": {
+              "type": "object",
+              "properties": {
+                "streetMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "So far before the first step they come from."
+                },
+                "escalator": {
+                  "type": "object",
+                  "properties": {
+                    "footAlong": {
+                      "type": "number"
+                    },
+                    "topAlong": {
+                      "type": "number"
+                    },
+                    "across": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "footAlong",
+                    "topAlong",
+                    "across"
+                  ],
+                  "additionalProperties": false
+                },
+                "stairs": {
+                  "type": "object",
+                  "properties": {
+                    "footAlong": {
+                      "type": "number"
+                    },
+                    "topAlong": {
+                      "type": "number"
+                    },
+                    "across": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "footAlong",
+                    "topAlong",
+                    "across"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "streetMetres",
+                "escalator",
+                "stairs"
+              ],
+              "additionalProperties": false,
+              "description": "Where its steps begin and end, along from its middle, and how far across they are."
+            },
+            "describedRiseMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "So high its stairs are described; they are stretched to the height of the hall."
+            },
+            "placedByHand": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "lat": {
+                      "type": "number"
+                    },
+                    "lon": {
+                      "type": "number"
+                    },
+                    "headingDegrees": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "lat",
+                    "lon",
+                    "headingDegrees"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "description": "By the name of the station: where the builder cannot look for free ground, as in the detailed map. The front is on the right of the heading."
             }
           },
           "required": [
@@ -259,7 +459,11 @@
             "depthMetres",
             "fromMiddleMetres",
             "stepMetres",
-            "alongMetres"
+            "alongMetres",
+            "landingFromMiddleMetres",
+            "people",
+            "describedRiseMetres",
+            "placedByHand"
           ],
           "additionalProperties": false
         },
@@ -274,9 +478,10 @@
               "type": "number",
               "exclusiveMinimum": 0
             },
-            "belowDeckMetres": {
+            "pieceMetres": {
               "type": "number",
-              "exclusiveMinimum": 0
+              "exclusiveMinimum": 0,
+              "description": "How long a piece of it is described."
             },
             "colour": {
               "type": "string",
@@ -292,20 +497,1375 @@
           "required": [
             "widthMetres",
             "heightMetres",
-            "belowDeckMetres",
+            "pieceMetres",
             "colour",
             "roofColour"
           ],
           "additionalProperties": false
         },
-        "nameBoard": {
+        "gatesOnLines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Lines with half-high glass gates along their platforms."
+        },
+        "looks": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "walls": {
+                "type": "string",
+                "description": "The group for a piece of the wall of the hall."
+              },
+              "roof": {
+                "type": "string",
+                "description": "roof-… for the group close by, metro-roof-… for the kind below from afar."
+              },
+              "extra": {
+                "description": "One more group.",
+                "type": "string"
+              },
+              "colours": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A colour name from data/config/palettes.json."
+                },
+                "description": "What stands for the colours of the description."
+              }
+            },
+            "required": [
+              "name",
+              "walls",
+              "roof",
+              "colours"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Each station has one of them, always the same."
+        },
+        "looksOf": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "By the name of the station, where the real one is known."
+        },
+        "doors": {
           "type": "object",
           "properties": {
-            "belowDeckMetres": {
+            "opensInSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "staysOpenSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "cardWithinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "So close to a ticket gate the player can tap their card."
+            },
+            "cardPrompt": {
+              "type": "string"
+            },
+            "cardButton": {
+              "type": "string",
+              "description": "On a phone."
+            },
+            "beep": {
+              "type": "object",
+              "properties": {
+                "hz": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "seconds": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "volume": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "A share from 0 (never) to 1 (always)."
+                }
+              },
+              "required": [
+                "hz",
+                "seconds",
+                "volume"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "opensInSeconds",
+            "staysOpenSeconds",
+            "cardWithinMetres",
+            "cardPrompt",
+            "cardButton",
+            "beep"
+          ],
+          "additionalProperties": false,
+          "description": "Ticket gates, the bar after the security check, the gates along a platform."
+        },
+        "trainDoors": {
+          "type": "object",
+          "properties": {
+            "alongMetres": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "Where the doors of a train come to stand, from the middle of the platform."
+            },
+            "insideMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "So far past the edge of the platform one is on the train."
+            }
+          },
+          "required": [
+            "alongMetres",
+            "insideMetres"
+          ],
+          "additionalProperties": false
+        },
+        "escalatorMetresPerSecond": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "people": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "withinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "They are there while the player is this close to the ends of the station."
+            },
+            "atMost": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "shareOfDrawnPeople": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "And never more than this share of drawnAtMostPeople of the Graphics level."
+            },
+            "alreadyThereShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "So many of them are spread over the station when the player comes near; no more come in from the street, which leaves room for those who get off."
+            },
+            "everySeconds": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "max": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false,
+              "description": "Somebody comes in from the street."
+            },
+            "apartMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "They stop or step aside when somebody is this close ahead."
+            },
+            "types": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  },
+                  "weight": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "value",
+                  "weight"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Of npc-types.json."
+            },
+            "shareByHour": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "hour": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 23
+                  },
+                  "share": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "A share from 0 (never) to 1 (always)."
+                  }
+                },
+                "required": [
+                  "hour",
+                  "share"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "queue": {
+              "type": "object",
+              "properties": {
+                "firstAt": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Metres along and across from the middle of the station."
+                },
+                "apartMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "atMost": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "firstAt",
+                "apartMetres",
+                "atMost"
+              ],
+              "additionalProperties": false
+            },
+            "search": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Metres along and across from the middle of the station."
+                },
+                "seconds": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "max": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "max"
+                  ],
+                  "additionalProperties": false
+                },
+                "playerSeconds": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "playerWithinMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "playerPrompt": {
+                  "type": "string"
+                },
+                "afterAt": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Behind the bar that opens after it."
+                },
+                "guardAt": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Metres along and across from the middle of the station."
+                },
+                "guardType": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "seconds",
+                "playerSeconds",
+                "playerWithinMetres",
+                "playerPrompt",
+                "afterAt",
+                "guardAt",
+                "guardType"
+              ],
+              "additionalProperties": false
+            },
+            "tickets": {
+              "type": "object",
+              "properties": {
+                "boughtByShare": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "A share from 0 (never) to 1 (always)."
+                },
+                "at": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Metres along and across from the middle of the station."
+                },
+                "machinesApartMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "seconds": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "max": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "max"
+                  ],
+                  "additionalProperties": false
+                },
+                "clerkAt": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "description": "Metres along and across from the middle of the station."
+                },
+                "clerkType": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "boughtByShare",
+                "at",
+                "machinesApartMetres",
+                "seconds",
+                "clerkAt",
+                "clerkType"
+              ],
+              "additionalProperties": false
+            },
+            "gates": {
+              "type": "object",
+              "properties": {
+                "inAcross": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "outAcross": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "unpaidAlong": {
+                  "type": "number"
+                },
+                "along": {
+                  "type": "number"
+                },
+                "paidAlong": {
+                  "type": "number"
+                },
+                "tapSeconds": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "inAcross",
+                "outAcross",
+                "unpaidAlong",
+                "along",
+                "paidAlong",
+                "tapSeconds"
+              ],
+              "additionalProperties": false
+            },
+            "stairs": {
+              "type": "object",
+              "properties": {
+                "footAlong": {
+                  "type": "number"
+                },
+                "topAlong": {
+                  "type": "number"
+                },
+                "middleAcross": {
+                  "type": "number",
+                  "description": "0 where there is one platform between the tracks."
+                },
+                "escalatorAcross": {
+                  "type": "number",
+                  "description": "From the middle of the stairs."
+                },
+                "stairsAcross": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "footAlong",
+                "topAlong",
+                "middleAcross",
+                "escalatorAcross",
+                "stairsAcross"
+              ],
+              "additionalProperties": false
+            },
+            "wayOut": {
+              "type": "object",
+              "properties": {
+                "along": {
+                  "type": "number"
+                },
+                "across": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "along",
+                "across"
+              ],
+              "additionalProperties": false
+            },
+            "platform": {
+              "type": "object",
+              "properties": {
+                "fromEdgeMetres": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number"
+                    },
+                    "max": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "min",
+                    "max"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Where they wait."
+                },
+                "besideDoorMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "fromEdgeMetres",
+                "besideDoorMetres"
+              ],
+              "additionalProperties": false
+            },
+            "boarding": {
+              "type": "object",
+              "properties": {
+                "afterDoorsOpenSeconds": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "notInTheLastSeconds": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "getOffAtMost": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "afterDoorsOpenSeconds",
+                "notInTheLastSeconds",
+                "getOffAtMost"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "withinMetres",
+            "atMost",
+            "shareOfDrawnPeople",
+            "alreadyThereShare",
+            "everySeconds",
+            "apartMetres",
+            "types",
+            "shareByHour",
+            "queue",
+            "search",
+            "tickets",
+            "gates",
+            "stairs",
+            "wayOut",
+            "platform",
+            "boarding"
+          ],
+          "additionalProperties": false
+        },
+        "bigSignsFromMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Boards this wide are seen from afar."
+        },
+        "signs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Its lines; {name} is the name of the station."
+              },
+              "on": {
+                "type": "string",
+                "enum": [
+                  "station",
+                  "entrance"
+                ]
+              },
+              "at": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Metres along, up and across: from the deck in the middle of the station, or from the landing of an entrance."
+              },
+              "faces": {
+                "type": "string",
+                "enum": [
+                  "along",
+                  "back",
+                  "across",
+                  "inwards"
+                ],
+                "description": "back and inwards are the opposite of along and across."
+              },
+              "mirror": {
+                "type": "string",
+                "enum": [
+                  "along",
+                  "across",
+                  "both"
+                ]
+              },
+              "layouts": {
+                "description": "Left out = in every station.",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "sides",
+                    "single",
+                    "island"
+                  ]
+                }
+              },
+              "widthMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "heightMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "boardColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              },
+              "letteringColour": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A colour name from data/config/palettes.json."
+              }
+            },
+            "required": [
+              "text",
+              "on",
+              "at",
+              "faces",
+              "widthMetres",
+              "heightMetres",
+              "boardColour",
+              "letteringColour"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "onViaductWithinMetres",
+        "apartMetres",
+        "wordsLeftOut",
+        "lineColours",
+        "lengthMetres",
+        "widthMetres",
+        "islandTracksApartMetres",
+        "hall",
+        "platformEdgeMetres",
+        "platformUpMetres",
+        "island",
+        "entrances",
+        "wayAcross",
+        "gatesOnLines",
+        "looks",
+        "looksOf",
+        "doors",
+        "trainDoors",
+        "escalatorMetresPerSecond",
+        "people",
+        "bigSignsFromMetres",
+        "signs"
+      ],
+      "additionalProperties": false
+    },
+    "railwayStations": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "description": "Why this value is what it is. Not used by the game.",
+          "type": "string"
+        },
+        "apartMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Closer than this it is the same station once more."
+        },
+        "leftOut": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Names in the data that are no station of the railway on the ground."
+        },
+        "wordsLeftOut": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "platforms": {
+          "type": "object",
+          "properties": {
+            "withinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A platform belongs to the nearest station this close to its middle."
+            },
+            "sliceMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "It is kept as its middle and its width, this far apart."
+            },
+            "widthMetres": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "shortestMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "pieceMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "How long a piece of it is described."
+            },
+            "describedWidthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "withinMetres",
+            "sliceMetres",
+            "widthMetres",
+            "shortestMetres",
+            "pieceMetres",
+            "describedWidthMetres"
+          ],
+          "additionalProperties": false
+        },
+        "madeUp": {
+          "type": "object",
+          "properties": {
+            "lengthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "widthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "fromTrackMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "From the middle of the track to the edge of the platform."
+            },
+            "nextTrackWithinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Tracks this close together lie between the same two platforms."
+            },
+            "onTrackWithinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "lengthMetres",
+            "widthMetres",
+            "fromTrackMetres",
+            "nextTrackWithinMetres",
+            "onTrackWithinMetres"
+          ],
+          "additionalProperties": false,
+          "description": "The two platforms of a station the data has none for."
+        },
+        "forecourtMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "So deep the ground before a hall is kept free of houses."
+        },
+        "squareMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "So deep the square before a hall of its own is kept free of made-up houses."
+        },
+        "hallFromPlatformMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "placedHallMovesMetres": {
+          "type": "number",
+          "minimum": 0,
+          "description": "A hall in placed may stand this much nearer to its platform than the real outline says."
+        },
+        "commonHall": {
+          "type": "string",
+          "description": "The hall of every station that is not in placed."
+        },
+        "hallSearch": {
+          "type": "object",
+          "properties": {
+            "alongMetres": {
               "type": "number",
               "minimum": 0
             },
-            "fromMiddleMetres": {
+            "stepMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "roadWithinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "alongMetres",
+            "stepMetres",
+            "roadWithinMetres"
+          ],
+          "additionalProperties": false
+        },
+        "halls": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "lengthMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "depthMetres": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "nameAt": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Metres along, up and across to the foot of the board with its name."
+              },
+              "nameMetres": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "How wide and how high that board is."
+              },
+              "nameColours": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A colour name from data/config/palettes.json."
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A colour name from data/config/palettes.json."
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "Of the board and of its letters."
+              }
+            },
+            "required": [
+              "lengthMetres",
+              "depthMetres",
+              "nameAt",
+              "nameMetres",
+              "nameColours"
+            ],
+            "additionalProperties": false
+          },
+          "description": "By the group of data/famous/railway-station.json. How it looks from afar is the kind of the same name below."
+        },
+        "placed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "hall": {
+                "type": "string"
+              },
+              "lat": {
+                "type": "number"
+              },
+              "lon": {
+                "type": "number"
+              },
+              "headingDegrees": {
+                "type": "number"
+              },
+              "look": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "hall",
+              "lat",
+              "lon",
+              "headingDegrees"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Halls that stand where the real ones do. The heading is that of their long side; the front goes on the side away from the platforms."
+        },
+        "looks": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "colours": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A colour name from data/config/palettes.json."
+                }
+              }
+            },
+            "required": [
+              "name",
+              "colours"
+            ],
+            "additionalProperties": false
+          },
+          "description": "What stands for the colours of the description; each station has one of them, always the same."
+        },
+        "bridges": {
+          "type": "object",
+          "properties": {
+            "fromHallMetres": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false,
+              "description": "From the end of the hall."
+            },
+            "secondFromPlatforms": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "With so many platforms there is one on each side of the hall."
+            },
+            "clearOfEndsMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "So much platform its stairs need."
+            },
+            "apartAtMostMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Between two platforms."
+            },
+            "upMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "From the top of a platform to its deck, as it is described."
+            },
+            "pieceMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "halfWidthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "stairsMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "So far from its middle the stairs reach."
+            },
+            "stairsHalfWidthMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "fromHallMetres",
+            "secondFromPlatforms",
+            "clearOfEndsMetres",
+            "apartAtMostMetres",
+            "upMetres",
+            "pieceMetres",
+            "halfWidthMetres",
+            "stairsMetres",
+            "stairsHalfWidthMetres"
+          ],
+          "additionalProperties": false
+        },
+        "onPlatforms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "group": {
+                "type": "string"
+              },
+              "everyPieces": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "startsAtPiece": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "acrossShare": {
+                "type": "number",
+                "description": "From the middle to the edge = 1."
+              },
+              "headingAcross": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "group",
+              "everyPieces",
+              "startsAtPiece",
+              "acrossShare"
+            ],
+            "additionalProperties": false
+          },
+          "description": "What stands on a platform, in one of every so many pieces."
+        },
+        "people": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "withinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "atMost": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "shareOfDrawnPeople": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "And never more than this share of drawnAtMostPeople of the Graphics level."
+            },
+            "lookEverySeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Who is near enough is looked at again."
+            },
+            "apartMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "They stop when the player is this close."
+            },
+            "types": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  },
+                  "weight": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "value",
+                  "weight"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Of npc-types.json."
+            },
+            "shareByHour": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "hour": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 23
+                  },
+                  "share": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "A share from 0 (never) to 1 (always)."
+                  }
+                },
+                "required": [
+                  "hour",
+                  "share"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "toAPiece": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "So many stand or walk on each piece of a platform when it is fullest."
+            },
+            "acrossShare": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "A share from 0 (never) to 1 (always)."
+                },
+                "max": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "A share from 0 (never) to 1 (always)."
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false,
+              "description": "From the middle of the platform to its edge = 1."
+            },
+            "walkShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "A share from 0 (never) to 1 (always)."
+            },
+            "walkMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "standsSeconds": {
+              "type": "object",
+              "properties": {
+                "min": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "max": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "min",
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "seatMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "bench": {
+              "type": "object",
+              "properties": {
+                "group": {
+                  "type": "string"
+                },
+                "seatsAlong": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "seatAcross": {
+                  "type": "number"
+                },
+                "takenShare": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "A share from 0 (never) to 1 (always)."
+                }
+              },
+              "required": [
+                "group",
+                "seatsAlong",
+                "seatAcross",
+                "takenShare"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "withinMetres",
+            "atMost",
+            "shareOfDrawnPeople",
+            "lookEverySeconds",
+            "apartMetres",
+            "types",
+            "shareByHour",
+            "toAPiece",
+            "acrossShare",
+            "walkShare",
+            "walkMetres",
+            "standsSeconds",
+            "seatMetres",
+            "bench"
+          ],
+          "additionalProperties": false
+        },
+        "roofedShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "So much of a platform, round its middle, has a roof; lamps stand on the rest."
+        },
+        "nameBoards": {
+          "type": "object",
+          "properties": {
+            "fromEndsMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "upMetres": {
               "type": "number",
               "minimum": 0
             },
@@ -314,6 +1874,10 @@
               "exclusiveMinimum": 0
             },
             "heightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "outMetres": {
               "type": "number",
               "exclusiveMinimum": 0
             },
@@ -329,24 +1893,62 @@
             }
           },
           "required": [
-            "belowDeckMetres",
-            "fromMiddleMetres",
+            "fromEndsMetres",
+            "upMetres",
             "widthMetres",
             "heightMetres",
+            "outMetres",
             "boardColour",
             "letteringColour"
           ],
           "additionalProperties": false
+        },
+        "far": {
+          "type": "object",
+          "properties": {
+            "roofUpMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "roofThickMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "bridgeHeightMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "roofUpMetres",
+            "roofThickMetres",
+            "bridgeHeightMetres"
+          ],
+          "additionalProperties": false,
+          "description": "The plain shapes of roofs and bridges from afar."
         }
       },
       "required": [
-        "onViaductWithinMetres",
         "apartMetres",
+        "leftOut",
         "wordsLeftOut",
-        "lineColours",
-        "entrances",
-        "wayAcross",
-        "nameBoard"
+        "platforms",
+        "madeUp",
+        "forecourtMetres",
+        "squareMetres",
+        "hallFromPlatformMetres",
+        "placedHallMovesMetres",
+        "commonHall",
+        "hallSearch",
+        "halls",
+        "placed",
+        "looks",
+        "bridges",
+        "onPlatforms",
+        "people",
+        "roofedShare",
+        "nameBoards",
+        "far"
       ],
       "additionalProperties": false
     },
@@ -603,6 +2205,11 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "stopAtHallWithinMetres": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Trains of the railway stop on every track this close to one of railwayStations → placed."
+        },
         "windowGlassColour": {
           "type": "string",
           "minLength": 1,
@@ -616,6 +2223,107 @@
         "windowBrightness": {
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "closeUp": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "description": "Why this value is what it is. Not used by the game.",
+              "type": "string"
+            },
+            "withinMetres": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "This close to its ends a metro train is drawn as data/famous/metro-train.json describes it, its inside and all."
+            },
+            "windowBrightnessShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Of windowBrightness: one sees the lamps inside as well."
+            },
+            "doors": {
+              "type": "object",
+              "properties": {
+                "alongMetres": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "Of one car, from its middle."
+                },
+                "acrossMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "From the middle of the car to the middle of a leaf."
+                },
+                "slidesOutMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "Before a leaf goes to the side it comes out of the wall this far."
+                },
+                "floorMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "Above the top of the rails."
+                },
+                "leafMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "shutSeconds": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "After it stops and before it goes they are shut this long."
+                },
+                "movesSeconds": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "alongMetres",
+                "acrossMetres",
+                "slidesOutMetres",
+                "floorMetres",
+                "leafMetres",
+                "shutSeconds",
+                "movesSeconds"
+              ],
+              "additionalProperties": false
+            },
+            "solid": {
+              "type": "object",
+              "properties": {
+                "lengthMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "widthMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "heightMetres": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "lengthMetres",
+                "widthMetres",
+                "heightMetres"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "withinMetres",
+            "windowBrightnessShare",
+            "doors",
+            "solid"
+          ],
+          "additionalProperties": false
         },
         "kinds": {
           "type": "object",
@@ -696,9 +2404,11 @@
         "pointEveryMetres",
         "stopWithinMetres",
         "shownWithinMetres",
+        "stopAtHallWithinMetres",
         "windowGlassColour",
         "windowLightColour",
         "windowBrightness",
+        "closeUp",
         "kinds"
       ],
       "additionalProperties": false
@@ -824,6 +2534,7 @@
   "required": [
     "tracks",
     "metroStations",
+    "railwayStations",
     "powerLines",
     "landmarks",
     "famousPlaces",
